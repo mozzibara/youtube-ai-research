@@ -3097,27 +3097,45 @@ def retry_anchor_span(original, texts, first, last, *, anchor_words=4):
     return left, right
 
 
-def retry_candidates(original, tilings):
-    """Simulate one contiguous replacement, preserving the source transcript."""
+def retry_candidates(original, tilings, *, relaxed=False, diagnostics=None):
+    """Simulate a contiguous replacement; relaxed mode is evaluation-only."""
     candidates = []
+    counts = {"enumerated": 0, "empty_replacement": 0, "replacement_signal": 0,
+              "anchor_signal": 0, "anchor_unusable": 0, "identical": 0, "accepted": 0}
+    def bump(key):
+        counts[key] += 1
     for label, clips in tilings:
         texts = [c["response"]["transcript"] for c in clips]
         for first in range(len(clips)):
             for last in range(first + 1, len(clips) + 1):
                 selected = clips[first:last]
-                # A candidate with reported defects cannot be considered clean.
-                if any(retry_quality(c["response"]) for c in selected):
+                bump("enumerated")
+                selected_signals = [retry_quality(c["response"]) for c in selected]
+                if any(not c["response"]["transcript"].strip() for c in selected):
+                    bump("empty_replacement")
+                    continue
+                if not relaxed and any(selected_signals):
+                    bump("replacement_signal")
                     continue
                 full = first == 0 and last == len(clips)
+                neighbors = ([clips[first - 1]] if first else []) + (
+                    [clips[last]] if last < len(clips) else [])
+                neighbor_signals = [retry_quality(c["response"]) for c in neighbors]
                 if full:
                     span = (0, len(original))
                 else:
-                    neighbors = ([clips[first - 1]] if first else []) + (
-                        [clips[last]] if last < len(clips) else [])
-                    if any(retry_quality(c["response"]) for c in neighbors):
+                    if not relaxed and any(neighbor_signals):
+                        bump("anchor_signal")
                         continue
+                    if relaxed:
+                        anchors = (texts[first - 1].split()[-4:] if first else []) + (
+                            texts[last].split()[:4] if last < len(clips) else [])
+                        if any("[불명확]" in word for word in anchors):
+                            bump("anchor_unusable")
+                            continue
                     span = retry_anchor_span(original, texts, first, last)
                     if span is None:
+                        bump("anchor_unusable")
                         continue
                 left, right = span
                 replacement = " ".join(texts[first:last])
@@ -3128,7 +3146,9 @@ def retry_candidates(original, tilings):
                                 replacement + (" " if right < len(original) else "") +
                                 original[right:])
                 if combined == original:
+                    bump("identical")
                     continue
+                bump("accepted")
                 removed = original[left:right]
                 # Marker presence is a textual localization signal only.
                 marker = "[불명확]" in removed
@@ -3137,6 +3157,11 @@ def retry_candidates(original, tilings):
                     "start_seconds": selected[0]["start_seconds"],
                     "duration_seconds": sum(c["duration_seconds"] for c in selected),
                     "counterfactual_cli_requests": len(selected),
+                    "anchor_cli_requests_if_not_cached": len(neighbors),
+                    "anchor_media_seconds_if_not_cached": sum(c["duration_seconds"] for c in neighbors),
+                    "replacement_signals": selected_signals,
+                    "anchor_signals": neighbor_signals,
+                    "strict_signal_eligible": not any(selected_signals) and not any(neighbor_signals),
                     "counterfactual_elapsed_seconds": (
                         sum(c["elapsed_seconds"] for c in selected)
                         if all(type(c["elapsed_seconds"]) in (int, float) for c in selected) else None),
@@ -3148,6 +3173,8 @@ def retry_candidates(original, tilings):
                     "contains_explicit_marker": marker,
                     "text": combined,
                 })
+    if diagnostics is not None:
+        diagnostics.update(counts)
     return candidates
 
 
@@ -3155,7 +3182,7 @@ def retry_blind_choice(response, candidates):
     """No reference argument. Only missing whole transcript can be replaced
     without a manual boundary review; partial candidates remain simulations."""
     if not response["transcript"].strip():
-        options = [c for c in candidates if c["full"]]
+        options = [c for c in candidates if c["full"] and c["strict_signal_eligible"]]
         if options:
             return min(options, key=lambda c: (c["counterfactual_cli_requests"], c["id"]))
     # For nonempty text, retain baseline. Surface marker-localized candidates
@@ -3194,8 +3221,15 @@ def retry_report(root, lid):
         if length in (30, 60):
             tilings.append((str(length), [retry_clip(root, item) for item in items] + short[1:]))
     # Freeze blind decision before scoring against the reference.
-    candidates = retry_candidates(original["transcript"], tilings)
+    strict_counts, relaxed_counts = {}, {}
+    candidates = retry_candidates(original["transcript"], tilings, diagnostics=strict_counts)
     blind = retry_blind_choice(original, candidates)
+    relaxed_candidates = retry_candidates(original["transcript"], tilings,
+                                          relaxed=True, diagnostics=relaxed_counts)
+    strict_ids = {c["id"] for c in candidates}
+    # Preserve every original strict candidate, even when relaxed anchor
+    # restrictions exclude it. The relaxed oracle is a superset by construction.
+    all_candidates = candidates + [c for c in relaxed_candidates if c["id"] not in strict_ids]
     raw = read_bytes(safe_path(root, base / "evaluation-only" / "reference.txt"))
     if digest(raw) != batch["reference_sha256"]:
         raise BatchError("RETRY_REFERENCE_HASH_MISMATCH")
@@ -3207,13 +3241,15 @@ def retry_report(root, lid):
             score_cache[text] = metrics(reference, text)
         return score_cache[text]
     rows = []
-    for c in candidates:
+    for c in all_candidates:
         text = c["text"]
         row = {k: v for k, v in c.items() if k != "text"}
         row.update(transcript_sha256=digest(text.encode("utf-8")),
                    change_from_original=error_rate(normalized(original["transcript"]), normalized(text)),
                    metrics=score(text),
-                   review_required=not c["full"] or bool(original["transcript"].strip()),
+                   strict_candidate=c["id"] in strict_ids,
+                   review_required=(c["id"] not in strict_ids or not c["full"]
+                                    or bool(original["transcript"].strip())),
                    provenance="SIMULATED_EXISTING_MEDIA_CAPTURE_REPLACEMENT")
         rows.append(row)
     def rank(row):
@@ -3225,13 +3261,28 @@ def retry_report(root, lid):
                                   for key in ("normalized_cer", "raw_cer", "raw_wer"))]
     baseline_valid = all(baseline[k]["edits"] is not None
                          for k in ("normalized_cer", "raw_cer", "raw_wer"))
-    best = min(valid, key=rank) if valid and baseline_valid else None
     baseline_rank = tuple(baseline[k]["edits"] for k in ("normalized_cer", "raw_cer", "raw_wer"))
-    if best and rank(best)[:3] >= baseline_rank:
-        best = None
+    def best_of(options):
+        best = min(options, key=rank) if options and baseline_valid else None
+        return best if best and rank(best)[:3] < baseline_rank else None
+    best = best_of([r for r in valid if r["strict_candidate"]])
+    relaxed_best = best_of(valid)
+    partial_best = best_of([r for r in valid if not r["full"]])
+    def oracle_result(choice, scope):
+        return {"selection": choice["id"] if choice else "KEEP_ORIGINAL",
+                "metrics": choice["metrics"] if choice else baseline,
+                "scope": scope,
+                "ranking": "NORMALIZED_CER_RAW_CER_RAW_WER_THEN_CALLS"}
+    budget_frontier = []
+    for budget in range(1, max(len(clips) for _, clips in tilings) + 1):
+        eligible = [r for r in valid if r["counterfactual_cli_requests"]
+                    + r["anchor_cli_requests_if_not_cached"] <= budget]
+        budget_frontier.append(dict(oracle_result(best_of(eligible),
+                               "REFERENCE_SELECTED_INCLUDING_UNCACHED_ANCHORS"),
+                               additional_cli_budget=budget))
     blind_row = next((r for r in rows if blind and r["id"] == blind["id"]), None)
     result = {
-        "schema": "wp3d_retry_offline_v1", "length_plan": lid,
+        "schema": "wp3d_retry_offline_v2", "length_plan": lid,
         "reference_scope": "CAPTION_PROXY_NOT_HUMAN_TRUTH",
         "common_reference_sha256": digest(raw), "model_requests": 0,
         "new_media_seconds": 0, "source_mutations": 0,
@@ -3253,12 +3304,16 @@ def retry_report(root, lid):
         "blind": {"selection": blind_row["id"] if blind_row else "KEEP_ORIGINAL",
                   "metrics": blind_row["metrics"] if blind_row else baseline,
                   "review_candidates": [r["id"] for r in rows
-                                        if not r["full"] and r["contains_explicit_marker"]]},
-        "oracle": {"selection": best["id"] if best else "KEEP_ORIGINAL",
-                   "metrics": best["metrics"] if best else baseline,
-                   "scope": "REFERENCE_SELECTED_EXPLORATORY_NOT_OPERATIONAL",
-                   "ranking": "NORMALIZED_CER_RAW_CER_RAW_WER_THEN_CALLS"},
-        "candidates": rows, "partial_boundaries_acoustically_verified": False,
+                                        if r["strict_candidate"] and not r["full"] and r["contains_explicit_marker"]]},
+        "oracle": oracle_result(best, "REFERENCE_SELECTED_EXPLORATORY_NOT_OPERATIONAL"),
+        "relaxed_oracle": oracle_result(relaxed_best, "REFERENCE_SELECTED_ALLOW_NONEMPTY_FLAGGED_CAPTURES"),
+        "partial_oracle": oracle_result(partial_best, "REFERENCE_SELECTED_PARTIAL_ONLY_NOT_OPERATIONAL"),
+        "candidate_diagnostics": {"strict": strict_counts, "relaxed": relaxed_counts,
+                                  "union_accepted": len(rows)},
+        "budget_frontier": budget_frontier,
+        "cost_scope": "REPLACEMENT_PLUS_REQUIRED_NEIGHBOR_CLIPS_IF_UNCACHED_NOT_DISCOVERY_COST_OR_QUOTA",
+        "candidates": [r for r in rows if r["strict_candidate"]],
+        "relaxed_candidates": rows, "partial_boundaries_acoustically_verified": False,
         "automatic_partial_replacement": False,
     }
     encoded = json_bytes(result)
