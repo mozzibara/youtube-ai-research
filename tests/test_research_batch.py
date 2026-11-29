@@ -1074,6 +1074,63 @@ class ResearchBatchTests(unittest.TestCase):
         clips[1]["response"]["status"] = "PARTIAL"
         self.assertIsNone(b.retry_blind_choice(missing, b.retry_candidates("", [("fixture", clips)])))
 
+    def test_relaxed_retry_oracle_flags_are_not_blind_eligibility(self):
+        texts = ["alpha beta gamma delta", "correct phrase", "epsilon zeta eta theta"]
+        clips = [{"response": {"transcript": t, "status": "PARTIAL", "uncertainties": ["fixture"]},
+                  "start_seconds": i * 60, "duration_seconds": 60,
+                  "batch_id": str(i), "response_sha256": str(i), "elapsed_seconds": None}
+                 for i, t in enumerate(texts)]
+        original = "alpha beta gamma delta [불명확] epsilon zeta eta theta"
+        strict, relaxed = {}, {}
+        self.assertEqual(b.retry_candidates(original, [("fixture", clips)], diagnostics=strict), [])
+        candidates = b.retry_candidates(original, [("fixture", clips)],
+                                        relaxed=True, diagnostics=relaxed)
+        middle = next(c for c in candidates if c["id"] == "fixture:1:2")
+        self.assertEqual(middle["text"], " ".join(texts))
+        self.assertFalse(middle["strict_signal_eligible"])
+        self.assertEqual(middle["counterfactual_cli_requests"], 1)
+        self.assertEqual(middle["anchor_cli_requests_if_not_cached"], 2)
+        self.assertEqual(middle["anchor_media_seconds_if_not_cached"], 120)
+        self.assertEqual(strict["replacement_signal"], 6)
+        self.assertEqual(relaxed["accepted"], len(candidates))
+        self.assertIsNone(b.retry_blind_choice({"transcript": ""}, candidates))
+        clips[1]["response"].update(transcript="", status="UNAVAILABLE")
+        candidates = b.retry_candidates(original, [("fixture", clips)], relaxed=True)
+        self.assertFalse(any(c["full"] for c in candidates))
+
+    def test_relaxed_retry_report_recovers_flagged_full_tiling_oracle(self):
+        original, prepare_clip = self.length_fixture()
+        with patch.object(b, "prepare_lecture", side_effect=prepare_clip), patch.object(
+                b, "completed_live_job", return_value={}), patch.object(
+                b, "live_batch", side_effect=AssertionError("no provider")):
+            prior = b.prepare_length_plan(self.root, self.root, "manifest", 60, original)
+            self.complete_length_fixture(prior)
+            long_plan = b.prepare_long_length_plan(self.root, self.root, "manifest", prior["length_plan"])
+            for group in long_plan["groups"]:
+                for window in group["windows"]:
+                    if window["capture_status"] == "CAPTURED":
+                        continue
+                    root, base, plan = b.load_plan(self.root, window["batch_id"])
+                    job = plan["jobs"][0]
+                    b.claim(root, base, job)
+                    whole = window["duration_seconds"] == 300
+                    obj = {"transcript": "wrong" if whole else
+                           ("alpha " * (window["duration_seconds"] // 30)).strip(),
+                           "status": "COMPLETE" if whole else "PARTIAL",
+                           "uncertainties": [] if whole else ["fixture"]}
+                    b.capture(root, base, job, b.json_bytes(obj), 3)
+            result = b.retry_report(self.root, long_plan["length_plan"])
+            self.assertEqual(result["original_signals"], [])
+            self.assertEqual(result["blind"]["selection"], "KEEP_ORIGINAL")
+            self.assertEqual(result["oracle"]["selection"], "KEEP_ORIGINAL")
+            self.assertEqual(result["relaxed_oracle"]["selection"], "120:0:3")
+            self.assertEqual(result["relaxed_oracle"]["metrics"]["normalized_cer"]["edits"], 0)
+            self.assertEqual(result["budget_frontier"][0]["selection"], "KEEP_ORIGINAL")
+            self.assertEqual(result["budget_frontier"][2]["selection"], "120:0:3")
+            self.assertEqual(result["partial_oracle"]["selection"], "KEEP_ORIGINAL")
+            self.assertNotIn("alpha", json.dumps(result))
+            self.assertEqual(result["model_requests"], 0)
+
     def test_retry_report_reuses_all_tilings_without_provider(self):
         original, prepare_clip = self.length_fixture()
         with patch.object(b, "prepare_lecture", side_effect=prepare_clip), patch.object(
