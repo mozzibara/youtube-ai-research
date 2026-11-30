@@ -460,6 +460,7 @@ def run(root, bids, source_root, manifests, *, authorized, max_new_calls):
     if not authorized or type(max_new_calls) is not int or max_new_calls != 2 or len(bids) != 2 or len(set(bids)) != 2:
         raise b.BatchError("TIMED_TWO_SAMPLE_AUTHORIZATION_REQUIRED")
     root = b.safe_root(root)
+    b.require_wp4_dispatch(root, Path("phase2-batches"), {})
     lock = b.safe_path(root, Path("phase2-batches") / "live-controller.lock")
     with lock.open("xb") as handle:
         handle.write(b"TIMED_CONTROLLER\n")
