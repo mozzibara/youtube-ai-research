@@ -1074,6 +1074,24 @@ class ResearchBatchTests(unittest.TestCase):
         clips[1]["response"]["status"] = "PARTIAL"
         self.assertIsNone(b.retry_blind_choice(missing, b.retry_candidates("", [("fixture", clips)])))
 
+    def test_retry_screen_explicit_capture_is_redacted_and_hash_checked(self):
+        original, prepare_clip = self.length_fixture()
+        with patch.object(b, "completed_live_job", return_value={}), patch.object(
+                b, "live_batch", side_effect=AssertionError("no provider")):
+            result = b.retry_screen(self.root, original)
+            self.assertEqual(result["duration_seconds"], 60)
+            self.assertEqual(result["signals"], [])
+            self.assertEqual(result["model_requests"], 0)
+            self.assertEqual(result["metrics"]["normalized_cer"]["edits"], 0)
+            self.assertFalse(result["source_identity_across_batches_verified"])
+            self.assertNotIn("alpha", json.dumps(result))
+            self.assertEqual(result, b.retry_screen(self.root, original))
+            _, base, batch = b.load_plan(self.root, original)
+            job = batch["jobs"][0]
+            b.safe_path(self.root, base / job["id"] / "response.txt").write_bytes(b"tampered")
+            with self.assertRaisesRegex(b.BatchError, "CAPTURE_HASH_MISMATCH"):
+                b.retry_screen(self.root, original)
+
     def test_relaxed_retry_oracle_flags_are_not_blind_eligibility(self):
         texts = ["alpha beta gamma delta", "correct phrase", "epsilon zeta eta theta"]
         clips = [{"response": {"transcript": t, "status": "PARTIAL", "uncertainties": ["fixture"]},
