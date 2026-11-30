@@ -1,0 +1,494 @@
+"""WP4 production dispatch contract; actual TUI submission requires explicit owner action.
+
+The offline rehearsal ledger is never promoted to real usage. This module
+uses immutable reservation/settlement records under the existing shared
+runtime lock; the lock is cooperative, not a provider-wide quota fence.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+from . import research_batch as b
+from . import transcript_workflow as w
+from . import transcript_controller as c
+
+BASE = Path("wp4-production")
+SCHEMA = "wp4_production_authorization_v1"
+CLOSED = ("CLOSED", "ALREADY_CLOSED", "OPERATOR_CONFIRMED_CLOSED")
+
+
+def policy_payload(plans, total, models, paired, pilot, allow_full_primary):
+    cap = c.policy(total, models)
+    if (not isinstance(plans, list) or not 1 <= len(plans) <= 100
+            or len(set(plans)) != len(plans) or type(allow_full_primary) is not bool):
+        raise b.BatchError("WP4_PRODUCTION_SCOPE_INVALID")
+    for pid in plans:
+        w.base_for(pid)
+    if (not all(isinstance(x, str) and re.fullmatch(r"batch-[a-f0-9]{24}", x)
+                for x in (paired, pilot)) or paired == pilot):
+        raise b.BatchError("WP4_PRODUCTION_PROOF_IDS_INVALID")
+    return {"schema": SCHEMA, "plans": sorted(plans), "total_calls": cap["total_calls"],
+            "model_caps": cap["model_caps"], "paired_batch": paired, "pilot_batch": pilot,
+            "allow_full_primary": allow_full_primary, "retry_slots_authorized": 0,
+            "requires_explicit_live_confirmation": True}
+
+
+def policy_file(root):
+    return b.safe_path(root, BASE / "policy.json")
+
+
+def load_policy(root, expected=None):
+    raw = b.read_bytes(policy_file(root))
+    p = b.parse_json(raw)
+    if p != policy_payload(p["plans"], p["total_calls"], p["model_caps"],
+                           p["paired_batch"], p["pilot_batch"], p["allow_full_primary"]):
+        raise b.BatchError("WP4_PRODUCTION_POLICY_INVALID")
+    sha = b.digest(raw)
+    marker = b.parse_json(b.read_bytes(b.safe_path(root, BASE / "policy-seal.json")))
+    if marker != {"policy_sha256": sha} or (expected is not None and expected != sha):
+        raise b.BatchError("WP4_PRODUCTION_POLICY_CHANGED")
+    return p, sha
+
+
+def file_for(row, kind):
+    return BASE / kind / (row["plan_id"] + "-" + str(row["index"]) + ".json")
+
+
+def optional(root, path):
+    p = b.safe_path(root, path)
+    return b.parse_json(b.read_bytes(p)) if p.exists() else None
+
+
+def rows_for(root, p):
+    folder = b.safe_path(root, Path("wp4-transcripts"))
+    names = sorted(x.name for x in folder.iterdir())
+    if len(names) > 100 or not set(p["plans"]) <= set(names):
+        raise b.BatchError("WP4_PRODUCTION_SCOPE_CHANGED")
+    rows = []
+    for pid in names:
+        _, base, plan = w.load(root, pid)
+        if pid in p["plans"] and plan["model"] not in p["model_caps"]:
+            raise b.BatchError("WP4_PRODUCTION_MODEL_NOT_AUTHORIZED")
+        for window in plan["chunks"]:
+            bound = w.read_binding(root, base, pid, plan, window)
+            if bound is None:
+                if pid in p["plans"]:
+                    raise b.BatchError("WP4_PRODUCTION_ALL_CHUNKS_REQUIRED")
+                continue
+            record, batch_base, batch_plan = bound
+            if record["batch_id"] in (p["paired_batch"], p["pilot_batch"]):
+                raise b.BatchError("WP4_PRODUCTION_PROOF_BATCH_REUSED")
+            # Synthetic media bytes are not accepted into the production policy.
+            if plan["source_assets_sha256"] in {c.fixture_assets(n) for n in c.FIXTURES}:
+                raise b.BatchError("WP4_PRODUCTION_SYNTHETIC_INPUT_FORBIDDEN")
+            source, media = c.request_keys(plan, window, record["media_sha256"])
+            rows.append({"plan_id": pid, "index": window["index"], "batch_id": record["batch_id"],
+                         "model": plan["model"], "source_key": source, "media_key": media,
+                         "base": batch_base, "job": batch_plan["jobs"][0], "batch_plan": batch_plan})
+    if len({x["batch_id"] for x in rows}) != len(rows):
+        raise b.BatchError("WP4_PRODUCTION_DUPLICATE_BINDING")
+    return rows
+
+
+def reservation(row, sha):
+    return {"policy_sha256": sha, **{k: row[k] for k in
+            ("plan_id", "index", "batch_id", "model", "source_key", "media_key")},
+            "reservation": "POSSIBLE_SUBMISSION"}
+
+
+def row_report(root, row):
+    claim = b.safe_path(root, row["base"] / row["job"]["id"] / "claim.json")
+    if claim.exists() and b.parse_json(b.read_bytes(claim)) != {
+            "job": row["job"], "reservation": "POSSIBLE_SUBMISSION"}:
+        raise b.BatchError("WP4_PRODUCTION_CLAIM_INVALID")
+    return b.report(root, row["batch_id"])["jobs"][0]
+
+
+def settled_evidence(root, row, report):
+    b.completed_live_job(root, row["base"], row["job"], report)
+    folder = row["base"] / row["job"]["id"]
+    raw = b.read_bytes(b.safe_path(root, folder / "response.txt"))
+    receipt = b.parse_json(b.read_bytes(b.safe_path(root, folder / "receipt.json")))
+    if receipt["response_sha256"] != b.digest(raw):
+        raise b.BatchError("WP4_PRODUCTION_RESPONSE_CHANGED")
+    return b.digest(raw)
+
+
+def inventory(root, p, sha):
+    """Revalidate all bound claims, settled receipts and immutable records."""
+    rows = rows_for(root, p)
+    seen = {kind: set() for kind in ("reservations", "settlements", "reviews", "rate-pauses", "rate-resumes")}
+    consumed = {m: 0 for m in p["model_caps"]}
+    sources, media = set(), set()
+    blocked, paused, pending = [], [], []
+    states = []
+    for row in rows:
+        rep = row_report(root, row)
+        records = {}
+        for kind in seen:
+            path = file_for(row, kind)
+            value = optional(root, path)
+            records[kind] = value
+            if value is not None:
+                seen[kind].add(path.name)
+        res, done, review, pause, resume = (records[k] for k in seen)
+        if res is None:
+            if rep["claim_exists"] or any(x is not None for x in (done, review, pause, resume)):
+                raise b.BatchError("WP4_PRODUCTION_UNTRACKED_CLAIM_OR_RECORD")
+            if row["plan_id"] in p["plans"]:
+                pending.append(row)
+            state = "PENDING"
+        else:
+            if (row["plan_id"] not in p["plans"] or res != reservation(row, sha)
+                    or row["source_key"] in sources or row["media_key"] in media):
+                raise b.BatchError("WP4_PRODUCTION_RESERVATION_IDENTITY_MISMATCH")
+            sources.add(row["source_key"])
+            media.add(row["media_key"])
+            consumed[row["model"]] += 1
+            identity = b.digest(b.json_bytes(res))
+            if done is not None:
+                if (review is not None or rep["status"] != "CAPTURED" or
+                        done != {"reservation_sha256": identity,
+                                 "response_sha256": settled_evidence(root, row, rep)}):
+                    raise b.BatchError("WP4_PRODUCTION_SETTLEMENT_INVALID")
+                state = "CAPTURED"
+            elif review is not None:
+                if (set(review) != {"reservation_sha256", "review_sha256", "archive_status"}
+                        or review["reservation_sha256"] != identity
+                        or review["archive_status"] != rep["status"]
+                        or rep["status"] == "CAPTURED"):
+                    raise b.BatchError("WP4_PRODUCTION_REVIEW_INVALID")
+                state = "REVIEWED_FAILURE"
+            else:
+                blocked.append(row)
+                state = "RESERVED_UNRESOLVED"
+            if pause is not None:
+                if (set(pause) != {"reservation_sha256", "not_before_epoch", "review_sha256"}
+                        or pause["reservation_sha256"] != identity
+                        or type(pause["not_before_epoch"]) is not int):
+                    raise b.BatchError("WP4_PRODUCTION_PAUSE_INVALID")
+                if resume is None:
+                    paused.append(row)
+                elif (set(resume) != {"pause_sha256", "review_sha256", "resumed_epoch"}
+                      or resume["pause_sha256"] != b.digest(b.json_bytes(pause))
+                      or type(resume["resumed_epoch"]) is not int
+                      or resume["resumed_epoch"] < pause["not_before_epoch"]
+                      or state == "RESERVED_UNRESOLVED"):
+                    raise b.BatchError("WP4_PRODUCTION_RESUME_INVALID")
+            elif resume is not None:
+                raise b.BatchError("WP4_PRODUCTION_RESUME_WITHOUT_PAUSE")
+        states.append({"plan_id": row["plan_id"], "chunk_index": row["index"],
+                       "state": state, "archive_status": rep["status"]})
+    for kind, known in seen.items():
+        directory = b.safe_path(root, BASE / kind)
+        if directory.exists() and {x.name for x in directory.iterdir()} != known:
+            raise b.BatchError("WP4_PRODUCTION_ORPHAN_RECORD")
+    used = sum(consumed.values())
+    if used > p["total_calls"] or any(consumed[m] > cap for m, cap in p["model_caps"].items()):
+        raise b.BatchError("WP4_PRODUCTION_BUDGET_EXCEEDED")
+    return {"rows": rows, "pending": pending, "blocked": blocked, "paused": paused,
+            "sources": sources, "media": media, "consumed": consumed, "states": states,
+            "used": used}
+
+
+def summary(p, sha, inv):
+    return {"policy_sha256": sha, "max_total_calls": p["total_calls"],
+            "consumed_or_reserved": inv["used"], "remaining_calls": p["total_calls"] - inv["used"],
+            "per_model": {m: {"cap": n, "consumed_or_reserved": inv["consumed"][m]}
+                          for m, n in p["model_caps"].items()},
+            "blocked_attempts": len(inv["blocked"]), "global_rate_paused": bool(inv["paused"]),
+            "states": inv["states"], "provider_usage_verified": False,
+            "retry_slots_authorized": 0, "model_requests": 0}
+
+
+def configure(root, plans, total, models, paired, pilot, allow_full_primary=False):
+    root = b.safe_root(root)
+    p = policy_payload(plans, total, models, paired, pilot, allow_full_primary)
+    raw = b.json_bytes(p)
+    sha = b.digest(raw)
+    with c.controller_lock(root):
+        if b.safe_path(root, c.BASE / "policy.json").exists() or c.db_path(root).exists():
+            raise b.BatchError("WP4_REHEARSAL_LEDGER_NOT_PRODUCTION_AUTHORITY")
+        path = policy_file(root)
+        seal = b.safe_path(root, BASE / "policy-seal.json")
+        if path.exists() or seal.exists():
+            _, existing = load_policy(root, sha)
+            return summary(p, existing, inventory(root, p, existing))
+        if b.safe_path(root, BASE).exists():
+            raise b.BatchError("WP4_PRODUCTION_EXISTING_LEDGER_NO_RESET")
+        b.validate_live_proofs(root, paired, pilot)
+        inv = inventory(root, p, sha)
+        if inv["used"] or inv["blocked"] or inv["paused"]:
+            raise b.BatchError("WP4_PRODUCTION_FRESH_LEDGER_REQUIRED")
+        # Immutable policy first; an interrupted seal write fails closed.
+        b.write_once(root, BASE / "policy.json", raw)
+        b.write_once(root, BASE / "policy-seal.json", b.json_bytes({"policy_sha256": sha}))
+        return summary(p, sha, inv)
+
+
+def inspect(root):
+    with c.controller_lock(root) as root:
+        p, sha = load_policy(root)
+        return summary(p, sha, inventory(root, p, sha))
+
+
+def select(root, p, sha, pid, count):
+    if pid not in p["plans"] or type(count) is not int or not 1 <= count <= w.MAX_CHUNKS:
+        raise b.BatchError("WP4_PRODUCTION_RUN_SCOPE_INVALID")
+    inv = inventory(root, p, sha)
+    if inv["blocked"] or inv["paused"]:
+        raise b.BatchError("WP4_PRODUCTION_RECOVERY_REQUIRED")
+    candidates = [r for r in inv["pending"] if r["plan_id"] == pid][:count]
+    used = inv["used"]
+    model_used = dict(inv["consumed"])
+    sources, media = set(inv["sources"]), set(inv["media"])
+    for row in candidates:
+        used += 1
+        model_used[row["model"]] += 1
+        if used > p["total_calls"] or model_used[row["model"]] > p["model_caps"][row["model"]]:
+            raise b.BatchError("WP4_PRODUCTION_BUDGET_INSUFFICIENT")
+        if row["source_key"] in sources or row["media_key"] in media:
+            raise b.BatchError("WP4_PRODUCTION_DUPLICATE_INPUT")
+        sources.add(row["source_key"])
+        media.add(row["media_key"])
+    return candidates
+
+
+def verify_dispatch(root, base, plan, job, permit):
+    """Check persisted reservation against exact batch, policy and runtime lock."""
+    if not isinstance(permit, dict) or set(permit) != {"plan_id", "index", "policy_sha256"}:
+        raise b.BatchError("WP4_PRODUCTION_PERMIT_INVALID")
+    root = b.safe_root(root)
+    lock = b.safe_path(root, Path("phase2-batches") / "live-controller.lock")
+    if not lock.is_file():
+        raise b.BatchError("WP4_PRODUCTION_LOCK_REQUIRED")
+    p, sha = load_policy(root, permit["policy_sha256"])
+    inv = inventory(root, p, sha)
+    matches = [r for r in inv["blocked"] if r["plan_id"] == permit["plan_id"]
+               and r["index"] == permit["index"] and r["base"] == base
+               and r["batch_plan"] == plan and r["job"] == job]
+    if len(matches) != 1 or len(inv["blocked"]) != 1 or inv["paused"]:
+        raise b.BatchError("WP4_PRODUCTION_PERMIT_NOT_RESERVED")
+    return True
+
+
+def settle(root, row, sha):
+    res = optional(root, file_for(row, "reservations"))
+    if res != reservation(row, sha):
+        raise b.BatchError("WP4_PRODUCTION_RESERVATION_REQUIRED")
+    rep = row_report(root, row)
+    if rep["status"] != "CAPTURED":
+        raise b.BatchError("WP4_PRODUCTION_CAPTURE_REQUIRED")
+    record = {"reservation_sha256": b.digest(b.json_bytes(res)),
+              "response_sha256": settled_evidence(root, row, rep)}
+    b.write_once(root, file_for(row, "settlements"), b.json_bytes(record))
+    return record
+
+
+def run(root, pid, expected_sha, count, *, authorized=False):
+    """Live entrypoint; only call after separate explicit owner authorization."""
+    if authorized is not True:
+        raise b.BatchError("WP4_PRODUCTION_EXPLICIT_AUTHORIZATION_REQUIRED")
+    with c.controller_lock(root) as root:
+        p, sha = load_policy(root, expected_sha)
+        candidates = select(root, p, sha, pid, count)
+        if not candidates:
+            return {"status": "NO_PENDING", **summary(p, sha, inventory(root, p, sha))}
+        if not b.is_windows():
+            raise b.BatchError("WP4_PRODUCTION_WINDOWS_REQUIRED")
+        b.validate_live_proofs(root, p["paired_batch"], p["pilot_batch"])
+        b.context_cli_preflight()
+        pg, clipboard = b.gui_context()
+        for row in candidates:
+            # Recheck the whole ledger before each reservation, not only at startup.
+            next_rows = select(root, p, sha, pid, 1)
+            if not next_rows or next_rows[0] != row:
+                raise b.BatchError("WP4_PRODUCTION_NEXT_INPUT_CHANGED")
+            b.write_once(root, file_for(row, "reservations"), b.json_bytes(reservation(row, sha)))
+            permit = {"plan_id": pid, "index": row["index"], "policy_sha256": sha}
+            # No retries, no fallback, no automatic Enter. A failure retains
+            # the reservation and blocks every subsequent plan.
+            b.live_job(root, row["base"], row["batch_plan"], row["job"], pg, clipboard,
+                       allow_full_primary=p["allow_full_primary"], wp4_permit=permit)
+            settle(root, row, sha)
+        return {"status": "CAPTURED_REQUESTED_SCOPE", **summary(p, sha, inventory(root, p, sha)),
+                "script_submitted_model_requests": 0}
+
+
+def find_reserved(root, p, sha, pid, index):
+    inv = inventory(root, p, sha)
+    rows = [r for r in inv["blocked"] if r["plan_id"] == pid and r["index"] == index]
+    if len(rows) != 1:
+        raise b.BatchError("WP4_PRODUCTION_UNRESOLVED_RESERVATION_REQUIRED")
+    return rows[0]
+
+
+def recover(root, pid, index, *, operator_closed=False, actor="", reason=""):
+    """Recover saved trace pair/receipt only; never launch, replay or resubmit."""
+    if operator_closed is not True:
+        raise b.BatchError("WP4_PRODUCTION_CLOSE_ATTESTATION_REQUIRED")
+    proof = c.review_digest(actor, reason)
+    with c.controller_lock(root) as root:
+        p, sha = load_policy(root)
+        row = find_reserved(root, p, sha, pid, index)
+        rep = row_report(root, row)
+        if not rep["claim_exists"]:
+            raise b.BatchError("WP4_PRODUCTION_EXISTING_CLAIM_REQUIRED")
+        folder = row["base"] / row["job"]["id"]
+        full = b.read_bytes(b.safe_path(root, folder / "live-session.snapshot"), b.MAX_LOG)
+        alias = b.read_bytes(b.safe_path(root, folder / "live-session-alias.snapshot"), b.MAX_LOG)
+        raw = b.session_log_candidate(full, live=True)
+        second = b.session_log_candidate(alias, live=True)
+        primary = False
+        if raw is None:
+            raise b.BatchError("WP4_PRODUCTION_RECOVERY_TRACE_INVALID")
+        if second is None:
+            primary = p["allow_full_primary"] and b.full_primary_candidate(full, alias) == raw
+            if not primary:
+                raise b.BatchError("WP4_PRODUCTION_RECOVERY_TRACE_INVALID")
+        elif b.compare_capture_candidate(second, raw) not in ("EXACT_TEXT_MATCH", "JSON_CONTENT_MATCH"):
+            raise b.BatchError("WP4_PRODUCTION_RECOVERY_TRACE_CONFLICT")
+        b.validate_response(raw)
+        source = b.FULL_PRIMARY_SOURCE if primary else "SESSION_TRACE_PILOT"
+        evidence = optional(root, folder / "live-pilot.json")
+        if evidence is None:
+            evidence = {"capture_source": source,
+                        "automatic_session_extraction_observed": True,
+                        "completion_evidence": ("FULL_PRIMARY_MALFORMED_ALIAS_STABLE_30S" if primary
+                                                else "TWO_AGREEING_DONE_TRACES_STABLE_5S"),
+                        "full_primary_authorized": bool(primary), "independent_alias_agreement": not primary,
+                        "alias_sha256": b.digest(alias), "session_sha256": b.digest(full),
+                        "provider_terminal_event_verified": False, "provider_ingress_verified": False,
+                        "script_submitted_model_requests": 0,
+                        "window_close_status": "OPERATOR_CONFIRMED_CLOSED"}
+            # Snapshots alone do not prove prior 30-second stabilization.
+            # Never reconstruct degraded evidence when the original receipt is absent.
+            if primary:
+                raise b.BatchError("WP4_PRODUCTION_DEGRADED_RECOVERY_REQUIRES_ORIGINAL_EVIDENCE")
+            evidence["completion_evidence"] = "POST_CLOSE_TWO_AGREEING_DONE_TRACES"
+            source = "SESSION_TRACE_RECOVERY"
+            evidence["capture_source"] = source
+            if rep["status"] == "CAPTURED":
+                raise b.BatchError("WP4_PRODUCTION_EXISTING_CAPTURE_EVIDENCE_MISSING")
+            b.write_once(root, folder / "live-pilot.json", b.json_bytes(evidence))
+        else:
+            source = evidence["capture_source"]
+            if (evidence["session_sha256"] != b.digest(full) or evidence["alias_sha256"] != b.digest(alias)
+                    or evidence["window_close_status"] not in CLOSED):
+                raise b.BatchError("WP4_PRODUCTION_RECOVERY_EVIDENCE_INVALID")
+        b.write_once(root, folder / "wp4-recovery-attestation.json", b.json_bytes({
+            "review_sha256": proof, "session_sha256": b.digest(full), "alias_sha256": b.digest(alias)}))
+        if rep["status"] == "BLOCKED_UNSETTLED_CLAIM":
+            if b.capture(root, row["base"], row["job"], raw, None, source=source) != "CAPTURED":
+                raise b.BatchError("WP4_PRODUCTION_RECOVERY_CAPTURE_INVALID")
+        settle(root, row, sha)
+        return summary(p, sha, inventory(root, p, sha))
+
+
+def review(root, pid, index, *, actor, reason, confirmed_inactive=False, rate_after=None):
+    """Permanently consume a failed slot; never retry. Rate pause is explicit."""
+    if confirmed_inactive is not True:
+        raise b.BatchError("WP4_PRODUCTION_INACTIVE_CONFIRMATION_REQUIRED")
+    proof = c.review_digest(actor, reason)
+    if rate_after is not None and (type(rate_after) is not int or not 0 <= rate_after <= 86400):
+        raise b.BatchError("WP4_PRODUCTION_RATE_DELAY_INVALID")
+    with c.controller_lock(root) as root:
+        p, sha = load_policy(root)
+        row = find_reserved(root, p, sha, pid, index)
+        rep = row_report(root, row)
+        if rep["status"] == "CAPTURED":
+            raise b.BatchError("WP4_PRODUCTION_RECOVER_CAPTURE_FIRST")
+        folder = row["base"] / row["job"]["id"]
+        if (b.safe_path(root, folder / "live-session.snapshot").exists()
+                and b.safe_path(root, folder / "live-session-alias.snapshot").exists()):
+            raise b.BatchError("WP4_PRODUCTION_REVIEW_TRACE_RECOVERY_FIRST")
+        res_sha = b.digest(b.json_bytes(reservation(row, sha)))
+        if rate_after is not None:
+            b.write_once(root, file_for(row, "rate-pauses"), b.json_bytes({
+                "reservation_sha256": res_sha, "not_before_epoch": int(time.time()) + rate_after,
+                "review_sha256": proof}))
+        b.write_once(root, file_for(row, "reviews"), b.json_bytes({
+            "reservation_sha256": res_sha, "review_sha256": proof, "archive_status": rep["status"]}))
+        return summary(p, sha, inventory(root, p, sha))
+
+
+def resume_rate(root, *, actor, reason):
+    proof = c.review_digest(actor, reason)
+    with c.controller_lock(root) as root:
+        p, sha = load_policy(root)
+        inv = inventory(root, p, sha)
+        if inv["blocked"] or not inv["paused"]:
+            raise b.BatchError("WP4_PRODUCTION_RATE_RESUME_BLOCKED")
+        now = int(time.time())
+        for row in inv["paused"]:
+            pause = optional(root, file_for(row, "rate-pauses"))
+            if now < pause["not_before_epoch"]:
+                raise b.BatchError("WP4_PRODUCTION_RATE_COOLDOWN")
+        for row in inv["paused"]:
+            pause = optional(root, file_for(row, "rate-pauses"))
+            b.write_once(root, file_for(row, "rate-resumes"), b.json_bytes({
+                "pause_sha256": b.digest(b.json_bytes(pause)), "review_sha256": proof, "resumed_epoch": now}))
+        return summary(p, sha, inventory(root, p, sha))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    for op in ("configure", "status", "run", "recover", "review", "resume-rate"):
+        x = sub.add_parser(op)
+        x.add_argument("--root", required=True)
+        if op in ("configure", "run", "recover", "review"):
+            x.add_argument("--plan", required=True, action="append" if op == "configure" else "store")
+        if op == "configure":
+            x.add_argument("--max-total-calls", required=True, type=int)
+            x.add_argument("--model-cap", required=True, action="append")
+            x.add_argument("--paired-batch", required=True)
+            x.add_argument("--pilot-batch", required=True)
+            x.add_argument("--allow-full-primary", action="store_true")
+        if op == "run":
+            x.add_argument("--policy-sha256", required=True)
+            x.add_argument("--max-new-calls", required=True, type=int)
+            x.add_argument("--authorize-live", action="store_true")
+        if op in ("recover", "review"):
+            x.add_argument("--chunk", required=True, type=int)
+        if op in ("recover", "review", "resume-rate"):
+            x.add_argument("--actor", required=True)
+            x.add_argument("--reason", required=True)
+        if op == "recover":
+            x.add_argument("--operator-closed", action="store_true")
+        if op == "review":
+            x.add_argument("--confirmed-inactive", action="store_true")
+            x.add_argument("--rate-after", type=int)
+    a = parser.parse_args(argv)
+    try:
+        if a.command == "configure":
+            result = configure(a.root, a.plan, a.max_total_calls, c.model_caps(a.model_cap),
+                               a.paired_batch, a.pilot_batch, a.allow_full_primary)
+        elif a.command == "status":
+            result = inspect(a.root)
+        elif a.command == "run":
+            result = run(a.root, a.plan, a.policy_sha256, a.max_new_calls, authorized=a.authorize_live)
+        elif a.command == "recover":
+            result = recover(a.root, a.plan, a.chunk, operator_closed=a.operator_closed,
+                             actor=a.actor, reason=a.reason)
+        elif a.command == "review":
+            result = review(a.root, a.plan, a.chunk, actor=a.actor, reason=a.reason,
+                            confirmed_inactive=a.confirmed_inactive, rate_after=a.rate_after)
+        else:
+            result = resume_rate(a.root, actor=a.actor, reason=a.reason)
+        print(json.dumps(result, ensure_ascii=True, indent=2))
+        return 0
+    except (b.BatchError, b.VerbatimError, OSError, ValueError, TypeError, KeyError,
+            subprocess.SubprocessError) as exc:
+        print("WP4_PRODUCTION_BLOCKED:" + b.public_error_code(exc), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
