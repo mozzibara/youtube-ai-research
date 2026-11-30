@@ -1092,6 +1092,49 @@ class ResearchBatchTests(unittest.TestCase):
             with self.assertRaisesRegex(b.BatchError, "CAPTURE_HASH_MISMATCH"):
                 b.retry_screen(self.root, original)
 
+    def test_retry_source_check_matches_only_verified_cache_and_reference(self):
+        from types import SimpleNamespace
+        original, _ = self.length_fixture()
+        caption = self.root / "fixture-caption.json3"
+        caption_raw = b.json_bytes({"events": [{"tStartMs": 60000, "dDurationMs": 60000,
+                                               "segs": [{"utf8": "alpha alpha"}]}]})
+        caption.write_bytes(caption_raw)
+        assets = {"subtitle_json3": {"sha256": b.digest(caption_raw),
+                                     "size_bytes": len(caption_raw)}}
+        ctx = SimpleNamespace(validated_assets=assets, found={"subtitle_json3": caption})
+        profile = {"schema": "wp2_lecture_clip_v1", "source_assets": assets,
+                   "start_seconds": 60, "duration_seconds": 60,
+                   "video": "H264_640x360_1FPS", "audio": "AAC_16000_MONO_64K"}
+        clipdir = Path("lecture-clips") / b.digest(b.json_bytes(profile))[:24]
+        _, base, batch = b.load_plan(self.root, original)
+        media = b.safe_path(self.root, base / batch["jobs"][0]["id"] / "media" / "sample.mp4")
+        b.copy_media(self.root, clipdir / "sample.mp4", media, batch["media_sha256"])
+        b.write_once(self.root, clipdir / "clip.json",
+                     b.json_bytes({"profile": profile, "media_sha256": batch["media_sha256"]}))
+        other = SimpleNamespace(validated_assets={}, found={})
+        with patch.object(b, "completed_live_job", return_value={}), patch.object(
+                b, "lecture_source_context", side_effect=lambda root, manifest:
+                ctx if manifest in ("one", "alias") else other), patch.object(
+                b, "prepare_lecture", side_effect=AssertionError("no new media")), patch.object(
+                b, "live_batch", side_effect=AssertionError("no provider")):
+            result = b.retry_source_check(self.root, original, self.root, ["other", "one"])
+            self.assertEqual(result["status"], "MATCH")
+            self.assertEqual(result["matched_manifest_index"], 1)
+            self.assertEqual(result["model_requests"], 0)
+            self.assertFalse(result["acoustic_identity_verified"])
+            self.assertNotIn("alpha", json.dumps(result))
+            self.assertEqual(result, b.retry_source_check(self.root, original, self.root, ["other", "one"]))
+            self.assertEqual(b.retry_source_check(self.root, original, self.root, ["other"])["status"],
+                             "NO_MATCH")
+            self.assertEqual(b.retry_source_check(self.root, original, self.root, ["one", "alias"])["status"],
+                             "AMBIGUOUS")
+            with self.assertRaisesRegex(b.BatchError, "RETRY_SOURCE_MANIFEST_LIST_INVALID"):
+                b.retry_source_check(self.root, original, self.root, ["one", "one"])
+            caption.write_bytes(b"changed")
+            blocked = b.retry_source_check(self.root, original, self.root, ["one"])
+            self.assertEqual(blocked["status"], "BLOCKED")
+            self.assertEqual(blocked["manifest_results"][0]["error_code"], "CAPTION_HASH_MISMATCH")
+
     def test_relaxed_retry_oracle_flags_are_not_blind_eligibility(self):
         texts = ["alpha beta gamma delta", "correct phrase", "epsilon zeta eta theta"]
         clips = [{"response": {"transcript": t, "status": "PARTIAL", "uncertainties": ["fixture"]},
