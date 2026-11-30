@@ -1,5 +1,8 @@
 """WP4 production contract tests with mocked TUI and synthetic local bytes only."""
 import json
+import shutil
+import subprocess
+from types import SimpleNamespace
 from pathlib import Path
 import tempfile
 import unittest
@@ -147,6 +150,11 @@ class ProductionControllerTests(unittest.TestCase):
         self.assertFalse((self.root / row["base"] / "j01/claim.json").exists())
         self.assertEqual(p.inspect(self.root)["consumed_or_reserved"], 1)
         p.review(self.root, a, 1, actor="test", reason=REASON, confirmed_inactive=True)
+        status = w.status(self.root, a)
+        self.assertEqual(status["chunks"][0]["state"], "REVIEWED_FAILURE_NO_RETRY")
+        self.assertEqual(status["reserved_primary_calls"], 1)
+        with self.assertRaisesRegex(b.BatchError, "USE_PRODUCTION_CONTROLLER"):
+            w.schedule(self.root, a, 1)
         self.assertEqual(self.execute(a, sha)[1], 1)
         self.assertEqual(p.inspect(self.root)["consumed_or_reserved"], 2)
 
@@ -191,6 +199,56 @@ class ProductionControllerTests(unittest.TestCase):
         path.write_bytes(b.json_bytes({"reservation_sha256": "0"*64, "response_sha256": "0"*64}))
         with self.assertRaisesRegex(b.BatchError, "SETTLEMENT_INVALID"):
             p.inspect(self.root)
+
+    def test_policy_freezes_binding_digest(self):
+        a = self.plan()
+        self.configure([a])
+        row = self.row(a)
+        # A new valid batch for the same source window with different bytes.
+        folder = w.base_for(a) / "chunks/0001"
+        changed = b"changed synthetic staged clip"
+        media_sha = b.digest(changed)
+        (self.root / folder / "sample.mp4").write_bytes(changed)
+        window = w.load(self.root, a)[2]["chunks"][0]
+        (self.root / folder / "clip.json").write_bytes(b.json_bytes({
+            "plan_id": a, "window": window, "media_sha256": media_sha}))
+        with patch.object(b, "check_media", return_value={"duration_seconds": 300.0, "bytes": len(changed)}):
+            bid = b.prepare(self.root, folder / "sample.mp4", models=[MODEL], trial=w.trial_for(a, 1))
+        (self.root / folder / "binding.json").write_bytes(b.json_bytes({
+            "plan_id": a, "window": window, "batch_id": bid, "media_sha256": media_sha}))
+        with self.assertRaisesRegex(b.BatchError, "APPROVED_BINDINGS_CHANGED"):
+            p.inspect(self.root)
+
+    def test_hour_long_planning_without_provider(self):
+        for profile, count in (("efficiency", 12), ("quality", 30)):
+            plan = w.make_plan("a"*64, 3600000, 3600000, profile, MODEL, count)
+            self.assertEqual(len(plan["chunks"]), count)
+            self.assertEqual(plan["chunks"][-1]["end_ms"], 3600000)
+        self.assertEqual(len(w.windows(86400000, "quality")), 720)
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg required")
+    def test_multichunk_real_synthetic_mp4_to_export(self):
+        source = self.root / "source.mp4"
+        subprocess.run([shutil.which("ffmpeg"), "-nostdin", "-v", "error",
+                        "-f", "lavfi", "-i", "color=c=black:s=64x64:r=10:d=5.2",
+                        "-f", "lavfi", "-i", "sine=frequency=440:duration=5.2",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+                        "-shortest", str(source)], capture_output=True, check=True, timeout=30)
+        ctx = SimpleNamespace(found={"primary_video": source}, validated_assets={
+            "primary_video": {"sha256": b.sha(source), "size_bytes": source.stat().st_size}})
+        # Short test-only profile exercises real FFmpeg segmentation and
+        # existing capture/settlement/export end-to-end without any provider.
+        with patch.dict(w.PROFILES, {"efficiency": 2000}), patch.object(b, "lecture_source_context", return_value=ctx):
+            plan = w.plan_run(self.root, self.root, "fixture", "efficiency", MODEL, 3)
+            pid = plan["plan_id"]
+            self.assertEqual(w.stage(self.root, pid, self.root, "fixture")["generated_clips"], 3)
+            sha = self.configure([pid], cap=3)
+            result, calls = self.execute(pid, sha, 3)
+            self.assertEqual(calls, 3)
+            self.assertEqual(result["remaining_calls"], 0)
+            exported = w.export(self.root, pid)
+            self.assertEqual(exported["missing_or_noncomplete_span_ms"], 0)
+            self.assertTrue(exported["review_required"])
 
     def test_rehearsal_fixture_refused_and_seal_missing_blocks(self):
         fake = c.fixture_plan(self.root, "fixture-a", 300000, "efficiency", MODEL, 1)
