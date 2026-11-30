@@ -484,7 +484,7 @@ def require_wp4_dispatch(root, base, plan, job=None, permit=None):
     # WP4 batches cannot enter legacy dispatch routes. A production root
     # also rejects legacy dispatch, but historical read/recovery is preserved.
     managed = str(plan.get("trial", "")).startswith("wp4-")
-    configured = safe_path(root, Path("wp4-production") / "policy.json").exists()
+    configured = safe_path(root, Path("wp4-production")).exists()
     if managed:
         if permit is None or job is None:
             raise BatchError("WP4_MANAGED_DISPATCH_REQUIRED")
@@ -496,6 +496,8 @@ def require_wp4_dispatch(root, base, plan, job=None, permit=None):
 
 def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_identity=False, prompt=PROMPT, wp4_permit=None):
     require_wp4_dispatch(root, base, plan, job, wp4_permit)
+    if wp4_permit is not None and prompt != PROMPT:
+        raise BatchError("WP4_PRODUCTION_PROMPT_OVERRIDE_FORBIDDEN")
     from tools.agy_media_probe import choose_window, focus, ps_quote, windows
     work, media = workspace(root, base, job, plan)
     title = "AGY_WP1_" + uuid.uuid4().hex[:12].upper()
