@@ -268,6 +268,151 @@ def report(root, bid):
     return result
 
 
+def onset_references(caption, start, full):
+    """Partition existing proxy events by event onset, not by acoustic words."""
+    obj = b.parse_json(caption)
+    events = obj.get("events") if isinstance(obj, dict) else None
+    if not isinstance(events, list):
+        raise b.BatchError("CAPTION_EVENTS_INVALID")
+    left, right = start * 1000, (start + 300) * 1000
+    parts = [[] for _ in WINDOWS]
+    last = -1
+    crossing = [0] * 5
+    for event in events:
+        if not isinstance(event, dict) or not isinstance(event.get("segs"), list):
+            continue
+        ts, dur = event.get("tStartMs"), event.get("dDurationMs")
+        if type(ts) is not int or type(dur) is not int or dur <= 0:
+            continue
+        if ts >= right or ts + dur <= left:
+            continue
+        segs = event["segs"]
+        if any(not isinstance(s, dict) or not isinstance(s.get("utf8", ""), str) for s in segs):
+            raise b.BatchError("CAPTION_SEGMENT_INVALID")
+        value = "".join(s.get("utf8", "") for s in segs).strip()
+        if not value:
+            continue
+        if ts < last:
+            raise b.BatchError("TIMED_CAPTION_ONSETS_NOT_MONOTONE")
+        last = ts
+        idx = (max(ts, left) - left) // 60000
+        parts[idx].append(value)
+        crossing[idx] += int(ts < left + idx * 60000 or ts + dur > left + (idx + 1) * 60000)
+    refs = ["\n".join(p) for p in parts]
+    if "\n".join(x for x in refs if x) != full:
+        raise b.BatchError("TIMED_ONSET_REFERENCE_NOT_EXACT_PARTITION")
+    return refs, crossing
+
+
+def distance_rows(hyp, ref, stops):
+    """Levenshtein prefix rows at specified hypothesis character offsets."""
+    if (len(hyp) + 1) * (len(ref) + 1) > b.MAX_EDIT_CELLS:
+        raise b.BatchError("TIMED_ALIGNMENT_CELL_LIMIT")
+    row = list(range(len(ref) + 1))
+    saved = {0: row} if 0 in stops else {}
+    for i, char in enumerate(hyp, 1):
+        nxt = [i]
+        for j, target in enumerate(ref, 1):
+            nxt.append(min(nxt[-1] + 1, row[j] + 1, row[j - 1] + (char != target)))
+        row = nxt
+        if i in stops:
+            saved[i] = row
+    return saved, row[-1]
+
+
+def boundary_alignment(hyp_parts, ref_parts):
+    """All individually optimal reference offsets at each hypothesis cut.
+    
+    Offsets are caption characters, not audio timestamps. Independent
+    intervals are not a joint alignment path or a replacement proposal.
+    """
+    hyp = "".join(hyp_parts)
+    ref = "".join(ref_parts)
+    offsets, expected = [], []
+    h = r = 0
+    for hp, rp in zip(hyp_parts[:-1], ref_parts[:-1]):
+        h += len(hp)
+        r += len(rp)
+        offsets.append(h)
+        expected.append(r)
+    forward, dist = distance_rows(hyp, ref, set(offsets))
+    reverse, reverse_dist = distance_rows(hyp[::-1], ref[::-1],
+                                         {len(hyp) - h for h in offsets})
+    if dist != reverse_dist:
+        raise b.BatchError("TIMED_ALIGNMENT_DISTANCE_MISMATCH")
+    rows = []
+    for i, (h, r) in enumerate(zip(offsets, expected), 1):
+        f = forward[h]
+        z = reverse[len(hyp) - h]
+        optimal = [j for j in range(len(ref) + 1) if f[j] + z[len(ref) - j] == dist]
+        if not optimal:
+            raise b.BatchError("TIMED_ALIGNMENT_NO_OPTIMAL_CUT")
+        rows.append({"claimed_boundary_seconds": i * 60, "hypothesis_char_offset": h,
+                     "expected_caption_char_offset": r,
+                     "optimal_reference_offset_min": optimal[0],
+                     "optimal_reference_offset_max": optimal[-1],
+                     "optimal_offset_count": len(optimal),
+                     "expected_offset_is_optimal": r in optimal,
+                     "nearest_optimal_offset_distance_chars": min(abs(j - r) for j in optimal),
+                     "forced_cut_extra_edits": f[r] + z[len(ref) - r] - dist})
+    return dist, rows
+
+
+def alignment_report(root, bid, source_root, manifests):
+    """Re-evaluate saved timed response; no capture or model submission."""
+    root = b.safe_root(root)
+    verified = report(root, bid)
+    if verified["status"] != "CAPTURED":
+        raise b.BatchError("TIMED_CAPTURE_REQUIRED")
+    base, plan, full, _ = load(root, bid)
+    source = b.retry_source_check(root, bid, source_root, manifests)
+    if (source["status"] != "MATCH"
+            or source["source_assets_sha256"] != plan["source_assets_sha256"]
+            or source["source_profile_sha256"] != plan["source_profile_sha256"]):
+        raise b.BatchError("TIMED_SOURCE_NOT_UNIQUELY_MATCHED")
+    ctx = b.lecture_source_context(source_root, manifests[source["matched_manifest_index"]])
+    if b.digest(b.json_bytes(ctx.validated_assets)) != plan["source_assets_sha256"]:
+        raise b.BatchError("TIMED_SOURCE_ASSETS_CHANGED")
+    caption = b.read_bytes(ctx.found["subtitle_json3"], b.MAX_LOG)
+    if b.digest(caption) != ctx.validated_assets["subtitle_json3"]["sha256"]:
+        raise b.BatchError("CAPTION_HASH_MISMATCH")
+    refs, crossing = onset_references(caption, plan["source_start_seconds"], full)
+    raw = b.read_bytes(b.safe_path(root, base / JOB["id"] / "response.json"))
+    if b.digest(raw) != verified["response_sha256"]:
+        raise b.BatchError("TIMED_CAPTURE_MISMATCH")
+    segs = validate(raw)["segments"]
+    hp = [b.normalized(s["transcript"]) for s in segs]
+    rp = [b.normalized(r) for r in refs]
+    if ("".join(hp) != b.normalized(" ".join(s["transcript"] for s in segs))
+            or "".join(rp) != b.normalized(full)):
+        raise b.BatchError("TIMED_NORMALIZED_PARTITION_MISMATCH")
+    distance, cuts = boundary_alignment(hp, rp)
+    if distance != verified["joined_metrics"]["normalized_cer"]["edits"]:
+        raise b.BatchError("TIMED_ALIGNMENT_JOINED_SCORE_MISMATCH")
+    rows = []
+    for i, (h, r) in enumerate(zip(hp, rp)):
+        edits = b.edit_distance(r, h)
+        if edits is None:
+            raise b.BatchError("TIMED_ALIGNMENT_CELL_LIMIT")
+        rows.append({"start_seconds": i * 60, "end_seconds": (i + 1) * 60,
+                     "hypothesis_chars": len(h), "reference_chars": len(r),
+                     "edits": edits, "rate": edits / len(r) if r else None,
+                     "caption_crossing_events": crossing[i]})
+    forced = sum(x["edits"] for x in rows)
+    result = {"schema": "wp3e_caption_alignment_v1", "batch_id": bid,
+              "response_sha256": verified["response_sha256"], "reference_sha256": plan["reference_sha256"],
+              "reference_scope": "CAPTION_EVENT_ONSET_PROXY_NOT_HUMAN_TRUTH",
+              "caption_partition_exact": True, "joined_edits": distance,
+              "fixed_cut_edits": forced, "fixed_cut_extra_edits": forced - distance,
+              "reference_chars": len("".join(rp)), "segments": rows, "boundaries": cuts,
+              "boundary_scope": "INDIVIDUALLY_OPTIMAL_CAPTION_CHARACTER_OFFSETS_NOT_AUDIO_TIME",
+              "timestamps_acoustically_verified": False, "automatic_partial_replacement": False,
+              "model_requests": 0, "new_media_seconds": 0}
+    encoded = b.json_bytes(result)
+    b.write_once(root, base / "alignment-reports" / (b.digest(encoded)[:24] + ".json"), encoded)
+    return result
+
+
 def wait_pair(root, folder, before, *, timeout=600):
     started = time.monotonic()
     previous = since = None
@@ -377,11 +522,20 @@ def main(argv=None):
     s = sub.add_parser("report")
     s.add_argument("--root", required=True)
     s.add_argument("--batch", required=True)
+    al = sub.add_parser("alignment-report")
+    al.add_argument("--root", required=True)
+    al.add_argument("--batch", required=True)
+    al.add_argument("--source-root", required=True)
+    al.add_argument("--manifest", action="append", required=True)
     args = parser.parse_args(argv)
     try:
-        result = (run(args.root, args.batch, args.source_root, args.manifest,
-                      authorized=args.authorize_two_calls, max_new_calls=args.max_new_calls)
-                  if args.command == "run" else report(args.root, args.batch))
+        if args.command == "run":
+            result = run(args.root, args.batch, args.source_root, args.manifest,
+                         authorized=args.authorize_two_calls, max_new_calls=args.max_new_calls)
+        elif args.command == "alignment-report":
+            result = alignment_report(args.root, args.batch, args.source_root, args.manifest)
+        else:
+            result = report(args.root, args.batch)
         print(json.dumps(result, ensure_ascii=True, indent=2))
         return 0
     except (b.BatchError, b.VerbatimError, OSError, ValueError, TypeError, KeyError) as exc:
