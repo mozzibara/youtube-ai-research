@@ -3362,6 +3362,67 @@ def retry_screen(root, bid):
     return result
 
 
+def retry_source_check(root, bid, source_root, manifests):
+    """Match one archived lecture batch to explicitly named source manifests.
+    
+    Read only deterministic cache paths. Never regenerate media or call AGY.
+    A matching profile is local provenance, not independent acoustic proof.
+    """
+    if not 1 <= len(manifests) <= 4 or len(set(manifests)) != len(manifests):
+        raise BatchError("RETRY_SOURCE_MANIFEST_LIST_INVALID")
+    screen = retry_screen(root, bid)
+    root = safe_root(root)
+    rows = []
+    for index, manifest in enumerate(manifests):
+        row = {"manifest_index": index, "status": "NO_MATCH"}
+        try:
+            ctx = lecture_source_context(source_root, manifest)
+            profile = {"schema": "wp2_lecture_clip_v1", "source_assets": ctx.validated_assets,
+                       "start_seconds": screen["start_seconds"],
+                       "duration_seconds": screen["duration_seconds"],
+                       "video": "H264_640x360_1FPS", "audio": "AAC_16000_MONO_64K"}
+            clipdir = Path("lecture-clips") / digest(json_bytes(profile))[:24]
+            target = safe_path(root, clipdir / "sample.mp4")
+            meta_path = safe_path(root, clipdir / "clip.json")
+            if target.exists() or meta_path.exists():
+                if not target.is_file() or not meta_path.is_file():
+                    raise BatchError("INCOMPLETE_LECTURE_CLIP_NO_OVERWRITE")
+                meta = parse_json(read_bytes(meta_path))
+                if meta.get("profile") != profile or sha(target) != meta.get("media_sha256"):
+                    raise BatchError("LECTURE_CLIP_HASH_MISMATCH")
+                if meta["media_sha256"] == screen["media_sha256"]:
+                    caption = ctx.found.get("subtitle_json3")
+                    if caption is None or screen["reference_kind"] != "CAPTION_PROXY":
+                        raise BatchError("RETRY_SOURCE_CAPTION_REQUIRED")
+                    raw = read_bytes(caption, MAX_LOG)
+                    if digest(raw) != ctx.validated_assets["subtitle_json3"]["sha256"]:
+                        raise BatchError("CAPTION_HASH_MISMATCH")
+                    reference, _ = caption_proxy_window(raw, screen["start_seconds"],
+                                                        screen["duration_seconds"])
+                    if digest(reference.encode("utf-8")) != screen["reference_sha256"]:
+                        raise BatchError("RETRY_SOURCE_REFERENCE_MISMATCH")
+                    row.update(status="MATCH", source_profile_sha256=digest(json_bytes(profile)),
+                               source_assets_sha256=digest(json_bytes(ctx.validated_assets)))
+        except (BatchError, VerbatimError, OSError, ValueError, TypeError, KeyError) as exc:
+            row.update(status="BLOCKED", error_code=public_error_code(exc))
+        rows.append(row)
+    matches = [r for r in rows if r["status"] == "MATCH"]
+    status = ("BLOCKED" if any(r["status"] == "BLOCKED" for r in rows)
+              else "MATCH" if len(matches) == 1
+              else "AMBIGUOUS" if len(matches) > 1 else "NO_MATCH")
+    result = {"batch_id": bid, "status": status, "manifest_results": rows,
+              "matched_manifest_index": matches[0]["manifest_index"] if status == "MATCH" else None,
+              "source_profile_sha256": matches[0]["source_profile_sha256"] if status == "MATCH" else None,
+              "source_assets_sha256": matches[0]["source_assets_sha256"] if status == "MATCH" else None,
+              "media_sha256": screen["media_sha256"], "reference_sha256": screen["reference_sha256"],
+              "local_cache_provenance_only": True, "acoustic_identity_verified": False,
+              "model_requests": 0, "new_media_seconds": 0}
+    encoded = json_bytes(result)
+    write_once(root, Path("phase2-batches") / bid / "retry-source-reports" /
+               (digest(encoded)[:24] + ".json"), encoded)
+    return result
+
+
 def context_change_report(root, cid):
     """Summarize existing verified text edits without exposing any text."""
     from difflib import SequenceMatcher
@@ -3415,6 +3476,11 @@ def main(argv=None):
     rs = sub.add_parser("retry-screen")
     rs.add_argument("--root", required=True)
     rs.add_argument("--batch", required=True)
+    rsc = sub.add_parser("retry-source-check")
+    rsc.add_argument("--root", required=True)
+    rsc.add_argument("--batch", required=True)
+    rsc.add_argument("--source-root", required=True)
+    rsc.add_argument("--manifest", action="append", required=True)
     cc = sub.add_parser("context-change-report")
     cc.add_argument("--root", required=True)
     cc.add_argument("--context-plan", required=True)
@@ -3547,6 +3613,8 @@ def main(argv=None):
             result = retry_report(args.root, args.length_plan)
         elif args.command == "retry-screen":
             result = retry_screen(args.root, args.batch)
+        elif args.command == "retry-source-check":
+            result = retry_source_check(args.root, args.batch, args.source_root, args.manifest)
         elif args.command == "context-change-report":
             result = context_change_report(args.root, args.context_plan)
         elif args.command == "length-plan":
