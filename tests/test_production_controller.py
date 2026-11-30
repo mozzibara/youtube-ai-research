@@ -1,4 +1,5 @@
 """WP4 production contract tests with mocked TUI and synthetic local bytes only."""
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -23,7 +24,7 @@ def trace(raw=RAW):
             "content": b.PROMPT, "media": [{}]}
     model = {"type": "PLANNER_RESPONSE", "source": "MODEL", "status": "DONE",
              "content": raw.decode("utf-8")}
-    return b.json_bytes(user) + b"\n" + b.json_bytes(model)
+    return b"\n".join(json.dumps(x).encode("utf-8") for x in (user, model))
 
 
 class ProductionControllerTests(unittest.TestCase):
