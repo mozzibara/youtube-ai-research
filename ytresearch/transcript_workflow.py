@@ -276,6 +276,12 @@ def stage(root, pid, source_root, manifest):
 def inspect(root, pid):
     root, base, plan = load(root, pid)
     rows, texts = [], []
+    production_states = {}
+    if b.safe_path(root, Path("wp4-production")).exists():
+        from . import production_controller as production
+        prod = production.inspect(root)
+        production_states = {r["chunk_index"]: r["state"] for r in prod["states"]
+                             if r["plan_id"] == pid}
     reserved = 0
     for window in plan["chunks"]:
         row = dict(window, state="NOT_STAGED", batch_id=None, reserved=False)
@@ -286,6 +292,15 @@ def inspect(root, pid):
             job = batch_plan["jobs"][0]
             result = b.report(root, record["batch_id"])["jobs"][0]
             row.update(batch_id=record["batch_id"], state=result["status"], reserved=result["claim_exists"])
+            prod_state = production_states.get(window["index"])
+            if prod_state in ("RESERVED_UNRESOLVED", "REVIEWED_FAILURE"):
+                row.update(state=("BLOCKED_UNSETTLED_PRODUCTION_RESERVATION" if prod_state == "RESERVED_UNRESOLVED"
+                                  else "REVIEWED_FAILURE_NO_RETRY"), reserved=True,
+                           production_state=prod_state)
+                reserved += 1
+                rows.append(row)
+                texts.append(None)
+                continue
             claim = b.safe_path(root, batch_base / job["id"] / "claim.json")
             if result["claim_exists"]:
                 if b.parse_json(b.read_bytes(claim)) != {"job": job, "reservation": "POSSIBLE_SUBMISSION"}:
@@ -337,6 +352,8 @@ def schedule(root, pid, max_new_calls):
     """Read-only next-action proposal; never opens a lease or invokes AGY."""
     if type(max_new_calls) is not int or not 0 <= max_new_calls <= MAX_CHUNKS:
         raise b.BatchError("WP4_NEW_CALL_LIMIT_INVALID")
+    if b.safe_path(root, Path("wp4-production")).exists():
+        raise b.BatchError("WP4_USE_PRODUCTION_CONTROLLER")
     summary = status(root, pid)
     rows = summary["chunks"]
     reserved = summary["reserved_primary_calls"]
