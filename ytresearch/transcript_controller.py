@@ -9,6 +9,7 @@ from contextlib import contextmanager
 import argparse
 import json
 from pathlib import Path
+import re
 import sqlite3
 import sys
 import tempfile
@@ -291,10 +292,51 @@ def verify_row(root, row, old):
     elif old["state"] == "INVALID":
         if state != "INVALID_CAPTURE" or sha != old["response_sha"]:
             raise b.BatchError("WP4_CONTROLLER_SETTLED_ARCHIVE_CHANGED")
+    elif old["state"] in ("UNKNOWN", "RATE_LIMITED"):
+        if state == "PENDING":
+            raise b.BatchError("WP4_CONTROLLER_UNSETTLED_CLAIM_CHANGED")
     elif old["state"] == "REVIEWED_FAILURE":
-        if state == "CAPTURED" or (old["response_sha"] is not None and sha != old["response_sha"]):
+        if (state == "CAPTURED" or (old["response_sha"] is not None and sha != old["response_sha"])
+                or (old["response_sha"] is None and state == "INVALID_CAPTURE")):
             raise b.BatchError("WP4_CONTROLLER_REVIEWED_ARCHIVE_CHANGED")
     return state, sha
+
+
+def audit_fixture_root(root, db):
+    """Check every staged fixture plan and all ledger attempts, not just the target."""
+    folder = b.safe_path(root, Path("wp4-transcripts"))
+    if not folder.is_dir():
+        raise b.BatchError("WP4_CONTROLLER_FIXTURE_ROOT_REQUIRED")
+    plans = sorted(p.name for p in folder.iterdir())
+    if len(plans) > 100 or any(not re.fullmatch(r"wp4-[a-f0-9]{64}", p) for p in plans):
+        raise b.BatchError("WP4_CONTROLLER_FIXTURE_ROOT_INVALID")
+    seen = set()
+    for pid in plans:
+        _, rows = fixture_bindings(root, pid)
+        for row in rows:
+            old = attempt(db, row)
+            verify_row(root, row, old)
+            if old is not None:
+                seen.add((pid, row["chunk_index"]))
+    recorded = {(r["plan_id"], r["chunk_index"]) for r in
+                db.execute("SELECT plan_id,chunk_index FROM attempts")}
+    if seen != recorded:
+        raise b.BatchError("WP4_CONTROLLER_LEDGER_ARCHIVE_MISMATCH")
+
+
+@contextmanager
+def controller_lock(root):
+    root = b.safe_root(root)
+    lock = b.safe_path(root, Path("phase2-batches") / "live-controller.lock")
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with lock.open("xb") as handle:
+        handle.write(b"WP4_OFFLINE_REHEARSAL\n")
+        handle.flush()
+        b.os.fsync(handle.fileno())
+    try:
+        yield root
+    finally:
+        lock.unlink()
 
 
 def record_event(db, action, row=None, sha=None):
@@ -307,6 +349,7 @@ def reserve_next(root, pid):
     # or public live adapter. The shared writer lock serializes all plans.
     with transaction(root) as (root, db, frozen):
         plan, rows = fixture_bindings(root, pid)
+        audit_fixture_root(root, db)
         state = snapshot(db, frozen)
         pending = []
         for row in rows:
@@ -342,6 +385,11 @@ def reserve_next(root, pid):
 
 def settle_archive(root, pid, index):
     """Recover a committed synthetic capture; never invoke or release a slot."""
+    with controller_lock(root) as root:
+        return _settle_archive(root, pid, index)
+
+
+def _settle_archive(root, pid, index):
     with transaction(root) as (root, db, frozen):
         _, rows = fixture_bindings(root, pid)
         row = next((r for r in rows if r["chunk_index"] == index), None)
@@ -378,6 +426,9 @@ def finish_failure(root, row, kind, *, now=None, retry_after=60):
         raise b.BatchError("WP4_CONTROLLER_COOLDOWN_INVALID")
     current = epoch(now)
     with transaction(root) as (root, db, frozen):
+        _, rows = fixture_bindings(root, row["plan_id"])
+        if row not in rows:
+            raise b.BatchError("WP4_CONTROLLER_ATTEMPT_BINDING_MISMATCH")
         old = attempt(db, row)
         if old is None or old["state"] != "RESERVED":
             raise b.BatchError("WP4_CONTROLLER_RESERVATION_REQUIRED")
@@ -406,7 +457,8 @@ def review_failure(root, pid, index, *, actor, reason, confirmed_inactive):
     if confirmed_inactive is not True:
         raise b.BatchError("WP4_CONTROLLER_INACTIVE_CONFIRMATION_REQUIRED")
     proof = review_digest(actor, reason)
-    with transaction(root) as (root, db, frozen):
+    with controller_lock(root), transaction(root) as (root, db, frozen):
+        audit_fixture_root(root, db)
         _, rows = fixture_bindings(root, pid)
         row = next((r for r in rows if r["chunk_index"] == index), None)
         if row is None:
@@ -426,7 +478,8 @@ def review_failure(root, pid, index, *, actor, reason, confirmed_inactive):
 def resume_rate(root, *, actor, reason, now=None):
     proof = review_digest(actor, reason)
     current = epoch(now)
-    with transaction(root) as (_, db, frozen):
+    with controller_lock(root), transaction(root) as (root, db, frozen):
+        audit_fixture_root(root, db)
         state = snapshot(db, frozen)
         if not state["paused"] or current < state["retry_not_before_epoch"]:
             raise b.BatchError("WP4_SHARED_COOLDOWN_OR_PAUSE_REQUIRED")
@@ -454,40 +507,34 @@ def run_rehearsal(root, pid, max_new_calls, *, outcomes=None, now=None, fault=No
     fixture_bindings(root, pid)
     # Share the existing per-runtime live-controller lock. No GUI or AGY
     # subprocess is launched; no other cooperative worker overlaps.
-    lock = b.safe_path(root, Path("phase2-batches") / "live-controller.lock")
-    with lock.open("xb") as handle:
-        handle.write(b"WP4_OFFLINE_REHEARSAL\n")
     results = []
-    try:
-        with offline_external_call_guard() as guard:
-            for outcome in choices:
-                row = reserve_next(root, pid)
-                if row is None:
-                    break
-                if fault == "AFTER_RESERVE":
-                    raise b.BatchError("WP4_INJECTED_AFTER_RESERVE")
-                b.claim(root, row["base"], row["job"])
-                if outcome in ("TIMEOUT", "RATE_LIMIT"):
-                    result = finish_failure(root, row, outcome, now=now)
-                else:
-                    # DIRECT_TUI_CLIPBOARD is intentionally not a verified live
-                    # source. The existing production export refuses it.
-                    b.capture(root, row["base"], row["job"],
-                              RESPONSE if outcome == "SUCCESS" else INVALID_RESPONSE, 0,
-                              source="DIRECT_TUI_CLIPBOARD")
-                    if fault == "AFTER_CAPTURE":
-                        raise b.BatchError("WP4_INJECTED_AFTER_CAPTURE")
-                    result = settle_archive(root, pid, row["chunk_index"])
-                results.append({"chunk_index": row["chunk_index"], "state": result})
-                if result != "CAPTURED":
-                    break
-            if guard.blocked_unauthorized_attempts:
-                raise b.BatchError("WP4_CONTROLLER_EXTERNAL_ATTEMPT")
-        return {"mode": MODE, "plan_id": pid, "simulated_attempts": results,
-                "budget": budget_status(root), "model_requests": 0,
-                "live_execution_authorized": False, "production_transcript_approved": False}
-    finally:
-        lock.unlink()
+    with controller_lock(root), offline_external_call_guard() as guard:
+        for outcome in choices:
+            row = reserve_next(root, pid)
+            if row is None:
+                break
+            if fault == "AFTER_RESERVE":
+                raise b.BatchError("WP4_INJECTED_AFTER_RESERVE")
+            b.claim(root, row["base"], row["job"])
+            if outcome in ("TIMEOUT", "RATE_LIMIT"):
+                result = finish_failure(root, row, outcome, now=now)
+            else:
+                # DIRECT_TUI_CLIPBOARD is intentionally not a verified live
+                # source. The existing production export refuses it.
+                b.capture(root, row["base"], row["job"],
+                          RESPONSE if outcome == "SUCCESS" else INVALID_RESPONSE, 0,
+                          source="DIRECT_TUI_CLIPBOARD")
+                if fault == "AFTER_CAPTURE":
+                    raise b.BatchError("WP4_INJECTED_AFTER_CAPTURE")
+                result = _settle_archive(root, pid, row["chunk_index"])
+            results.append({"chunk_index": row["chunk_index"], "state": result})
+            if result != "CAPTURED":
+                break
+        if guard.blocked_unauthorized_attempts:
+            raise b.BatchError("WP4_CONTROLLER_EXTERNAL_ATTEMPT")
+    return {"mode": MODE, "plan_id": pid, "simulated_attempts": results,
+            "budget": budget_status(root), "model_requests": 0,
+            "live_execution_authorized": False, "production_transcript_approved": False}
 
 
 def validate():
