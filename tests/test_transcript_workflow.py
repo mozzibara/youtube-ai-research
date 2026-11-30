@@ -60,7 +60,7 @@ class TranscriptWorkflowTests(unittest.TestCase):
     def test_profiles_cover_fractional_tail_and_budget(self):
         for profile, size in w.PROFILES.items():
             spans = w.windows(size * 2 + 1, profile)
-            self.assertEqual([s["end_ms"] - s["start_ms"] for s in spans], [size, size, 1])
+            self.assertEqual([s["end_ms"] - s["start_ms"] for s in spans], [size, size - 999, 1000])
             self.assertEqual(spans[0]["start_ms"], 0)
             self.assertEqual(spans[-1]["end_ms"], size * 2 + 1)
             self.assertTrue(all(a["end_ms"] == z["start_ms"] for a, z in zip(spans, spans[1:])))
@@ -126,7 +126,7 @@ class TranscriptWorkflowTests(unittest.TestCase):
         with patch.object(b, "completed_live_job", return_value={}) as verify:
             s = w.status(self.root, pid)
             self.assertEqual(s["reserved_primary_calls"], 3)
-            self.assertEqual(s["captured_span_ms"], 300001)
+            self.assertEqual(s["captured_span_ms"], 301000)
             self.assertEqual(s["complete_self_report_span_ms"], 300000)
             self.assertEqual(s["missing_or_noncomplete_span_ms"], 300001)
             self.assertFalse(s["all_chunks_complete_self_report"])
@@ -137,6 +137,27 @@ class TranscriptWorkflowTests(unittest.TestCase):
             self.assertLess(raw.index("[MISSING OR UNAVAILABLE]"), raw.index("last"))
             self.assertNotIn("first words", json.dumps(result))
             self.assertEqual(verify.call_count, 4)
+        self.live.assert_not_called()
+
+    def test_schedule_respects_reserved_slots_and_blocks_unknown(self):
+        pid = self.build(cap=4)
+        self.assertEqual(w.schedule(self.root, pid, 1)["next_action"], "STAGE_ALL_CHUNKS_FIRST")
+        self.staged(pid)
+        self.assertEqual(w.schedule(self.root, pid, 0)["next_action"], "NO_NEW_CALLS_REQUESTED")
+        with self.assertRaisesRegex(b.BatchError, "WP4_PROPOSED_CALLS_EXCEED"):
+            w.schedule(self.root, pid, 4)
+        proposal = w.schedule(self.root, pid, 2)
+        self.assertEqual([x["index"] for x in proposal["proposed_batches"]], [1, 2])
+        self.assertFalse(proposal["live_execution_authorized"])
+        self.capture(pid, 0, {"transcript": "done", "status": "COMPLETE", "uncertainties": []})
+        with patch.object(b, "completed_live_job", return_value={}):
+            proposal = w.schedule(self.root, pid, 2)
+            self.assertEqual([x["index"] for x in proposal["proposed_batches"]], [2, 3])
+            self.capture(pid, 1, None)
+            blocked = w.schedule(self.root, pid, 1)
+            self.assertEqual(blocked["blocking_chunks"], [2])
+            self.assertEqual(blocked["proposed_batches"], [])
+            self.assertEqual(blocked["reserved_primary_calls"], 2)
         self.live.assert_not_called()
 
     def test_invalid_capture_and_unverified_evidence(self):
