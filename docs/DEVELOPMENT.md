@@ -693,3 +693,54 @@ hashes, and MATCH/NO_MATCH/AMBIGUOUS/BLOCKED; no media generation,
 session scan or model call. MATCH establishes local cache provenance
 only, not independent source authenticity or acoustic accuracy.
 No production pipeline or main merge is authorized by this result.
+
+
+### WP3-E fixed-time-bin pilot: approved two-sample execution
+
+The operator approved a maximum of two new Flash Medium invocations,
+one per two explicitly named, previously captured 300-second samples.
+No automatic resubmission, new media generation, reference exposure,
+or production publication is authorized. Use the separate
+`ytresearch.timed_pilot` module. Historical WP1 prompt/schema/hash and
+capture receipts are unchanged; the existing TUI stage helpers now
+accept an explicit optional prompt, with the historical default preserved.
+
+    python -m ytresearch.timed_pilot run --root PRIVATE_ROOT --source-root PRIVATE_SOURCE_ROOT --manifest RELATIVE_MANIFEST_A --manifest RELATIVE_MANIFEST_B --batch EXISTING_BATCH_A --batch EXISTING_BATCH_B --max-new-calls 2 --authorize-two-calls
+    python -m ytresearch.timed_pilot report --root PRIVATE_ROOT --batch EXISTING_BATCH_A
+
+Both local source profiles and caption hashes must match uniquely before
+either possible-submission reservation. Each sample has a separate
+immutable plan, prompt, private evaluation-only references and a media-only
+workspace. Media is copied byte-for-byte, never transcoded. Both archive
+inputs are revalidated; the AGY version and flags are checked. The shared
+controller lock and per-sample exclusive claims prevent controller
+resubmissions, not arbitrary external/manual AGY usage. Never delete a
+claim or resubmit on timeout. The operator verifies exactly one MP4 and
+the fixed-bin prompt, then presses Enter once per TUI session. The second
+session is staged only after the first capture and verified closure.
+A blocked or timed-out first attempt stops the run. Both claims must be
+absent to start; an incomplete run is not automatically resumable.
+
+Five exact clip-relative intervals are required, with separate transcript,
+uncertainties and status. NO_SPEECH is an unverified self-report, not
+proof of acoustic silence. Full trace/short trace must correlate to a
+fresh single-turn, one-media envelope, with no recorded tool calls.
+Two agreeing validated responses are preferred. A valid full alias and
+a shorter genuinely malformed JSON alias may be accepted as degraded
+evidence only with the same single-turn envelope and at least 128 bytes
+of common prefix, stable for 30 seconds; valid conflicting JSON is never
+accepted. No malformed alias is repaired. Successful capture and timeout
+evidence remain private. Report verifies the saved raw trace hashes and
+response again. CLI/TUI submission evidence is not provider ingress,
+quota accounting, model audio access, or OS-level sandbox proof.
+The workspace excludes the reference files, but this is not proof of
+OS-enforced isolation. Any media or tool evidence anomaly blocks capture.
+
+Whole-span comparison reuses the exact baseline caption hash.
+Per-bin reference uses overlapping caption events; events may cross
+or repeat across bin boundaries and must not be used as human truth.
+Joined metrics, bin metrics, status, signals, counts, hashes and
+boundary event counts are returned, without source transcript text.
+The pilot evaluates temporal localization claims, not automatic
+partial replacement or an operational accuracy guarantee. Acoustic
+spot checks remain a separate gate.
