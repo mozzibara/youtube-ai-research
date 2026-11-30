@@ -250,6 +250,51 @@ class TranscriptControllerTests(unittest.TestCase):
         with self.assertRaisesRegex(b.BatchError, "WP4_SHARED_POLICY_MISMATCH"):
             self.budget()
 
+    def test_archive_preview_counts_existing_claims_across_plans(self):
+        # No rehearsal ledger. Existing valid bindings are used; capture
+        # verification is injected only for this synthetic test case.
+        a = self.plan()
+        z = self.plan("fixture-b")
+        before = c.archive_preview(self.root, z, 3, {FLASH: 3}, 2)
+        self.assertEqual(before["observed_reserved_claims"], 0)
+        self.assertEqual(len(before["proposed_batches"]), 2)
+        self.assertFalse(before["reservation_created"])
+        _, rows = c.fixture_bindings(self.root, a)
+        b.claim(self.root, rows[0]["base"], rows[0]["job"])
+        blocked = c.archive_preview(self.root, z, 3, {FLASH: 3}, 2)
+        self.assertEqual(blocked["observed_reserved_claims"], 1)
+        self.assertEqual(blocked["next_action"], "RECOVER_OR_REVIEW_EXISTING_CLAIM_FIRST")
+        self.assertEqual(blocked["proposed_batches"], [])
+        b.capture(self.root, rows[0]["base"], rows[0]["job"], c.RESPONSE, 0,
+                  source="SESSION_TRACE_PILOT")
+        with patch.object(b, "completed_live_job", return_value={}):
+            limited = c.archive_preview(self.root, z, 2, {FLASH: 2}, 2)
+            self.assertEqual(limited["next_action"], "SHARED_BUDGET_INSUFFICIENT")
+            self.assertEqual(limited["remaining_total_calls"], 1)
+            ok = c.archive_preview(self.root, z, 2, {FLASH: 2}, 1)
+            self.assertEqual(ok["next_action"], "AWAIT_SEPARATE_LIVE_AUTHORIZATION")
+            self.assertEqual(len(ok["proposed_batches"]), 1)
+            self.assertFalse(ok["live_execution_authorized"])
+            self.assertFalse(ok["reservation_created"])
+        self.assertFalse(c.db_path(self.root).exists())
+        self.live.assert_not_called()
+
+    def test_archive_preview_duplicate_input_and_synthetic_ledger_fence(self):
+        a = self.plan(cap=2)
+        z = self.plan(cap=3)
+        _, rows = c.fixture_bindings(self.root, a)
+        b.claim(self.root, rows[0]["base"], rows[0]["job"])
+        b.capture(self.root, rows[0]["base"], rows[0]["job"], c.RESPONSE, 0,
+                  source="SESSION_TRACE_PILOT")
+        with patch.object(b, "completed_live_job", return_value={}):
+            result = c.archive_preview(self.root, z, 3, {FLASH: 3}, 2)
+            self.assertEqual(result["next_action"], "DUPLICATE_INPUT_REVIEW_REQUIRED")
+            self.assertEqual(result["duplicate_target_chunks"], [1])
+            self.assertEqual(result["proposed_batches"], [])
+        self.init()
+        with self.assertRaisesRegex(b.BatchError, "WP4_REHEARSAL_LEDGER_NOT_PRODUCTION_AUTHORITY"):
+            c.archive_preview(self.root, z, 3, {FLASH: 3}, 1)
+
     def test_standalone_validation(self):
         result = c.validate()
         self.assertEqual(result["status"], "PASS")
