@@ -480,7 +480,22 @@ def stage_prompt(pg, pyperclip, target, *, prompt=PROMPT):
     # Clipboard agreement is not proof that the TUI accepted the paste.
 
 
-def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_identity=False, prompt=PROMPT):
+def require_wp4_dispatch(root, base, plan, job=None, permit=None):
+    # WP4 batches cannot enter legacy dispatch routes. A production root
+    # also rejects legacy dispatch, but historical read/recovery is preserved.
+    managed = str(plan.get("trial", "")).startswith("wp4-")
+    configured = safe_path(root, Path("wp4-production") / "policy.json").exists()
+    if managed:
+        if permit is None or job is None:
+            raise BatchError("WP4_MANAGED_DISPATCH_REQUIRED")
+        from .production_controller import verify_dispatch
+        verify_dispatch(root, base, plan, job, permit)
+    elif configured or permit is not None:
+        raise BatchError("WP4_PRODUCTION_ROOT_LEGACY_DISPATCH_FORBIDDEN")
+
+
+def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_identity=False, prompt=PROMPT, wp4_permit=None):
+    require_wp4_dispatch(root, base, plan, job, wp4_permit)
     from tools.agy_media_probe import choose_window, focus, ps_quote, windows
     work, media = workspace(root, base, job, plan)
     title = "AGY_WP1_" + uuid.uuid4().hex[:12].upper()
@@ -546,6 +561,7 @@ def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_
 def stage_only(root, bid):
     """No-submit local smoke. Operator must close AGY without pressing Enter."""
     root, base, plan = load_plan(root, bid)
+    require_wp4_dispatch(root, base, plan)
     pg, pyperclip = gui_context()
     from tools.agy_media_probe import windows
     lock = safe_path(root, base / "controller.lock")
@@ -1046,6 +1062,7 @@ def guided_run(root, bid, max_calls, *, probe_log=False, probe_session=False):
     if not 1 <= max_calls <= len(MODELS):
         raise BatchError("INVALID_TOTAL_ATTEMPT_LIMIT")
     root, base, plan = load_plan(root, bid)
+    require_wp4_dispatch(root, base, plan)
     if max_calls > len(plan["jobs"]):
         raise BatchError("LIMIT_EXCEEDS_PLAN")
     if (probe_log or probe_session) and (max_calls != 1 or len(plan["jobs"]) != 1):
@@ -1553,6 +1570,7 @@ def live_session_pilot(root, bid, paired_bid, max_calls):
     if os.name != "nt" or max_calls != 1:
         raise BatchError("LIVE_PILOT_SINGLE_WINDOWS_CALL_REQUIRED")
     root, base, plan = load_plan(root, bid)
+    require_wp4_dispatch(root, base, plan)
     if len(plan["jobs"]) != 1 or bid == paired_bid:
         raise BatchError("LIVE_PILOT_NEW_SINGLE_JOB_REQUIRED")
     paired_pilot_gate(root, paired_bid, plan["media_sha256"])
@@ -1944,7 +1962,10 @@ def authorize_clipboard_recovery(root, base, plan, job, pg, *, reason="FILE_DROP
 
 
 def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
-             recovery_reason="FILE_DROP_FAILED", allow_full_primary=False):
+             recovery_reason="FILE_DROP_FAILED", allow_full_primary=False, wp4_permit=None):
+    require_wp4_dispatch(root, base, plan, job, wp4_permit)
+    if wp4_permit is not None and recover_clipboard:
+        raise BatchError("WP4_NO_AUTOMATIC_RESUBMISSION")
     folder = base / job["id"]
     workspace(root, base, job, plan)
     if recover_clipboard:
@@ -1953,7 +1974,8 @@ def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
     else:
         before = persist_session_baseline(root, folder)
         claim(root, base, job)
-    hwnd, title = stage_window(root, base, job, plan, pg, pyperclip, return_identity=True)
+    options = {"wp4_permit": wp4_permit} if wp4_permit is not None else {}
+    hwnd, title = stage_window(root, base, job, plan, pg, pyperclip, return_identity=True, **options)
     print("Verify the MP4 chip and prompt. Press Enter ONCE in AGY. No copy or close needed.", flush=True)
     print("Do not start other AGY sessions. On timeout do not resubmit.", flush=True)
     started = time.monotonic()
@@ -1967,10 +1989,13 @@ def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
     source = FULL_PRIMARY_SOURCE if primary else "SESSION_TRACE_PILOT"
     write_once(root, folder / "live-session.snapshot", trace)
     write_once(root, folder / "live-session-alias.snapshot", alias)
-    status = capture(root, base, job, raw, time.monotonic() - started,
-                     source=source)
-    if status != "CAPTURED":
-        raise BatchError("LIVE_CAPTURE_INVALID_NO_RETRY")
+    elapsed = time.monotonic() - started
+    if wp4_permit is None:
+        status = capture(root, base, job, raw, elapsed, source=source)
+        if status != "CAPTURED":
+            raise BatchError("LIVE_CAPTURE_INVALID_NO_RETRY")
+    else:
+        validate_response(raw)
     close_status = close_pilot_window(pg, hwnd, title)
     evidence = {"capture_source": source,
                 "automatic_session_extraction_observed": True,
@@ -1985,6 +2010,10 @@ def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
                 "session_sha256": digest(trace),
                 "window_close_status": close_status}
     write_once(root, folder / "live-pilot.json", json_bytes(evidence))
+    if wp4_permit is not None:
+        status = capture(root, base, job, raw, elapsed, source=source)
+        if status != "CAPTURED":
+            raise BatchError("LIVE_CAPTURE_INVALID_NO_RETRY")
     return evidence
 
 
@@ -2050,6 +2079,7 @@ def live_batch(root, bid, paired_bid, pilot_bid, max_calls, *, confirm_closed=Fa
     if not is_windows() or not 1 <= max_calls <= len(MODELS):
         raise BatchError("LIVE_BATCH_WINDOWS_AND_LIMIT_REQUIRED")
     root, base, plan = load_plan(root, bid)
+    require_wp4_dispatch(root, base, plan)
     if bid in (paired_bid, pilot_bid) or max_calls > len(plan["jobs"]):
         raise BatchError("LIVE_BATCH_LIMIT_OR_ID_INVALID")
     proofs = validate_live_proofs(root, paired_bid, pilot_bid)
@@ -2972,6 +3002,7 @@ def run_context_plan(root, cid, max_new_calls, *, authorized):
     if type(max_new_calls) is not int or not 0 <= max_new_calls <= 2:
         raise BatchError("CONTEXT_CALL_LIMIT_INVALID")
     root = safe_root(root)
+    require_wp4_dispatch(root, Path("phase2-batches"), {})
     lock = safe_path(root, Path("phase2-batches") / "live-controller.lock")
     with lock.open("xb") as f:
         f.write(b"CONTEXT_CONTROLLER\n")
