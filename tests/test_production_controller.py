@@ -1,0 +1,211 @@
+"""WP4 production contract tests with mocked TUI and synthetic local bytes only."""
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from contextlib import ExitStack
+
+from ytresearch import research_batch as b
+from ytresearch import transcript_workflow as w
+from ytresearch import production_controller as p
+from ytresearch import transcript_controller as c
+from ytresearch.batch_worker_contract import offline_external_call_guard
+
+MODEL = b.LENGTH_MODEL
+PAIRED = "batch-" + "a"*24
+PILOT = "batch-" + "b"*24
+REASON = "Synthetic test: prior window inactive and original records inspected."
+RAW = b.json_bytes({"transcript": "synthetic test", "uncertainties": [], "status": "COMPLETE"})
+
+
+def trace(raw=RAW):
+    user = {"type": "USER_INPUT", "source": "USER_EXPLICIT", "status": "DONE",
+            "content": b.PROMPT, "media": [{}]}
+    model = {"type": "PLANNER_RESPONSE", "source": "MODEL", "status": "DONE",
+             "content": raw.decode("utf-8")}
+    return b.json_bytes(user) + b"\n" + b.json_bytes(model)
+
+
+class ProductionControllerTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.proof = patch.object(b, "validate_live_proofs", return_value={}).start()
+        self.addCleanup(patch.stopall)
+
+    def plan(self, name="A", n=2, cap=None):
+        plan = w.make_plan(b.digest(name.encode()), n*300000, n*300000,
+                           "efficiency", MODEL, cap or n)
+        pid = w.plan_id(plan)
+        base = w.base_for(pid)
+        for window in plan["chunks"]:
+            folder = w.chunk_folder(base, window)
+            raw = b"synthetic production test clip " + name.encode() + b.json_bytes(window)
+            sha = b.digest(raw)
+            b.write_once(self.root, folder / "sample.mp4", raw)
+            b.write_once(self.root, folder / "clip.json", b.json_bytes({
+                "plan_id": pid, "window": window, "media_sha256": sha}))
+            with patch.object(b, "check_media", return_value={"duration_seconds": 300.0, "bytes": len(raw)}):
+                bid = b.prepare(self.root, folder / "sample.mp4", models=[MODEL],
+                                trial=w.trial_for(pid, window["index"]))
+            b.write_once(self.root, folder / "binding.json", b.json_bytes({
+                "plan_id": pid, "window": window, "batch_id": bid, "media_sha256": sha}))
+        b.write_once(self.root, base / "plan.json", b.json_bytes(plan))
+        return pid
+
+    def configure(self, plans, cap=3):
+        return p.configure(self.root, plans, cap, {MODEL: cap}, PAIRED, PILOT)["policy_sha256"]
+
+    def row(self, pid, index=1):
+        policy, sha = p.load_policy(self.root)
+        return next(r for r in p.rows_for(self.root, policy)
+                    if r["plan_id"] == pid and r["index"] == index)
+
+    def stage(self, root, base, job, plan, pg, clipboard, **kwargs):
+        # No GUI: exercise the same persisted authorization gate before the
+        # synthetic transport returns a window handle.
+        b.require_wp4_dispatch(root, base, plan, job, kwargs["wp4_permit"])
+        return 1, "synthetic"
+
+    def execute(self, pid, sha, count=1, *, close="CLOSED", fail=None, authorized=True):
+        with ExitStack() as stack:
+            stack.enter_context(offline_external_call_guard())
+            stack.enter_context(patch.object(b, "is_windows", return_value=True))
+            stack.enter_context(patch.object(b, "context_cli_preflight", return_value=("fixture", {})))
+            stack.enter_context(patch.object(b, "gui_context", return_value=(object(), object())))
+            stack.enter_context(patch.object(b, "persist_session_baseline", return_value=(Path("fixture"), set()),
+                                             side_effect=fail if fail == OSError else None))
+            staged = stack.enter_context(patch.object(b, "stage_window", side_effect=self.stage))
+            stack.enter_context(patch.object(b, "wait_live_pair", return_value=(trace(), RAW, trace()),
+                                             side_effect=b.BatchError("LIVE_CAPTURE_TIMEOUT_NO_RETRY")
+                                             if fail == "timeout" else None))
+            stack.enter_context(patch.object(b, "close_pilot_window", return_value=close))
+            result = p.run(self.root, pid, sha, count, authorized=authorized)
+            return result, staged.call_count
+
+    def test_full_controller_shared_cap_and_existing_capture_reuse(self):
+        a, z = self.plan(), self.plan("B")
+        sha = self.configure([a, z], cap=3)
+        r, count = self.execute(a, sha)
+        self.assertEqual(count, 1)
+        self.assertEqual(r["new_reserved_attempts"], 1)
+        self.assertIsNone(r["model_requests"])
+        self.assertEqual(self.execute(z, sha)[1], 1)
+        self.assertEqual(self.execute(a, sha)[1], 1)
+        self.assertEqual(p.inspect(self.root)["remaining_calls"], 0)
+        with self.assertRaisesRegex(b.BatchError, "BUDGET_INSUFFICIENT"):
+            self.execute(z, sha)
+        self.assertTrue(w.status(self.root, a)["all_chunks_complete_self_report"])
+        self.assertEqual(self.execute(a, sha)[1], 0)
+
+    def test_explicit_authorization_sha_and_legacy_bypass(self):
+        a = self.plan()
+        sha = self.configure([a])
+        row = self.row(a)
+        with patch.object(b, "gui_context", side_effect=AssertionError("GUI forbidden")):
+            with self.assertRaisesRegex(b.BatchError, "EXPLICIT_AUTHORIZATION"):
+                p.run(self.root, a, sha, 1)
+            with self.assertRaisesRegex(b.BatchError, "POLICY_SHA_REQUIRED"):
+                p.run(self.root, a, None, 1, authorized=True)
+            with self.assertRaisesRegex(b.BatchError, "POLICY_CHANGED"):
+                p.run(self.root, a, "0"*64, 1, authorized=True)
+            with self.assertRaisesRegex(b.BatchError, "MANAGED_DISPATCH_REQUIRED"):
+                b.stage_only(self.root, row["batch_id"])
+            with self.assertRaisesRegex(b.BatchError, "MANAGED_DISPATCH_REQUIRED"):
+                b.live_job(self.root, row["base"], row["batch_plan"], row["job"], None, None)
+            with self.assertRaisesRegex(b.BatchError, "LEGACY_DISPATCH_FORBIDDEN"):
+                b.require_wp4_dispatch(self.root, Path("legacy"), {"trial": "legacy"})
+        self.assertEqual(p.inspect(self.root)["consumed_or_reserved"], 0)
+
+    def test_unclosed_window_preserves_traces_and_recovers_without_call(self):
+        a = self.plan()
+        sha = self.configure([a])
+        with self.assertRaisesRegex(b.BatchError, "WINDOW_CLOSE_CONFIRMATION"):
+            self.execute(a, sha, close="UNKNOWN")
+        row = self.row(a)
+        folder = self.root / row["base"] / "j01"
+        self.assertTrue((folder / "live-session.snapshot").exists())
+        self.assertFalse((folder / "receipt.json").exists())
+        self.assertEqual(p.inspect(self.root)["blocked_attempts"], 1)
+        with self.assertRaisesRegex(b.BatchError, "RECOVERY_REQUIRED"):
+            self.execute(a, sha)
+        with patch.object(b, "live_job", side_effect=AssertionError("no live call")):
+            report = p.recover(self.root, a, 1, actor="test", reason=REASON, operator_closed=True)
+        self.assertEqual(report["blocked_attempts"], 0)
+        self.assertEqual(report["consumed_or_reserved"], 1)
+        self.assertEqual(w.status(self.root, a)["chunks"][0]["state"], "CAPTURED_COMPLETE_SELF_REPORT")
+        self.assertEqual(self.execute(a, sha)[1], 1)
+
+    def test_reservation_without_claim_consumes_slot(self):
+        a = self.plan()
+        sha = self.configure([a])
+        with self.assertRaises(OSError):
+            self.execute(a, sha, fail=OSError)
+        row = self.row(a)
+        self.assertFalse((self.root / row["base"] / "j01/claim.json").exists())
+        self.assertEqual(p.inspect(self.root)["consumed_or_reserved"], 1)
+        p.review(self.root, a, 1, actor="test", reason=REASON, confirmed_inactive=True)
+        self.assertEqual(self.execute(a, sha)[1], 1)
+        self.assertEqual(p.inspect(self.root)["consumed_or_reserved"], 2)
+
+    def test_timeout_manual_rate_pause_and_resume_no_refund(self):
+        a, z = self.plan(), self.plan("B")
+        sha = self.configure([a, z])
+        with self.assertRaisesRegex(b.BatchError, "TIMEOUT"):
+            self.execute(a, sha, fail="timeout")
+        with self.assertRaisesRegex(b.BatchError, "RECOVERY_REQUIRED"):
+            self.execute(z, sha)
+        with patch.object(p.time, "time", return_value=100):
+            p.review(self.root, a, 1, actor="test", reason=REASON,
+                     confirmed_inactive=True, rate_after=60)
+        self.assertTrue(p.inspect(self.root)["global_rate_paused"])
+        with patch.object(p.time, "time", return_value=159):
+            with self.assertRaisesRegex(b.BatchError, "RATE_COOLDOWN"):
+                p.resume_rate(self.root, actor="test", reason=REASON)
+        with patch.object(p.time, "time", return_value=160):
+            self.assertFalse(p.resume_rate(self.root, actor="test", reason=REASON)["global_rate_paused"])
+        self.assertEqual(p.inspect(self.root)["consumed_or_reserved"], 1)
+        self.assertEqual(self.execute(z, sha)[1], 1)
+
+    def test_cross_plan_duplicate_and_untracked_claim(self):
+        a, z = self.plan(cap=2), self.plan(cap=3)
+        sha = self.configure([a, z], cap=4)
+        self.execute(a, sha)
+        with self.assertRaisesRegex(b.BatchError, "DUPLICATE_INPUT"):
+            self.execute(z, sha)
+        row = self.row(z)
+        b.claim(self.root, row["base"], row["job"])
+        with self.assertRaisesRegex(b.BatchError, "UNTRACKED_CLAIM"):
+            p.inspect(self.root)
+
+    def test_policy_and_settlement_tamper_fail_closed(self):
+        a = self.plan()
+        sha = self.configure([a])
+        self.execute(a, sha)
+        with self.assertRaisesRegex(b.BatchError, "POLICY_CHANGED"):
+            self.configure([a], cap=4)
+        row = self.row(a)
+        path = self.root / p.file_for(row, "settlements")
+        path.write_bytes(b.json_bytes({"reservation_sha256": "0"*64, "response_sha256": "0"*64}))
+        with self.assertRaisesRegex(b.BatchError, "SETTLEMENT_INVALID"):
+            p.inspect(self.root)
+
+    def test_rehearsal_fixture_refused_and_seal_missing_blocks(self):
+        fake = c.fixture_plan(self.root, "fixture-a", 300000, "efficiency", MODEL, 1)
+        with self.assertRaisesRegex(b.BatchError, "SYNTHETIC_INPUT_FORBIDDEN"):
+            self.configure([fake])
+        a = self.plan()
+        # Keep synthetic fixtures isolated from the production root.
+        import shutil
+        shutil.rmtree(self.root / w.base_for(fake))
+        sha = self.configure([a])
+        (self.root / p.BASE / "policy-seal.json").unlink()
+        with self.assertRaises(b.BatchError):
+            self.configure([a])
+        with self.assertRaises(b.BatchError):
+            self.execute(a, sha)
+
+
+if __name__ == "__main__":
+    unittest.main()
