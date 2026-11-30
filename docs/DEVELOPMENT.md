@@ -591,3 +591,47 @@ remain unchanged. Counterfactual request counts and elapsed time are reused
 observations, not provider inference count or quota measurements. Actual
 WP3-D quality and detection effectiveness remain pending operator offline
 evaluation. No additional model invocation is authorized by this change.
+
+
+### WP3-D operator offline result and evaluation ablation
+
+Operator reported 73 research tests passing (82.203 seconds), public
+snapshot 120 files with zero violations, no new model requests, and no
+source mutations. CI run 45968358074 passed public audit and both OS
+regressions. Local gh CLI returned HTTP 401 after successful reports;
+it was not a research failure. Context change audit showed three
+normalized replacement blocks for CURRENT_ONLY and no raw or normalized
+changes for ADJACENT. Semantic correctness is still unverified.
+
+On the existing 300-second comparison, normalized caption proxy edits
+were 88/1567 for the baseline, 73/1567 for 120+120+60, 133/1567
+for the mixed 60-second tiling and 134/1567 for the mixed 30-second tiling.
+The baseline emitted no explicit quality signals. Every clip in the
+120-second tiling emitted at least one signal. The strict oracle had
+three candidates and retained the baseline, as did BLIND. This is not
+evidence that partial retranscription cannot improve quality: the strict
+filter excludes the known better whole-span tiling.
+
+The v2 retry report preserves the strict oracle and blind policy, and
+adds an evaluation-only relaxed oracle admitting nonempty flagged
+captures, partial-only oracle, candidate rejection counts and a
+budget frontier including uncached adjacent anchor requests.
+Exact unique anchors are still required for partial splices; the
+relaxed pass excludes unclear markers in anchor words. The union of
+strict and relaxed candidates is evaluated; neither is an unrestricted
+oracle or proof of temporal alignment. Anchor costs are conditional
+on needing those captures; discovery costs, provider quota and
+acoustic correctness remain unknown. The frontier uses additional CLI
+request budgets, not total lifetime requests. No reference-derived
+decision can flow into BLIND. Report candidates remain non-publishing
+simulations.
+
+    python -m ytresearch.research_batch retry-screen --root PRIVATE_ROOT --batch EXISTING_BATCH_ID
+
+Explicit capture screening checks the existing lecture window, media
+hash, capture evidence and receipt, and returns only metadata, hashes,
+signals, uncertainty count, density and evaluation metrics. Matching
+time windows alone do not establish common source identity; no cross-batch
+splice is attempted. Neither zero signals nor self-reported COMPLETE
+proves correctness. The second low-quality 300-second capture is still
+pending offline screening; no additional provider call is authorized.
