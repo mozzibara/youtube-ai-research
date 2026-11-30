@@ -1036,3 +1036,101 @@ production authority. No new claim, quota reset, retry or live
 execution is performed. The only CLI commands are validate and
 preview. Real dispatch and production reservation settlement remain
 separate gated work.
+
+
+### WP4 production contract and integrated offline acceptance
+
+Previous CI 46377138477: audit and Ubuntu passed; Windows 611-test
+suite failed one temporary-directory cleanup because a test used
+SQLite's transaction context manager without closing the connection.
+The fixture now uses contextlib.closing plus an explicit transaction.
+
+The production path is distinct from the synthetic SQLite rehearsal.
+It reuses its request identity and caps validation, cooperative
+runtime lock, the existing research_batch live_job implementation,
+private immutable artifact writer and existing capture validation.
+The production ledger is a set of no-clobber policy, seal,
+reservation, settlement, review and rate-pause/resume records.
+A single cooperative controller lock serializes all production plans.
+This avoids treating any simulated SQLite usage as actual usage.
+There is no automatic policy renewal or reset. All authorized plan
+IDs and exact staged batch/media/source-window identities are hashed
+into the frozen policy. All bound WP4 claims across the root are
+audited; untracked claims, changed bindings, missing or orphan
+records, conflicting duplicate inputs and exhausted caps fail closed.
+A fresh production policy requires no preexisting WP4 claims;
+historical WP1–WP3 capture proofs are separate evidence, not counted
+as fresh WP4 usage. Reservations consume one request slot before
+any possible submission and are never refunded, including a crash
+before a per-clip claim. No automatic retry slots or model fallback.
+
+Offline owner preparation (examples, not an instruction to run now):
+
+    python -m ytresearch.production_controller prepare --root PRIVATE_OUTPUT --source-root PRIVATE_RUNTIME --manifest RELATIVE_MANIFEST --profile efficiency --max-total-calls N --model-cap EXACT_MODEL=N --paired-batch HISTORICAL_PAIRED_BATCH --pilot-batch HISTORICAL_PILOT_BATCH
+    python -m ytresearch.production_controller status --root PRIVATE_OUTPUT
+
+Prepare validates prior capability evidence, then plans, stages,
+and freezes the policy. Configure is available for multiple explicitly
+named already-staged plans. Prepare itself does not invoke AGY.
+The eventual live command requires a matching policy SHA, exact plan,
+bounded new-call count, explicit --authorize-live, Windows, the
+historical capture proofs, AGY version/flags and GUI capability.
+Do not execute it before a separate owner approval.
+
+    python -m ytresearch.production_controller run --root PRIVATE_OUTPUT --plan WP4_PLAN_ID --policy-sha256 EXACT_SHA --max-new-calls N --authorize-live
+
+Each proposed batch receives a durable reservation under the shared
+lock; research_batch.live_job and stage_window check the exact
+reservation and deny managed batches via legacy routes. Existing
+legacy stage/guided/live/pilot paths, context and timed pilot execution
+are fenced in a configured production root. Direct external AGY,
+other roots and unrelated legacy code are not governed by this
+cooperative application fence. The actual TUI still requires the
+operator to confirm READY, verify the attachment/prompt and press
+Enter once per chunk. It never presses Enter automatically.
+Historical model flags remain --dangerously-skip-permissions and
+--sandbox. Unknown provider usage is never represented as zero;
+script-submitted requests are zero, possible operator submissions
+are counted conservatively by reservation.
+
+For WP4, the existing live_job saves raw trace snapshots, validates
+the response and confirms window closure before writing evidence and
+capture receipt. A missing or malformed response, timeout, pre-submit
+failure or closure uncertainty leaves the reservation blocking the
+whole root. Recovery operates only on existing saved trace/receipt
+bytes, with explicit operator closure confirmation and a hashed
+actor/reason attestation. Two valid matching aliases with matching
+user envelope can recover without a new call; a degraded full alias
+requires originally recorded evidence of the authorized stabilization
+policy. Do not reconstruct that evidence from snapshots alone.
+Review can permanently consume an unrecoverable slot, never retry it;
+a recoverable pair must be recovered first. For a provider rate limit
+observed by the operator, review with --rate-after records a global
+cooldown; resume-rate requires elapsed cooldown and explicit
+attestation. TUI provider error/usage signals are not reliably
+machine-verifiable: all execution exceptions fail closed; 429
+classification is explicitly operator-attested, not invented.
+
+    python -m ytresearch.production_controller recover --root PRIVATE_OUTPUT --plan WP4_PLAN_ID --chunk INDEX --operator-closed --actor ACTOR --reason REASON
+    python -m ytresearch.production_controller review --root PRIVATE_OUTPUT --plan WP4_PLAN_ID --chunk INDEX --confirmed-inactive --actor ACTOR --reason REASON
+    python -m ytresearch.production_controller resume-rate --root PRIVATE_OUTPUT --actor ACTOR --reason REASON
+
+Workflow status/export overlays the production ledger, so unresolved
+and permanently reviewed slots remain missing and cannot reappear as
+pending just because no per-clip claim exists. Production roots use
+production_controller status, not the old schedule/preview proposal.
+Private exports are review-required and never Git-published.
+
+Tests exercise the actual controller and actual research_batch.live_job
+with mocked TUI transport under the existing offline guard, plus
+real synthetic FFmpeg multi-chunk preparation through the single-input
+manifest validator and export. One-hour/24-hour plans are checked
+arithmetically; they are not hour-long live video runs. The existing
+offline Windows/Ubuntu CI is the acceptance gate, not proof of
+provider delivery, actual account quota or transcription quality.
+No private media or credentials are used by CI. A hard-kill stale
+lock, whole-runtime deletion/rollback, unsupported filesystem
+durability and arbitrary noncooperating processes remain outside
+automatic recovery/security guarantees. Before actual use obtain
+separate owner approval, confirm exact historical proof IDs and
+private source, actual AGY environment and quota. No main merge.
