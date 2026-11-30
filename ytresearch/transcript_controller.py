@@ -572,6 +572,8 @@ def archive_preview(root, pid, total, models, max_new_calls):
     caps = policy(total, models)
     if type(max_new_calls) is not int or not 0 <= max_new_calls <= w.MAX_CHUNKS:
         raise b.BatchError("WP4_CONTROLLER_NEW_CALL_LIMIT_INVALID")
+    if b.safe_path(root, Path("wp4-production")).exists():
+        raise b.BatchError("WP4_USE_PRODUCTION_CONTROLLER")
     if b.safe_path(root, BASE / "policy.json").exists() or db_path(root).exists():
         raise b.BatchError("WP4_REHEARSAL_LEDGER_NOT_PRODUCTION_AUTHORITY")
     folder = b.safe_path(root, Path("wp4-transcripts"))
