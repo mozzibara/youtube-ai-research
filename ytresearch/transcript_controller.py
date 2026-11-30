@@ -221,6 +221,13 @@ def fixture_plan(root, name, duration, profile, model, max_calls):
     return pid
 
 
+def request_keys(plan, window, media_sha):
+    identity = {"model": plan["model"], "prompt_sha256": plan["prompt_sha256"]}
+    return (b.digest(b.json_bytes({**identity, "source": plan["source_assets_sha256"],
+                                  "start_ms": window["start_ms"], "end_ms": window["end_ms"]})),
+            b.digest(b.json_bytes({**identity, "media": media_sha})))
+
+
 def fixture_bindings(root, pid):
     """Revalidate *all* fixture bytes before any possible reservation."""
     root, base, plan = w.load(root, pid)
@@ -240,10 +247,7 @@ def fixture_bindings(root, pid):
         model = plan["model"]
         # Both source-window and byte-identical input identities are checked.
         # Changing a plan-local cap cannot create a second request slot.
-        identity = {"model": model, "prompt_sha256": plan["prompt_sha256"]}
-        source_key = b.digest(b.json_bytes({**identity, "source": plan["source_assets_sha256"],
-                                           "start_ms": window["start_ms"], "end_ms": window["end_ms"]}))
-        media_key = b.digest(b.json_bytes({**identity, "media": record["media_sha256"]}))
+        source_key, media_key = request_keys(plan, window, record["media_sha256"])
         rows.append({"plan_id": pid, "chunk_index": window["index"], "batch_id": record["batch_id"],
                      "model": model, "source_key": source_key, "media_key": media_key,
                      "base": batch_base, "job": batch_plan["jobs"][0]})
@@ -556,12 +560,136 @@ def validate():
                 "live_execution_authorized": False}
 
 
+def archive_preview(root, pid, total, models, max_new_calls):
+    """Projection over all WP4 plans in one real archive root.
+
+    No shared production reservation is created. Existing report functions
+    may write immutable diagnostic reports. This is a preflight snapshot,
+    not authority to start a model request.
+    """
+    root = b.safe_root(root)
+    w.base_for(pid)
+    caps = policy(total, models)
+    if type(max_new_calls) is not int or not 0 <= max_new_calls <= w.MAX_CHUNKS:
+        raise b.BatchError("WP4_CONTROLLER_NEW_CALL_LIMIT_INVALID")
+    if b.safe_path(root, BASE / "policy.json").exists() or db_path(root).exists():
+        raise b.BatchError("WP4_REHEARSAL_LEDGER_NOT_PRODUCTION_AUTHORITY")
+    folder = b.safe_path(root, Path("wp4-transcripts"))
+    plans = sorted(p.name for p in folder.iterdir())
+    if pid not in plans or len(plans) > 100 or any(not re.fullmatch(r"wp4-[a-f0-9]{64}", p) for p in plans):
+        raise b.BatchError("WP4_ARCHIVE_PLAN_SCOPE_INVALID")
+    used = {m: 0 for m in caps["model_caps"]}
+    reserved_sources, reserved_media, reserved_batches = set(), set(), set()
+    blocked = []
+    target_pending = []
+    target_staged = False
+    target_plan = None
+    target_reserved = 0
+    duplicate_reserved = False
+    with controller_lock(root):
+        for current in plans:
+            _, base, plan = w.load(root, current)
+            summary = w.status(root, current)
+            if current == pid:
+                target_plan = plan
+                target_staged = summary["staged_chunks"] == summary["planned_chunks"]
+                target_reserved = summary["reserved_primary_calls"]
+            for window, row in zip(plan["chunks"], summary["chunks"]):
+                if row["batch_id"] is None:
+                    continue
+                bound = w.read_binding(root, base, current, plan, window)
+                if bound is None or bound[0]["batch_id"] != row["batch_id"]:
+                    raise b.BatchError("WP4_ARCHIVE_BINDING_CHANGED")
+                source_key, media_key = request_keys(plan, window, bound[0]["media_sha256"])
+                if row["reserved"]:
+                    if plan["model"] not in used:
+                        raise b.BatchError("WP4_ARCHIVE_RESERVED_MODEL_OUTSIDE_POLICY")
+                    used[plan["model"]] += 1
+                    duplicate_reserved |= (source_key in reserved_sources or media_key in reserved_media
+                                           or row["batch_id"] in reserved_batches)
+                    reserved_sources.add(source_key)
+                    reserved_media.add(media_key)
+                    reserved_batches.add(row["batch_id"])
+                if row["state"] in ("BLOCKED_UNSETTLED_CLAIM", "INVALID_CAPTURE"):
+                    blocked.append({"plan_id": current, "chunk_index": window["index"],
+                                    "state": row["state"]})
+                if current == pid and row["state"] == "PENDING":
+                    target_pending.append((window, row, source_key, media_key))
+    count = sum(used.values())
+    if count > total or any(used[m] > n for m, n in models.items()):
+        raise b.BatchError("WP4_ARCHIVE_EXISTING_CLAIMS_EXCEED_CAP")
+    if target_plan["model"] not in used:
+        raise b.BatchError("WP4_ARCHIVE_TARGET_MODEL_UNAUTHORIZED")
+    remaining = min(total - count, models[target_plan["model"]] - used[target_plan["model"]],
+                    target_plan["primary_call_slots"] - target_reserved,
+                    target_plan["max_calls"] - target_reserved)
+    proposals, duplicates = [], []
+    action = "NO_PENDING_PRIMARY_CALLS"
+    if duplicate_reserved:
+        action = "DUPLICATE_EXISTING_RESERVATIONS_REVIEW_REQUIRED"
+    elif blocked:
+        action = "RECOVER_OR_REVIEW_EXISTING_CLAIM_FIRST"
+    elif not target_staged:
+        action = "STAGE_ALL_CHUNKS_FIRST"
+    elif target_pending and max_new_calls:
+        if min(max_new_calls, len(target_pending)) > remaining:
+            action = "SHARED_BUDGET_INSUFFICIENT"
+        else:
+            for window, row, source_key, media_key in target_pending[:max_new_calls]:
+                if (source_key in reserved_sources or media_key in reserved_media
+                        or row["batch_id"] in reserved_batches):
+                    duplicates.append(window["index"])
+                else:
+                    proposals.append({"chunk_index": window["index"], "batch_id": row["batch_id"],
+                                      "start_ms": window["start_ms"], "end_ms": window["end_ms"]})
+                    reserved_sources.add(source_key)
+                    reserved_media.add(media_key)
+                    reserved_batches.add(row["batch_id"])
+            if duplicates:
+                action, proposals = "DUPLICATE_INPUT_REVIEW_REQUIRED", []
+            else:
+                action = "AWAIT_SEPARATE_LIVE_AUTHORIZATION"
+    elif target_pending:
+        action = "NO_NEW_CALLS_REQUESTED"
+    return {"mode": "ARCHIVE_ONLY_BUDGET_PROJECTION", "plan_id": pid,
+            "scope": "ALL_WP4_PLANS_IN_THIS_ROOT_NOT_ALL_PROVIDER_USAGE",
+            "plan_count": len(plans), "observed_reserved_claims": count,
+            "remaining_total_calls": total - count,
+            "per_model": {m: {"cap": models[m], "observed_reserved_claims": used[m],
+                              "remaining": models[m] - used[m]} for m in models},
+            "target_remaining_primary_slots": remaining, "next_action": action,
+            "blocking_chunks": blocked, "duplicate_target_chunks": duplicates,
+            "proposed_batches": proposals, "reservation_created": False,
+            "provider_usage_verified": False, "live_execution_authorized": False,
+            "model_requests": 0}
+
+
+def model_caps(values):
+    result = {}
+    for value in values:
+        model, sep, amount = value.partition("=")
+        if not sep or model in result or not amount.isascii() or not amount.isdecimal():
+            raise b.BatchError("WP4_SHARED_MODEL_CAP_INVALID")
+        result[model] = int(amount)
+    return result
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("validate",))
-    parser.parse_args(argv)
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("validate")
+    preview = sub.add_parser("preview")
+    preview.add_argument("--root", required=True)
+    preview.add_argument("--plan", required=True)
+    preview.add_argument("--max-total-calls", type=int, required=True)
+    preview.add_argument("--model-cap", action="append", required=True)
+    preview.add_argument("--max-new-calls", type=int, required=True)
+    args = parser.parse_args(argv)
     try:
-        print(json.dumps(validate(), ensure_ascii=True, indent=2))
+        result = (validate() if args.command == "validate" else
+                  archive_preview(args.root, args.plan, args.max_total_calls,
+                                  model_caps(args.model_cap), args.max_new_calls))
+        print(json.dumps(result, ensure_ascii=True, indent=2))
         return 0
     except (b.BatchError, b.VerbatimError, OSError, ValueError, TypeError, KeyError,
             sqlite3.Error) as exc:
