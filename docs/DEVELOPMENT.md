@@ -975,8 +975,8 @@ bytes, then commits a shared reservation before calling existing
 research_batch.claim and capture. It never launches the actual
 research_batch.live_job, GUI, AGY CLI or a network request. All
 synthetic captures use DIRECT_TUI_CLIPBOARD, which the actual WP4
-export rejects as unverified live evidence. A standalone CLI creates
-a disposable temporary fixture; it accepts no private root or live
+export rejects as unverified live evidence. The standalone validate CLI creates
+a disposable temporary fixture; validate accepts no private root or live
 parameters. No arbitrary executable adapter is accepted.
 
     python -m ytresearch.transcript_controller validate
@@ -1011,3 +1011,28 @@ real provider usage ledger. Future work must bind an explicit
 live authorization scope and the real single-clip executor to a
 separately verified production ledger; no live invocation is
 authorized by passing these tests.
+
+
+The actual-archive preflight now also projects a common request-count
+ceiling over all WP4 plan directories in one approved private root.
+It reuses transcript_workflow.status and read_binding (including
+completed-live evidence verification), counts observed claims
+across plans and exact models, rejects over-cap or unauthorized
+models, and refuses to propose new calls when another plan has an
+unresolved claim, an invalid capture, or conflicting duplicate input.
+The same source-window and media identity derivation is used by the
+synthetic ledger and the archive projection.
+
+    python -m ytresearch.transcript_controller preview --root PRIVATE_OUTPUT --plan WP4_PLAN_ID --max-total-calls N --model-cap EXACT_MODEL=N --max-new-calls N
+
+This is an offline projection, not a frozen production budget
+reservation or authorization. It uses the existing cooperative
+runtime lock; reports are revalidated, but the filesystem is not a
+transactional snapshot against noncooperating writers. Only WP4
+bound claims in that root are counted; arbitrary legacy AGY calls,
+other roots, actual provider usage and historical WP1-WP3 calls
+are outside scope. The synthetic ledger is explicitly rejected as
+production authority. No new claim, quota reset, retry or live
+execution is performed. The only CLI commands are validate and
+preview. Real dispatch and production reservation settlement remain
+separate gated work.
