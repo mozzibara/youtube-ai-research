@@ -946,3 +946,68 @@ order, within the remaining plan-local ceiling. Extra budget never
 creates retry slots. The proposal is not authorization or a provider
 reservation; actual live integration and cross-plan budget authority
 remain future gated work.
+
+
+### WP4-D/E/F offline shared controller and call-count ledger
+
+CI 46374935100 passed public audit and full regressions on both OSes
+for the initial WP4 workflow. The next increment adds
+`ytresearch.transcript_controller`, a synthetic-only rehearsal of
+sequential WP4 orchestration and common request-count accounting.
+
+One SQLite ledger per private rehearsal root, with a frozen policy
+marker and exact-model caps, covers all fixture plans. Its mode is
+OFFLINE_REHEARSAL_ONLY; it is not a provider account quota or token
+budget, nor a replacement for the Phase 5 analysis ledger.
+BEGIN IMMEDIATE, exclusive per-chunk identities and a globally
+blocking unresolved attempt serialize reservations. All attempted
+or reserved slots count forever against the policy, including
+reviewed failures. Changing the plan-local ceiling cannot duplicate
+the same source window/model/prompt or exact media/model/prompt.
+Alternative models require explicit caps; no automatic model switch.
+Deleting only the database or only the policy marker blocks
+initialization rather than restoring a fresh allowance.
+This is not tamper-proof against deletion/restoration of the entire
+runtime by an external actor. Caps are root-local, not provider-wide.
+
+The controller validates exact recognized fixture plan and media
+bytes, then commits a shared reservation before calling existing
+research_batch.claim and capture. It never launches the actual
+research_batch.live_job, GUI, AGY CLI or a network request. All
+synthetic captures use DIRECT_TUI_CLIPBOARD, which the actual WP4
+export rejects as unverified live evidence. A standalone CLI creates
+a disposable temporary fixture; it accepts no private root or live
+parameters. No arbitrary executable adapter is accepted.
+
+    python -m ytresearch.transcript_controller validate
+
+Success, invalid response, timeout, 429 and injected interruption
+after reservation or capture exercise the actual file-level claim
+and receipt contracts with synthetic bytes. A committed capture can
+be settled from its existing receipt, without a second claim.
+An unconfirmed submission or invalid response stops all further
+fixture plans; explicit inactive confirmation and actor/reason
+review can mark a simulated failure reviewed, but never refund or
+repeat its slot. A simulated 429 also sets a durable global pause;
+both review and elapsed cooldown plus explicit resume are required.
+Review and receipt recovery use the same cooperative runtime lock as
+the controller. Each reservation audits all fixture plans and their
+archive bindings, rejecting untracked claims, missing recorded
+attempts or changed settled evidence. A stale lock from an actual
+process kill requires manual investigation; no automatic removal.
+SQLite and filesystem commits are separate: the deliberately
+conservative reservation-first ordering retains uncertain slots.
+The existing Python external-call guard is reused for rehearsal,
+not represented as an OS sandbox. Concurrency tests exercise
+reservation contention, not arbitrary concurrent external AGY use.
+
+New unit tests and a standalone preflight run in the existing
+Windows/Ubuntu CI. No local user task is required. Actual real-media
+controller integration, actual account-wide quota/usage accounting,
+legacy direct command bypass prevention, and recovery of the real
+live capture/evidence commit gap remain gated. The synthetic policy
+does not authorize live execution and must not be migrated as a
+real provider usage ledger. Future work must bind an explicit
+live authorization scope and the real single-clip executor to a
+separately verified production ledger; no live invocation is
+authorized by passing these tests.
