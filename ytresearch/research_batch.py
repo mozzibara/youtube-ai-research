@@ -2009,6 +2009,8 @@ def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
                 "script_submitted_model_requests": 0,
                 "session_sha256": digest(trace),
                 "window_close_status": close_status}
+    if wp4_permit is not None and close_status not in ("CLOSED", "ALREADY_CLOSED"):
+        raise BatchError("WP4_WINDOW_CLOSE_CONFIRMATION_REQUIRED")
     write_once(root, folder / "live-pilot.json", json_bytes(evidence))
     if wp4_permit is not None:
         status = capture(root, base, job, raw, elapsed, source=source)
