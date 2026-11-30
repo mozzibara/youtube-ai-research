@@ -287,6 +287,8 @@ def settle(root, row, sha):
         raise b.BatchError("WP4_PRODUCTION_CAPTURE_REQUIRED")
     record = {"reservation_sha256": b.digest(b.json_bytes(res)),
               "response_sha256": settled_evidence(root, row, rep)}
+    if optional(root, file_for(row, "reviews")) is not None:
+        raise b.BatchError("WP4_PRODUCTION_REVIEWED_ATTEMPT_NO_SETTLEMENT")
     b.write_once(root, file_for(row, "settlements"), b.json_bytes(record))
     return record
 
@@ -295,6 +297,8 @@ def run(root, pid, expected_sha, count, *, authorized=False):
     """Live entrypoint; only call after separate explicit owner authorization."""
     if authorized is not True:
         raise b.BatchError("WP4_PRODUCTION_EXPLICIT_AUTHORIZATION_REQUIRED")
+    if not isinstance(expected_sha, str) or not re.fullmatch(r"[a-f0-9]{64}", expected_sha):
+        raise b.BatchError("WP4_PRODUCTION_POLICY_SHA_REQUIRED")
     with c.controller_lock(root) as root:
         p, sha = load_policy(root, expected_sha)
         candidates = select(root, p, sha, pid, count)
@@ -318,6 +322,7 @@ def run(root, pid, expected_sha, count, *, authorized=False):
                        allow_full_primary=p["allow_full_primary"], wp4_permit=permit)
             settle(root, row, sha)
         return {"status": "CAPTURED_REQUESTED_SCOPE", **summary(p, sha, inventory(root, p, sha)),
+                "model_requests": None, "new_reserved_attempts": len(candidates),
                 "script_submitted_model_requests": 0}
 
 
@@ -348,6 +353,8 @@ def recover(root, pid, index, *, operator_closed=False, actor="", reason=""):
         primary = False
         if raw is None:
             raise b.BatchError("WP4_PRODUCTION_RECOVERY_TRACE_INVALID")
+        if b.parse_json(full.splitlines()[0]) != b.parse_json(alias.splitlines()[0]):
+            raise b.BatchError("WP4_PRODUCTION_RECOVERY_ENVELOPE_CONFLICT")
         if second is None:
             primary = p["allow_full_primary"] and b.full_primary_candidate(full, alias) == raw
             if not primary:
@@ -375,7 +382,13 @@ def recover(root, pid, index, *, operator_closed=False, actor="", reason=""):
             source = "SESSION_TRACE_RECOVERY"
             evidence["capture_source"] = source
             if rep["status"] == "CAPTURED":
-                raise b.BatchError("WP4_PRODUCTION_EXISTING_CAPTURE_EVIDENCE_MISSING")
+                existing_raw = b.read_bytes(b.safe_path(root, folder / "response.txt"))
+                if (rep["capture_source"] not in ("SESSION_TRACE_PILOT", "SESSION_TRACE_RECOVERY")
+                        or b.compare_capture_candidate(raw, existing_raw) not in
+                        ("EXACT_TEXT_MATCH", "JSON_CONTENT_MATCH")):
+                    raise b.BatchError("WP4_PRODUCTION_EXISTING_CAPTURE_CONFLICT")
+                source = rep["capture_source"]
+                evidence["capture_source"] = source
             b.write_once(root, folder / "live-pilot.json", b.json_bytes(evidence))
         else:
             source = evidence["capture_source"]
@@ -405,9 +418,20 @@ def review(root, pid, index, *, actor, reason, confirmed_inactive=False, rate_af
         if rep["status"] == "CAPTURED":
             raise b.BatchError("WP4_PRODUCTION_RECOVER_CAPTURE_FIRST")
         folder = row["base"] / row["job"]["id"]
-        if (b.safe_path(root, folder / "live-session.snapshot").exists()
-                and b.safe_path(root, folder / "live-session-alias.snapshot").exists()):
-            raise b.BatchError("WP4_PRODUCTION_REVIEW_TRACE_RECOVERY_FIRST")
+        full_path = b.safe_path(root, folder / "live-session.snapshot")
+        alias_path = b.safe_path(root, folder / "live-session-alias.snapshot")
+        if full_path.exists() and alias_path.exists():
+            full = b.read_bytes(full_path, b.MAX_LOG)
+            alias = b.read_bytes(alias_path, b.MAX_LOG)
+            first, second = (b.session_log_candidate(raw, live=True) for raw in (full, alias))
+            if (first is not None and second is not None
+                    and b.compare_capture_candidate(second, first) in ("EXACT_TEXT_MATCH", "JSON_CONTENT_MATCH")
+                    and b.parse_json(full.splitlines()[0]) == b.parse_json(alias.splitlines()[0])):
+                raise b.BatchError("WP4_PRODUCTION_REVIEW_TRACE_RECOVERY_FIRST")
+            if (p["allow_full_primary"] and first is not None
+                    and b.full_primary_candidate(full, alias) == first
+                    and optional(root, folder / "live-pilot.json") is not None):
+                raise b.BatchError("WP4_PRODUCTION_REVIEW_TRACE_RECOVERY_FIRST")
         res_sha = b.digest(b.json_bytes(reservation(row, sha)))
         if rate_after is not None:
             b.write_once(root, file_for(row, "rate-pauses"), b.json_bytes({
