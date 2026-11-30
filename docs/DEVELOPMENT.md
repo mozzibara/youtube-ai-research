@@ -744,3 +744,46 @@ boundary event counts are returned, without source transcript text.
 The pilot evaluates temporal localization claims, not automatic
 partial replacement or an operational accuracy guarantee. Acoustic
 spot checks remain a separate gate.
+
+
+### WP3-E operator result and offline boundary diagnosis
+
+The operator reported 77/77 historical research tests and 7/7 timed
+pilot tests passing, public audit 122 files and zero violations, and
+CI 46351057252 succeeded on public audit and both OS regressions.
+Both approved TUI reservations were consumed and captured; both
+windows closed. No additional requests are authorized. Both results
+used TIMED_FULL_PRIMARY_MALFORMED_ALIAS, not dual-response agreement;
+provider ingress and acoustic timestamps remain unverified.
+Observed controller elapsed times were 70.360 and 144.578 seconds,
+including stabilization and operator interaction, not inference latency.
+
+On sample A the joined normalized edit count remained 88/1567
+(raw character edits 262 to 259, word edits 117 to 111).
+On sample B it increased from 223/1714 to 229/1714
+(raw character edits 525 to 513, word edits 232 to 224).
+All ten bins reported COMPLETE with zero uncertainties or markers.
+Overlapping-caption per-bin normalized edits summed to 1128/1677
+on A and 341/1831 on B; the different denominator includes
+duplicated crossing events. A in particular exhibited severe
+caption-relative temporal misassignment despite good joined text.
+No reliable localization or self-report-based quality gate has
+been established. Do not enable timed partial replacement in WP4.
+
+    python -m ytresearch.timed_pilot alignment-report --root PRIVATE_ROOT --batch EXISTING_BATCH --source-root PRIVATE_SOURCE_ROOT --manifest RELATIVE_MANIFEST_A --manifest RELATIVE_MANIFEST_B
+
+The offline alignment report revalidates the archived capture and
+source hashes. It assigns each intersecting caption event once by
+onset (clamping events crossing the clip start), requires exact
+reconstruction of the original full-span reference, and compares
+fixed cuts against global normalized Levenshtein distance. For each
+hypothesis cut it reports all individually optimal reference
+offsets via prefix and suffix dynamic programming (min/max/count,
+expected-offset membership, nearest distance and forced-cut penalty).
+These character offsets are not timestamps; individually optimal
+cuts do not necessarily define a jointly optimal path. Caption
+event onset is not word-level acoustic timing. The report is
+evaluation-only, immutable and redacted. No text is changed and no
+new media or model request occurs. Stop further model experimentation
+until the owner decides whether to proceed to WP4. Do not repeat
+the two approved pilot calls.
