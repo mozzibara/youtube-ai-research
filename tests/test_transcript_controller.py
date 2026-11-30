@@ -1,5 +1,6 @@
 """Synthetic-only WP4 shared ledger regression tests."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
@@ -245,8 +246,9 @@ class TranscriptControllerTests(unittest.TestCase):
         with self.assertRaisesRegex(b.BatchError, "WP4_SHARED_POLICY_MISMATCH"):
             self.budget()
         path.write_bytes(original)
-        with sqlite3.connect(c.db_path(self.root)) as db:
-            db.execute("UPDATE policy SET sha='tampered'")
+        with closing(sqlite3.connect(c.db_path(self.root))) as db:
+            with db:
+                db.execute("UPDATE policy SET sha='tampered'")
         with self.assertRaisesRegex(b.BatchError, "WP4_SHARED_POLICY_MISMATCH"):
             self.budget()
 
