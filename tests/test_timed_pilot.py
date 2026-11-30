@@ -182,6 +182,56 @@ class TimedPilotTests(unittest.TestCase):
             with self.assertRaisesRegex(b.BatchError, "TIMED_CAPTURE_MISMATCH"):
                 t.report(self.root, a)
 
+    def test_onset_partition_does_not_duplicate_crossing_events(self):
+        raw = b.json_bytes({"events": [
+            {"tStartMs": 59000, "dDurationMs": 3000, "segs": [{"utf8": "pre"}]},
+            {"tStartMs": 119000, "dDurationMs": 4000, "segs": [{"utf8": "cross"}]},
+            {"tStartMs": 120000, "dDurationMs": 1000, "segs": [{"utf8": "next"}]}]})
+        full, _ = b.caption_proxy_window(raw, 60, 300)
+        refs, crossing = t.onset_references(raw, 60, full)
+        self.assertEqual(refs, ["pre\ncross", "next", "", "", ""])
+        self.assertEqual(crossing, [2, 0, 0, 0, 0])
+        with self.assertRaisesRegex(b.BatchError, "TIMED_ONSET_REFERENCE_NOT_EXACT_PARTITION"):
+            t.onset_references(raw, 60, "different")
+
+    def test_boundary_alignment_separates_content_from_wrong_cut(self):
+        distance, cuts = t.boundary_alignment(["abc", "d", "efgh"], ["ab", "cd", "efgh"])
+        self.assertEqual(distance, 0)
+        self.assertEqual(cuts[0]["optimal_reference_offset_min"], 3)
+        self.assertEqual(cuts[0]["optimal_reference_offset_max"], 3)
+        self.assertEqual(cuts[0]["nearest_optimal_offset_distance_chars"], 1)
+        self.assertEqual(cuts[0]["forced_cut_extra_edits"], 2)
+        self.assertFalse(cuts[0]["expected_offset_is_optimal"])
+        self.assertTrue(cuts[1]["expected_offset_is_optimal"])
+        distance, cuts = t.boundary_alignment(["a", "a"], ["aa", "a"])
+        self.assertEqual(distance, 1)
+        self.assertEqual(cuts[0]["optimal_offset_count"], 2)
+        self.assertTrue(cuts[0]["expected_offset_is_optimal"])
+
+    def test_alignment_report_uses_existing_capture_only(self):
+        a, ac = self.fixture("alpha")
+        z, zc = self.fixture("beta")
+        responses = [trace(response("alpha")), trace(response("beta"))]
+        with patch.object(b, "completed_live_job", return_value={}), patch.object(
+                b, "lecture_source_context", side_effect=lambda root, m: {"a": ac, "z": zc}[m]), patch.object(
+                b, "context_cli_preflight", return_value=("fixture", {})), patch.object(
+                b, "gui_context", return_value=(object(), object())), patch.object(
+                b, "persist_session_baseline", return_value=("fixture", set())), patch.object(
+                b, "stage_window", return_value=(1, "fixture")) as stage, patch.object(
+                b, "close_pilot_window", return_value="CLOSED"), patch.object(
+                t, "wait_pair", side_effect=[(r, r, t.pair_response(r, r)) for r in responses]):
+            t.run(self.root, [a, z], self.root, ["a", "z"], authorized=True, max_new_calls=2)
+            result = t.alignment_report(self.root, a, self.root, ["a", "z"])
+            self.assertEqual(result["joined_edits"], 0)
+            self.assertEqual(result["fixed_cut_extra_edits"], 0)
+            self.assertEqual(len(result["boundaries"]), 4)
+            self.assertTrue(all(x["expected_offset_is_optimal"] for x in result["boundaries"]))
+            self.assertEqual(result["model_requests"], 0)
+            self.assertFalse(result["timestamps_acoustically_verified"])
+            self.assertEqual(result, t.alignment_report(self.root, a, self.root, ["a", "z"]))
+            self.assertEqual(stage.call_count, 2)
+            self.assertNotIn("alpha", json.dumps(result))
+
     def test_first_timeout_consumes_reservation_and_blocks_second(self):
         a, ac = self.fixture("alpha")
         z, zc = self.fixture("beta")
