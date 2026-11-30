@@ -925,3 +925,24 @@ authorization, acoustic review and live screenshot/long-video
 integration remain gated. Do not claim that the offline vertical
 slice completes WP4. No owner-run script is required for this change;
 use the existing Windows/Ubuntu CI workflow.
+
+
+WP4 tail and scheduling refinement: local synthetic FFmpeg testing
+showed that a one-millisecond tail could produce audio without a
+video stream. The planner now shifts only the final internal boundary
+when a final tail is shorter than 1000 ms (if there are at least two
+chunks); exact requested coverage, maximum chunk size, zero overlap
+and primary call count are preserved. Audio-stream duration tolerance
+is 150 ms, separate from the 1100 ms video/container tolerance.
+A source that still cannot be encoded and validated fails closed.
+
+    python -m ytresearch.transcript_workflow schedule --root PRIVATE_OUTPUT --plan WP4_PLAN_ID --max-new-calls N
+
+The proposal is reservation-free (existing immutable diagnostic
+reports may be written). All chunks must be staged; unresolved claims
+or invalid captures block any further proposal until recovery/review.
+Only unclaimed primary slots can be proposed, in physical window
+order, within the remaining plan-local ceiling. Extra budget never
+creates retry slots. The proposal is not authorization or a provider
+reservation; actual live integration and cross-plan budget authority
+remain future gated work.
