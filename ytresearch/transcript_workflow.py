@@ -56,7 +56,7 @@ def probe_source(path, kind):
     exe = shutil.which("ffprobe")
     if not exe:
         raise b.BatchError("FFPROBE_REQUIRED")
-    proc = subprocess.run([exe, "-v", "error", "-show_streams", "-show_format",
+    proc = subprocess.run([exe, "-v", "error", "-protocol_whitelist", "file,pipe", "-show_streams", "-show_format",
                            "-of", "json", str(path)], capture_output=True, timeout=30, check=True)
     data = b.parse_json(proc.stdout)
     if not isinstance(data, dict) or not isinstance(data.get("streams"), list):
@@ -149,11 +149,11 @@ def encode_clip(ctx, window, dest):
         raise b.BatchError("FFMPEG_REQUIRED")
     start = seconds(window["start_ms"])
     length = seconds(window["end_ms"] - window["start_ms"])
-    cmd = [exe, "-nostdin", "-v", "error", "-xerror", "-ss", start,
+    cmd = [exe, "-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file,pipe", "-ss", start,
            "-i", str(ctx.found["primary_video"])]
     audio = ctx.found.get("audio")
     if audio is not None:
-        cmd += ["-ss", start, "-i", str(audio)]
+        cmd += ["-protocol_whitelist", "file,pipe", "-ss", start, "-i", str(audio)]
     cmd += ["-t", length, "-map", "0:v:0", "-map", "1:a:0" if audio is not None else "0:a:0",
             "-vf", "scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2,fps=1:round=up",
             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23",
@@ -300,6 +300,8 @@ def inspect(root, pid):
                 row["recovery"] = "INVALID_CAPTURE_REVIEW_REQUIRED_NO_RESUBMIT"
         rows.append(row)
         texts.append(text)
+    if len({r["batch_id"] for r in rows if r["batch_id"] is not None}) != sum(r["batch_id"] is not None for r in rows):
+        raise b.BatchError("WP4_DUPLICATE_BATCH_BINDING")
     if reserved > plan["max_calls"] or reserved > plan["primary_call_slots"]:
         raise b.BatchError("WP4_BUDGET_EXCEEDED")
     complete = sum(r["end_ms"] - r["start_ms"] for r in rows
