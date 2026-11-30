@@ -635,3 +635,61 @@ time windows alone do not establish common source identity; no cross-batch
 splice is attempted. Neither zero signals nor self-reported COMPLETE
 proves correctness. The second low-quality 300-second capture is still
 pending offline screening; no additional provider call is authorized.
+
+
+### WP3-D v2 operator result and next research gate
+
+Operator reported 76/76 research tests passing (50.135 s), snapshot
+audit 120 files and zero violations, zero model requests, zero new
+media and zero source mutations. CI 46326454428 passed source audit
+and both OS regressions. The strict and blind policies retained
+the 88/1567 baseline. The relaxed oracle selected the full
+120+120+60 tiling: normalized edits 73/1567, raw edits 242/2189,
+word edits 92/576. The partial oracle selected a 210-second suffix
+(three replacement clips, plus one 30-second anchor if uncached):
+73/1567, 242/2189, 94/576. Its assumed textual boundary was not
+acoustically verified. The 37 contiguous candidates yielded 3 strict
+and 12 relaxed accepted candidates. Relaxed rejected 25 on unusable
+anchors. No improvement under one or two additional CLI requests
+including uncached anchors; three requests selected the full tiling.
+The observed sample provides no efficiency advantage for this
+partial-splice design. This is not a universal impossibility result.
+
+Both archived 300-second captures self-reported COMPLETE with no
+explicit quality signals or uncertainties. Normalized caption
+agreement errors were 88/1567 and 223/1714; raw word errors were
+117/576 and 232/630. Their media and caption hashes differ;
+common window times alone do not identify the source. Density
+was 5.207 and 6.037 normalized characters/s respectively, which
+does not independently establish quality. Do not infer a false
+negative rate against human ground truth from these two samples.
+
+Freeze additional exact-anchor tuning and mandatory text correction.
+The next proposed experiment is a bounded fixed-time-bin transcription
+pilot on the already captured 300-second media (five 60-second
+intervals per clip, clip-relative coordinates). First identify local
+source provenance and keep evaluation references out of the model
+workspace. A pilot response must preserve separate bin texts, status
+and uncertainty, including explicit empty/unavailable bins. Bin
+boundaries are model claims rather than acoustic alignment proof.
+Compare joined text against the identical existing full-span
+reference, and each bin against the evaluation-only caption window
+with boundary limitations explicitly recorded. Human audio spot
+checks are required for acoustic validation. This pilot is about
+localization/quality observability, not a promise that silent errors
+become detectable. Proposed initial cap: two new Flash Medium CLI
+invocations, one per archived 300-second sample, no automatic retry;
+owner approval required before either invocation. The timed-response
+schema and capture adapter must be implemented and tested separately
+before live use; do not change the historical PROMPT or its plan hashes.
+
+    python -m ytresearch.research_batch retry-source-check --root PRIVATE_ROOT --batch EXISTING_BATCH_ID --source-root PRIVATE_SOURCE_ROOT --manifest RELATIVE_MANIFEST --manifest SECOND_RELATIVE_MANIFEST
+
+Source check validates only explicitly provided manifests (maximum
+four), derives the deterministic historical lecture cache profile,
+checks cached media against the archived batch hash, and reconstructs
+the caption-window hash. It returns redacted manifest indices,
+hashes, and MATCH/NO_MATCH/AMBIGUOUS/BLOCKED; no media generation,
+session scan or model call. MATCH establishes local cache provenance
+only, not independent source authenticity or acoustic accuracy.
+No production pipeline or main merge is authorized by this result.
