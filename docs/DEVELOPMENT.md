@@ -839,3 +839,89 @@ WP4 proposed transition (implementation pending owner direction):
   before any separately authorized live integration. Keep all private
   source media, captions and transcripts outside the public repository.
   No main merge or release is authorized by this research disposition.
+
+
+### WP3 closed; WP4-A inventory and offline vertical slice
+
+Owner approved closing WP3 and starting WP4 with minimal operator
+work and no new model calls through offline development/CI. The
+WP3 closing commit passed CI 46372495303 on both operating systems
+and public audit. No main merge is authorized.
+
+The pinned tree contained 122 tracked files. Inventory and contract
+review focused on the operational entrypoints and their underlying
+contracts: manual_verbatim (private manifest, asset hashes, playback,
+screenshots and immutable output); research_batch (physical media,
+per-batch claims, TUI capture, trace validation and explicit recovery);
+timed_pilot (research-only); agent (legacy structured text parser);
+multimodal and pipeline (legacy analysis, captions and checkpoints);
+batch_plan/queue/budget/checkpoint/worker_contract and phase5f modules
+(77-source analysis and synthetic-only worker safety); storage and
+research_state. This is not a line-by-line audit of every source file.
+The existing worker contract only accepts OFFLINE_CONTRACT_VALIDATION_ONLY
+and SYNTHETIC_DRYRUN_ONLY, and has up to four distinct analysis-role
+call slots; it is not the whole-video transcription scheduler.
+Do not remove those restrictions or route production transcription
+through the old nine-stage analysis engine. Do not change the manual
+verbatim workflow or screenshot semantics. The prior model timestamps,
+caption-based oracle and text-splice experiments stay evaluation-only.
+
+New module `ytresearch.transcript_workflow` is an offline orchestration
+layer over existing research_batch artifacts, not another live worker.
+Provisional default efficiency (300 seconds); explicit quality (120
+seconds), zero overlap, default Flash Medium, explicitly selected
+Argon/Carbon alternatives. The immutable plan uses millisecond
+physical windows, including any short final window. It binds source
+asset hashes, probed stream durations, profile, model/effort, prompt
+hash and a primary call-count ceiling. A larger ceiling does not
+authorize additional attempts: retry slots are zero, and live execution
+is false. Budget is plan-local accounting, not a global provider
+reservation, token-cost meter or proof of exactly-once delivery.
+
+    python -m ytresearch.transcript_workflow plan --root PRIVATE_OUTPUT --source-root PRIVATE_RUNTIME --manifest RELATIVE_MANIFEST --profile efficiency --max-calls N
+    python -m ytresearch.transcript_workflow stage --root PRIVATE_OUTPUT --plan WP4_PLAN_ID --source-root PRIVATE_RUNTIME --manifest RELATIVE_MANIFEST
+    python -m ytresearch.transcript_workflow status --root PRIVATE_OUTPUT --plan WP4_PLAN_ID
+    python -m ytresearch.transcript_workflow export --root PRIVATE_OUTPUT --plan WP4_PLAN_ID
+
+All commands are local/offline, require an existing private root,
+and have no AGY entrypoint. Do not run them on real sources as part of
+CI. Source manifests and assets are checked through the existing
+manual validator, media stream durations through local ffprobe; an
+unknown duration, unexpected origin, or incompatible audio/video
+duration fails closed. FFmpeg staging uses the established encoding
+profile with millisecond boundaries and local file/pipe protocols;
+the clip is decoded, both stream lengths checked with a stated
+1.1-second tolerance, and source assets rehashed before committing
+clip receipts. Requested span coverage is a planning property, not
+proof of actual acoustic coverage. A very short tail that cannot
+produce a decodable audiovisual clip blocks staging rather than
+being silently dropped. No arbitrary media downloads or external
+model calls. Source files remain unchanged. Existing bound clips are
+verified and reused; an incomplete clip without a receipt is blocked
+and never overwritten. The existing research_batch prepare function
+creates a single-model, reference-free media workspace for each
+physical chunk. No claims are created by staging. Bound batch IDs
+and media hashes are checked again when assembling.
+
+Status/export validate existing claim and receipt semantics and
+recheck completed capture evidence. Unknown submissions require
+existing-claim recovery only; malformed captures need review, not
+automatic retry. Captured PARTIAL/UNAVAILABLE are not promoted to
+complete. Exports preserve original per-chunk text and physical
+window order, mark missing/unknown spans, and are content-addressed
+private REVIEW_REQUIRED artifacts. CLI prints only safe metadata,
+not raw transcripts. No human semantic review, provider ingress or
+word-level timestamp verification is inferred. Existing safety
+contracts for capture/recovery are unchanged. No new public data
+publication path.
+
+Offline tests cover both profiles, fractional tails, budgets, plan
+identity, reuse, source/media/binding tamper, uncertain claim and
+partial export, invalid/unverified capture, and synthetic real
+FFmpeg MP4 staging. Actual private media preparation, cross-plan
+global reservation authority, an integrated bounded live controller,
+provider 429/unknown-usage reconciliation, explicit structural retry
+authorization, acoustic review and live screenshot/long-video
+integration remain gated. Do not claim that the offline vertical
+slice completes WP4. No owner-run script is required for this change;
+use the existing Windows/Ubuntu CI workflow.
