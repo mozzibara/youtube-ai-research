@@ -2,7 +2,6 @@
 import json
 import shutil
 import subprocess
-from types import SimpleNamespace
 from pathlib import Path
 import tempfile
 import unittest
@@ -234,15 +233,20 @@ class ProductionControllerTests(unittest.TestCase):
                         "-f", "lavfi", "-i", "sine=frequency=440:duration=5.2",
                         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
                         "-shortest", str(source)], capture_output=True, check=True, timeout=30)
-        ctx = SimpleNamespace(found={"primary_video": source}, validated_assets={
-            "primary_video": {"sha256": b.sha(source), "size_bytes": source.stat().st_size}})
+        # Use the real single-input manifest validator, not a mocked source context.
+        b.write_once(self.root, Path("data") / "fixture_manifest.json", b.json_bytes({
+            "schema_version": "verbatim_single_v1", "video_id": "00000000001",
+            "assets": {"primary_video": {"path": "source.mp4",
+                "sha256": b.sha(source), "size_bytes": source.stat().st_size}}}))
         # Short test-only profile exercises real FFmpeg segmentation and
         # existing capture/settlement/export end-to-end without any provider.
-        with patch.dict(w.PROFILES, {"efficiency": 2000}), patch.object(b, "lecture_source_context", return_value=ctx):
-            plan = w.plan_run(self.root, self.root, "fixture", "efficiency", MODEL, 3)
-            pid = plan["plan_id"]
-            self.assertEqual(w.stage(self.root, pid, self.root, "fixture")["generated_clips"], 3)
-            sha = self.configure([pid], cap=3)
+        with patch.dict(w.PROFILES, {"efficiency": 2000}):
+            prepared = p.prepare(self.root, self.root, "data/fixture_manifest.json",
+                                 "efficiency", MODEL, 3, {MODEL: 3}, PAIRED, PILOT)
+            pid = prepared["plan_id"]
+            self.assertEqual(prepared["generated_clips"], 3)
+            self.assertFalse(prepared["live_execution_authorized"])
+            sha = prepared["policy"]["policy_sha256"]
             result, calls = self.execute(pid, sha, 3)
             self.assertEqual(calls, 3)
             self.assertEqual(result["remaining_calls"], 0)
