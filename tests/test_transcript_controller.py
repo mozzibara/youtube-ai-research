@@ -182,6 +182,36 @@ class TranscriptControllerTests(unittest.TestCase):
         with self.assertRaisesRegex(b.BatchError, "WP4_CONTROLLER_UNTRACKED_CLAIM"):
             self.run_plan(z)
 
+    def test_other_plan_corruption_and_untracked_claim_stop_every_plan(self):
+        self.init(4)
+        a = self.plan()
+        z = self.plan("fixture-b")
+        self.run_plan(a)
+        _, rows = c.fixture_bindings(self.root, a)
+        raw = self.root / rows[0]["base"] / "j01/response.txt"
+        raw.write_bytes(b"tampered")
+        with self.assertRaisesRegex(b.BatchError, "CAPTURE_HASH_MISMATCH"):
+            self.run_plan(z)
+        raw.write_bytes(c.RESPONSE)
+        b.claim(self.root, rows[1]["base"], rows[1]["job"])
+        with self.assertRaisesRegex(b.BatchError, "WP4_CONTROLLER_UNTRACKED_CLAIM"):
+            self.run_plan(z)
+        self.assertEqual(self.budget()["consumed_or_reserved_calls"], 1)
+
+    def test_review_and_recovery_block_while_controller_active(self):
+        self.init()
+        a = self.plan()
+        with self.assertRaisesRegex(b.BatchError, "WP4_INJECTED_AFTER_RESERVE"):
+            self.run_plan(a, fault="AFTER_RESERVE")
+        with c.controller_lock(self.root):
+            with self.assertRaises(FileExistsError):
+                self.review(a)
+            with self.assertRaises(FileExistsError):
+                c.settle_archive(self.root, a, 1)
+            with self.assertRaises(FileExistsError):
+                c.resume_rate(self.root, actor="test", reason=REASON, now=100)
+        self.assertEqual(self.budget()["states"], {"RESERVED": 1})
+
     def test_synthetic_receipts_cannot_become_production_export(self):
         self.init()
         a = self.plan()
