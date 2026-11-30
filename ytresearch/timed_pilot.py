@@ -213,8 +213,12 @@ def score(plan, full, refs, obj):
     joined = " ".join(seg["transcript"] for seg in segments if seg["transcript"].strip())
     rows = []
     for seg, reference, info in zip(segments, refs, plan["references"]):
+        signals = b.retry_quality(seg)
+        if seg["status"] == "NO_SPEECH":
+            signals = [s for s in signals if s != "EMPTY_TRANSCRIPT"]
+            signals.append("NO_SPEECH_SELF_REPORT_NOT_VERIFIED")
         rows.append({"start_seconds": seg["start_seconds"], "end_seconds": seg["end_seconds"],
-                     "status": seg["status"], "signals": b.retry_quality(seg),
+                     "status": seg["status"], "signals": signals,
                      "uncertainty_count": len(seg["uncertainties"]),
                      "normalized_chars": len(b.normalized(seg["transcript"])),
                      "reference_normalized_chars": len(b.normalized(reference)),
@@ -308,7 +312,7 @@ def wait_pair(root, folder, before, *, timeout=600):
 
 
 def run(root, bids, source_root, manifests, *, authorized, max_new_calls):
-    if not authorized or max_new_calls != 2 or len(bids) != 2 or len(set(bids)) != 2:
+    if not authorized or type(max_new_calls) is not int or max_new_calls != 2 or len(bids) != 2 or len(set(bids)) != 2:
         raise b.BatchError("TIMED_TWO_SAMPLE_AUTHORIZATION_REQUIRED")
     root = b.safe_root(root)
     lock = b.safe_path(root, Path("phase2-batches") / "live-controller.lock")
