@@ -23,7 +23,7 @@ SCHEMA = "wp4_production_authorization_v1"
 CLOSED = ("CLOSED", "ALREADY_CLOSED", "OPERATOR_CONFIRMED_CLOSED")
 
 
-def policy_payload(plans, total, models, paired, pilot, allow_full_primary):
+def policy_payload(plans, total, models, paired, pilot, allow_full_primary, bindings_sha=None):
     cap = c.policy(total, models)
     if (not isinstance(plans, list) or not 1 <= len(plans) <= 100
             or len(set(plans)) != len(plans) or type(allow_full_primary) is not bool):
@@ -33,7 +33,10 @@ def policy_payload(plans, total, models, paired, pilot, allow_full_primary):
     if (not all(isinstance(x, str) and re.fullmatch(r"batch-[a-f0-9]{24}", x)
                 for x in (paired, pilot)) or paired == pilot):
         raise b.BatchError("WP4_PRODUCTION_PROOF_IDS_INVALID")
+    if bindings_sha is not None and (not isinstance(bindings_sha, str) or not re.fullmatch(r"[a-f0-9]{64}", bindings_sha)):
+        raise b.BatchError("WP4_PRODUCTION_BINDINGS_SHA_INVALID")
     return {"schema": SCHEMA, "plans": sorted(plans), "total_calls": cap["total_calls"],
+            "bindings_sha256": bindings_sha,
             "model_caps": cap["model_caps"], "paired_batch": paired, "pilot_batch": pilot,
             "allow_full_primary": allow_full_primary, "retry_slots_authorized": 0,
             "requires_explicit_live_confirmation": True}
@@ -47,7 +50,7 @@ def load_policy(root, expected=None):
     raw = b.read_bytes(policy_file(root))
     p = b.parse_json(raw)
     if p != policy_payload(p["plans"], p["total_calls"], p["model_caps"],
-                           p["paired_batch"], p["pilot_batch"], p["allow_full_primary"]):
+                           p["paired_batch"], p["pilot_batch"], p["allow_full_primary"], p["bindings_sha256"]) or p["bindings_sha256"] is None:
         raise b.BatchError("WP4_PRODUCTION_POLICY_INVALID")
     sha = b.digest(raw)
     marker = b.parse_json(b.read_bytes(b.safe_path(root, BASE / "policy-seal.json")))
@@ -96,6 +99,12 @@ def rows_for(root, p):
     return rows
 
 
+def binding_digest(rows, p):
+    return b.digest(b.json_bytes([{k: r[k] for k in
+                                  ("plan_id", "index", "batch_id", "model", "source_key", "media_key")}
+                                 for r in rows if r["plan_id"] in p["plans"]]))
+
+
 def reservation(row, sha):
     return {"policy_sha256": sha, **{k: row[k] for k in
             ("plan_id", "index", "batch_id", "model", "source_key", "media_key")},
@@ -123,6 +132,8 @@ def settled_evidence(root, row, report):
 def inventory(root, p, sha):
     """Revalidate all bound claims, settled receipts and immutable records."""
     rows = rows_for(root, p)
+    if p["bindings_sha256"] != binding_digest(rows, p):
+        raise b.BatchError("WP4_PRODUCTION_APPROVED_BINDINGS_CHANGED")
     seen = {kind: set() for kind in ("reservations", "settlements", "reviews", "rate-pauses", "rate-resumes")}
     consumed = {m: 0 for m in p["model_caps"]}
     sources, media = set(), set()
@@ -198,7 +209,7 @@ def inventory(root, p, sha):
 
 
 def summary(p, sha, inv):
-    return {"policy_sha256": sha, "max_total_calls": p["total_calls"],
+    return {"policy_sha256": sha, "bindings_sha256": p["bindings_sha256"], "max_total_calls": p["total_calls"],
             "consumed_or_reserved": inv["used"], "remaining_calls": p["total_calls"] - inv["used"],
             "per_model": {m: {"cap": n, "consumed_or_reserved": inv["consumed"][m]}
                           for m, n in p["model_caps"].items()},
@@ -210,19 +221,22 @@ def summary(p, sha, inv):
 def configure(root, plans, total, models, paired, pilot, allow_full_primary=False):
     root = b.safe_root(root)
     p = policy_payload(plans, total, models, paired, pilot, allow_full_primary)
-    raw = b.json_bytes(p)
-    sha = b.digest(raw)
     with c.controller_lock(root):
         if b.safe_path(root, c.BASE / "policy.json").exists() or c.db_path(root).exists():
             raise b.BatchError("WP4_REHEARSAL_LEDGER_NOT_PRODUCTION_AUTHORITY")
         path = policy_file(root)
         seal = b.safe_path(root, BASE / "policy-seal.json")
         if path.exists() or seal.exists():
-            _, existing = load_policy(root, sha)
-            return summary(p, existing, inventory(root, p, existing))
+            old, existing = load_policy(root)
+            if {**old, "bindings_sha256": None} != p:
+                raise b.BatchError("WP4_PRODUCTION_POLICY_CHANGED")
+            return summary(old, existing, inventory(root, old, existing))
         if b.safe_path(root, BASE).exists():
             raise b.BatchError("WP4_PRODUCTION_EXISTING_LEDGER_NO_RESET")
         b.validate_live_proofs(root, paired, pilot)
+        p["bindings_sha256"] = binding_digest(rows_for(root, p), p)
+        raw = b.json_bytes(p)
+        sha = b.digest(raw)
         inv = inventory(root, p, sha)
         if inv["used"] or inv["blocked"] or inv["paused"]:
             raise b.BatchError("WP4_PRODUCTION_FRESH_LEDGER_REQUIRED")
