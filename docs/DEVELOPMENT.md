@@ -787,3 +787,55 @@ evaluation-only, immutable and redacted. No text is changed and no
 new media or model request occurs. Stop further model experimentation
 until the owner decides whether to proceed to WP4. Do not repeat
 the two approved pilot calls.
+
+
+### WP3-E final offline result and WP3 research disposition
+
+Operator reported 10/10 timed pilot tests passing (10.374 seconds),
+public snapshot 122 files and zero violations, and both alignment
+reports completed with zero new model requests or media generation.
+CI 46371314958 passed source audit and both OS regression jobs.
+The onset-partition references reconstructed both full references
+exactly. Sample A: joined edits 88/1567, fixed cuts 1094/1567,
+extra 1006. Sample B: joined edits 229/1714, fixed cuts 264/1714,
+extra 35. The severe discrepancy on A persists after eliminating
+duplicated caption events. All eight individually optimal boundary
+offset sets were singletons. Signed optimal-minus-expected
+character offsets at 60/120/180/240 seconds were +15/-193/-268/-246
+on A and 0/-11/-4/-5 on B. Individual forced-cut penalties were
+28/380/505/488 and 0/22/8/5 respectively. Do not sum individual
+penalties: the joint fixed-cut penalty is a different statistic.
+These are caption-relative normalized character offsets, not seconds
+or human-verified word timings. No human acoustic verification or
+provider ingress proof has been added.
+
+Research disposition: WP3-A through E evaluated within the observed
+samples; freeze further exact-anchor and model-timestamp experiments.
+The fixed-bin approach is not approved for automatic partial splicing.
+The two approved WP3-E calls are consumed; no new live calls are
+authorized. Preserve the prior experiments and evaluation-only tools.
+This closes the planned WP3 pilot evaluation, not universal accuracy
+validation or the remaining human acoustic verification question.
+
+WP4 proposed transition (implementation pending owner direction):
+- Efficiency profile candidate: 300-second physical chunks, zero
+  overlap, Flash Medium; quality profile candidate: 120-second
+  physical chunks, zero overlap, same model. Quality superiority is
+  sample-limited, not a guarantee. Remainders must cover the complete
+  requested duration; no dropping short tails. Physical source
+  windows, not model-generated timestamps, define chunk provenance.
+- Keep Argon High and Carbon High as separately budgeted optional
+  alternatives, not automatic semantic correction or silent fallback.
+- No compulsory text-context correction, anchor-based splicing,
+  model-timestamp-based splicing, or reference-derived production
+  selection. Self-reported status/uncertainties are warnings only.
+- Before implementation, inventory existing production CLI, planning,
+  capture, persistence and recovery contracts; reuse existing safety
+  gates rather than introduce a competing worker system. Specify
+  explicit request budgets, immutable input/attempt identities,
+  uncertain-submission handling, bounded structural failure recovery,
+  and partial-result output with missing coverage explicitly marked.
+- Validate with synthetic fixtures and existing archived evidence
+  before any separately authorized live integration. Keep all private
+  source media, captions and transcripts outside the public repository.
+  No main merge or release is authorized by this research disposition.
