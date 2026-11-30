@@ -3322,6 +3322,46 @@ def retry_report(root, lid):
     return result
 
 
+def retry_screen(root, bid):
+    """Screen one explicitly named existing lecture capture, with no new calls."""
+    root, base, batch = load_plan(root, bid)
+    summary = report(root, bid)
+    source = parse_json(read_bytes(safe_path(root, base / "lecture-source.json")))
+    start, duration = source.get("start_seconds"), source.get("duration_seconds")
+    if (source.get("batch_id") != bid or source.get("clip_sha256") != batch["media_sha256"]
+            or source.get("source_manifest_assets_verified") is not True
+            or type(start) is not int or not 0 <= start <= 86400
+            or type(duration) is not int or not 30 <= duration <= 300
+            or abs(batch["media"]["duration_seconds"] - duration) > 1.1):
+        raise BatchError("RETRY_SCREEN_WINDOW_EVIDENCE_MISMATCH")
+    matches = [(j, r) for j, r in zip(batch["jobs"], summary["jobs"]) if j["model"] == LENGTH_MODEL]
+    if len(matches) != 1 or matches[0][1]["status"] != "CAPTURED":
+        raise BatchError("RETRY_EXISTING_CAPTURE_REQUIRED")
+    job, row = matches[0]
+    workspace(root, base, job, batch)
+    completed_live_job(root, base, job, row)
+    folder = base / job["id"]
+    raw = read_bytes(safe_path(root, folder / "response.txt"))
+    receipt = parse_json(read_bytes(safe_path(root, folder / "receipt.json")))
+    if digest(raw) != receipt.get("response_sha256"):
+        raise BatchError("RETRY_CAPTURE_CHANGED")
+    response = validate_response(raw)
+    result = {"batch_id": bid, "start_seconds": start, "duration_seconds": duration,
+              "model": LENGTH_MODEL, "media_sha256": batch["media_sha256"],
+              "reference_sha256": batch["reference_sha256"], "reference_kind": batch["reference_kind"],
+              "response_sha256": digest(raw), "capture_source": row.get("capture_source"),
+              "self_reported_status": response["status"], "signals": retry_quality(response),
+              "uncertainty_count": len(response["uncertainties"]),
+              "normalized_chars_per_second": len(normalized(response["transcript"])) / duration,
+              "metrics": row["metrics"], "metrics_scope": "REFERENCE_AGREEMENT_NOT_HUMAN_TRUTH",
+              "elapsed_seconds": row.get("elapsed_seconds"),
+              "source_identity_across_batches_verified": False,
+              "timestamp_localization_verified": False, "model_requests": 0}
+    encoded = json_bytes(result)
+    write_once(root, base / "retry-screen-reports" / (digest(encoded)[:24] + ".json"), encoded)
+    return result
+
+
 def context_change_report(root, cid):
     """Summarize existing verified text edits without exposing any text."""
     from difflib import SequenceMatcher
@@ -3372,6 +3412,9 @@ def main(argv=None):
     rr = sub.add_parser("retry-report")
     rr.add_argument("--root", required=True)
     rr.add_argument("--length-plan", required=True)
+    rs = sub.add_parser("retry-screen")
+    rs.add_argument("--root", required=True)
+    rs.add_argument("--batch", required=True)
     cc = sub.add_parser("context-change-report")
     cc.add_argument("--root", required=True)
     cc.add_argument("--context-plan", required=True)
@@ -3502,6 +3545,8 @@ def main(argv=None):
             result = capability_probe()
         elif args.command == "retry-report":
             result = retry_report(args.root, args.length_plan)
+        elif args.command == "retry-screen":
+            result = retry_screen(args.root, args.batch)
         elif args.command == "context-change-report":
             result = context_change_report(args.root, args.context_plan)
         elif args.command == "length-plan":
