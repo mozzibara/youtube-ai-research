@@ -24,6 +24,8 @@ MAX_DURATION_MS = 24 * 60 * 60 * 1000
 MAX_CHUNKS = 720
 ENCODING = "H264_640x360_1FPS_AAC_16000_MONO_64K_V1"
 TOLERANCE_MS = 1100
+AUDIO_TOLERANCE_MS = 150
+MIN_TAIL_MS = 1000
 
 
 def duration_ms(value):
@@ -48,6 +50,13 @@ def windows(duration, profile):
              for i, start in enumerate(range(0, duration, size), 1)]
     if len(spans) > MAX_CHUNKS:
         raise b.BatchError("WP4_CHUNK_LIMIT")
+    # A subsecond final tail can lose its sole video frame at 1 fps.
+    # Shift only the last internal boundary; preserve the count, duration,
+    # zero overlap and maximum configured chunk length.
+    if len(spans) > 1 and spans[-1]["end_ms"] - spans[-1]["start_ms"] < MIN_TAIL_MS:
+        boundary = duration - MIN_TAIL_MS
+        spans[-2]["end_ms"] = boundary
+        spans[-1]["start_ms"] = boundary
     return spans
 
 
@@ -96,6 +105,7 @@ def make_plan(assets_sha, video_ms, audio_ms, profile, model, max_calls):
     return {"schema": SCHEMA, "source_assets_sha256": assets_sha, "duration_ms": video_ms,
             "audio_duration_ms": audio_ms, "profile": profile, "model": model,
             "effort": b.MODELS[model], "encoding": ENCODING, "overlap_ms": 0,
+            "minimum_final_tail_ms": MIN_TAIL_MS, "audio_tolerance_ms": AUDIO_TOLERANCE_MS,
             "primary_call_slots": len(spans), "max_calls": max_calls,
             "retry_slots_authorized": 0, "live_execution_authorized": False,
             "prompt_sha256": b.digest(b.PROMPT.encode("utf-8")), "chunks": spans}
@@ -170,7 +180,7 @@ def validate_clip(path, window):
     # Container duration alone can hide a truncated audio stream.
     a = probe_source(path, "audio")
     v = probe_source(path, "video")
-    if abs(a - expected) > TOLERANCE_MS or abs(v - expected) > TOLERANCE_MS:
+    if abs(a - expected) > AUDIO_TOLERANCE_MS or abs(v - expected) > TOLERANCE_MS:
         raise b.BatchError("WP4_CLIP_STREAM_DURATION_MISMATCH")
     return meta
 
@@ -323,6 +333,35 @@ def status(root, pid):
     return inspect(root, pid)[-1]
 
 
+def schedule(root, pid, max_new_calls):
+    """Read-only next-action proposal; never opens a lease or invokes AGY."""
+    if type(max_new_calls) is not int or not 0 <= max_new_calls <= MAX_CHUNKS:
+        raise b.BatchError("WP4_NEW_CALL_LIMIT_INVALID")
+    summary = status(root, pid)
+    rows = summary["chunks"]
+    reserved = summary["reserved_primary_calls"]
+    remaining = min(summary["max_calls"] - reserved, summary["planned_chunks"] - reserved)
+    pending = [r for r in rows if r["state"] == "PENDING"]
+    blocked = [r for r in rows if r["state"] in ("BLOCKED_UNSETTLED_CLAIM", "INVALID_CAPTURE")]
+    action, candidates = "NO_PENDING_PRIMARY_CALLS", []
+    if blocked:
+        action = "RECOVER_OR_REVIEW_EXISTING_CLAIM_FIRST"
+    elif summary["staged_chunks"] != summary["planned_chunks"]:
+        action = "STAGE_ALL_CHUNKS_FIRST"
+    elif pending:
+        if max_new_calls > remaining:
+            raise b.BatchError("WP4_PROPOSED_CALLS_EXCEED_REMAINING_BUDGET")
+        candidates = [{"index": r["index"], "batch_id": r["batch_id"],
+                       "start_ms": r["start_ms"], "end_ms": r["end_ms"]}
+                      for r in pending[:max_new_calls]]
+        action = "AWAIT_SEPARATE_LIVE_AUTHORIZATION" if candidates else "NO_NEW_CALLS_REQUESTED"
+    return {"plan_id": pid, "next_action": action, "reserved_primary_calls": reserved,
+            "remaining_primary_slots": remaining, "requested_new_calls": max_new_calls,
+            "proposed_batches": candidates, "blocking_chunks": [r["index"] for r in blocked],
+            "live_execution_authorized": False, "retry_slots_authorized": 0,
+            "model_requests": 0}
+
+
 def export(root, pid):
     root, base, plan, rows, texts, summary = inspect(root, pid)
     # Private artifact. Do not return the transcript to the terminal.
@@ -350,7 +389,7 @@ def export(root, pid):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    for op in ("plan", "stage", "status", "export"):
+    for op in ("plan", "stage", "status", "export", "schedule"):
         p = sub.add_parser(op)
         p.add_argument("--root", required=True)
         if op != "plan":
@@ -358,6 +397,8 @@ def main(argv=None):
         if op in ("plan", "stage"):
             p.add_argument("--source-root", required=True)
             p.add_argument("--manifest", required=True)
+        if op == "schedule":
+            p.add_argument("--max-new-calls", type=int, required=True)
         if op == "plan":
             p.add_argument("--profile", choices=tuple(PROFILES), default="efficiency")
             p.add_argument("--model", choices=MODELS, default=b.LENGTH_MODEL)
@@ -371,6 +412,8 @@ def main(argv=None):
             result = stage(args.root, args.plan, args.source_root, args.manifest)
         elif args.command == "status":
             result = status(args.root, args.plan)
+        elif args.command == "schedule":
+            result = schedule(args.root, args.plan, args.max_new_calls)
         else:
             result = export(args.root, args.plan)
         print(json.dumps(result, ensure_ascii=True, indent=2))
