@@ -246,6 +246,30 @@ def configure(root, plans, total, models, paired, pilot, allow_full_primary=Fals
         return summary(p, sha, inv)
 
 
+def prepare(root, source_root, manifest, profile, model, total, models,
+            paired, pilot, allow_full_primary=False):
+    """One offline command: validate proofs, plan, stage, freeze exact scope.
+
+    No GUI, provider CLI or model request. A fresh production policy is
+    required; do not silently replace an existing authorization.
+    """
+    root = b.safe_root(root)
+    c.policy(total, models)
+    if model not in models:
+        raise b.BatchError("WP4_PRODUCTION_MODEL_NOT_AUTHORIZED")
+    if b.safe_path(root, BASE).exists():
+        raise b.BatchError("WP4_PRODUCTION_ALREADY_CONFIGURED_USE_STATUS")
+    b.validate_live_proofs(root, paired, pilot)
+    plan = w.plan_run(root, source_root, manifest, profile, model, w.MAX_CHUNKS)
+    pid = plan["plan_id"]
+    staged = w.stage(root, pid, source_root, manifest)
+    configured = configure(root, [pid], total, models, paired, pilot, allow_full_primary)
+    return {"status": "PREPARED_NOT_AUTHORIZED_FOR_LIVE", "plan_id": pid,
+            "generated_clips": staged["generated_clips"], "reused_clips": staged["reused_bound_clips"],
+            "planned_chunks": plan["plan"]["primary_call_slots"], "policy": configured,
+            "model_requests": 0, "live_execution_authorized": False}
+
+
 def inspect(root):
     with c.controller_lock(root) as root:
         p, sha = load_policy(root)
@@ -478,12 +502,17 @@ def resume_rate(root, *, actor, reason):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    for op in ("configure", "status", "run", "recover", "review", "resume-rate"):
+    for op in ("prepare", "configure", "status", "run", "recover", "review", "resume-rate"):
         x = sub.add_parser(op)
         x.add_argument("--root", required=True)
         if op in ("configure", "run", "recover", "review"):
             x.add_argument("--plan", required=True, action="append" if op == "configure" else "store")
-        if op == "configure":
+        if op == "prepare":
+            x.add_argument("--source-root", required=True)
+            x.add_argument("--manifest", required=True)
+            x.add_argument("--profile", choices=tuple(w.PROFILES), default="efficiency")
+            x.add_argument("--model", choices=w.MODELS, default=b.LENGTH_MODEL)
+        if op in ("prepare", "configure"):
             x.add_argument("--max-total-calls", required=True, type=int)
             x.add_argument("--model-cap", required=True, action="append")
             x.add_argument("--paired-batch", required=True)
@@ -505,7 +534,11 @@ def main(argv=None):
             x.add_argument("--rate-after", type=int)
     a = parser.parse_args(argv)
     try:
-        if a.command == "configure":
+        if a.command == "prepare":
+            result = prepare(a.root, a.source_root, a.manifest, a.profile, a.model,
+                             a.max_total_calls, c.model_caps(a.model_cap), a.paired_batch,
+                             a.pilot_batch, a.allow_full_primary)
+        elif a.command == "configure":
             result = configure(a.root, a.plan, a.max_total_calls, c.model_caps(a.model_cap),
                                a.paired_batch, a.pilot_batch, a.allow_full_primary)
         elif a.command == "status":
