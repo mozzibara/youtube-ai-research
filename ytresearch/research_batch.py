@@ -442,7 +442,7 @@ def prepare_file_drop(helper, media):
     raise BatchError("CLIPBOARD_FILE_DROP_FAILED")
 
 
-def stage_prompt(pg, pyperclip, target):
+def stage_prompt(pg, pyperclip, target, *, prompt=PROMPT):
     """Verify the local clipboard, paste once, and retain the prompt."""
     # The optional Windows GUI dependency is not imported by offline CI.
     # Match its actual exception classes, not arbitrary GUI/focus errors.
@@ -456,7 +456,7 @@ def stage_prompt(pg, pyperclip, target):
     for attempt in range(len(delays) + 1):
         target()
         try:
-            pyperclip.copy(PROMPT)
+            pyperclip.copy(prompt)
         except clipboard_errors:
             pass
         else:
@@ -467,7 +467,7 @@ def stage_prompt(pg, pyperclip, target):
             except clipboard_errors:
                 pass
             else:
-                if not isinstance(observed, str) or observed.replace("\r\n", "\n") != PROMPT:
+                if not isinstance(observed, str) or observed.replace("\r\n", "\n") != prompt:
                     raise BatchError("PROMPT_CLIPBOARD_VERIFY_FAILED")
                 break
         if attempt == len(delays):
@@ -480,7 +480,7 @@ def stage_prompt(pg, pyperclip, target):
     # Clipboard agreement is not proof that the TUI accepted the paste.
 
 
-def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_identity=False):
+def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_identity=False, prompt=PROMPT):
     from tools.agy_media_probe import choose_window, focus, ps_quote, windows
     work, media = workspace(root, base, job, plan)
     title = "AGY_WP1_" + uuid.uuid4().hex[:12].upper()
@@ -530,7 +530,10 @@ def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_
     target()
     pg.hotkey("alt", "v", interval=.1)
     time.sleep(3)
-    stage_prompt(pg, pyperclip, target)
+    if prompt == PROMPT:
+        stage_prompt(pg, pyperclip, target)
+    else:
+        stage_prompt(pg, pyperclip, target, prompt=prompt)
     if return_identity:
         print("If the prompt is absent, focus the empty AGY input and paste once from the retained clipboard.", flush=True)
         print("Verify the entire prompt and exactly one media attachment before pressing Enter.", flush=True)
