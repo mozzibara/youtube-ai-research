@@ -23,6 +23,7 @@ from . import wp5_observer as observer
 from . import wp5_lock_recovery as locks
 from . import wp5_capability_probe as probe
 from . import wp5_conpty as conpty
+from . import wp5_offline_review as offline_review
 
 
 def add_parser(commands):
@@ -46,6 +47,11 @@ def add_parser(commands):
     combined.add_argument("--diagnostic-model", choices=probe.CANDIDATE_MODELS)
     combined.add_argument("--operator-review", action="store_true")
     combined.add_argument("--include-conpty", action="store_true")
+    review = sub.add_parser("offline-review", help="review supplied evidence without starting AGY")
+    review.add_argument("--report")
+    review.add_argument("--catalog")
+    review.add_argument("--statusline")
+    review.add_argument("--model", choices=tuple(offline_review.NAMES))
     fixture = sub.add_parser("validate")
     fixture.add_argument("--chunks", type=int, default=12)
     for name in ("history", "status", "preview", "approve", "export", "prepare", "pause", "recover", "review", "resume-rate", "run", "resume", "acceptance", "stop", "lock-status", "lock-release", "close-approval", "reuse"):
@@ -214,6 +220,9 @@ def dispatch(args):
                                   diagnostic_model=args.diagnostic_model,
                                   operator_review=args.operator_review,
                                   include_conpty=args.include_conpty)
+        elif args.wp5_operation == "offline-review":
+            result = offline_review.review(report=args.report, catalog=args.catalog,
+                                           statusline=args.statusline, model=args.model)
         elif args.wp5_operation == "validate":
             result = a.validate(args.chunks)
         elif args.wp5_operation == "history":

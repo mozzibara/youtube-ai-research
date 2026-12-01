@@ -233,7 +233,9 @@ class WP5AutomationTests(unittest.TestCase):
 
     def test_fresh_observation_after_intent_prevents_wrong_target_dispatch(self):
         for fault in ("AFTER_INTENT_FOCUS", "AFTER_INTENT_PROCESS", "AFTER_INTENT_UNKNOWN",
-                      "AFTER_INTENT_MODEL", "AFTER_INTENT_EFFORT", "AFTER_INTENT_FALLBACK"):
+                      "AFTER_INTENT_MODEL", "AFTER_INTENT_EFFORT", "AFTER_INTENT_FALLBACK",
+                      "AFTER_INTENT_WINDOW", "AFTER_INTENT_PROMPT", "AFTER_INTENT_MEDIA",
+                      "AFTER_INTENT_DIALOG", "AFTER_INTENT_PRIOR_SUBMISSION"):
             j = self.fixture(2)
             first = a.run_fixture(j, dispatch_fault=fault)
             self.assertTrue(first["status"].startswith("BLOCKED_OBSERVATION_"))

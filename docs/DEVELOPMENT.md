@@ -1667,3 +1667,19 @@ Windows CI prints only the synthetic status and bounded reason; UNKNOWN is
 not transport success. These changes do not recover missing historical
 observations or permit any live submission. Model IDs and effort flags remain
 historical plan identities pending verified CLI model-selection semantics.
+
+WP5 integrated offline evidence review:
+Official references: https://antigravity.google/docs/cli/headless/ and
+https://antigravity.google/docs/cli/commands/effort and
+https://antigravity.google/docs/cli/statusline/ describe variant slugs,
+base-plus-effort syntax and structured statusline data. Documentation is not
+account availability or proof of the installed CLI's behavior. The observed
+legacy Flash and Argon combinations remain quarantined. Historical model
+identities and approved plan hashes do not change. The new offline-review
+command accepts optional --report, --catalog, --statusline and --model;
+it only reads supplied bounded artifacts, outputs sanitized candidate evidence,
+and never launches a process, configures a statusline, requests a catalog or
+unlocks live modes. No real diagnostic evidence belongs in the public repo.
+Synthetic submission tests also reject changed window, prompt, media, dialog
+and prior-submission evidence after intent, and detect per-chunk mode changes
+even when the event is rehashed. The native AGY adapter remains unverified.

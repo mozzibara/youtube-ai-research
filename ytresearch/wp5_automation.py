@@ -134,6 +134,7 @@ class FixtureJournal:
         if len(paths) > self.count * len(STEPS):
             raise b.BatchError("WP5_EVENT_LIMIT")
         previous = self.seed
+        chunk_mode = None
         for i, path in enumerate(paths):
             if path.name != f"{i+1:06d}.json":
                 raise b.BatchError("WP5_EVENT_SEQUENCE_GAP")
@@ -145,6 +146,10 @@ class FixtureJournal:
             expected = event_body(index + 1, STEPS[step], previous, obj.get("evidence"))
             if obj != expected or raw != b.json_bytes(expected):
                 raise b.BatchError("WP5_EVENT_CHAIN_MISMATCH")
+            if step == 0:
+                chunk_mode = obj["evidence"]["mode"]
+            elif obj["evidence"]["mode"] != chunk_mode:
+                raise b.BatchError("WP5_EVENT_MODE_CHANGED_WITHIN_CHUNK")
             previous = b.digest(raw)
         finished, offset = divmod(len(paths), len(STEPS))
         return {"events": len(paths), "previous_sha256": previous, "settled": finished,
@@ -188,7 +193,8 @@ class SyntheticSubmissionTransport:
         path = b.safe_path(journal.root, journal.base / "events" / f'{state["events"]:06d}.json')
         raw = b.read_bytes(path)
         obj = b.parse_json(raw)
-        if (b.digest(raw) != state["previous_sha256"]
+        expected = event_body(index, "SUBMIT_INTENT", obj.get("previous_sha256"), obj.get("evidence"))
+        if (b.digest(raw) != state["previous_sha256"] or raw != b.json_bytes(expected)
                 or obj["phase"] != "SUBMIT_INTENT" or obj["chunk_index"] != index
                 or obj["evidence"]["identity"] != identity):
             raise b.BatchError("WP5_SYNTHETIC_SUBMIT_INTENT_CHANGED")
@@ -219,6 +225,8 @@ def run_fixture(journal, *, mode="AUTO", pause_after=None, fail_at=None, observa
     if dispatch_fault not in (None, "AFTER_INTENT_FOCUS", "AFTER_INTENT_PROCESS",
                               "AFTER_INTENT_UNKNOWN", "AFTER_INTENT_MODEL",
                               "AFTER_INTENT_EFFORT", "AFTER_INTENT_FALLBACK",
+                              "AFTER_INTENT_WINDOW", "AFTER_INTENT_PROMPT", "AFTER_INTENT_MEDIA",
+                              "AFTER_INTENT_DIALOG", "AFTER_INTENT_PRIOR_SUBMISSION",
                               "AMBIGUOUS_SUBMISSION"):
         raise b.BatchError("WP5_DISPATCH_FAULT_INVALID")
     state = journal.scan()
@@ -280,6 +288,16 @@ def run_fixture(journal, *, mode="AUTO", pause_after=None, fail_at=None, observa
                         fresh["effort"] = "different-effort"
                     elif dispatch_fault == "AFTER_INTENT_FALLBACK":
                         fresh["fallback_warning"] = True
+                    elif dispatch_fault == "AFTER_INTENT_WINDOW":
+                        fresh["window_token"] = "0"*64
+                    elif dispatch_fault == "AFTER_INTENT_PROMPT":
+                        fresh["prompt_sha256"] = "0"*64
+                    elif dispatch_fault == "AFTER_INTENT_MEDIA":
+                        fresh["media_sha256"] = "0"*64
+                    elif dispatch_fault == "AFTER_INTENT_DIALOG":
+                        fresh["blocking_dialog"] = True
+                    elif dispatch_fault == "AFTER_INTENT_PRIOR_SUBMISSION":
+                        fresh["prior_submission"] = True
                     verdict = transport.send_once(journal, state, index, identity, fresh,
                                                   ambiguous=dispatch_fault == "AMBIGUOUS_SUBMISSION")
                     if verdict != "SUBMISSION_OBSERVED":
