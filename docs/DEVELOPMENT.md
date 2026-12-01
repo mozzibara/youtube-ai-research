@@ -1395,3 +1395,82 @@ The existing MANUAL route remains supported. The PR-wide audit is
 not yet complete. Intermediate CI #218 audit/Ubuntu passed;
 Windows canceled by newer commits. Full acceptance requires
 latest complete matrix. No additional AGY call or main merge.
+
+
+### WP5 offline continuation — recovery and sequential safeguards
+
+The prior pinned CI #229 is green on both OSes and public audit.
+No new AGY submission, private archive mutation, user-side test,
+or main merge was performed in this increment.
+
+WP5-G: a managed live_job now records the already observed stable
+trace-pair proof after saving both original trace aliases, before
+attempting window closure. New settlements pin this proof and
+manual-intent/evidence hashes; older WP4 receipts are not rewritten.
+An authorized FULL_PRIMARY response can be recovered after closure
+failure only if its original stability proof is preserved, or the
+previously supported original live-pilot evidence exists. No
+stability evidence is manufactured from a malformed alias. If
+snapshots were never saved, recover with an explicit same-session
+attestation and operator closure confirmation can examine the
+unique new local session since the original baseline, with two
+independently agreeing valid responses and repeat byte checks.
+No degraded alias is accepted in that recovery path. Existing
+snapshots must match; recovered provenance is pinned in settlement.
+
+Emergency stop uses a run-bound immutable request and checks
+before reservation, staging, manual submit invitation and during
+response polling. It stops at the next cooperative checkpoint;
+blocking operator input or external subprocess work may delay
+acknowledgment. It never kills AGY, asserts provider cancellation,
+or refunds a reservation. A request received during an operator
+Enter action cannot undo it. Review or recover the attempt before
+resuming. The older graceful pause continues to settle the current
+attempt before stopping. A Windows stale-lock review may release
+a versioned local controller lock only with exact hash, locally
+confirmed ownership, operator confirmation of inactive sessions,
+and OS confirmation that the owner PID is not running. Archive
+the original lock and review before release, keep claims and
+reservations, and refuse a changed lock or unknown/running PID.
+The cooperating controller also checks the separate review guard.
+Opaque legacy locks and interrupted review guards still require
+manual investigation. These are not cross-machine or provider
+security guarantees; all Win32 liveness tests here are mocked.
+
+WP5-E/I: the isolated synthetic journal now invokes a separate
+one-shot synthetic transport after verifying its persisted intent
+and taking a fresh observation. The simulated dispatch counter is
+distinct from observed submission count. Focus/process/observation
+changes between intent and dispatch block input; a simulated
+ambiguous submission leaves intent unresolved and forbids replay.
+The transport cannot operate on actual AGY or production records.
+Added a twelve-chunk mocked production-controller pause/resume,
+settlement, export and duplicate-fence test (one-hour equivalent),
+plus recovery, lock and observation regression tests.
+
+WP5-C/H: optional observe --inspect-prompt probes only bounded
+focused non-password UIA Edit TextPattern content in memory and
+compares its SHA-256 to the fixed public prompt. It returns counts
+only, not content, and cannot establish AGY's actual prompt or
+media identity. Default observation remains metadata-only.
+The acceptance command optionally includes CLI version/help and
+one selected window observation (both HWND and exact window token
+required). It does not launch a window or authorize live execution.
+The following are CLI examples, not current instructions to run:
+
+    python -m ytresearch transcribe stop --root PRIVATE_OUTPUT --run-id RUN_ID
+    python -m ytresearch transcribe lock-status --root PRIVATE_OUTPUT
+    python -m ytresearch transcribe recover --root PRIVATE_OUTPUT --plan PLAN_ID --chunk INDEX --operator-closed --same-session-confirmed --actor ACTOR --reason REASON
+    python -m ytresearch transcribe acceptance --root PRIVATE_OUTPUT --plan HISTORICAL_PLAN_ID --chunks 12 --check-agy-cli
+
+Actual Windows UIA behavior, trustworthy AGY child/model/readiness/
+attachment observations, real ASSISTED and AUTO transports, and
+their actual integration into managed production dispatch are not
+yet validated or enabled. WP5-A PR-wide audit is not complete;
+the changed-file inventory at c04d4da was 21 files, 133 commits
+ahead of main. Existing MANUAL execution still requires explicit
+authorization. Previous generation closure with unstarted slots
+and automated cross-generation reuse remain open. Final WP5-A–J
+acceptance requires completing these gaps and a green final CI,
+not only the previous green matrix. Continue to defer all local
+operator verification to a single final procedure.
