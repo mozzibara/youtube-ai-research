@@ -100,7 +100,7 @@ class WP5AutomationTests(unittest.TestCase):
         with self.assertRaisesRegex(b.BatchError, "FIXTURE_ROOT_MUST_BE_ISOLATED"):
             a.FixtureJournal(j.root, 1)
 
-    def test_initial_cli_is_offline_and_live_operations_absent(self):
+    def test_initial_cli_is_offline_and_requires_explicit_approval(self):
         from ytresearch import wp5_cli as cli
         parser = argparse.ArgumentParser()
         cli.add_parser(parser.add_subparsers(dest="command", required=True))
@@ -110,7 +110,7 @@ class WP5AutomationTests(unittest.TestCase):
             report = json.loads(out.getvalue())
             self.assertEqual(report["model_requests"], 0)
             self.assertFalse(report["live_execution_authorized"])
-        for operation in ("run", "approve", "resume"):
+        for operation in ("run", "resume", "approve"):
             with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 parser.parse_args(["transcribe", operation])
 
