@@ -49,6 +49,7 @@ def add_parser(commands):
             op.add_argument("--chunk", required=True, type=int)
         if name == "recover":
             op.add_argument("--operator-closed", action="store_true", required=True)
+            op.add_argument("--same-session-confirmed", action="store_true")
         if name == "review":
             op.add_argument("--confirmed-inactive", action="store_true", required=True)
             op.add_argument("--rate-after", type=int)
@@ -158,7 +159,8 @@ def dispatch(args):
                            args.max_new_calls, authorized=args.authorize_live)
         elif args.wp5_operation == "recover":
             result = p.recover(args.wp5_root, args.plan, args.chunk, actor=args.actor,
-                               reason=args.reason, operator_closed=args.operator_closed)
+                               reason=args.reason, operator_closed=args.operator_closed,
+                               same_session_confirmed=args.same_session_confirmed)
         elif args.wp5_operation == "review":
             result = p.review(args.wp5_root, args.plan, args.chunk, actor=args.actor,
                               reason=args.reason, confirmed_inactive=args.confirmed_inactive,
