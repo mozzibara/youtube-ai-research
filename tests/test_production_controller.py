@@ -591,6 +591,84 @@ class ProductionControllerTests(unittest.TestCase):
         self.assertTrue(result["review_required"])
         self.assertEqual(result["model_requests"], 0)
 
+    def test_closed_scope_retires_unstarted_budget_and_allows_new_generation(self):
+        from ytresearch import wp5_authorization as g
+        first, second = self.plan(n=3), self.plan("B", n=1)
+        sha = self.configure([first], cap=3)
+        self.execute(first, sha)
+        with self.assertRaisesRegex(b.BatchError, "CLOSURE_CONFIRMATION_REQUIRED"):
+            p.close_approval(self.root, sha, actor="test", reason=REASON)
+        closed = p.close_approval(self.root, sha, actor="test", reason=REASON, confirmed=True)
+        self.assertEqual(closed["consumed_or_reserved"], 1)
+        self.assertEqual(closed["remaining_calls"], 0)
+        self.assertEqual(closed["revoked_unused_calls"], 2)
+        self.assertTrue(closed["approval_closed"])
+        with self.assertRaisesRegex(b.BatchError, "APPROVAL_CLOSED"):
+            self.execute(first, sha)
+        status = w.status(self.root, first)
+        self.assertEqual(status["chunks"][1]["state"], "CLOSED_UNSTARTED")
+        self.assertEqual(status["missing_or_noncomplete_span_ms"], 600000)
+        proposal = g.preview(self.root, [second], 1, {MODEL: 1})
+        next_sha = g.commit(self.root, [second], 1, {MODEL: 1}, proposal["proposal_sha256"],
+                            actor="test", reason=REASON, confirmed=True)["policy"]["policy_sha256"]
+        self.execute(second, next_sha)
+        self.assertEqual(p.inspect(self.root)["cumulative_consumed_or_reserved"], 2)
+        (self.root / p.CLOSURE_SEALS / (sha + ".json")).unlink()
+        with self.assertRaisesRegex(b.BatchError, "CLOSURE_SEAL_MISMATCH"):
+            p.inspect(self.root)
+
+    def test_closure_refuses_unresolved_attempt(self):
+        pid = self.plan(n=2)
+        sha = self.configure([pid], cap=2)
+        with self.assertRaisesRegex(b.BatchError, "TIMEOUT"):
+            self.execute(pid, sha, fail="timeout")
+        with self.assertRaisesRegex(b.BatchError, "CLOSURE_UNRESOLVED_ATTEMPT"):
+            p.close_approval(self.root, sha, actor="test", reason=REASON, confirmed=True)
+
+    def test_exact_capture_reuse_excludes_calls_and_pins_provenance(self):
+        from ytresearch import wp5_authorization as g
+        first = self.plan(n=1)
+        sha = self.configure([first], cap=1)
+        self.execute(first, sha)
+        # Distinct plan with the same first source window/media; only chunk 2 is new.
+        target = self.plan(n=2)
+        link = p.reuse_completed(self.root, target)
+        self.assertEqual(link["reused_chunks"], 1)
+        self.assertEqual(link["remaining_unstarted_chunks"], 1)
+        self.assertEqual(p.reuse_completed(self.root, target)["new_reused_chunks"], 0)
+        status = w.status(self.root, target)
+        self.assertEqual(status["reserved_primary_calls"], 0)
+        self.assertEqual(status["reused_chunks"], 1)
+        self.assertEqual(status["chunks"][0]["state"], "CAPTURED_REUSED_COMPLETE_SELF_REPORT")
+        row = self.row(target)
+        self.assertFalse((self.root / row["base"] / "j01/claim.json").exists())
+        proposal = g.preview(self.root, [target], 1, {MODEL: 1})
+        self.assertEqual(proposal["proposal"]["planned_new_calls"], 1)
+        self.assertEqual(proposal["proposal"]["reused_chunks"], 1)
+        new = g.commit(self.root, [target], 1, {MODEL: 1}, proposal["proposal_sha256"],
+                       actor="test", reason=REASON, confirmed=True)["policy"]["policy_sha256"]
+        self.assertEqual(self.execute(target, new, count=2)[1], 1)
+        result = w.status(self.root, target)
+        self.assertTrue(result["all_chunks_complete_self_report"])
+        self.assertEqual(result["reserved_primary_calls"], 1)
+        self.assertEqual(result["reused_chunks"], 1)
+        self.assertEqual(p.inspect(self.root)["cumulative_consumed_or_reserved"], 2)
+        self.assertTrue(w.export(self.root, target)["review_required"])
+        (self.root / p.file_for(row, "reuses")).unlink()
+        with self.assertRaisesRegex(b.BatchError, "GENERATION_REUSE_CHANGED"):
+            p.inspect(self.root)
+
+    def test_all_reused_plan_needs_no_new_approval(self):
+        from ytresearch import wp5_authorization as g
+        first, target = self.plan(n=1), self.plan(n=1, cap=2)
+        sha = self.configure([first], cap=1)
+        self.execute(first, sha)
+        self.assertEqual(p.reuse_completed(self.root, target)["reused_chunks"], 1)
+        self.assertTrue(w.status(self.root, target)["all_chunks_complete_self_report"])
+        with self.assertRaisesRegex(b.BatchError, "ALL_INPUTS_REUSED_NO_APPROVAL_NEEDED"):
+            g.preview(self.root, [target], 1, {MODEL: 1})
+        self.assertEqual(p.inspect(self.root)["cumulative_consumed_or_reserved"], 1)
+
     def test_policy_freezes_binding_digest(self):
         a = self.plan()
         self.configure([a])
