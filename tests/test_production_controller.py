@@ -72,7 +72,7 @@ class ProductionControllerTests(unittest.TestCase):
         b.require_wp4_dispatch(root, base, plan, job, kwargs["wp4_permit"])
         return 1, "synthetic"
 
-    def execute(self, pid, sha, count=1, *, close="CLOSED", fail=None, authorized=True, pause_after=None, response_pair=None):
+    def execute(self, pid, sha, count=1, *, close="CLOSED", fail=None, authorized=True, pause_after=None, response_pair=None, emergency_after=None):
         with ExitStack() as stack:
             stack.enter_context(offline_external_call_guard())
             stack.enter_context(patch.object(b, "is_windows", return_value=True))
@@ -85,12 +85,16 @@ class ProductionControllerTests(unittest.TestCase):
                 nonlocal stages
                 result = self.stage(*args, **kwargs)
                 stages += 1
-                if stages == pause_after:
+                if stages in (pause_after, emergency_after):
                     active = [x for x in (self.root / p.RUN_CONTROL).iterdir()
                               if not (x / "end.json").exists()]
                     self.assertEqual(len(active), 1)
-                    response = p.pause_request(self.root, active[0].name)
-                    self.assertEqual(response["status"], "PAUSE_REQUEST_RECORDED_NOT_ACKNOWLEDGED")
+                    if stages == emergency_after:
+                        response = p.emergency_request(self.root, active[0].name)
+                        self.assertEqual(response["status"], "EMERGENCY_REQUEST_RECORDED_NOT_ACKNOWLEDGED")
+                    else:
+                        response = p.pause_request(self.root, active[0].name)
+                        self.assertEqual(response["status"], "PAUSE_REQUEST_RECORDED_NOT_ACKNOWLEDGED")
                 return result
             staged = stack.enter_context(patch.object(b, "stage_window", side_effect=stage))
             stack.enter_context(patch.object(b, "wait_live_pair", return_value=response_pair if response_pair is not None else (trace(), RAW, trace()),
@@ -470,6 +474,24 @@ class ProductionControllerTests(unittest.TestCase):
         proof.unlink()
         with self.assertRaisesRegex(b.BatchError, "TRACE_PAIR_PROOF_MISSING"):
             p.inspect(self.root)
+
+    def test_emergency_checkpoint_preserves_reservation_and_blocks_followup(self):
+        a = self.plan(n=3)
+        sha = self.configure([a], cap=3)
+        with self.assertRaisesRegex(b.BatchError, "EMERGENCY_STOP_NO_REPLAY"):
+            self.execute(a, sha, count=3, emergency_after=1)
+        row = self.row(a)
+        self.assertTrue((self.root / row["base"] / "j01/claim.json").exists())
+        self.assertFalse((self.root / p.manual_intent_path(row)).exists())
+        result = p.inspect(self.root)
+        self.assertEqual(result["consumed_or_reserved"], 1)
+        self.assertEqual(result["blocked_attempts"], 1)
+        self.assertEqual(result["remaining_calls"], 2)
+        with self.assertRaisesRegex(b.BatchError, "RECOVERY_REQUIRED"):
+            self.execute(a, sha, count=3)
+        p.review(self.root, a, 1, actor="test", reason=REASON, confirmed_inactive=True)
+        self.assertEqual(self.execute(a, sha, count=3)[1], 2)
+        self.assertEqual(p.inspect(self.root)["remaining_calls"], 0)
 
     def test_policy_freezes_binding_digest(self):
         a = self.plan()
