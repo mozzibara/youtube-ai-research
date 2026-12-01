@@ -24,9 +24,11 @@ def add_parser(commands):
     sub.add_parser("doctor")
     fixture = sub.add_parser("validate")
     fixture.add_argument("--chunks", type=int, default=12)
-    for name in ("history", "status", "preview", "approve", "export", "prepare"):
+    for name in ("history", "status", "preview", "approve", "export", "prepare", "pause"):
         op = sub.add_parser(name)
         op.add_argument("--root", dest="wp5_root", required=True)
+        if name == "pause":
+            op.add_argument("--run-id", required=True)
         if name in ("status", "export"):
             op.add_argument("--plan", required=True)
         if name in ("preview", "approve"):
@@ -85,6 +87,8 @@ def dispatch(args):
                 plan = w.plan_run(root, args.source_root, args.manifest, args.profile, args.model, args.max_calls)
                 result = {"plan": plan, "stage": w.stage(root, plan["plan_id"], args.source_root, args.manifest),
                           "model_requests": 0, "live_execution_authorized": False}
+        elif args.wp5_operation == "pause":
+            result = p.pause_request(args.wp5_root, args.run_id)
         elif args.wp5_operation == "export":
             result = w.export(args.wp5_root, args.plan)
         else:
