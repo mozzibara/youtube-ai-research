@@ -199,6 +199,36 @@ class ProductionControllerTests(unittest.TestCase):
         with self.assertRaisesRegex(b.BatchError, "SETTLEMENT_INVALID"):
             p.inspect(self.root)
 
+    def test_orphan_response_before_claim_blocks_dispatch(self):
+        a = self.plan()
+        sha = self.configure([a])
+        row = self.row(a)
+        b.write_once(self.root, row["base"] / "j01/response.txt", RAW)
+        with self.assertRaisesRegex(b.BatchError, "ORPHAN_CAPTURE_WITHOUT_CLAIM"):
+            self.execute(a, sha)
+        self.assertFalse((self.root / p.file_for(row, "reservations")).exists())
+
+    def test_production_pair_must_agree_on_user_media_envelope(self):
+        a = self.plan()
+        sha = self.configure([a])
+        raw = trace()
+        lines = raw.splitlines()
+        changed = json.loads(lines[0])
+        changed["media"] = [{"id": "other-synthetic-media"}]
+        alias = json.dumps(changed).encode() + b"\n" + lines[1]
+        self.assertFalse(p.matching_user_envelopes(raw, alias))
+        # Both responses are independently valid and have the same output.
+        self.assertEqual(b.session_log_candidate(alias, live=True), RAW)
+        self.execute(a, sha)
+        row = self.row(a)
+        folder = self.root / row["base"] / "j01"
+        (folder / "live-session-alias.snapshot").write_bytes(alias)
+        evidence = b.parse_json((folder / "live-pilot.json").read_bytes())
+        evidence["alias_sha256"] = b.digest(alias)
+        (folder / "live-pilot.json").write_bytes(b.json_bytes(evidence))
+        with self.assertRaisesRegex(b.BatchError, "PRODUCTION_INPUT_EVIDENCE_MISMATCH"):
+            p.inspect(self.root)
+
     def test_policy_freezes_binding_digest(self):
         a = self.plan()
         self.configure([a])
