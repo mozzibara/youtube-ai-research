@@ -300,7 +300,8 @@ class WP5AutomationTests(unittest.TestCase):
             preflight.assert_not_called()
         j = self.fixture(1)
         base = Path("phase2-batches/fixture")
-        plan = {"jobs": [{"id": "j01"}]}
+        plan = {"jobs": [{"id": "j01", "model": b.LENGTH_MODEL,
+                          "effort": b.MODELS[b.LENGTH_MODEL]}]}
         with patch.object(b, "is_windows", return_value=True), \
                 patch.object(b, "context_cli_preflight"), \
                 patch.object(b, "gui_context", return_value=(object(), object())), \
@@ -315,6 +316,10 @@ class WP5AutomationTests(unittest.TestCase):
             self.assertTrue(stage.call_args.kwargs["diagnostic_only"])
             close.assert_called_once()
         self.assertEqual(report["script_submitted_model_requests"], 0)
+        self.assertEqual(report["requested_model"], b.LENGTH_MODEL)
+        self.assertEqual(report["requested_effort"], b.MODELS[b.LENGTH_MODEL])
+        self.assertEqual(report["actual_model"], "UNKNOWN")
+        self.assertEqual(report["actual_effort"], "UNKNOWN")
         self.assertFalse(report["auto_capability_verified"])
         self.assertFalse(report["live_execution_authorized"])
 
