@@ -266,6 +266,76 @@ class ProductionControllerTests(unittest.TestCase):
         result = g.preview(self.root, [z], 1, {MODEL: 1})
         self.assertEqual(result["proposal"]["previous_consumed_or_reserved"], 1)
 
+    def test_committed_generations_preserve_prior_authorizations_and_counts(self):
+        from ytresearch import wp5_authorization as g
+        a, z, q = self.plan(n=1), self.plan("B", n=2), self.plan("C", n=1)
+        first = self.configure([a], cap=1)
+        self.execute(a, first)
+        legacy = (self.root / p.BASE / "policy.json").read_bytes()
+        seal = (self.root / p.BASE / "policy-seal.json").read_bytes()
+        second_preview = g.preview(self.root, [z], 2, {MODEL: 2})
+        digest = second_preview["proposal_sha256"]
+        with self.assertRaisesRegex(b.BatchError, "EXPLICIT_APPROVAL_REQUIRED"):
+            g.commit(self.root, [z], 2, {MODEL: 2}, digest, actor="test", reason=REASON)
+        with self.assertRaisesRegex(b.BatchError, "AUTOMATION_CAPABILITY_UNVERIFIED"):
+            g.commit(self.root, [z], 2, {MODEL: 2}, digest, actor="test",
+                     reason=REASON, confirmed=True, mode="AUTO")
+        with self.assertRaisesRegex(b.BatchError, "PROPOSAL_CHANGED"):
+            g.commit(self.root, [z], 2, {MODEL: 2}, "0"*64, actor="test",
+                     reason=REASON, confirmed=True)
+        r = g.commit(self.root, [z], 2, {MODEL: 2}, digest, actor="test",
+                     reason=REASON, confirmed=True)
+        second = r["policy"]["policy_sha256"]
+        self.assertEqual(r["policy"]["generation_count"], 2)
+        self.assertEqual(r["policy"]["cumulative_consumed_or_reserved"], 1)
+        self.assertEqual(r["policy"]["remaining_calls"], 2)
+        self.assertEqual(r["model_requests"], 0)
+        self.assertFalse(r["live_execution_authorized"])
+        with self.assertRaisesRegex(b.BatchError, "POLICY_CHANGED"):
+            self.execute(a, first)
+        self.execute(z, second, 2)
+        self.assertEqual(p.inspect(self.root)["cumulative_consumed_or_reserved"], 3)
+        third_preview = g.preview(self.root, [q], 1, {MODEL: 1})
+        self.assertEqual(third_preview["proposal"]["previous_consumed_or_reserved"], 3)
+        r = g.commit(self.root, [q], 1, {MODEL: 1}, third_preview["proposal_sha256"],
+                     actor="test", reason=REASON, confirmed=True)
+        self.execute(q, r["policy"]["policy_sha256"])
+        summary = p.inspect(self.root)
+        self.assertEqual(summary["generation_count"], 3)
+        self.assertEqual(summary["cumulative_consumed_or_reserved"], 4)
+        self.assertEqual(summary["remaining_calls"], 0)
+        self.assertEqual((self.root / p.BASE / "policy.json").read_bytes(), legacy)
+        self.assertEqual((self.root / p.BASE / "policy-seal.json").read_bytes(), seal)
+        self.assertTrue(w.status(self.root, a)["all_chunks_complete_self_report"])
+        with self.assertRaisesRegex(b.BatchError, "PREVIOUS_PLAN_REUSE"):
+            g.preview(self.root, [a], 1, {MODEL: 1})
+        # Removing the newest generation after dispatch must not allow replay.
+        (self.root / p.GENERATION_DIR / "000002.json").unlink()
+        with self.assertRaisesRegex(b.BatchError, "RESERVATION_IDENTITY_MISMATCH"):
+            p.inspect(self.root)
+
+    def test_generation_checks_prior_history_and_interrupted_generation(self):
+        from ytresearch import wp5_authorization as g
+        a, z, q = self.plan(n=1), self.plan("B", n=1), self.plan("C", n=1)
+        first = self.configure([a], cap=1)
+        with self.assertRaises(OSError):
+            self.execute(a, first, fail=OSError)
+        p.review(self.root, a, 1, actor="test", reason=REASON, confirmed_inactive=True)
+        old_row = self.row(a)
+        preview = g.preview(self.root, [z], 1, {MODEL: 1})
+        second = g.commit(self.root, [z], 1, {MODEL: 1}, preview["proposal_sha256"],
+                          actor="test", reason=REASON, confirmed=True)["policy"]["policy_sha256"]
+        with self.assertRaises(OSError):
+            self.execute(z, second, fail=OSError)
+        with self.assertRaisesRegex(b.BatchError, "PREVIOUS_GENERATION_BLOCKED"):
+            g.preview(self.root, [q], 1, {MODEL: 1})
+        path = self.root / p.file_for(old_row, "reviews")
+        review = b.parse_json(path.read_bytes())
+        review["review_sha256"] = "0"*64
+        path.write_bytes(b.json_bytes(review))
+        with self.assertRaisesRegex(b.BatchError, "GENERATION_HISTORY_CHANGED"):
+            p.inspect(self.root)
+
     def test_policy_freezes_binding_digest(self):
         a = self.plan()
         self.configure([a])
