@@ -1279,3 +1279,63 @@ new interface. The existing WP4 manual CLI remains separately gated.
 The CI now includes an independent 12-chunk synthetic rehearsal in
 addition to the full unit suite. No user command is required during
 this development increment.
+
+
+### WP5 development tranche: no intermediate operator verification
+
+Owner confirmed that intermediate local operator verification is
+omitted. Consolidate required local capability checks and final
+acceptance instructions into one procedure after WP5-A–J offline
+implementation and CI pass. No new model calls, no user-side
+execution during development, no main merge. Actual WP5-K
+submission requires a separate bounded authorization.
+
+WP5-B increment: the original WP4 policy and seal are immutable
+generation zero. New MANUAL-only approval generations are appended
+under the existing production root, with separate record seals,
+the predecessor policy SHA and a digest of all earlier terminal
+reservation/settlement/review/rate records. Each approved scope
+binds the exact planned media identities and model caps. Preview
+remains non-authorizing; commit requires explicit confirmation,
+actor/reason and the freshly recomputed proposal SHA. The commit
+does not submit a request. Legacy production run still requires
+an explicit live flag and the active policy SHA. The inventory
+checks all generations, historical bindings, terminal status,
+caps and global duplicate source/media keys; the active generation
+has its own remaining budget and cumulative usage is reported.
+Historical pending attempts cannot be abandoned by appending a
+generation. No ASSISTED or AUTO approval until the real observation
+adapter is validated. Removing only a generation or seal blocks
+inspection, and removing both after an attempt leaves an untracked
+claim/reservation that also blocks. Coordinated full rollback or
+deletion of unused generation plus seal is outside the cooperative
+filesystem guarantee. Missing or partially written seals fail
+closed, not automatic reset. Existing 100-plan root limit remains.
+Cross-generation reuse of identical completed output is not yet
+automated; duplicate submissions are blocked.
+
+WP5-G increment: cooperative run-specific graceful pause requests
+are bound to a random run identifier, the immutable run start record
+and the current controller lock token. A request is only a request
+until acknowledged at a reservation boundary. A request arriving
+during an attempt permits that attempt to settle, then prevents
+the next reservation. Each run records start/end and actual reserved
+and settled counts. Resume of pending work uses a fresh run under
+the same active policy and explicit existing live gate. Controller
+cleanup refuses to unlink a changed ownership token. This is not
+an OS security boundary or provider cancellation; hard-kill/stale
+lock recovery, emergency stop orchestration and live submission
+intent integration remain open.
+
+New offline CLI additions: prepare (existing local source manifest
+only), export, approve (explicit confirmed MANUAL generation
+scope; no call), and pause (run ID, cooperative request). No user
+execution is required now. New run/resume CLI remains intentionally
+unregistered until integration. Local preparation does not obtain
+new YouTube content. Regression tests exercise three consecutive
+generations with synthetic captures, approval SHA and mode fences,
+historic record tamper, generation deletion, cooperative pause
+during a mocked production attempt, subsequent pending-only resume,
+and changed lock ownership. CI #205 passed public audit and Ubuntu;
+Windows was canceled by newer commits, not a test failure. Do not
+claim acceptance until the latest full matrix is green.
