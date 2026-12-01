@@ -24,6 +24,7 @@ from . import wp5_lock_recovery as locks
 from . import wp5_capability_probe as probe
 from . import wp5_conpty as conpty
 from . import wp5_offline_review as offline_review
+from . import wp6_workspace as workspace
 
 
 def add_parser(commands):
@@ -52,6 +53,24 @@ def add_parser(commands):
     review.add_argument("--catalog")
     review.add_argument("--statusline")
     review.add_argument("--model", choices=tuple(offline_review.NAMES))
+    product = sub.add_parser("workspace-plan", help="offline local/cached input and physical plan")
+    product.add_argument("--root", dest="wp5_root", required=True)
+    product.add_argument("--source-root", required=True)
+    inputs = product.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--video", help="YouTube ID or URL, cached manifest required")
+    inputs.add_argument("--local-media", help="relative MP4 within private source root")
+    product.add_argument("--manifest")
+    product.add_argument("--profile", choices=tuple(w.PROFILES), default="efficiency")
+    product.add_argument("--model", choices=w.MODELS, default=b.LENGTH_MODEL)
+    product.add_argument("--max-calls", type=int)
+    product.add_argument("--stage-media", action="store_true")
+    for name in ("workspace-status", "workspace-export", "workspace-batch-status"):
+        op = sub.add_parser(name)
+        op.add_argument("--root", dest="wp5_root", required=True)
+        if name == "workspace-batch-status":
+            op.add_argument("--plan", action="append", required=True)
+        else:
+            op.add_argument("--plan", required=True)
     fixture = sub.add_parser("validate")
     fixture.add_argument("--chunks", type=int, default=12)
     for name in ("history", "status", "preview", "approve", "export", "prepare", "pause", "recover", "review", "resume-rate", "run", "resume", "acceptance", "stop", "lock-status", "lock-release", "close-approval", "reuse"):
@@ -223,6 +242,17 @@ def dispatch(args):
         elif args.wp5_operation == "offline-review":
             result = offline_review.review(report=args.report, catalog=args.catalog,
                                            statusline=args.statusline, model=args.model)
+        elif args.wp5_operation == "workspace-plan":
+            result = workspace.prepare(args.wp5_root, args.source_root, video=args.video,
+                                       local_media=args.local_media, manifest=args.manifest,
+                                       profile=args.profile, model=args.model, max_calls=args.max_calls,
+                                       stage_media=args.stage_media)
+        elif args.wp5_operation == "workspace-status":
+            result = workspace.status(args.wp5_root, args.plan)
+        elif args.wp5_operation == "workspace-batch-status":
+            result = workspace.batch_status(args.wp5_root, args.plan)
+        elif args.wp5_operation == "workspace-export":
+            result = workspace.export(args.wp5_root, args.plan)
         elif args.wp5_operation == "validate":
             result = a.validate(args.chunks)
         elif args.wp5_operation == "history":

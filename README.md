@@ -1,6 +1,6 @@
 # YouTube AI Research
 
-**Current goal: manual source-faithful full-video transcript with timestamped screenshots.** Interactive AGY Gemini Flash is first-pass transcription, Gemini Argon is omission review. Automated batches and 19-section analysis are no longer primary deliverables. See docs/MANUAL_VERBATIM_FLASH_ARGON.md.
+**Current goal: source-faithful full-video transcription, with preserved original responses, physical-window provenance, explicit missing spans and minimal operator interaction.** Phase 2 WP1–WP4 research and structural results are preserved; WP5 builds bounded sequential automation and WP6 integrates the final user-facing CLI. Historical Flash/Argon model selections are not current availability claims. All new live dispatch is quarantined until verified model/input/transport evidence and separate approval exist. See [the integrated WP5–WP6 roadmap](docs/DEVELOPMENT.md#integrated-wp5wp6-roadmap).
 
 An offline-testable Python toolkit for structured YouTube source processing, multimodal evidence, research verification, and controlled batch-worker orchestration.
 
@@ -38,3 +38,11 @@ Contributions go through pull requests and offline CI on Windows and Ubuntu. Avo
 This repository is public for the maintainer's own development and GitHub Actions use. **No MIT, Apache-2.0 or other open-source license has been granted**, and there is no root `LICENSE` file. Third-party reuse rights are not conferred merely by public visibility (GitHub's platform terms still apply). The maintainer has no current plans for third-party collaboration, binary distribution or selling this code.
 
 Dependency notices and potential future redistribution obligations are documented in `docs/LICENSING_AND_REDISTRIBUTION_AUDIT.md` for reference only. **License selection and binary redistribution approval are not prerequisites for personal development or PR #1 merge.** Private video/transcript output remains excluded.
+
+## Offline transcription workspace
+
+The `transcribe workspace-plan`, `workspace-status`, `workspace-export` and
+`workspace-batch-status` commands reuse the existing WP4 plans and WP5 ledger.
+They accept explicitly identified private cached assets or a local MP4, do not
+fetch a URL or launch AGY, and never grant approval. See the development guide
+for examples and the remaining live-acceptance gates.

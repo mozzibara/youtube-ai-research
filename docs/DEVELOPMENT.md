@@ -1683,3 +1683,79 @@ unlocks live modes. No real diagnostic evidence belongs in the public repo.
 Synthetic submission tests also reject changed window, prompt, media, dialog
 and prior-submission evidence after intent, and detect per-chunk mode changes
 even when the event is rehashed. The native AGY adapter remains unverified.
+
+
+## Integrated WP5–WP6 roadmap
+
+Decision recorded 2026-12-01. Verified baseline: commit
+1b86fccebadedea38cf708a7f349443f5bdfef9a, CI #272, public audit PASS,
+Ubuntu 686 pass/1 platform skip, Windows 687 pass. Native ConPTY synthetic
+status UNKNOWN (WORKER_INVALID_JSON), not transport acceptance. The owner
+completed the consolidated no-submit Windows diagnostic; no new session or
+user/model rows observed, window closed, one previous reservation consumed,
+zero remaining. Operator model label mismatch (Argon requested, Neon
+shown); UIA incomplete; process candidates continuous; effective model,
+prompt/media identity and provider usage remain unknown. Do not repeat that
+diagnostic or rewrite its artifacts. No model submissions, approval changes,
+private runtime mutations or main merge are authorized by this roadmap.
+
+WP1–WP3 research is closed within the sampled evidence; WP4-J is a single
+300-second structural integration result, not long-video accuracy proof.
+300s efficiency / 120s quality, zero overlap and complete physical coverage
+remain planning profiles. No automatic fallback, retry, correction, partial
+splice or new default model. Retain original model IDs and response hashes.
+The old Phase 5 synthetic analysis worker is not WP5 transcription.
+
+| Work | Required deliverable | Gate / status |
+| --- | --- | --- |
+| WP5-A | PR-wide safety and compatibility audit | Open; review all changed files and reachable submit paths, not merely CI |
+| WP5-B | Immutable approvals, exact reuse, closure and budget history | Implemented offline; preserve exhausted legacy approval |
+| WP5-C | Model/effort, session/process, readiness and prompt/media identity | Open; structured state preferred, fail closed on unknown |
+| WP5-D/E | Assisted and auto submission transport, durable intent and fresh check | Synthetic contract implemented; real adapter blocked |
+| WP5-F/G | Sequential scheduling, pause, stop, recovery | Offline implemented; real sequential acceptance pending |
+| WP5-H/I/J | CLI, synthetic scale and fault tests, offline audit and CI | Implemented subsets; baseline green, final audit open |
+| WP5-K | Actual Windows no-submit capability and sequential acceptance | Prior diagnostic completed but capability not accepted; future separately authorized checks only |
+| WP6-A/B | Unified input and explicit source validation | Offline URL/ID-to-cached-manifest and local MP4 implemented; acquisition integration pending |
+| WP6-C/D | Immutable planning and user-facing control | Offline workspace planning/staging implemented; reuse existing approvals and run CLI, no new live route |
+| WP6-E/F | Progress and recovery | Workspace status and existing WP5 controls; real operation pending |
+| WP6-G/H | Original/derived separation, coverage and export | Review-required TXT/Markdown/JSON bundle, quality and provenance implemented; restoration remains opt-in future work |
+| WP6-I | Multi-video operation | Bounded multi-plan status implemented; live queue not enabled |
+| WP6-J | End-to-end validation, documentation, release review | Offline tests first; actual integration and explicit merge approval pending |
+
+Order: WP5-A audit, WP5-C evidence/transport investigation and WP6-A–I
+offline implementation in parallel; complete regression/public audit; then
+only the remaining necessary Windows capability check. Actual integration
+requires a new explicit budget and verified model/input contract. At most
+two calls are proposed for WP5-K, second only after first settles; neither
+is authorized. WP6-J final acceptance depends on WP5-K or an explicitly
+approved narrower manual-only product scope. ConPTY/UIA/ACP/Statusline are
+candidate means, not all required deliverables. Do not replace native MP4
+ingress with text-only Headless or assume ACP media support. No GUI or web
+dashboard, cloud service, multi-account scheduling or automatic fallback.
+
+### WP6 offline workspace commands
+
+Examples only, no current operator action required. Existing private source
+and output roots are required, never a Git checkout. For a cached YouTube
+source supply exactly one verified manifest; its video ID must match the URL
+or ID. No network fetch or arbitrary search. For local MP4 supply a relative
+path inside the source root; generate a separate content-addressed single-input
+manifest with a local synthetic identifier (not a claimed YouTube ID).
+
+    python -m ytresearch transcribe workspace-plan --root PRIVATE_OUTPUT --source-root PRIVATE_SOURCE --video VIDEO_ID --manifest data/manifest.json
+    python -m ytresearch transcribe workspace-plan --root PRIVATE_OUTPUT --source-root PRIVATE_SOURCE --local-media media/sample.mp4 --profile efficiency --stage-media
+    python -m ytresearch transcribe workspace-status --root PRIVATE_OUTPUT --plan PLAN_ID
+    python -m ytresearch transcribe workspace-batch-status --root PRIVATE_OUTPUT --plan PLAN_ID --plan OTHER_PLAN_ID
+    python -m ytresearch transcribe workspace-export --root PRIVATE_OUTPUT --plan PLAN_ID
+
+Planning may write private immutable plans, optional staging uses the existing
+FFmpeg physical planner and lock. A plan's calculated required primary slots
+are not approval; optional max-calls is only a plan ceiling. No claim,
+reservation, approval or provider action is created. Workspace status uses
+validated WP4 inventory and distinguishes capture coverage from self-reported
+COMPLETE coverage and source-faithfulness. Multiple plans are bounded, unique
+and do not imply a pooled budget. Exports are content-addressed private bundles
+with original response text, physical spans, missing/noncomplete flags,
+provenance and a final hash manifest. No automatic restoration or fabricated
+word timing; Markdown displays transcript text as literal indented blocks.
+Partial exports remain review-required. Existing WP4 exports are unchanged.
