@@ -378,6 +378,41 @@ class ProductionControllerTests(unittest.TestCase):
                 lock.write_bytes(b"changed owner")
         self.assertEqual(lock.read_bytes(), b"changed owner")
 
+    def test_manual_submit_intent_is_exclusive_and_settlement_pinned(self):
+        a = self.plan(n=1)
+        sha = self.configure([a], cap=1)
+        self.execute(a, sha)
+        row = self.row(a)
+        intent = self.root / p.manual_intent_path(row)
+        raw = intent.read_bytes()
+        record = b.parse_json(raw)
+        self.assertFalse(record["automatic_submission"])
+        self.assertFalse(record["provider_submission_verified"])
+        self.assertTrue(record["operator_verification_required"])
+        settled = b.parse_json((self.root / p.file_for(row, "settlements")).read_bytes())
+        self.assertEqual(settled["manual_submission_intent_sha256"], b.digest(raw))
+        self.assertEqual(settled["live_evidence_sha256"],
+                         b.sha(self.root / row["base"] / "j01/live-pilot.json"))
+        intent.unlink()
+        with self.assertRaisesRegex(b.BatchError, "MANUAL_INTENT_MISSING"):
+            p.inspect(self.root)
+        intent.write_bytes(raw)
+        self.assertEqual(p.inspect(self.root)["remaining_calls"], 0)
+
+    def test_manual_intent_exists_before_response_wait(self):
+        a = self.plan(n=1)
+        sha = self.configure([a], cap=1)
+        with self.assertRaisesRegex(b.BatchError, "TIMEOUT"):
+            self.execute(a, sha, fail="timeout")
+        row = self.row(a)
+        intent = self.root / p.manual_intent_path(row)
+        self.assertTrue(intent.exists())
+        self.assertFalse((self.root / row["base"] / "j01/receipt.json").exists())
+        self.assertEqual(p.inspect(self.root)["blocked_attempts"], 1)
+        with self.assertRaisesRegex(b.BatchError, "RECOVERY_REQUIRED"):
+            self.execute(a, sha)
+        self.assertEqual(p.inspect(self.root)["consumed_or_reserved"], 1)
+
     def test_policy_freezes_binding_digest(self):
         a = self.plan()
         self.configure([a])
