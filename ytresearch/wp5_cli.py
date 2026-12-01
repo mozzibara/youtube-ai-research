@@ -1,7 +1,7 @@
-"""Initial unified WP5 CLI: offline diagnostics, history and approval preview.
+"""Unified WP5 CLI; only existing operator-confirmed MANUAL dispatch is exposed.
 
-There is intentionally no run, resume or automatic input command
-until the production execution contracts are integrated and validated.
+Read-only diagnostics never launch AGY except explicit version/help checks.
+AUTO and ASSISTED execution are intentionally unavailable.
 """
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import importlib.util
 import json
 import shutil
 import sys
+import subprocess
 
 from . import production_controller as p
 from . import research_batch as b
@@ -22,13 +23,14 @@ from . import wp5_observer as observer
 def add_parser(commands):
     cmd = commands.add_parser("transcribe", help="WP5 initial offline transcription commands")
     sub = cmd.add_subparsers(dest="wp5_operation", required=True)
-    sub.add_parser("doctor")
+    health = sub.add_parser("doctor")
+    health.add_argument("--check-agy-cli", action="store_true")
     observe = sub.add_parser("observe", help="read-only existing AGY terminal capability check")
     observe.add_argument("--hwnd", type=int, required=True)
     observe.add_argument("--window-token", required=True)
     fixture = sub.add_parser("validate")
     fixture.add_argument("--chunks", type=int, default=12)
-    for name in ("history", "status", "preview", "approve", "export", "prepare", "pause", "recover", "review", "resume-rate"):
+    for name in ("history", "status", "preview", "approve", "export", "prepare", "pause", "recover", "review", "resume-rate", "run", "resume", "acceptance"):
         op = sub.add_parser(name)
         op.add_argument("--root", dest="wp5_root", required=True)
         if name == "pause":
@@ -43,7 +45,14 @@ def add_parser(commands):
         if name == "review":
             op.add_argument("--confirmed-inactive", action="store_true", required=True)
             op.add_argument("--rate-after", type=int)
-        if name in ("status", "export", "recover", "review"):
+        if name in ("run", "resume"):
+            op.add_argument("--policy-sha256", required=True)
+            op.add_argument("--max-new-calls", type=int, required=True)
+            op.add_argument("--mode", choices=("MANUAL",), required=True)
+            op.add_argument("--authorize-live", action="store_true", required=True)
+        if name == "acceptance":
+            op.add_argument("--chunks", type=int, default=12)
+        if name in ("status", "export", "recover", "review", "run", "resume", "acceptance"):
             op.add_argument("--plan", required=True)
         if name in ("preview", "approve"):
             op.add_argument("--plan", action="append", required=True)
@@ -63,8 +72,10 @@ def add_parser(commands):
             op.add_argument("--max-calls", type=int, required=True)
 
 
-def doctor():
-    """Existence checks only; do not launch AGY or access GUI."""
+def doctor(check_agy_cli=False):
+    """Default discovery only; optional bounded version/help checks, no model."""
+    if check_agy_cli:
+        b.context_cli_preflight()
     return {"mode": "LOCAL_DISCOVERY_ONLY", "windows": b.is_windows(),
             "agy_found": bool(shutil.which("agy") or shutil.which("agy.cmd")),
             "ffmpeg_found": bool(shutil.which("ffmpeg")),
@@ -72,15 +83,35 @@ def doctor():
             "terminal_found": bool(shutil.which("wt.exe")),
             "gui_dependency_found": importlib.util.find_spec("pyautogui") is not None,
             "clipboard_dependency_found": importlib.util.find_spec("pyperclip") is not None,
-            "agy_version_verified": False, "actual_ui_observation": "UNKNOWN",
+            "agy_version_verified": bool(check_agy_cli), "actual_ui_observation": "UNKNOWN",
             "auto_capability_verified": False, "live_execution_authorized": False,
             "model_requests": 0}
+
+
+def acceptance(root, pid, chunks):
+    """No-call local archive compatibility and isolated rehearsal check.
+
+    Not a WP5 live/GUI acceptance result. No approval or reservation is created.
+    """
+    history = p.inspect(root)
+    workflow = w.status(root, pid)
+    if (history["blocked_attempts"] or history["global_rate_paused"]
+            or not workflow["all_chunks_complete_self_report"]):
+        raise b.BatchError("WP5_ACCEPTANCE_ARCHIVE_NOT_SETTLED")
+    rehearsal = a.validate(chunks)
+    if (rehearsal["status"] != "COMPLETE" or rehearsal["settled_chunks"] != chunks
+            or rehearsal["model_requests"] != 0):
+        raise b.BatchError("WP5_ACCEPTANCE_REHEARSAL_FAILED")
+    return {"status": "LOCAL_ARCHIVE_AND_REHEARSAL_PASS", "history": history,
+            "archive": workflow, "rehearsal": rehearsal, "environment": doctor(),
+            "actual_ui_observation": "UNKNOWN", "auto_capability_verified": False,
+            "live_execution_authorized": False, "model_requests": 0}
 
 
 def dispatch(args):
     try:
         if args.wp5_operation == "doctor":
-            result = doctor()
+            result = doctor(args.check_agy_cli)
         elif args.wp5_operation == "observe":
             result = observer.observe(args.hwnd, args.window_token)
         elif args.wp5_operation == "validate":
@@ -105,6 +136,11 @@ def dispatch(args):
                           "model_requests": 0, "live_execution_authorized": False}
         elif args.wp5_operation == "pause":
             result = p.pause_request(args.wp5_root, args.run_id)
+        elif args.wp5_operation == "acceptance":
+            result = acceptance(args.wp5_root, args.plan, args.chunks)
+        elif args.wp5_operation in ("run", "resume"):
+            result = p.run(args.wp5_root, args.plan, args.policy_sha256,
+                           args.max_new_calls, authorized=args.authorize_live)
         elif args.wp5_operation == "recover":
             result = p.recover(args.wp5_root, args.plan, args.chunk, actor=args.actor,
                                reason=args.reason, operator_closed=args.operator_closed)
@@ -120,6 +156,7 @@ def dispatch(args):
             raise b.BatchError("WP5_OFFLINE_OPERATION_REQUIRED")
         print(json.dumps(result, ensure_ascii=True, indent=2))
         return 0
-    except (b.BatchError, b.VerbatimError, OSError, ValueError, TypeError, KeyError) as exc:
+    except (b.BatchError, b.VerbatimError, OSError, ValueError, TypeError, KeyError,
+            subprocess.SubprocessError) as exc:
         print("WP5_OFFLINE_BLOCKED:" + b.public_error_code(exc), file=sys.stderr)
         return 1
