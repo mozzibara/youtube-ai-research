@@ -409,6 +409,7 @@ def compare_stages(before, after):
                 and type(uia.get("visible_text_nodes")) is int and uia["visible_text_nodes"] > 0)
     same_window = (isinstance(before, dict) and isinstance(after, dict)
                    and isinstance(before.get("terminal_window_identity_sha256"), str)
+                   and bool(re.fullmatch(r"[a-f0-9]{64}", before["terminal_window_identity_sha256"]))
                    and before["terminal_window_identity_sha256"] == after.get("terminal_window_identity_sha256"))
     keys = (*DIFFERENTIAL_KEYS, "visible_media_label_nodes",
             "visible_fallback_warning_nodes", "visible_unavailable_warning_nodes",
@@ -417,10 +418,14 @@ def compare_stages(before, after):
     p2 = after.get("process_candidates") if isinstance(after, dict) else None
     same_launcher = (isinstance(p1, dict) and isinstance(p2, dict)
                      and p1.get("truncated") is False and p2.get("truncated") is False
+                     and type(p1.get("launcher_candidates")) is type(p2.get("launcher_candidates")) is int
                      and p1.get("launcher_candidates") == p2.get("launcher_candidates") == 1
                      and isinstance(p1.get("launcher_candidate_sha256"), str)
+                     and bool(re.fullmatch(r"[a-f0-9]{64}", p1["launcher_candidate_sha256"]))
                      and p1["launcher_candidate_sha256"] == p2.get("launcher_candidate_sha256"))
-    same_named_child = (same_launcher and p1.get("named_agy_descendants") == p2.get("named_agy_descendants") == 1
+    same_named_child = (same_launcher
+                        and type(p1.get("named_agy_descendants")) is type(p2.get("named_agy_descendants")) is int
+                        and p1.get("named_agy_descendants") == p2.get("named_agy_descendants") == 1
                         and isinstance(p1.get("named_child_candidate_sha256"), str)
                         and bool(re.fullmatch(r"[a-f0-9]{64}", p1["named_child_candidate_sha256"]))
                         and p1["named_child_candidate_sha256"] == p2.get("named_child_candidate_sha256"))

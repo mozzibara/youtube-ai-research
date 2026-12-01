@@ -98,7 +98,8 @@ def safe_path(root, relative):
         raise BatchError("REPARSE_POINT_FORBIDDEN")
     if not p.resolve().is_relative_to(root):
         raise BatchError("OUTSIDE_RUNTIME")
-    _validate_runtime_root(p.parent)
+    # A directory target can itself be the root of a nested Git worktree.
+    _validate_runtime_root(p)
     return p
 
 

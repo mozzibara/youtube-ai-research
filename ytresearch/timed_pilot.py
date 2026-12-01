@@ -457,7 +457,7 @@ def wait_pair(root, folder, before, *, timeout=600):
 
 
 def run(root, bids, source_root, manifests, *, authorized, max_new_calls):
-    if not authorized or type(max_new_calls) is not int or max_new_calls != 2 or len(bids) != 2 or len(set(bids)) != 2:
+    if authorized is not True or type(max_new_calls) is not int or max_new_calls != 2 or len(bids) != 2 or len(set(bids)) != 2:
         raise b.BatchError("TIMED_TWO_SAMPLE_AUTHORIZATION_REQUIRED")
     root = b.safe_root(root)
     b.require_wp4_dispatch(root, Path("phase2-batches"), {})
@@ -472,6 +472,8 @@ def run(root, bids, source_root, manifests, *, authorized, max_new_calls):
         states = [report(root, bid) for bid in bids]
         if any(s["status"] != "PENDING" for s in states):
             raise b.BatchError("TIMED_EXISTING_RESERVATION_NO_RETRY")
+        # Do not consume an attempt for a model blocked by the global fence.
+        b.require_live_model_verification(JOB["model"], JOB["effort"])
         b.context_cli_preflight()  # version/flags only; no model invocation
         pg, clipboard = b.gui_context()
         for bid, plan in zip(bids, plans):
@@ -479,6 +481,7 @@ def run(root, bids, source_root, manifests, *, authorized, max_new_calls):
             if loaded != plan:
                 raise b.BatchError("TIMED_PLAN_CHANGED")
             folder = base / JOB["id"]
+            b.require_live_model_verification(JOB["model"], JOB["effort"])
             before = b.persist_session_baseline(root, folder)
             plan_hash = b.digest(b.json_bytes(plan))
             with b.safe_path(root, folder / "claim.json").open("xb") as handle:

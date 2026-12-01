@@ -131,6 +131,8 @@ def audit_report(raw):
     diag = obj.get("diagnostic")
     if not isinstance(diag, dict) or diag.get("schema") != "wp5_no_submit_capability_report_v1":
         raise b.BatchError("WP5_REVIEW_REPORT_INVALID")
+    if ("status" in diag and diag["status"] != "CAPABILITY_PROBE_COMPLETE_NOT_AUTOMATION_APPROVAL"):
+        raise b.BatchError("WP5_REVIEW_REPORT_INVALID")
     for src in (obj, diag):
         if (src.get("live_execution_authorized") is not False
                 or src.get("provider_usage_verified") is not False
@@ -148,6 +150,12 @@ def audit_report(raw):
             or obj["cumulative_consumed_or_reserved"] < obj["consumed_or_reserved"]
             or diag.get("window_close_status") not in ("CLOSED", "ALREADY_CLOSED")):
         raise b.BatchError("WP5_REVIEW_REPORT_INVALID")
+    # Historical reports are candidate evidence only. Reject contradictory
+    # nested claims when present rather than quietly downgrading them.
+    for src in (obj, diag):
+        if any(k in src and src[k] != "UNKNOWN" for k in
+               ("actual_model", "actual_effort", "model_availability")):
+            raise b.BatchError("WP5_REVIEW_UNSAFE_OR_CONTRADICTORY_REPORT")
     trace = diag.get("trace_summary")
     if (not isinstance(trace, dict) or trace.get("state") not in (
             "NO_NEW_SESSION_OBSERVED", "NO_USER_OR_MODEL_ROWS_OBSERVED", "NO_TRACE_OBSERVED")
@@ -174,6 +182,15 @@ def audit_report(raw):
     before, after = diag.get("ready_observation"), diag.get("observation")
     if not isinstance(before, dict) or not isinstance(after, dict):
         raise b.BatchError("WP5_REVIEW_OBSERVATION_INVALID")
+    for obs in (before, after):
+        if (any(k in obs and obs[k] is not False for k in
+                ("live_execution_authorized", "auto_capability_verified", "assisted_capability_verified",
+                 "provider_usage_verified", "visible_text_is_current_input_proof"))
+                or any(k in obs and obs[k] != "UNKNOWN" for k in
+                       ("model", "effort", "readiness", "prompt_identity", "media_identity",
+                        "agy_child_identity", "prior_submission"))
+                or ("model_requests" in obs and (type(obs["model_requests"]) is not int or obs["model_requests"] != 0))):
+            raise b.BatchError("WP5_REVIEW_UNSAFE_OR_CONTRADICTORY_REPORT")
     from .wp5_observer import compare_stages
     comparison = compare_stages(before, after)
     reasons = []

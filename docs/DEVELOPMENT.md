@@ -1840,3 +1840,35 @@ Markdown normalizes CR/LF for literal rendering only. Acquisition receipts
 bind the exclusive intent and bounded downloader ID evidence; stdout is
 written to an isolated file rather than captured into unbounded RAM. Existing
 unsealed acquisitions remain blocked, with no automatic replay.
+
+### WP5-A / WP6 cross-cutting audit (2026-12-01)
+
+Baseline febb06eeeebfdd99ba8ea0418d0defec5d719c58, CI #278: Ubuntu 705 pass,
+1 platform skip; Windows 706 pass; ConPTY UNKNOWN (incomplete synthetic
+ evidence). All 44 changed-file paths were inventoried and retrieved for a
+risk-focused review of dispatch, persistence, validation, fixture tests,
+public CI and documentation. This is not independent exhaustive formal
+verification. Findings and fixes:
+
+- Timed pilot historically created a claim before the model fence in
+  stage_window. Check the same hard fence before environment/preflight and
+  again immediately before creating the claim; exact boolean authorization.
+- Reject nested Git worktree targets in research paths and manifest asset/
+  output validation. Reject duplicate JSON keys and nonfinite constants in
+  manual manifest/receipt readers; no historical artifact rewriting.
+- Statusline and synthetic journals reject production ancestry, not only
+  the selected directory. Automatic callbacks skip unmatched workspace
+  state, and use a unique durable ownership token before removing a lock.
+- Differential candidate hashes must be canonical SHA-256 and counts exact
+  integers. Reject contradictory nested model/approval/input claims in
+  historical diagnostic review, including bool masquerading as integer.
+- Progress readers validate canonical reservation and settlement contents,
+  run-policy/plan/chunk association and settlement-to-reservation linkage,
+  not just a matching raw hash. A non-failure end record must have no
+  unresolved reserved count. Progress remains nonauthoritative metadata.
+
+New regression tests exercise these failures without model calls or network
+media. Existing approvals, claims, diagnostics and transcripts are not
+modified. All live gates remain hard-closed. Windows, actual AGY model/input
+identity and real Statusline/ACP/MP4 transport remain unverified. New CI and
+an updated pinned acceptance script are required before operator execution.

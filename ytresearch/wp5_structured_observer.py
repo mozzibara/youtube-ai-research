@@ -8,6 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 import re
 import sys
+import uuid
 
 from . import research_batch as b
 from . import wp5_offline_review as review
@@ -43,15 +44,9 @@ def statusline_snapshot(raw, model, expected_cwd):
 
 
 def capture(root, workspace, slot, model, raw):
-    root = b.safe_root(root)
     if type(slot) is not int or not 1 <= slot <= MAX_SLOTS:
         raise b.BatchError("WP5_STATUSLINE_SLOT_INVALID")
-    if any(b.safe_path(root, Path(name)).exists() for name in
-           ("wp4-production", "wp4-transcripts", "phase2-batches", "wp4-controller")):
-        raise b.BatchError("WP5_STATUSLINE_ISOLATED_ROOT_REQUIRED")
-    cwd = b.safe_path(root, workspace)
-    if not cwd.is_dir():
-        raise b.BatchError("WP5_STATUSLINE_WORKSPACE_REQUIRED")
+    root, cwd = isolated_workspace(root, workspace)
     obj = statusline_snapshot(raw, model, cwd)
     # Each explicitly selected slot is immutable. No raw input or private paths saved.
     b.write_once(root, Path("wp5-statusline") / f"{slot:02d}.json", b.json_bytes(obj))
@@ -150,12 +145,13 @@ def compare_candidates(before, after):
 
 def isolated_workspace(root, workspace):
     root = b.safe_root(root)
-    if any(b.safe_path(root, Path(name)).exists() for name in
-           ("wp4-production", "wp4-transcripts", "phase2-batches", "wp4-controller")):
-        raise b.BatchError("WP5_STATUSLINE_ISOLATED_ROOT_REQUIRED")
     cwd = b.safe_path(root, workspace)
     if not cwd.is_dir():
         raise b.BatchError("WP5_STATUSLINE_WORKSPACE_REQUIRED")
+    if any((parent / name).exists() or b._is_symlink_or_junction(parent / name)
+           for parent in (cwd, *cwd.parents)
+           for name in ("wp4-production", "wp4-transcripts", "phase2-batches", "wp4-controller")):
+        raise b.BatchError("WP5_STATUSLINE_ISOLATED_ROOT_REQUIRED")
     return root, cwd
 
 
@@ -163,12 +159,19 @@ def capture_next(root, workspace, model, raw):
     """Cooperating callbacks append bounded immutable observations, no rollover."""
     root, cwd = isolated_workspace(root, workspace)
     obj = statusline_snapshot(raw, model, cwd)
+    if obj["cwd_candidate_matches"] is not True:
+        # A global callback could be invoked by an unrelated session.
+        return {"status": "CALLBACK_WORKSPACE_MISMATCH_NO_WRITE", "model_requests": 0,
+                "live_execution_authorized": False}
     folder = Path("wp5-statusline")
     lock = b.safe_path(root, folder / "callback.lock")
     lock.parent.mkdir(parents=True, exist_ok=True)
+    token = b.json_bytes({"schema": "wp5_statusline_callback_lock_v1", "token": uuid.uuid4().hex})
     try:
         with lock.open("xb") as f:
-            f.write(b"WP5_STATUSLINE_CALLBACK")
+            f.write(token)
+            f.flush()
+            b.os.fsync(f.fileno())
     except FileExistsError:
         return {"status": "CALLBACK_BUSY_NO_WRITE", "model_requests": 0,
                 "live_execution_authorized": False}
@@ -193,6 +196,8 @@ def capture_next(root, workspace, model, raw):
         return {"status": "CANDIDATE_CAPTURED", "model_requests": 0,
                 "live_execution_authorized": False}
     finally:
+        if not lock.is_file() or b.read_bytes(lock, 4096) != token:
+            raise b.BatchError("WP5_STATUSLINE_LOCK_OWNERSHIP_LOST")
         lock.unlink()
 
 

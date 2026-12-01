@@ -156,12 +156,29 @@ class TimedPilotTests(unittest.TestCase):
             self.assertFalse((self.root / t.base_for(a) / "j01/claim.json").exists())
             self.assertFalse((self.root / "phase2-batches/live-controller.lock").exists())
 
+    def test_model_quarantine_precedes_timed_reservation_and_gui(self):
+        a, ac = self.fixture("alpha")
+        z, zc = self.fixture("beta")
+        with patch.object(b, "completed_live_job", return_value={}), patch.object(
+                b, "lecture_source_context", side_effect=lambda root, m: {"a": ac, "z": zc}[m]), patch.object(
+                b, "context_cli_preflight") as preflight, patch.object(b, "gui_context") as gui, patch.object(
+                b, "persist_session_baseline") as baseline, patch.object(b, "stage_window") as stage:
+            with self.assertRaisesRegex(b.BatchError, "WP5_LIVE_MODEL_"):
+                t.run(self.root, [a, z], self.root, ["a", "z"], authorized=True, max_new_calls=2)
+            for mocked in (preflight, gui, baseline, stage):
+                mocked.assert_not_called()
+            for bid in (a, z):
+                self.assertFalse((self.root / t.base_for(bid) / "j01/claim.json").exists())
+                self.assertEqual(t.report(self.root, bid)["status"], "PENDING")
+            self.assertFalse((self.root / "phase2-batches/live-controller.lock").exists())
+
     def test_two_reservations_success_then_no_reuse_and_tamper_blocked(self):
         a, ac = self.fixture("alpha")
         z, zc = self.fixture("beta")
         responses = [trace(response("alpha")), trace(response("beta"))]
         with patch.object(b, "completed_live_job", return_value={}), patch.object(
                 b, "lecture_source_context", side_effect=lambda root, m: {"a": ac, "z": zc}[m]), patch.object(
+                b, "require_live_model_verification"), patch.object(
                 b, "context_cli_preflight", return_value=("fixture", {})), patch.object(
                 b, "gui_context", return_value=(object(), object())), patch.object(
                 b, "persist_session_baseline", return_value=("fixture", set())), patch.object(
@@ -214,6 +231,7 @@ class TimedPilotTests(unittest.TestCase):
         responses = [trace(response("alpha")), trace(response("beta"))]
         with patch.object(b, "completed_live_job", return_value={}), patch.object(
                 b, "lecture_source_context", side_effect=lambda root, m: {"a": ac, "z": zc}[m]), patch.object(
+                b, "require_live_model_verification"), patch.object(
                 b, "context_cli_preflight", return_value=("fixture", {})), patch.object(
                 b, "gui_context", return_value=(object(), object())), patch.object(
                 b, "persist_session_baseline", return_value=("fixture", set())), patch.object(
@@ -237,6 +255,7 @@ class TimedPilotTests(unittest.TestCase):
         z, zc = self.fixture("beta")
         with patch.object(b, "completed_live_job", return_value={}), patch.object(
                 b, "lecture_source_context", side_effect=lambda root, m: {"a": ac, "z": zc}[m]), patch.object(
+                b, "require_live_model_verification"), patch.object(
                 b, "context_cli_preflight", return_value=("fixture", {})), patch.object(
                 b, "gui_context", return_value=(object(), object())), patch.object(
                 b, "persist_session_baseline", return_value=("fixture", set())), patch.object(

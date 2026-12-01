@@ -230,6 +230,12 @@ class WP5AutomationTests(unittest.TestCase):
         self.assertFalse(report["live_execution_authorized"])
         changed = {**obs, "process_candidates": {**process, "named_child_candidate_sha256": "d"*64}}
         self.assertFalse(o.compare_stages(obs, changed)["same_named_agy_child_candidate"])
+        for key, val in (("launcher_candidates", True), ("named_agy_descendants", True),
+                         ("launcher_candidate_sha256", "invalid")):
+            bad = {**obs, "process_candidates": {**process, key: val}}
+            self.assertFalse(o.compare_stages(bad, bad)["same_named_agy_child_candidate"])
+        bad = {**obs, "terminal_window_identity_sha256": "invalid"}
+        self.assertFalse(o.compare_stages(bad, bad)["same_window_candidate"])
 
     def test_fresh_observation_after_intent_prevents_wrong_target_dispatch(self):
         for fault in ("AFTER_INTENT_FOCUS", "AFTER_INTENT_PROCESS", "AFTER_INTENT_UNKNOWN",

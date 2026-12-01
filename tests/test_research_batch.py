@@ -126,6 +126,28 @@ class ResearchBatchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             b.safe_root(self.root)
 
+    def test_nested_git_and_ambiguous_manifest_rejected(self):
+        from ytresearch.manual_verbatim import SINGLE_INPUT_CONTRACT
+        nested = self.root / "nested"
+        nested.mkdir()
+        (nested / ".git").mkdir()
+        media = nested / "sample.mp4"
+        media.write_bytes(b"fixture")
+        with self.assertRaisesRegex(b.VerbatimError, "PUBLIC_GIT_RUNTIME_FORBIDDEN"):
+            b.safe_path(self.root, "nested")
+        raw = b.json_bytes({"schema_version": SINGLE_INPUT_CONTRACT,
+                           "video_id": "Tst00000001", "assets": {"primary_video": {
+                           "path": "nested/sample.mp4", "size_bytes": media.stat().st_size,
+                           "sha256": b.sha(media)}}})
+        path = self.root / "data" / "manifest.json"
+        path.parent.mkdir()
+        path.write_bytes(raw)
+        with self.assertRaisesRegex(b.VerbatimError, "PUBLIC_GIT_RUNTIME_FORBIDDEN"):
+            b.lecture_source_context(self.root, "data/manifest.json")
+        path.write_bytes(raw.replace(b'"assets":', b'"assets":{}, "assets":', 1))
+        with self.assertRaisesRegex(b.VerbatimError, "MANIFEST_INVALID"):
+            b.lecture_source_context(self.root, "data/manifest.json")
+
     def test_response_validation_and_metrics(self):
         for invalid in (
             b'[]',

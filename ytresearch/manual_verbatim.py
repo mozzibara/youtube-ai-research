@@ -130,6 +130,8 @@ def _check_safe_path(
     if ".." in path.parts:
         raise VerbatimError("PATH_TRAVERSAL_FORBIDDEN")
     resolved = path.resolve()
+    if _is_inside_git_worktree(resolved):
+        raise VerbatimError("PUBLIC_GIT_RUNTIME_FORBIDDEN")
     if not resolved.is_relative_to(root_resolved):
         raise VerbatimError(outside_code)
     prefix = root_resolved
@@ -159,8 +161,20 @@ def _check_safe_path(
 
 
 def _read_json_object(path: Path, error_code: str) -> dict:
+    def unique(pairs):
+        obj = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError("duplicate JSON key")
+            obj[key] = value
+        return obj
+
+    def invalid_constant(_):
+        raise ValueError("nonfinite JSON constant")
+
     try:
-        obj = json.loads(path.read_text(encoding="utf-8"))
+        obj = json.loads(path.read_text(encoding="utf-8"),
+                         object_pairs_hook=unique, parse_constant=invalid_constant)
     except Exception as exc:
         raise VerbatimError(error_code) from exc
     if not isinstance(obj, dict):

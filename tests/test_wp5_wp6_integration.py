@@ -54,6 +54,35 @@ class IntegratedOfflineTests(unittest.TestCase):
             self.assertEqual(s.capture_next(self.root, "workspace", MODEL,
                              b.json_bytes({**obj, "agent_state":"error"}))["status"], "CALLBACK_CAPACITY_REACHED")
 
+    def test_observer_isolation_ancestry_and_callback_ownership(self):
+        from ytresearch import wp5_automation as auto
+        cwd = self.root / "workspace"
+        cwd.mkdir()
+        raw = b.json_bytes({"version": "1.5.16", "cwd": str(cwd), "agent_state": "idle"})
+        wrong = b.json_bytes({"version": "1.5.16", "cwd": str(self.root), "agent_state": "idle"})
+        self.assertEqual(s.capture_next(self.root, "workspace", MODEL, wrong)["status"],
+                         "CALLBACK_WORKSPACE_MISMATCH_NO_WRITE")
+        self.assertFalse((self.root / "wp5-statusline").exists())
+        original_write = b.write_once
+        lock = self.root / "wp5-statusline/callback.lock"
+        def replacement(root, relative, content):
+            original_write(root, relative, content)
+            lock.write_bytes(b"replacement")
+        with patch.object(b, "write_once", side_effect=replacement):
+            with self.assertRaisesRegex(b.BatchError, "LOCK_OWNERSHIP_LOST"):
+                s.capture_next(self.root, "workspace", MODEL, raw)
+        self.assertEqual(lock.read_bytes(), b"replacement")
+        (self.root / "wp4-production").mkdir()
+        nested = self.root / "nested"
+        nested.mkdir()
+        (nested / "workspace").mkdir()
+        for fn in (lambda: s.capture(nested, "workspace", 1, MODEL, raw),
+                   lambda: s.capture_next(nested, "workspace", MODEL, raw),
+                   lambda: s.callback_draft(nested, "workspace", MODEL),
+                   lambda: auto.FixtureJournal(nested, 1)):
+            with self.assertRaisesRegex(b.BatchError, "ISOLATED"):
+                fn()
+
     def test_acquisition_no_implicit_network_then_synthetic_end_to_end(self):
         preview = a.plan(self.root, VID)
         key = preview["acquisition_sha256"]
@@ -94,8 +123,10 @@ class IntegratedOfflineTests(unittest.TestCase):
         start = {"run_id": run_id, "policy_sha256": "b"*64, "plan_id": pid,
                  "requested_count": 1, "lock_sha256": b.digest(b"fixture")}
         b.write_once(self.root, p.control_path(run_id, "start.json"), b.json_bytes(start))
-        row = {"plan_id": pid, "index": 1}
-        b.write_once(self.root, p.file_for(row, "reservations"), b"synthetic reservation")
+        row = {"plan_id": pid, "index": 1, "batch_id": "batch-" + "a"*24,
+               "model": b.LENGTH_MODEL, "source_key": "c"*64, "media_key": "d"*64}
+        reserve = p.reservation(row, start["policy_sha256"])
+        b.write_once(self.root, p.file_for(row, "reservations"), b.json_bytes(reserve))
         p.progress_checkpoint(self.root, start, row, 1, 0, "RESERVED")
         tmp = self.root / p.control_path(run_id, "progress/.0002.json.123.abcdef01.partial")
         tmp.write_bytes(b"unpublished")
@@ -104,6 +135,19 @@ class IntegratedOfflineTests(unittest.TestCase):
         self.assertEqual(observed["observed_settled_boundaries"], 0)
         self.assertIsNone(observed["settled"])
         self.assertTrue(tmp.exists())
+        # Even matching checkpoint hash is insufficient if the referenced
+        # ledger belongs to a different policy or malformed reservation.
+        ledger = self.root / p.file_for(row, "reservations")
+        original = ledger.read_bytes()
+        checkpoint = tmp.parent / "0001.json"
+        old = checkpoint.read_bytes()
+        bad = b.json_bytes({**reserve, "policy_sha256": "e"*64})
+        ledger.write_bytes(bad)
+        checkpoint.write_bytes(b.json_bytes({**b.parse_json(old), "ledger_record_sha256": b.digest(bad)}))
+        with self.assertRaisesRegex(b.BatchError, "PROGRESS_LEDGER_INVALID"):
+            x.progress(self.root, run_id)
+        ledger.write_bytes(original)
+        checkpoint.write_bytes(old)
         (tmp.parent / "unexpected.json").write_bytes(b"unexpected")
         with self.assertRaisesRegex(b.BatchError, "PROGRESS_SEQUENCE"):
             x.progress(self.root, run_id)

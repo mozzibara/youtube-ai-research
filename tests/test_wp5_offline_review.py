@@ -100,6 +100,21 @@ class OfflineReviewTests(unittest.TestCase):
             with self.assertRaises(b.BatchError):
                 r.strict_json(malformed)
 
+    def test_nested_report_claims_are_not_silently_downgraded(self):
+        for key, val in (("actual_model", "gemini-4-argon-high"), ("actual_effort", "high"),
+                         ("model_availability", "VERIFIED"), ("status", "LIVE_PASS")):
+            obj = report()
+            obj["diagnostic"][key] = val
+            with self.assertRaises(b.BatchError):
+                r.audit_report(raw(obj))
+        for key, val in (("live_execution_authorized", True), ("model_requests", False),
+                         ("prompt_identity", "VERIFIED"), ("media_identity", "VERIFIED"),
+                         ("visible_text_is_current_input_proof", True)):
+            obj = report()
+            obj["diagnostic"]["observation"][key] = val
+            with self.assertRaisesRegex(b.BatchError, "CONTRADICTORY_REPORT"):
+                r.audit_report(raw(obj))
+
     def test_review_is_read_only(self):
         from ytresearch import wp5_cli
         import argparse

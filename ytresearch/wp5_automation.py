@@ -116,8 +116,9 @@ class FixtureJournal:
         if type(count) is not int or not 1 <= count <= w.MAX_CHUNKS:
             raise b.BatchError("WP5_REHEARSAL_COUNT_INVALID")
         self.root = b.safe_root(root)
-        if any(b.safe_path(self.root, Path(name)).exists() for name in
-               ("wp4-production", "wp4-transcripts", "phase2-batches", "wp4-controller")):
+        if any((parent / name).exists() or b._is_symlink_or_junction(parent / name)
+               for parent in (self.root, *self.root.parents)
+               for name in ("wp4-production", "wp4-transcripts", "phase2-batches", "wp4-controller")):
             raise b.BatchError("WP5_FIXTURE_ROOT_MUST_BE_ISOLATED")
         self.count = count
         self.base = Path("wp5-offline-fixture")

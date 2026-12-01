@@ -324,9 +324,11 @@ def observed_progress(root, start):
         raise b.BatchError("WP6_PROGRESS_SEQUENCE_INVALID")
     reserved = settled = 0
     active = None
+    active_reservation_sha = None
     seen = set()
     for seq, name in enumerate(names, 1):
-        obj = b.parse_json(b.read_bytes(b.safe_path(root, folder.relative_to(root)/name)))
+        raw = b.read_bytes(b.safe_path(root, folder.relative_to(root)/name))
+        obj = b.parse_json(raw)
         phase = "RESERVED" if seq % 2 else "SETTLED"
         index = obj.get("chunk_index") if isinstance(obj, dict) else None
         if type(index) is not int or not 1 <= index <= w.MAX_CHUNKS:
@@ -345,10 +347,37 @@ def observed_progress(root, start):
         kind = "reservations" if phase == "RESERVED" else "settlements"
         ledger = b.read_bytes(b.safe_path(root, production.file_for(
             {"plan_id": start["plan_id"], "index": index}, kind)))
+        rec = b.parse_json(ledger)
+        def hash_field(value):
+            return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value) is not None
+        if not isinstance(rec, dict) or ledger != b.json_bytes(rec):
+            raise b.BatchError("WP6_PROGRESS_LEDGER_INVALID")
+        if phase == "RESERVED":
+            if (set(rec) != {"policy_sha256", "plan_id", "index", "batch_id", "model",
+                             "source_key", "media_key", "reservation"}
+                    or rec["policy_sha256"] != start["policy_sha256"]
+                    or rec["plan_id"] != start["plan_id"] or type(rec["index"]) is not int
+                    or rec["index"] != index or rec["reservation"] != "POSSIBLE_SUBMISSION"
+                    or not isinstance(rec["batch_id"], str)
+                    or not re.fullmatch(r"batch-[a-f0-9]{24}", rec["batch_id"])
+                    or rec["model"] not in w.MODELS
+                    or not all(hash_field(rec[k]) for k in ("source_key", "media_key"))):
+                raise b.BatchError("WP6_PROGRESS_LEDGER_INVALID")
+            active_reservation_sha = b.digest(ledger)
+        else:
+            required = {"reservation_sha256", "response_sha256"}
+            optional = {"manual_submission_intent_sha256", "live_evidence_sha256",
+                        "trace_pair_evidence_sha256", "post_close_recovery_sha256"}
+            if (not required <= set(rec) <= required | optional
+                    or rec["reservation_sha256"] != active_reservation_sha
+                    or not all(hash_field(val) for val in rec.values())
+                    or ("manual_submission_intent_sha256" in rec) != ("live_evidence_sha256" in rec)):
+                raise b.BatchError("WP6_PROGRESS_LEDGER_INVALID")
+            active_reservation_sha = None
         expected = {"start_sha256": b.digest(b.json_bytes(start)), "sequence": seq,
                     "phase": phase, "chunk_index": index, "reserved": reserved,
                     "settled": settled, "ledger_record_sha256": b.digest(ledger)}
-        if obj != expected:
+        if obj != expected or raw != b.json_bytes(expected):
             raise b.BatchError("WP6_PROGRESS_RECORD_INVALID")
     return reserved, settled, len(names)
 
@@ -365,7 +394,8 @@ def progress(root, run_id):
                 or end["status"] not in ("STOPPED_OR_FAILED", "PAUSED_AT_SETTLEMENT_BOUNDARY",
                                          "CAPTURED_REQUESTED_SCOPE")
                 or type(end["reserved"]) is not int or type(end["settled"]) is not int
-                or not 0 <= end["settled"] <= end["reserved"] <= start["requested_count"]):
+                or not 0 <= end["settled"] <= end["reserved"] <= start["requested_count"]
+                or (end["status"] != "STOPPED_OR_FAILED" and end["settled"] != end["reserved"])):
             raise b.BatchError("WP6_RUN_END_INVALID")
         state = "ENDED_RECORD_OBSERVED"
         reserved, settled = end["reserved"], end["settled"]
