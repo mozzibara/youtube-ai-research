@@ -1,6 +1,6 @@
 """Initial unified WP5 CLI: offline diagnostics, history and approval preview.
 
-There is intentionally no run, approve, resume or automatic input command
+There is intentionally no run, resume or automatic input command
 until the production execution contracts are integrated and validated.
 """
 from __future__ import annotations
@@ -24,16 +24,27 @@ def add_parser(commands):
     sub.add_parser("doctor")
     fixture = sub.add_parser("validate")
     fixture.add_argument("--chunks", type=int, default=12)
-    for name in ("history", "status", "preview"):
+    for name in ("history", "status", "preview", "approve", "export", "prepare"):
         op = sub.add_parser(name)
         op.add_argument("--root", dest="wp5_root", required=True)
-        if name == "status":
+        if name in ("status", "export"):
             op.add_argument("--plan", required=True)
-        if name == "preview":
+        if name in ("preview", "approve"):
             op.add_argument("--plan", action="append", required=True)
             op.add_argument("--max-total-calls", type=int, required=True)
             op.add_argument("--model-cap", action="append", required=True)
             op.add_argument("--mode", choices=g.MODES, default="MANUAL")
+        if name == "approve":
+            op.add_argument("--proposal-sha256", required=True)
+            op.add_argument("--actor", required=True)
+            op.add_argument("--reason", required=True)
+            op.add_argument("--confirm-approval", action="store_true", required=True)
+        if name == "prepare":
+            op.add_argument("--source-root", required=True)
+            op.add_argument("--manifest", required=True)
+            op.add_argument("--profile", choices=tuple(w.PROFILES), default="efficiency")
+            op.add_argument("--model", choices=w.MODELS, default=b.LENGTH_MODEL)
+            op.add_argument("--max-calls", type=int, required=True)
 
 
 def doctor():
@@ -63,6 +74,19 @@ def dispatch(args):
         elif args.wp5_operation == "preview":
             result = g.preview(args.wp5_root, args.plan, args.max_total_calls,
                                c.model_caps(args.model_cap), args.mode)
+        elif args.wp5_operation == "approve":
+            result = g.commit(args.wp5_root, args.plan, args.max_total_calls,
+                              c.model_caps(args.model_cap), args.proposal_sha256,
+                              actor=args.actor, reason=args.reason, confirmed=args.confirm_approval,
+                              mode=args.mode)
+        elif args.wp5_operation == "prepare":
+            root = b.safe_root(args.wp5_root)
+            with c.controller_lock(root):
+                plan = w.plan_run(root, args.source_root, args.manifest, args.profile, args.model, args.max_calls)
+                result = {"plan": plan, "stage": w.stage(root, plan["plan_id"], args.source_root, args.manifest),
+                          "model_requests": 0, "live_execution_authorized": False}
+        elif args.wp5_operation == "export":
+            result = w.export(args.wp5_root, args.plan)
         else:
             raise b.BatchError("WP5_OFFLINE_OPERATION_REQUIRED")
         print(json.dumps(result, ensure_ascii=True, indent=2))
