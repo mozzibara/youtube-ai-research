@@ -5,6 +5,8 @@ type keys, or persist accessibility text. An explicit opt-in probe may
 compare a bounded focused Edit TextPattern against the public prompt hash
 inside the child process; only counts leave that process. Terminal host
 identity and UIA patterns do NOT establish AGY input or attachment identity.
+The opt-in probe also inspects bounded visible ranges of non-password text
+providers. Only aggregate diagnostic candidate counts leave PowerShell.
 """
 from __future__ import annotations
 
@@ -41,6 +43,16 @@ $promptProbe = $env:WP5_OBSERVER_PROMPT_SHA -match '^[a-f0-9]{64}$'
 $focusedCandidates = 0
 $promptMatches = 0
 $promptUnreadable = 0
+$documentNodes = 0
+$visibleNodes = 0
+$visibleIncomplete = 0
+$selectionNodes = 0
+$fallbackNodes = 0
+$unavailableNodes = 0
+$effortNodes = 0
+$modelLabelNodes = 0
+$mediaLabelNodes = 0
+$remainingVisibleChars = 32768
 while ($q.Count -gt 0 -and $count -lt 128) {
     $node = $q.Dequeue()
     $count++
@@ -49,6 +61,43 @@ while ($q.Count -gt 0 -and $count -lt 128) {
     $pattern = $null
     $hasText = $node.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref]$pattern)
     if ($hasText) { $text++ }
+    if ($node.Current.ControlType -eq [System.Windows.Automation.ControlType]::Document) { $documentNodes++ }
+    # Visible range is a provider claim; never infer that it is the input area.
+    if ($promptProbe -and $hasText -and -not $node.Current.IsPassword -and -not $node.Current.IsOffscreen) {
+        try {
+            $selection = @($pattern.GetSelection())
+            if ($selection.Count -gt 0) { $selectionNodes++ }
+        } catch { }
+        try {
+            $ranges = @($pattern.GetVisibleRanges())
+            $parts = New-Object 'System.Collections.Generic.List[string]'
+            $complete = ($ranges.Count -gt 0 -and $ranges.Count -le 8)
+            if ($complete) {
+                foreach ($range in $ranges) {
+                    $cap = [Math]::Min(4096, $remainingVisibleChars)
+                    if ($cap -le 0) { $complete = $false; break }
+                    $piece = $range.GetText($cap + 1)
+                    if ($null -eq $piece -or $piece.Length -gt $cap) {
+                        $complete = $false; break
+                    }
+                    $remainingVisibleChars -= $piece.Length
+                    $parts.Add($piece)
+                    $piece = $null
+                }
+            }
+            if ($complete) {
+                $visibleNodes++
+                $visible = [string]::Join([Environment]::NewLine, $parts)
+                if ($visible -match '(?is)\bUsing\s+.{0,120}Gemini\s+4\s+.{0,80}\binstead\b') { $fallbackNodes++ }
+                if ($visible -match '(?i)\bno\s+longer\s+available\b') { $unavailableNodes++ }
+                if ($visible -match '(?i)--effort\s+is\s+not\s+supported\b') { $effortNodes++ }
+                if ($visible -match '(?i)\bGemini\s+(?:3\.8\s+Flash|4\s+(?:Neon|Carbon|Argon|Hydrogen))\s*(?:\W\s*)?(?:Medium|High)\b') { $modelLabelNodes++ }
+                if ($visible -match '(?i)\b[0-9]{1,3}\s+media\s+attached\b') { $mediaLabelNodes++ }
+                $visible = $null
+            } else { $visibleIncomplete++ }
+            $parts.Clear()
+        } catch { $visibleIncomplete++ }
+    }
     if ($promptProbe -and $isEdit -and $node.Current.HasKeyboardFocus -and -not $node.Current.IsPassword) {
         $focusedCandidates++
         if ($hasText) {
@@ -79,6 +128,15 @@ if ($promptProbe) {
     $result['focused_edit_candidates'] = $focusedCandidates
     $result['exact_public_prompt_matches'] = $promptMatches
     $result['unreadable_prompt_candidates'] = $promptUnreadable
+    $result['document_nodes'] = $documentNodes
+    $result['visible_text_nodes'] = $visibleNodes
+    $result['visible_incomplete_nodes'] = $visibleIncomplete
+    $result['selection_range_nodes'] = $selectionNodes
+    $result['visible_fallback_warning_nodes'] = $fallbackNodes
+    $result['visible_unavailable_warning_nodes'] = $unavailableNodes
+    $result['visible_effort_warning_nodes'] = $effortNodes
+    $result['visible_model_label_nodes'] = $modelLabelNodes
+    $result['visible_media_label_nodes'] = $mediaLabelNodes
 }
 $result | ConvertTo-Json -Compress
 """
@@ -136,7 +194,11 @@ def uia_capabilities(hwnd, *, inspect_prompt=False):
         return None
     names = ("nodes", "text_patterns", "value_patterns", "edit_nodes")
     if inspect_prompt:
-        names += ("focused_edit_candidates", "exact_public_prompt_matches", "unreadable_prompt_candidates")
+        names += ("focused_edit_candidates", "exact_public_prompt_matches", "unreadable_prompt_candidates",
+                  "document_nodes", "visible_text_nodes", "visible_incomplete_nodes",
+                  "selection_range_nodes", "visible_fallback_warning_nodes",
+                  "visible_unavailable_warning_nodes", "visible_effort_warning_nodes",
+                  "visible_model_label_nodes", "visible_media_label_nodes")
     if (not isinstance(obj, dict) or set(obj) != {*names, "truncated"}
             or type(obj["truncated"]) is not bool
             or any(type(obj[k]) is not int or not 0 <= obj[k] <= MAX_NODES for k in names)
@@ -144,6 +206,13 @@ def uia_capabilities(hwnd, *, inspect_prompt=False):
         return None
     if inspect_prompt and (obj["focused_edit_candidates"] > obj["edit_nodes"]
                            or obj["exact_public_prompt_matches"] + obj["unreadable_prompt_candidates"] > obj["focused_edit_candidates"]):
+        return None
+    if inspect_prompt and (
+            obj["visible_text_nodes"] + obj["visible_incomplete_nodes"] > obj["text_patterns"]
+            or obj["selection_range_nodes"] > obj["text_patterns"]
+            or any(obj[k] > obj["visible_text_nodes"] for k in (
+                "visible_fallback_warning_nodes", "visible_unavailable_warning_nodes",
+                "visible_effort_warning_nodes", "visible_model_label_nodes", "visible_media_label_nodes"))):
         return None
     return obj
 
@@ -163,6 +232,12 @@ def observe(hwnd, title, *, inspect_prompt=False):
                 and capabilities.get("exact_public_prompt_matches") == 1
                 and capabilities.get("focused_edit_candidates") == 1
                 and not capabilities["truncated"] and before["foreground_matches"] and after["foreground_matches"]),
+            "visible_range_probe_requested": bool(inspect_prompt),
+            "visible_text_is_current_input_proof": False,
+            "model_warning_candidate_observed": bool(inspect_prompt and capabilities is not None
+                and any(capabilities.get(k, 0) for k in (
+                    "visible_fallback_warning_nodes", "visible_unavailable_warning_nodes",
+                    "visible_effort_warning_nodes"))),
             "agy_child_identity": "UNKNOWN", "model": "UNKNOWN", "effort": "UNKNOWN",
             "readiness": "UNKNOWN", "prompt_identity": "UNKNOWN", "media_identity": "UNKNOWN",
             "attachment_count": None, "prior_submission": "UNKNOWN",

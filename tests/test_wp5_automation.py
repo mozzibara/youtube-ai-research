@@ -48,7 +48,8 @@ class WP5AutomationTests(unittest.TestCase):
             self.assertEqual(a.run_fixture(j)["simulated_submissions_this_run"], 0)
 
     def test_observation_fault_stops_before_submit_intent(self):
-        for fault in ("FOCUS", "MEDIA", "PROMPT", "UNKNOWN"):
+        for fault in ("FOCUS", "MEDIA", "PROMPT", "UNKNOWN", "MODEL", "EFFORT",
+                      "MODEL_UNKNOWN", "FALLBACK", "MODEL_UNAVAILABLE", "EFFORT_UNSUPPORTED"):
             j = self.fixture(2)
             r = a.run_fixture(j, observation_fault=fault)
             self.assertEqual(r["reserved"], 1)
@@ -178,7 +179,8 @@ class WP5AutomationTests(unittest.TestCase):
                 self.assertIsNone(o.uia_capabilities(123))
 
     def test_fresh_observation_after_intent_prevents_wrong_target_dispatch(self):
-        for fault in ("AFTER_INTENT_FOCUS", "AFTER_INTENT_PROCESS", "AFTER_INTENT_UNKNOWN"):
+        for fault in ("AFTER_INTENT_FOCUS", "AFTER_INTENT_PROCESS", "AFTER_INTENT_UNKNOWN",
+                      "AFTER_INTENT_MODEL", "AFTER_INTENT_EFFORT", "AFTER_INTENT_FALLBACK"):
             j = self.fixture(2)
             first = a.run_fixture(j, dispatch_fault=fault)
             self.assertTrue(first["status"].startswith("BLOCKED_OBSERVATION_"))
@@ -205,7 +207,11 @@ class WP5AutomationTests(unittest.TestCase):
         window = {"terminal_window_identity_sha256": "a"*64, "foreground_matches": True}
         counts = {"nodes": 4, "text_patterns": 1, "value_patterns": 1,
                   "edit_nodes": 1, "truncated": False, "focused_edit_candidates": 1,
-                  "exact_public_prompt_matches": 1, "unreadable_prompt_candidates": 0}
+                  "exact_public_prompt_matches": 1, "unreadable_prompt_candidates": 0,
+                  "document_nodes": 0, "visible_text_nodes": 1, "visible_incomplete_nodes": 0,
+                  "selection_range_nodes": 1, "visible_fallback_warning_nodes": 0,
+                  "visible_unavailable_warning_nodes": 0, "visible_effort_warning_nodes": 0,
+                  "visible_model_label_nodes": 1, "visible_media_label_nodes": 1}
         with patch.object(o.shutil, "which", return_value="powershell.exe"), \
                 patch.object(o.subprocess, "run") as run, \
                 patch.object(o, "window_state", return_value=window):
@@ -221,6 +227,35 @@ class WP5AutomationTests(unittest.TestCase):
             run.return_value = SimpleNamespace(stdout=json.dumps({
                 **counts, "exact_public_prompt_matches": 2}).encode())
             self.assertIsNone(o.uia_capabilities(123, inspect_prompt=True))
+
+    def test_general_textpattern_warning_is_candidate_not_input_proof(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from ytresearch import wp5_observer as o
+        window = {"terminal_window_identity_sha256": "a"*64, "foreground_matches": True}
+        counts = {"nodes": 31, "text_patterns": 9, "value_patterns": 0,
+                  "edit_nodes": 0, "truncated": False, "focused_edit_candidates": 0,
+                  "exact_public_prompt_matches": 0, "unreadable_prompt_candidates": 0,
+                  "document_nodes": 1, "visible_text_nodes": 2, "visible_incomplete_nodes": 1,
+                  "selection_range_nodes": 1, "visible_fallback_warning_nodes": 1,
+                  "visible_unavailable_warning_nodes": 1, "visible_effort_warning_nodes": 1,
+                  "visible_model_label_nodes": 1, "visible_media_label_nodes": 1}
+        with patch.object(o.shutil, "which", return_value="powershell.exe"), \
+                patch.object(o.subprocess, "run") as run, \
+                patch.object(o, "window_state", return_value=window):
+            run.return_value = SimpleNamespace(stdout=json.dumps(counts).encode())
+            report = o.observe(123, "AGY_WP1_0123456789AB", inspect_prompt=True)
+            self.assertTrue(report["model_warning_candidate_observed"])
+            self.assertFalse(report["visible_text_is_current_input_proof"])
+            self.assertFalse(report["exact_public_prompt_candidate_observed"])
+            self.assertEqual(report["model"], "UNKNOWN")
+            self.assertEqual(report["media_identity"], "UNKNOWN")
+            self.assertFalse(report["live_execution_authorized"])
+            for invalid in ({**counts, "visible_fallback_warning_nodes": 3},
+                            {**counts, "visible_incomplete_nodes": 8},
+                            {**counts, "raw_text": "private"}):
+                run.return_value = SimpleNamespace(stdout=json.dumps(invalid).encode())
+                self.assertIsNone(o.uia_capabilities(123, inspect_prompt=True))
 
     def test_no_submit_probe_isolated_fixture_and_live_dispatch_fence(self):
         import shutil

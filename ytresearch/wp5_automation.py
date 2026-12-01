@@ -42,6 +42,14 @@ def assess_observation(identity, observation, *, staged):
     exact_identity(identity)
     if type(staged) is not bool or not isinstance(observation, dict):
         return "UNKNOWN"
+    # Negative diagnostics can veto a synthetic match; their absence is not
+    # evidence of real model availability. Preserve the v1 fixture journal.
+    for warning in ("fallback_warning", "model_unavailable_warning", "effort_unsupported_warning"):
+        if warning in observation:
+            if observation[warning] is None:
+                return "UNKNOWN"
+            if observation[warning] is not False:
+                return "MISMATCH"
     expected = {"window_token": identity["window_token"], "process_token": identity["process_token"],
                 "model": identity["model"], "effort": identity["effort"],
                 "ready": True, "foreground_matches": True, "blocking_dialog": False,
@@ -204,10 +212,14 @@ def run_fixture(journal, *, mode="AUTO", pause_after=None, fail_at=None, observa
                               or type(fail_at[0]) is not int or not 1 <= fail_at[0] <= journal.count
                               or fail_at[1] not in STEPS):
         raise b.BatchError("WP5_FAILURE_INJECTION_INVALID")
-    if observation_fault not in (None, "FOCUS", "MEDIA", "PROMPT", "UNKNOWN"):
+    if observation_fault not in (None, "FOCUS", "MEDIA", "PROMPT", "UNKNOWN",
+                                 "MODEL", "EFFORT", "MODEL_UNKNOWN", "FALLBACK",
+                                 "MODEL_UNAVAILABLE", "EFFORT_UNSUPPORTED"):
         raise b.BatchError("WP5_OBSERVATION_FAULT_INVALID")
     if dispatch_fault not in (None, "AFTER_INTENT_FOCUS", "AFTER_INTENT_PROCESS",
-                              "AFTER_INTENT_UNKNOWN", "AMBIGUOUS_SUBMISSION"):
+                              "AFTER_INTENT_UNKNOWN", "AFTER_INTENT_MODEL",
+                              "AFTER_INTENT_EFFORT", "AFTER_INTENT_FALLBACK",
+                              "AMBIGUOUS_SUBMISSION"):
         raise b.BatchError("WP5_DISPATCH_FAULT_INVALID")
     state = journal.scan()
     transport = SyntheticSubmissionTransport()
@@ -234,6 +246,18 @@ def run_fixture(journal, *, mode="AUTO", pause_after=None, fail_at=None, observa
                             observed["attachment_count"] = 2
                         elif observation_fault == "PROMPT":
                             observed["prompt_sha256"] = "0"*64
+                        elif observation_fault == "MODEL":
+                            observed["model"] = "different-model"
+                        elif observation_fault == "EFFORT":
+                            observed["effort"] = "different-effort"
+                        elif observation_fault == "MODEL_UNKNOWN":
+                            observed.pop("model")
+                        elif observation_fault == "FALLBACK":
+                            observed["fallback_warning"] = True
+                        elif observation_fault == "MODEL_UNAVAILABLE":
+                            observed["model_unavailable_warning"] = True
+                        elif observation_fault == "EFFORT_UNSUPPORTED":
+                            observed["effort_unsupported_warning"] = True
                         else:
                             observed.pop("ready")
                     verdict = assess_observation(identity, observed, staged=staged)
@@ -250,6 +274,12 @@ def run_fixture(journal, *, mode="AUTO", pause_after=None, fail_at=None, observa
                         fresh["process_token"] = "0"*64
                     elif dispatch_fault == "AFTER_INTENT_UNKNOWN":
                         fresh.pop("attachment_count")
+                    elif dispatch_fault == "AFTER_INTENT_MODEL":
+                        fresh["model"] = "different-model"
+                    elif dispatch_fault == "AFTER_INTENT_EFFORT":
+                        fresh["effort"] = "different-effort"
+                    elif dispatch_fault == "AFTER_INTENT_FALLBACK":
+                        fresh["fallback_warning"] = True
                     verdict = transport.send_once(journal, state, index, identity, fresh,
                                                   ambiguous=dispatch_fault == "AMBIGUOUS_SUBMISSION")
                     if verdict != "SUBMISSION_OBSERVED":

@@ -1573,3 +1573,18 @@ TextPattern evidence, trusted current input/child identity, a no-call model
 catalog investigation and per-submit revalidation before enabling any live
 mode. ConPTY is a candidate only; media ingress compatibility is unproven.
 No new owner approval, provider call, private artifact or main merge.
+
+P0 observer expansion: opt-in prompt inspection also collects bounded
+GetVisibleRanges and selection-presence metadata from non-password,
+on-offscreen TextPattern providers regardless of Edit control type.
+Limits: 128 nodes, eight visible ranges per node, 4096 characters per
+range, 32768 characters aggregate; incomplete reads are counted.
+Only per-node candidate counts for fallback/unavailable/effort warnings,
+model labels and media indicators leave PowerShell. Visible provider
+ranges can contain earlier output or omit the current input; no candidate
+is proof of effective model, effort, attachment bytes, prompt or readiness.
+Actual model and effort remain UNKNOWN; the isolated diagnostic reports
+requested identity separately. Synthetic submission faults cover model,
+effort, unavailable, fallback, and changes after durable intent without
+changing persisted v1 fixture records. Real Windows UIA execution,
+ConPTY, verified model catalog and trusted transport remain unverified.
