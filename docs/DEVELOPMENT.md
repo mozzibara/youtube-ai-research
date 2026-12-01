@@ -1134,3 +1134,70 @@ durability and arbitrary noncooperating processes remain outside
 automatic recovery/security guarantees. Before actual use obtain
 separate owner approval, confirm exact historical proof IDs and
 private source, actual AGY environment and quota. No main merge.
+
+
+## WP5 roadmap — operator interaction and sequential reliability
+
+Owner approved the WP5-A–J offline development tranche. WP4-J was
+reported structurally successful at the pinned WP4 head: one possible
+submission settled, zero remaining budget, zero repeat candidates,
+zero retries, identical 300-second media, private export, closed
+window. SESSION_FULL_PRIMARY was used under the authorized degraded
+capture policy; the short alias was malformed. Caption-proxy agreement
+improved from 88/1567 to 76/1567 normalized edits. No provider ingress,
+human acoustic verification or long-video guarantee. Preserve this
+exhausted authorization and all historical records. No additional
+provider submissions or main merge authorized for WP5-A–J.
+
+WP5 is not the historical Phase 5 analysis worker project. Reuse the
+WP4 physical planner, production inventory/settlement and research_batch
+single-clip executor; leave the synthetic Phase 5 contracts intact.
+Windows local CLI, Flash Medium, efficiency 300s default, quality
+120s option, zero overlap, one fresh AGY session per chunk and one
+active session per root. No automatic fallback, retry, text correction
+or partial splice. Do not weaken --sandbox or the required
+--dangerously-skip-permissions invocation contract. Keep all private
+artifacts local. AUTO remains disabled until actual input observation
+and separately approved live integration pass. A timer, clipboard
+agreement, attachment keystroke or window title alone is not input
+proof; use supported structured state or verified accessibility
+observations. Headless text execution is not proof of MP4 ingress.
+If no trustworthy observation exists, MANUAL remains supported;
+ASSISTED and AUTO must not claim readiness from unknown evidence.
+
+| Work | Priority | Deliverable and acceptance |
+| --- | --- | --- |
+| WP5-A | P0 | PR-wide audit; fix critical findings with regression tests |
+| WP5-B | P0 | append-only approval generations, prior seal and attempt history, cross-generation duplicate and cap checks; no renewal by reset |
+| WP5-C | P0 | bounded local capability/observation contract; exact model, target, readiness, prompt and one media attachment, unknown fails closed |
+| WP5-D | P0 | assisted staging with operator submission; no implicit second submission |
+| WP5-E | P0 | immutable pre-submit intent and single-dispatch fence, target recheck, no live AUTO until separately validated |
+| WP5-F | P0 | sequential orchestration using existing reservations and verified settlement, bounded next action |
+| WP5-G | P0 | graceful pause, emergency stop, restart recovery, stale-lock review; no deletion of claims or unverified process termination |
+| WP5-H | P1 | integrated transcribe CLI (prepare/run/status/pause/resume/recover/review/export/doctor/history), metadata only |
+| WP5-I | P0 | synthetic 2/6/12/30/180/720 chunk cases, real synthetic FFmpeg multi-clip tests, interruption/focus/timeout/429 injection |
+| WP5-J | P0 | Windows and Ubuntu full CI, public audit, offline acceptance with zero provider calls |
+
+Implementation order A, B/C, D/E, F/G, H, I/J. Approval to develop
+is not approval to submit requests. Target architecture: private
+input -> physical planner -> immutable approval -> sequential
+controller -> verified staging -> submission intent -> at most one
+application dispatch -> original traces -> receipt/settlement ->
+private review-required export. Each prior generation and reservation
+remains auditable. The generation mechanism must preserve cumulative
+counts, block unresolved/pause states, check exact binding identities
+and reject duplicate source-window/model/prompt and media/model/prompt
+identities. No reset by creating a new directory or automatic quota
+renewal within the governed root. Other roots and direct AGY invocations
+remain outside application control.
+
+For normal execution the goal is one initial approval, zero per-chunk
+operator actions. For uncertain UI or response evidence fail closed,
+preserve the attempt and require review rather than guessing. Do not
+claim exactly-once provider delivery. Graceful pause stops before the
+next reservation after current settlement; emergency stop preserves
+uncertain attempts and does not imply provider cancellation. Actual
+AUTO capability is unknown. Separate future gate WP5-K: no-submit
+local capability check first; at most two separately approved calls
+proposed for sequential automatic integration, second only if first
+settles. No such calls are currently approved.
