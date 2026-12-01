@@ -13,6 +13,7 @@ import re
 import subprocess
 import sys
 import time
+import uuid
 
 from . import research_batch as b
 from . import transcript_workflow as w
@@ -463,6 +464,61 @@ def settle(root, row, sha):
     return record
 
 
+RUN_CONTROL = BASE / "run-control"
+
+
+def control_path(run_id, name):
+    if not isinstance(run_id, str) or not re.fullmatch(r"[a-f0-9]{32}", run_id):
+        raise b.BatchError("WP5_RUN_ID_INVALID")
+    return RUN_CONTROL / run_id / name
+
+
+def read_run_start(root, run_id):
+    start = optional(root, control_path(run_id, "start.json"))
+    if (not isinstance(start, dict) or set(start) !=
+            {"run_id", "policy_sha256", "plan_id", "requested_count", "lock_sha256"}
+            or start["run_id"] != run_id
+            or any(not isinstance(start[k], str) or not re.fullmatch(r"[a-f0-9]{64}", start[k])
+                   for k in ("policy_sha256", "lock_sha256"))
+            or type(start["requested_count"]) is not int
+            or not 1 <= start["requested_count"] <= w.MAX_CHUNKS):
+        raise b.BatchError("WP5_RUN_CONTROL_INVALID")
+    w.base_for(start["plan_id"])
+    return start
+
+
+def verify_run_lock(root, start):
+    lock = b.safe_path(root, Path("phase2-batches") / "live-controller.lock")
+    if not lock.is_file() or b.digest(b.read_bytes(lock)) != start["lock_sha256"]:
+        raise b.BatchError("WP5_RUN_LOCK_CHANGED")
+
+
+def pause_request(root, run_id):
+    """Cooperative stop request tied to one run, not a provider cancellation."""
+    root = b.safe_root(root)
+    start = read_run_start(root, run_id)
+    verify_run_lock(root, start)
+    if optional(root, control_path(run_id, "end.json")) is not None:
+        raise b.BatchError("WP5_RUN_ALREADY_ENDED")
+    request = {"run_id": run_id, "start_sha256": b.digest(b.json_bytes(start)),
+               "action": "PAUSE_BEFORE_NEXT_RESERVATION"}
+    b.write_once(root, control_path(run_id, "pause.json"), b.json_bytes(request))
+    return {"status": "PAUSE_REQUEST_RECORDED_NOT_ACKNOWLEDGED", "run_id": run_id,
+            "provider_cancellation": False, "model_requests": 0}
+
+
+def pause_requested(root, start):
+    verify_run_lock(root, start)
+    run_id = start["run_id"]
+    request = optional(root, control_path(run_id, "pause.json"))
+    if request is None:
+        return False
+    if request != {"run_id": run_id, "start_sha256": b.digest(b.json_bytes(start)),
+                   "action": "PAUSE_BEFORE_NEXT_RESERVATION"}:
+        raise b.BatchError("WP5_PAUSE_REQUEST_INVALID")
+    return True
+
+
 def run(root, pid, expected_sha, count, *, authorized=False):
     """Live entrypoint; only call after separate explicit owner authorization."""
     if authorized is not True:
@@ -479,21 +535,46 @@ def run(root, pid, expected_sha, count, *, authorized=False):
         b.validate_live_proofs(root, p["paired_batch"], p["pilot_batch"])
         b.context_cli_preflight()
         pg, clipboard = b.gui_context()
-        for row in candidates:
-            # Recheck the whole ledger before each reservation, not only at startup.
-            next_rows = select(root, p, sha, pid, 1)
-            if not next_rows or next_rows[0] != row:
-                raise b.BatchError("WP4_PRODUCTION_NEXT_INPUT_CHANGED")
-            b.write_once(root, file_for(row, "reservations"), b.json_bytes(reservation(row, sha)))
-            permit = {"plan_id": pid, "index": row["index"], "policy_sha256": sha}
-            # No retries, no fallback, no automatic Enter. A failure retains
-            # the reservation and blocks every subsequent plan.
-            b.live_job(root, row["base"], row["batch_plan"], row["job"], pg, clipboard,
-                       allow_full_primary=p["allow_full_primary"], wp4_permit=permit)
-            settle(root, row, sha)
-        return {"status": "CAPTURED_REQUESTED_SCOPE", **summary(p, sha, inventory(root, p, sha)),
-                "model_requests": None, "new_reserved_attempts": len(candidates),
-                "script_submitted_model_requests": 0}
+        run_id = uuid.uuid4().hex
+        lock = b.safe_path(root, Path("phase2-batches") / "live-controller.lock")
+        start = {"run_id": run_id, "policy_sha256": sha, "plan_id": pid,
+                 "requested_count": count, "lock_sha256": b.digest(b.read_bytes(lock))}
+        b.write_once(root, control_path(run_id, "start.json"), b.json_bytes(start))
+        print("WP5_RUN_ID=" + run_id, flush=True)
+        reserved = 0
+        settled = 0
+        status = "STOPPED_OR_FAILED"
+        try:
+            for row in candidates:
+                if pause_requested(root, start):
+                    status = "PAUSED_AT_SETTLEMENT_BOUNDARY"
+                    break
+                # Recheck the whole ledger before each reservation.
+                next_rows = select(root, p, sha, pid, 1)
+                if not next_rows or next_rows[0] != row:
+                    raise b.BatchError("WP4_PRODUCTION_NEXT_INPUT_CHANGED")
+                if pause_requested(root, start):
+                    status = "PAUSED_AT_SETTLEMENT_BOUNDARY"
+                    break
+                b.write_once(root, file_for(row, "reservations"), b.json_bytes(reservation(row, sha)))
+                reserved += 1
+                permit = {"plan_id": pid, "index": row["index"], "policy_sha256": sha}
+                # A pause arriving after this reservation takes effect after
+                # this attempt settles. Exceptions retain the reservation.
+                b.live_job(root, row["base"], row["batch_plan"], row["job"], pg, clipboard,
+                           allow_full_primary=p["allow_full_primary"], wp4_permit=permit)
+                settle(root, row, sha)
+                settled += 1
+            else:
+                status = "CAPTURED_REQUESTED_SCOPE"
+            result = {"status": status, **summary(p, sha, inventory(root, p, sha)),
+                      "run_id": run_id, "model_requests": None if reserved else 0,
+                      "new_reserved_attempts": reserved, "script_submitted_model_requests": 0}
+            return result
+        finally:
+            b.write_once(root, control_path(run_id, "end.json"), b.json_bytes({
+                "start_sha256": b.digest(b.json_bytes(start)), "status": status,
+                "reserved": reserved, "settled": settled}))
 
 
 def find_reserved(root, p, sha, pid, index):
