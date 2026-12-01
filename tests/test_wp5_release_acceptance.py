@@ -3,6 +3,7 @@
 No actual GUI, model, external process, or new provider approval.
 """
 from pathlib import Path
+import json
 import os
 import tempfile
 from contextlib import ExitStack
@@ -157,7 +158,7 @@ class ReleaseTests(unittest.TestCase):
         scope={"contract":contract,"contract_sha256":sha,"reviews":[],"bundles":{}}
         first,second=self.plans
         raw=b.json_bytes({"transcript":"synthetic acceptance only","uncertainties":[],"status":"COMPLETE"})
-        trace=b"\n".join(b.json_bytes(row).strip() for row in (
+        trace=b"\n".join(json.dumps(row,ensure_ascii=False).encode("utf-8") for row in (
             {"type":"USER_INPUT","source":"USER_EXPLICIT","status":"DONE","content":b.PROMPT,"media":[{}]},
             {"type":"PLANNER_RESPONSE","source":"MODEL","status":"DONE","content":raw.decode()}))
         observation={"status":"TUI_STAGED_LABELS_CANDIDATE_ONLY","live_execution_authorized":False,

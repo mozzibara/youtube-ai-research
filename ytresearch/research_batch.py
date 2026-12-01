@@ -618,7 +618,7 @@ def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_
             # Historical clipboard-capture route retains its sentinel.
             pyperclip.copy("WP1_WAITING_FOR_OPERATOR_CAPTURE_" + title)
     except BaseException as exc:
-        if diagnostic_only and close_pilot_window(pg, hwnd, title) not in ("CLOSED", "ALREADY_CLOSED"):
+        if (diagnostic_only or release_native_sha256 is not None) and close_pilot_window(pg, hwnd, title) not in ("CLOSED", "ALREADY_CLOSED"):
             raise BatchError("WP5_PROBE_MANUAL_CLOSE_REQUIRED") from exc
         raise
     return (hwnd, title) if return_identity else hwnd
@@ -2056,28 +2056,35 @@ def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
     if release_native_sha256 is not None:
         options["release_native_sha256"] = release_native_sha256
     hwnd, title = stage_window(root, base, job, plan, pg, pyperclip, return_identity=True, **options)
-    if stop_check is not None:
-        stop_check()
-    if release_native_sha256 is not None:
-        # A fresh UI observation can veto, never replace the hard model gate.
-        from . import wp5_tui_launch as tui_launch
-        candidate = tui_launch.observe_staged_candidate(hwnd, title)
-        write_once(root, folder / "wp5-release-tui-observation.json", json_bytes(candidate))
-        if candidate["status"] != "TUI_STAGED_LABELS_CANDIDATE_ONLY":
-            raise BatchError("WP5_RELEASE_TUI_OBSERVATION_UNKNOWN_OR_MISMATCH")
-        workspace(root, base, job, plan)
+    try:
         if stop_check is not None:
             stop_check()
-        require_live_model_verification(job["model"], job["effort"])
-    release_observation_sha = None
-    if release_native_sha256 is not None:
-        release_observation_sha = digest(read_bytes(safe_path(root, folder / "wp5-release-tui-observation.json")))
-    intent_sha = None
-    if wp4_permit is not None:
-        from .production_controller import record_manual_intent
-        intent_sha = record_manual_intent(root, base, plan, job, wp4_permit, hwnd, title)
-    if stop_check is not None:
-        stop_check()
+        if release_native_sha256 is not None:
+            # A fresh UI observation can veto, never replace the hard model gate.
+            from . import wp5_tui_launch as tui_launch
+            candidate = tui_launch.observe_staged_candidate(hwnd, title)
+            write_once(root, folder / "wp5-release-tui-observation.json", json_bytes(candidate))
+            if candidate["status"] != "TUI_STAGED_LABELS_CANDIDATE_ONLY":
+                raise BatchError("WP5_RELEASE_TUI_OBSERVATION_UNKNOWN_OR_MISMATCH")
+            workspace(root, base, job, plan)
+            if stop_check is not None:
+                stop_check()
+            require_live_model_verification(job["model"], job["effort"])
+        release_observation_sha = None
+        if release_native_sha256 is not None:
+            release_observation_sha = digest(read_bytes(safe_path(root, folder / "wp5-release-tui-observation.json")))
+        intent_sha = None
+        if wp4_permit is not None:
+            from .production_controller import record_manual_intent
+            intent_sha = record_manual_intent(root, base, plan, job, wp4_permit, hwnd, title)
+        if stop_check is not None:
+            stop_check()
+    except BaseException as exc:
+        # Before inviting any Enter, close only our release window. Never
+        # refund its persisted reservation or assume absence of provider use.
+        if release_native_sha256 is not None and close_pilot_window(pg, hwnd, title) not in ("CLOSED", "ALREADY_CLOSED"):
+            raise BatchError("WP5_RELEASE_MANUAL_CLOSE_REQUIRED") from exc
+        raise
     print("Verify the MP4 chip and prompt. Press Enter ONCE in AGY. No copy or close needed.", flush=True)
     print("Do not start other AGY sessions. On timeout do not resubmit.", flush=True)
     started = time.monotonic()

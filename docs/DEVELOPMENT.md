@@ -2085,3 +2085,8 @@ production root. End-to-end synthetic tests exercise real generation,
 reservation, claim, response trace, settlement, human-review gate, WP6 export,
 second slot and third-slot rejection. The actual hard model gate is never
 patched outside a synthetic test. No live submissions are made by these tests.
+
+Release pre-invitation failures close only the owned staged TUI window when
+possible, retaining the reservation and any intent. Unknown close requires
+operator recovery; no replay or provider non-use inference. Synthetic trace
+fixtures serialize each JSONL row on exactly one physical line.
