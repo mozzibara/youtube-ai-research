@@ -1767,3 +1767,11 @@ present. ConPTY synthetic worker result IPC now uses a bounded exclusive
 result file in the parent-created temporary directory instead of stdout.
 Missing, malformed, oversized and failed-worker results remain UNKNOWN;
 this change does not establish actual AGY transport or model capability.
+
+WP5-A direct-provider audit increment: historical video_evidence Gemini
+Interactions URI calls bypassed the AGY model fence because they use a
+separate provider client. New calls now hard-stop before constructing or
+invoking that client, including injected clients. Exact historical checkpoint
+reuse remains before the new-call path. Synthetic tests patch only the
+fixture gate; a negative test proves zero client interactions. This is
+not completion of the entire PR-wide audit.
