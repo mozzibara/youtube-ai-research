@@ -371,6 +371,88 @@ class WP5AutomationTests(unittest.TestCase):
             self.assertEqual(o.process_candidates("AGY_WP1_0123456789AB"), valid)
             self.assertEqual(run.call_args.args[0][-1], o.PROCESS_SCRIPT)
 
+    def test_combined_probe_observes_before_after_and_closes_once(self):
+        from unittest.mock import patch
+        from ytresearch import wp5_capability_probe as probe
+        from ytresearch import wp5_observer as o
+        token = "AGY_WP1_0123456789AB"
+        root = self.fixture(1).root
+        base = Path("phase2-batches/fixture")
+        plan = {"jobs": [{"id": "j01", "model": b.LENGTH_MODEL,
+                          "effort": b.MODELS[b.LENGTH_MODEL]}]}
+        observation = {"terminal_window_identity_sha256": "a"*64,
+                       "foreground_stable_during_probe": True, "uia": None}
+        process = {"launcher_candidates": 1, "named_agy_processes": 1,
+                   "launcher_candidate_sha256": "b"*64, "truncated": False}
+        state = {"terminal_window_identity_sha256": "a"*64, "foreground_matches": True}
+        events = []
+
+        def stage(*args, **kwargs):
+            events.append("launch")
+            kwargs["diagnostic_ready_observer"](123, token)
+            events.append("stage")
+            return 123, token
+
+        def observe(*args, **kwargs):
+            events.append("observe")
+            return dict(observation)
+
+        def close(*args):
+            events.append("close")
+            return "CLOSED"
+
+        with patch.object(b, "is_windows", return_value=True), \
+                patch.object(b, "context_cli_preflight", return_value=("fixture", {}, {})), \
+                patch.object(b, "gui_context", return_value=(object(), object())), \
+                patch.object(probe, "prepare", return_value=(root, base, plan)), \
+                patch.object(b, "persist_session_baseline", return_value=(Path("fixture"), set())), \
+                patch("tools.agy_media_probe.windows", side_effect=[[], [(123, token, None)], [(123, token, None)]]), \
+                patch.object(b, "stage_window", side_effect=stage), \
+                patch.object(o, "observe", side_effect=observe), \
+                patch.object(o, "process_candidates", return_value=process), \
+                patch.object(o, "window_state", return_value=state), \
+                patch.object(b, "close_pilot_window", side_effect=close), \
+                patch.object(probe, "trace_summary", return_value={"state": "NO_NEW_SESSION_OBSERVED"}), \
+                offline_external_call_guard():
+            report = probe.run("fixture", confirmed_no_submit=True, inspect_prompt=True, compare_stages=True)
+        self.assertEqual(events, ["launch", "observe", "stage", "observe", "close"])
+        self.assertTrue((root / "ready-observation.json").is_file())
+        self.assertTrue((root / "staged-observation.json").is_file())
+        self.assertEqual(report["stage_comparison"]["current_input_identity"], "UNKNOWN")
+        self.assertFalse(report["live_execution_authorized"])
+        self.assertEqual(report["script_submitted_model_requests"], 0)
+
+    def test_combined_verification_preserves_archive_and_never_grants_live(self):
+        from unittest.mock import patch
+        from ytresearch import wp5_cli as cli
+        history = {"blocked_attempts": 0, "global_rate_paused": False, "consumed_or_reserved": 1,
+                   "cumulative_consumed_or_reserved": 1, "remaining_calls": 0}
+        workflow = {"all_chunks_complete_self_report": True}
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "archive"
+            parent = Path(td) / "diagnostics"
+            root.mkdir()
+            parent.mkdir()
+            diagnostic_id = "wp5-probe-" + "a"*32
+            (parent / diagnostic_id).mkdir()
+            report = {"diagnostic_id": diagnostic_id, "live_execution_authorized": False}
+            with patch.object(cli.p, "inspect", return_value=history), \
+                    patch.object(cli.w, "status", return_value=workflow), \
+                    patch.object(cli.probe, "run", return_value=report) as run:
+                result = cli.verify_local(root, "fixture", parent, confirmed_no_submit=True)
+            run.assert_called_once_with(parent.resolve(), confirmed_no_submit=True, inspect_prompt=True, compare_stages=True)
+            self.assertTrue(result["production_history_unchanged"])
+            self.assertFalse(result["live_execution_authorized"])
+            self.assertEqual(result["script_submitted_model_requests"], 0)
+            self.assertTrue((parent / diagnostic_id / "combined-verification.json").is_file())
+            with patch.object(cli.p, "inspect", side_effect=[history, {**history, "remaining_calls": 1}]), \
+                    patch.object(cli.w, "status", return_value=workflow), \
+                    patch.object(cli.probe, "run", return_value=report):
+                with self.assertRaisesRegex(b.BatchError, "WP5_LOCAL_HISTORY_CHANGED"):
+                    cli.verify_local(root, "fixture", parent, confirmed_no_submit=True)
+            with self.assertRaisesRegex(b.BatchError, "WP5_PROBE_ROOT_NOT_ISOLATED"):
+                cli.verify_local(root, "fixture", root, confirmed_no_submit=True)
+
     def test_scaled_synthetic_sequential_journals(self):
         for n in (6, 12, 30, 180, 720):
             with self.subTest(chunks=n), tempfile.TemporaryDirectory() as tmp:
