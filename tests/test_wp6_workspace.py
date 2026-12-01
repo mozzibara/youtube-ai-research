@@ -1,5 +1,6 @@
 """WP6 local/cached workflow tests; no network, GUI or provider."""
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -12,12 +13,17 @@ from ytresearch import wp6_workspace as x
 
 class WorkspaceTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
+        # The portable export contract budgets the complete immutable temp
+        # filename. Windows hosted runners may have a long user-profile TEMP;
+        # RUNNER_TEMP is the isolated short fixture parent, outside checkout.
+        runner_temp = os.environ.get("RUNNER_TEMP") if os.name == "nt" else None
+        parent = b.safe_root(runner_temp) if runner_temp else None
+        self.temp = tempfile.TemporaryDirectory(prefix="w", dir=parent)
         self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name)
-        self.source = self.root / "source"
+        self.root = Path(self.temp.name).resolve()
+        self.source = self.root / "s"
         self.source.mkdir()
-        self.output = self.root / "output"
+        self.output = self.root / "o"
         self.output.mkdir()
         (self.source / "sample.mp4").write_bytes(b"synthetic MP4 bytes")
 

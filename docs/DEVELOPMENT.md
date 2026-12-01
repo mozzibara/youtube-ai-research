@@ -1967,3 +1967,13 @@ requires explicit authorization for possible provider ingress if the hook
 is absent or fails. ACP model selectors now read flat or grouped choices,
 retain only known variant/base and effort candidates, and treat base+effort
 as a candidate combination, never account availability or selection proof.
+
+CI #283 Windows regression follow-up: 722 of 724 unit tests completed
+without errors; two export fixtures were rejected by the new conservative
+Windows temp-path budget. Ubuntu passed 723 with one platform skip. Keep
+the product guard and all export assertions unchanged. Workspace test
+fixtures use the isolated Windows RUNNER_TEMP parent when available and
+short directory names. The long-path integration regression invokes the
+real Windows budget calculation on both platforms and verifies that no
+export directory is published, instead of injecting a synthetic error.
+No live calls, settings changes, history rewrites or approval changes.
