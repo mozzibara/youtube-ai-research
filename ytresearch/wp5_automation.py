@@ -79,13 +79,21 @@ def fixture_observation(identity, staged):
     return result
 
 
-def event_body(index, phase, previous_sha, evidence_sha):
+def event_body(index, phase, previous_sha, evidence):
     if type(index) is not int or not 1 <= index <= w.MAX_CHUNKS or phase not in STEPS:
         raise b.BatchError("WP5_EVENT_INVALID")
-    if any(not isinstance(x, str) or not SHA.fullmatch(x) for x in (previous_sha, evidence_sha)):
+    if not isinstance(previous_sha, str) or not SHA.fullmatch(previous_sha):
         raise b.BatchError("WP5_EVENT_HASH_INVALID")
+    if not isinstance(evidence, dict) or evidence.get("mode") not in MODES:
+        raise b.BatchError("WP5_EVENT_EVIDENCE_INVALID")
+    expected = {"fixture": True, "mode": evidence["mode"], "identity": fixture_identity(index)}
+    if phase in ("READY_VERIFIED", "STAGED_VERIFIED", "SUBMIT_INTENT"):
+        expected["observation"] = fixture_observation(expected["identity"], phase != "READY_VERIFIED")
+    if b.json_bytes(evidence) != b.json_bytes(expected):
+        raise b.BatchError("WP5_EVENT_EVIDENCE_INVALID")
     return {"schema": SCHEMA, "chunk_index": index, "phase": phase,
-            "previous_sha256": previous_sha, "evidence_sha256": evidence_sha,
+            "previous_sha256": previous_sha, "evidence_sha256": b.digest(b.json_bytes(evidence)),
+            "evidence": evidence,
             "synthetic": True, "live_execution_authorized": False}
 
 
@@ -100,6 +108,9 @@ class FixtureJournal:
         if type(count) is not int or not 1 <= count <= w.MAX_CHUNKS:
             raise b.BatchError("WP5_REHEARSAL_COUNT_INVALID")
         self.root = b.safe_root(root)
+        if any(b.safe_path(self.root, Path(name)).exists() for name in
+               ("wp4-production", "wp4-transcripts", "phase2-batches", "wp4-controller")):
+            raise b.BatchError("WP5_FIXTURE_ROOT_MUST_BE_ISOLATED")
         self.count = count
         self.base = Path("wp5-offline-fixture")
         self.seed = b.digest(b.json_bytes({"schema": SCHEMA, "count": count}))
@@ -121,7 +132,9 @@ class FixtureJournal:
             raw = b.read_bytes(b.safe_path(self.root, self.base / "events" / path.name))
             obj = b.parse_json(raw)
             index, step = divmod(i, len(STEPS))
-            expected = event_body(index + 1, STEPS[step], previous, obj.get("evidence_sha256"))
+            if not isinstance(obj, dict):
+                raise b.BatchError("WP5_EVENT_CHAIN_MISMATCH")
+            expected = event_body(index + 1, STEPS[step], previous, obj.get("evidence"))
             if obj != expected or raw != b.json_bytes(expected):
                 raise b.BatchError("WP5_EVENT_CHAIN_MISMATCH")
             previous = b.digest(raw)
@@ -138,7 +151,7 @@ class FixtureJournal:
         index, step = divmod(seq, len(STEPS))
         if index >= self.count or STEPS[step] != phase:
             raise b.BatchError("WP5_EVENT_TRANSITION_INVALID")
-        obj = event_body(index + 1, phase, state["previous_sha256"], b.digest(b.json_bytes(evidence)))
+        obj = event_body(index + 1, phase, state["previous_sha256"], evidence)
         raw = b.json_bytes(obj)
         path = b.safe_path(self.root, self.base / "events" / f"{seq+1:06d}.json")
         path.parent.mkdir(parents=True, exist_ok=True)
