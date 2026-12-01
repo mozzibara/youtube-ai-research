@@ -60,6 +60,7 @@ def load_legacy_policy(root, expected=None):
 
 
 GENERATION_DIR = BASE / "generations"
+GENERATION_SEALS = BASE / "generation-seals"
 GENERATION_SCHEMA = "wp5_approval_generation_v1"
 
 
@@ -69,6 +70,10 @@ def generation_chain(root):
     chain = [(first, sha, None)]
     path = b.safe_path(root, GENERATION_DIR)
     entries = sorted(path.iterdir()) if path.exists() else []
+    seals_path = b.safe_path(root, GENERATION_SEALS)
+    seals = sorted(x.name for x in seals_path.iterdir()) if seals_path.exists() else []
+    if [x.name for x in entries] != seals:
+        raise b.BatchError("WP5_GENERATION_SEAL_SET_MISMATCH")
     if len(entries) > 100:
         raise b.BatchError("WP5_GENERATION_LIMIT")
     plans = set(first["plans"])
@@ -76,6 +81,9 @@ def generation_chain(root):
         if entry.name != f"{i:06d}.json":
             raise b.BatchError("WP5_GENERATION_SEQUENCE_GAP")
         raw = b.read_bytes(b.safe_path(root, GENERATION_DIR / entry.name))
+        seal = b.parse_json(b.read_bytes(b.safe_path(root, GENERATION_SEALS / entry.name)))
+        if seal != {"generation_sha256": b.digest(raw)}:
+            raise b.BatchError("WP5_GENERATION_SEAL_MISMATCH")
         rec = b.parse_json(raw)
         if (not isinstance(rec, dict) or set(rec) != {
                 "schema", "generation", "previous_policy_sha256", "previous_history_sha256",
