@@ -114,6 +114,7 @@ def load_policy(root, expected=None):
 
 
 CLOSURES = BASE / "closures"
+CLOSURE_SEALS = BASE / "closure-seals"
 
 
 def history_digest(root, rows, plans):
@@ -122,6 +123,9 @@ def history_digest(root, rows, plans):
         if row["plan_id"] in plans:
             records = {kind: optional(root, file_for(row, kind)) for kind in
                        ("reservations", "settlements", "reviews", "rate-pauses", "rate-resumes")}
+            reuse = optional(root, file_for(row, "reuses"))
+            if reuse is not None:
+                records["reuse"] = reuse
             prior.append({"plan_id": row["plan_id"], "index": row["index"], "records": records})
     directory = b.safe_path(root, CLOSURES)
     if directory.exists():
@@ -404,11 +408,15 @@ def inventory(root, p, sha):
     for policy, policy_sha, rec in chain:
         path = CLOSURES / (policy_sha + ".json")
         closure = optional(root, path)
-        if closure is None:
+        seal = optional(root, CLOSURE_SEALS / path.name)
+        if closure is None and seal is None:
             continue
+        if closure is None or seal != {"closure_sha256": b.digest(b.json_bytes(closure))}:
+            raise b.BatchError("WP5_CLOSURE_SEAL_MISMATCH")
         known_closures.add(path.name)
         expected = [r for r in rows if r["plan_id"] in policy["plans"]
-                    and optional(root, file_for(r, "reservations")) is None]
+                    and optional(root, file_for(r, "reservations")) is None
+                    and optional(root, file_for(r, "reuses")) is None]
         if (not isinstance(closure, dict) or set(closure) != {
                 "schema", "policy_sha256", "plans", "unstarted_bindings_sha256", "review_sha256"}
                 or closure["schema"] != "wp5_approval_closure_v1"
@@ -418,9 +426,10 @@ def inventory(root, p, sha):
                 or not re.fullmatch(r"[a-f0-9]{64}", closure["review_sha256"])):
             raise b.BatchError("WP5_CLOSURE_INVALID")
         closed[policy_sha] = closure
-    directory = b.safe_path(root, CLOSURES)
-    if directory.exists() and {x.name for x in directory.iterdir()} != known_closures:
-        raise b.BatchError("WP5_ORPHAN_CLOSURE")
+    for location in (CLOSURES, CLOSURE_SEALS):
+        directory = b.safe_path(root, location)
+        if directory.exists() and {x.name for x in directory.iterdir()} != known_closures:
+            raise b.BatchError("WP5_ORPHAN_CLOSURE")
     for policy, policy_sha, rec in chain:
         if policy["bindings_sha256"] != binding_digest(rows, policy):
             raise b.BatchError("WP4_PRODUCTION_APPROVED_BINDINGS_CHANGED")
@@ -432,6 +441,7 @@ def inventory(root, p, sha):
     sources, media = set(), set()
     blocked, paused, pending = [], [], []
     states = []
+    reuse_names, reused, captured = set(), [], {}
     for row in rows:
         rep = row_report(root, row)
         records = {}
@@ -442,7 +452,15 @@ def inventory(root, p, sha):
             if value is not None:
                 seen[kind].add(path.name)
         res, done, review, pause, resume = (records[k] for k in seen)
-        if res is None:
+        reuse_path = file_for(row, "reuses")
+        reuse = optional(root, reuse_path)
+        if reuse is not None:
+            reuse_names.add(reuse_path.name)
+            if res is not None or rep["claim_exists"] or any(x is not None for x in (done, review, pause, resume)):
+                raise b.BatchError("WP5_REUSE_HAS_OWN_ATTEMPT")
+            reused.append((row, reuse))
+            state = "REUSED_CAPTURE"
+        elif res is None:
             if rep["claim_exists"] or any(x is not None for x in (done, review, pause, resume)):
                 raise b.BatchError("WP4_PRODUCTION_UNTRACKED_CLAIM_OR_RECORD")
             owner = owners.get(row["plan_id"])
@@ -473,6 +491,7 @@ def inventory(root, p, sha):
                         done != settlement_record(root, row, rep, identity)):
                     raise b.BatchError("WP4_PRODUCTION_SETTLEMENT_INVALID")
                 state = "CAPTURED"
+                captured[row["batch_id"]] = (row, done)
             elif review is not None:
                 if (set(review) != {"reservation_sha256", "review_sha256", "archive_status"}
                         or review["reservation_sha256"] != identity
@@ -499,10 +518,20 @@ def inventory(root, p, sha):
             elif resume is not None:
                 raise b.BatchError("WP4_PRODUCTION_RESUME_WITHOUT_PAUSE")
         if row["plan_id"] in owners and owners[row["plan_id"]][1] != sha:
-            if state not in ("CAPTURED", "REVIEWED_FAILURE", "CLOSED_UNSTARTED") or row in paused:
+            if state not in ("CAPTURED", "REVIEWED_FAILURE", "CLOSED_UNSTARTED", "REUSED_CAPTURE") or row in paused:
                 raise b.BatchError("WP5_HISTORICAL_GENERATION_NOT_TERMINAL")
         states.append({"plan_id": row["plan_id"], "chunk_index": row["index"],
                        "state": state, "archive_status": rep["status"]})
+    for row, reuse in reused:
+        if not isinstance(reuse, dict):
+            raise b.BatchError("WP5_REUSE_RECORD_INVALID")
+        source = captured.get(reuse.get("source_batch_id"))
+        if source is None or reuse != reuse_record(row, *source):
+            raise b.BatchError("WP5_REUSE_RECORD_INVALID")
+        state = next(x for x in states if x["plan_id"] == row["plan_id"] and x["chunk_index"] == row["index"])
+        state["reused_from_batch_id"] = source[0]["batch_id"]
+        state["response_sha256"] = source[1]["response_sha256"]
+    seen["reuses"] = reuse_names
     for kind, known in seen.items():
         directory = b.safe_path(root, BASE / kind)
         if directory.exists() and {x.name for x in directory.iterdir()} != known:
@@ -519,7 +548,8 @@ def inventory(root, p, sha):
                         "active": policy_sha == sha, "closed": policy_sha in closed})
     if any(owners[r["plan_id"]][1] in closed for r in blocked + paused):
         raise b.BatchError("WP5_CLOSED_GENERATION_UNRESOLVED")
-    return {"closed": sha in closed, "history": history, "rows": rows, "pending": pending, "blocked": blocked, "paused": paused,
+    return {"closed": sha in closed, "history": history, "rows": rows,
+            "captured": captured, "reused": [r for r, _ in reused], "pending": pending, "blocked": blocked, "paused": paused,
             "sources": sources, "media": media, "consumed": consumed, "states": states,
             "used": used}
 
@@ -596,6 +626,64 @@ def inspect(root):
         return summary(p, sha, inventory(root, p, sha))
 
 
+def reuse_record(target, source, settlement):
+    if (target["batch_id"] == source["batch_id"] or target["source_key"] != source["source_key"]
+            or target["media_key"] != source["media_key"] or target["model"] != source["model"]
+            or target["batch_plan"]["media_sha256"] != source["batch_plan"]["media_sha256"]):
+        raise b.BatchError("WP5_REUSE_IDENTITY_MISMATCH")
+    return {"schema": "wp5_exact_capture_reuse_v1",
+            "target_plan_id": target["plan_id"], "target_index": target["index"],
+            "target_batch_id": target["batch_id"], "source_batch_id": source["batch_id"],
+            "source_key": target["source_key"], "media_key": target["media_key"],
+            "source_settlement_sha256": b.digest(b.json_bytes(settlement)),
+            "response_sha256": settlement["response_sha256"]}
+
+
+def reuse_completed(root, pid):
+    """Link exactly identical settled captures before approving a new plan.
+
+    Original response and receipt remain untouched. Reuse cannot create a
+    claim or reserve an attempt; failed/partial responses are never reused.
+    """
+    w.base_for(pid)
+    with c.controller_lock(root) as root:
+        policy, sha = load_policy(root)
+        inv = inventory(root, policy, sha)
+        if inv["blocked"] or inv["paused"]:
+            raise b.BatchError("WP5_REUSE_UNRESOLVED_ATTEMPT")
+        if any(pid in p["plans"] for p, _, _ in generation_chain(root)):
+            raise b.BatchError("WP5_REUSE_BEFORE_APPROVAL_REQUIRED")
+        targets = [r for r in inv["rows"] if r["plan_id"] == pid]
+        _, _, plan = w.load(root, pid)
+        if len(targets) != plan["primary_call_slots"]:
+            raise b.BatchError("WP4_PRODUCTION_ALL_CHUNKS_REQUIRED")
+        reused = {r["batch_id"] for r in inv["reused"]}
+        links = []
+        for target in targets:
+            if target["batch_id"] in reused:
+                continue
+            matches = [(source, settlement) for source, settlement in inv["captured"].values()
+                       if source["source_key"] == target["source_key"]
+                       and source["media_key"] == target["media_key"]]
+            if len(matches) > 1:
+                raise b.BatchError("WP5_REUSE_AMBIGUOUS")
+            if not matches:
+                continue
+            source, settlement = matches[0]
+            rep = row_report(root, source)
+            if rep.get("model_reported_status") != "COMPLETE":
+                continue
+            links.append((target, reuse_record(target, source, settlement)))
+        for target, link in links:
+            b.write_once(root, file_for(target, "reuses"), b.json_bytes(link))
+        final = inventory(root, policy, sha)
+        count = sum(r["plan_id"] == pid for r in final["reused"])
+        return {"status": "EXACT_CAPTURE_REUSE_CHECKED", "plan_id": pid,
+                "new_reused_chunks": len(links), "reused_chunks": count,
+                "remaining_unstarted_chunks": len(targets)-count, "model_requests": 0,
+                "live_execution_authorized": False}
+
+
 def close_approval(root, expected_sha, *, actor, reason, confirmed=False):
     """Permanently retire unused scope without creating attempts or refunding usage."""
     if confirmed is not True:
@@ -614,6 +702,8 @@ def close_approval(root, expected_sha, *, actor, reason, confirmed=False):
                   "plans": p["plans"], "unstarted_bindings_sha256": binding_digest(inv["pending"], p),
                   "review_sha256": proof}
         b.write_once(root, CLOSURES / (sha + ".json"), b.json_bytes(record))
+        b.write_once(root, CLOSURE_SEALS / (sha + ".json"),
+                     b.json_bytes({"closure_sha256": b.digest(b.json_bytes(record))}))
         return summary(p, sha, inventory(root, p, sha))
 
 
