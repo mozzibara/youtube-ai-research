@@ -114,6 +114,25 @@ class WP5AutomationTests(unittest.TestCase):
             with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 parser.parse_args(["transcribe", operation])
 
+    def test_unified_manual_dispatch_requires_explicit_mode_and_authorization(self):
+        from unittest.mock import patch
+        from ytresearch import wp5_cli as cli
+        parser = argparse.ArgumentParser()
+        cli.add_parser(parser.add_subparsers(dest="command", required=True))
+        options = ["--root", "fixture", "--plan", "fixture", "--policy-sha256", "a"*64,
+                   "--max-new-calls", "2"]
+        for operation in ("run", "resume"):
+            with patch.object(cli.p, "run", return_value={"status": "MOCK"}) as execute:
+                with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                    parser.parse_args(["transcribe", operation, *options, "--mode", "MANUAL"])
+                with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                    parser.parse_args(["transcribe", operation, *options, "--mode", "AUTO", "--authorize-live"])
+                execute.assert_not_called()
+                with redirect_stdout(io.StringIO()):
+                    self.assertEqual(cli.dispatch(parser.parse_args(
+                        ["transcribe", operation, *options, "--mode", "MANUAL", "--authorize-live"])), 0)
+                execute.assert_called_once_with("fixture", "fixture", "a"*64, 2, authorized=True)
+
     def test_observer_never_treats_terminal_patterns_as_input_proof(self):
         from unittest.mock import patch
         from ytresearch import wp5_observer as o
