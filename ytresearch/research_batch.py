@@ -3045,7 +3045,21 @@ def recover_context_response(root, cid, mode, stdout_hash, stderr_hash, response
         lock.unlink()
 
 
-def context_cli_preflight():
+def model_help_evidence(help_text):
+    """Bounded lexical hints from --help, not a model catalog or authorization."""
+    result = {"source": "CLI_HELP_ONLY", "model_id_mentions": [],
+              "model_availability": "UNKNOWN", "per_model_effort_support": "UNKNOWN",
+              "verified_catalog": False, "truncated": False}
+    if not isinstance(help_text, str) or len(help_text) > 200000:
+        return {**result, "truncated": True}
+    tokens = set(re.findall(r"(?<![\w.-])gemini-[a-z0-9][a-z0-9.-]{0,62}[a-z0-9](?![\w.-])",
+                            help_text))
+    if len(tokens) > 32:
+        return {**result, "truncated": True}
+    return {**result, "model_id_mentions": sorted(tokens)}
+
+
+def context_cli_preflight(*, return_help_evidence=False):
     binary = shutil.which("agy")
     if not binary:
         raise BatchError("AGY_REQUIRED")
@@ -3062,6 +3076,8 @@ def context_cli_preflight():
              "--print-timeout", "--disable-slash-commands")
     if any(flag not in help_text for flag in flags):
         raise BatchError("CONTEXT_CLI_REQUIRED_FLAGS_MISSING")
+    if return_help_evidence:
+        return binary, env, model_help_evidence(help_text)
     return binary, env
 
 

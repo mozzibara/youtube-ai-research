@@ -155,6 +155,18 @@ class ResearchBatchTests(unittest.TestCase):
         self.assertEqual(info["version"], "1.5.16")
         self.assertFalse(info["headless_media_verified"])
 
+    def test_help_model_mentions_are_never_catalog_or_availability(self):
+        example = "--model MODEL; e.g. gemini-3.8-flash-medium or gemini-synthetic-test"
+        evidence = b.model_help_evidence(example)
+        self.assertEqual(evidence["model_id_mentions"],
+                         ["gemini-3.8-flash-medium", "gemini-synthetic-test"])
+        self.assertFalse(evidence["verified_catalog"])
+        self.assertEqual(evidence["model_availability"], "UNKNOWN")
+        self.assertEqual(evidence["per_model_effort_support"], "UNKNOWN")
+        self.assertEqual(b.model_help_evidence("--model MODEL")["model_id_mentions"], [])
+        self.assertTrue(b.model_help_evidence("x"*200001)["truncated"])
+        self.assertTrue(b.model_help_evidence(" ".join("gemini-test-%02d" % i for i in range(33)))["truncated"])
+
     def test_terminal_log_requires_unique_success_final(self):
         raw = b'{"transcript":"alpha","uncertainties":[],"status":"COMPLETE"}'
         result = b.json_bytes({"event":"result","result":{"status":"SUCCESS","response":raw.decode()}})

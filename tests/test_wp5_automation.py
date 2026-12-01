@@ -115,6 +115,18 @@ class WP5AutomationTests(unittest.TestCase):
             with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 parser.parse_args(["transcribe", operation])
 
+    def test_doctor_help_mentions_do_not_grant_live_authorization(self):
+        from unittest.mock import patch
+        from ytresearch import wp5_cli as cli
+        evidence = b.model_help_evidence("--model gemini-synthetic-test")
+        with patch.object(b, "context_cli_preflight",
+                          return_value=("fixture", {}, evidence)) as preflight:
+            report = cli.doctor(check_agy_cli=True)
+        preflight.assert_called_once_with(return_help_evidence=True)
+        self.assertEqual(report["model_help_evidence"], evidence)
+        self.assertFalse(report["live_execution_authorized"])
+        self.assertEqual(report["model_requests"], 0)
+
     def test_unified_manual_dispatch_requires_explicit_mode_and_authorization(self):
         from unittest.mock import patch
         from ytresearch import wp5_cli as cli

@@ -60,6 +60,14 @@ class AgymediaContractTests(unittest.TestCase):
                                 "--transport", "clipboard", "--submit"])
                 self.assertEqual(stop.exception.code, 2)
 
+    def test_legacy_video_submit_quarantined_before_workspace_or_gui(self):
+        with tempfile.TemporaryDirectory() as td:
+            with patch.object(probe, "run_gui", side_effect=AssertionError("GUI must not start")):
+                with self.assertRaises(SystemExit) as stop:
+                    probe.main(["--run", td, "--media-type", "video", "--submit"])
+                self.assertEqual(stop.exception.code, 2)
+            self.assertEqual(list(Path(td).iterdir()), [])
+
     def test_file_read_prompt_requires_read_file_and_no_native_claim(self):
         prompt = probe.safe_prompt("audio", "mp3", "file-read")
         self.assertIn("read_file", prompt)

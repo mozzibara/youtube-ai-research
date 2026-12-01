@@ -1588,3 +1588,26 @@ requested identity separately. Synthetic submission faults cover model,
 effort, unavailable, fallback, and changes after durable intent without
 changing persisted v1 fixture records. Real Windows UIA execution,
 ConPTY, verified model catalog and trusted transport remain unverified.
+
+Additional P0 audit: historical direct native-media and blind-audio
+experiment scripts have independent submit paths using the old Flash ID.
+New submissions through those paths are fenced; dry runs, archive review
+and no-submit diagnostics are preserved. The generic legacy Agy agent
+adapter is separate from WP5 and has not been granted live authorization;
+its dispatch/retry path still requires a broader PR-wide audit. Do not run
+it as a workaround. The WP5 doctor opt-in reuses only the already-known
+version/help checks, exposes bounded lexical Gemini ID mentions, and
+leaves model availability and per-model effort support UNKNOWN. A mention
+or example is not a verified catalog. No guessed model-list command is run.
+
+ConPTY feasibility review (Microsoft Learn): CreatePseudoConsole exposes
+separate input and output pipes carrying UTF-8 and VT control sequences.
+A custom host must reconstruct screen state, handle split sequences,
+track process/session ownership and implement input/display handling.
+It is not an attachment API; existing Windows Terminal clipboard/file-drop
+MP4 ingress cannot be assumed to work with a custom host. Next test would
+use a synthetic terminal child without AGY, then separately verify native
+media compatibility before considering a real adapter. References:
+https://learn.microsoft.com/en-us/windows/console/createpseudoconsole
+https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session
+https://learn.microsoft.com/en-us/windows/console/console-virtual-terminal-sequences

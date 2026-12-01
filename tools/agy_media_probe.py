@@ -252,6 +252,10 @@ def screenshot(pg, workspace: Path, name: str) -> str:
 
 
 def run_gui(workspace: Path, media: Path, kind: str, args) -> dict:
+    # The historical hardcoded model has a demonstrated fallback risk.
+    # Direct script execution has no trusted effective-model observer.
+    if not args.attachment_probe or args.submit:
+        raise RuntimeError("WP5_LIVE_MODEL_KNOWN_FALLBACK_RISK")
     if os.name != "nt":
         raise RuntimeError("Interactive Windows desktop required")
     import pyautogui as pg
@@ -420,6 +424,8 @@ def main(argv=None) -> int:
         parser.error("AUDIO_CLIPBOARD_UNSUPPORTED: AGY 1.5.9 Alt+V reports 'No image or video found'. "
                      "Use --transport file-read for a separate tool-based experiment; "
                      "file-read is NOT a native media attachment.")
+    if args.submit and not args.dry_run:
+        parser.error("WP5_LIVE_MODEL_KNOWN_FALLBACK_RISK")
     run = args.run.resolve()
     workspace = run / "agy_clean_workspace"
     mp4 = workspace / "clip_00_30.mp4"

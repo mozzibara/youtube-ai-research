@@ -1,7 +1,7 @@
-"""Unified WP5 CLI; only existing operator-confirmed MANUAL dispatch is exposed.
+"""Unified WP5 CLI; live MANUAL dispatch is quarantined pending model evidence.
 
 Read-only diagnostics never launch AGY except explicit version/help checks.
-AUTO and ASSISTED execution are intentionally unavailable.
+AUTO and ASSISTED execution remain intentionally unavailable.
 """
 from __future__ import annotations
 
@@ -97,8 +97,9 @@ def add_parser(commands):
 
 def doctor(check_agy_cli=False):
     """Default discovery only; optional bounded version/help checks, no model."""
+    help_evidence = None
     if check_agy_cli:
-        b.context_cli_preflight()
+        _, _, help_evidence = b.context_cli_preflight(return_help_evidence=True)
     return {"mode": "LOCAL_DISCOVERY_ONLY", "windows": b.is_windows(),
             "agy_found": bool(shutil.which("agy") or shutil.which("agy.cmd")),
             "ffmpeg_found": bool(shutil.which("ffmpeg")),
@@ -108,7 +109,7 @@ def doctor(check_agy_cli=False):
             "clipboard_dependency_found": importlib.util.find_spec("pyperclip") is not None,
             "agy_version_verified": bool(check_agy_cli), "actual_ui_observation": "UNKNOWN",
             "live_model_gate": "BLOCKED_NO_TRUSTED_MODEL_EVIDENCE",
-            "model_availability": "UNKNOWN",
+            "model_availability": "UNKNOWN", "model_help_evidence": help_evidence,
             "auto_capability_verified": False, "live_execution_authorized": False,
             "model_requests": 0}
 
