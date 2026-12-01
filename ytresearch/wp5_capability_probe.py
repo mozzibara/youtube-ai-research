@@ -1,0 +1,110 @@
+"""Opt-in final local capability probe; isolated synthetic media, no submit.
+
+The only interactive action in the diagnostic is operator READY in the
+controller. No Enter is sent to AGY by this module. The observer does not
+establish provider-side non-use, actual attachment identity or readiness.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+import re
+import subprocess
+import uuid
+
+from . import research_batch as b
+from . import wp5_observer as o
+
+TRIAL = "wp5-probe-no-submit"
+MARKER = Path("wp5-probe-scope.json")
+
+
+def verify_scope(root, base, job, plan):
+    root = b.safe_root(root)
+    if any((p / "wp4-production").exists() or (p / "wp4-transcripts").exists()
+           for p in (root, *root.parents)):
+        raise b.BatchError("WP5_PROBE_ROOT_NOT_ISOLATED")
+    obj = b.parse_json(b.read_bytes(b.safe_path(root, MARKER)))
+    if (obj != {"schema": "wp5_no_submit_probe_v1", "batch_id": base.name,
+                "media_sha256": plan["media_sha256"], "no_submit": True}
+            or plan["trial"] != TRIAL or plan["jobs"] != [job]
+            or job["model"] != b.LENGTH_MODEL or plan["reference_sha256"] is not None
+            or plan["prompt_sha256"] != b.digest(b.PROMPT.encode("utf-8"))
+            or b.safe_path(root, base / job["id"] / "claim.json").exists()):
+        raise b.BatchError("WP5_PROBE_SCOPE_INVALID")
+    return True
+
+
+def prepare(parent):
+    """Generate a local two-second test pattern, not a user video."""
+    parent = b.safe_root(parent)
+    if any((p / "wp4-production").exists() or (p / "wp4-transcripts").exists()
+           or (p / "phase2-batches").exists() for p in (parent, *parent.parents)):
+        raise b.BatchError("WP5_PROBE_ROOT_NOT_ISOLATED")
+    root = parent / ("wp5-probe-" + uuid.uuid4().hex)
+    root.mkdir(exist_ok=False)
+    root = b.safe_root(root)
+    media = root / "synthetic.mp4"
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-n",
+                    "-f", "lavfi", "-i", "color=c=black:s=640x360:r=1:d=2",
+                    "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=16000:duration=2",
+                    "-t", "2", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-ac", "1", "-ar", "16000", str(media)],
+                   capture_output=True, timeout=60, check=True)
+    bid = b.prepare(root, media.name, models=[b.LENGTH_MODEL], trial=TRIAL)
+    _, base, plan = b.load_plan(root, bid)
+    b.write_once(root, MARKER, b.json_bytes({
+        "schema": "wp5_no_submit_probe_v1", "batch_id": bid,
+        "media_sha256": plan["media_sha256"], "no_submit": True}))
+    verify_scope(root, base, plan["jobs"][0], plan)
+    return root, base, plan
+
+
+def trace_summary(before):
+    """Only new session shapes; no output content, no provider usage claim."""
+    session = b.session_from_baseline(before)
+    if session is None:
+        return {"state": "NO_NEW_SESSION_OBSERVED", "user_rows": 0, "model_rows": 0}
+    paths = b.scoped_session_candidates(session)
+    shapes = [b.safe_trace_shape(b.read_bytes(path, b.MAX_LOG)) for path in paths]
+    if not shapes:
+        return {"state": "NO_TRACE_OBSERVED", "user_rows": None, "model_rows": None}
+    users = sum(x["user_rows"] for x in shapes)
+    models = sum(x["model_rows"] for x in shapes)
+    if users or models:
+        raise b.BatchError("WP5_PROBE_UNEXPECTED_SUBMISSION_EVIDENCE_NO_REPLAY")
+    if any(x["invalid_rows"] for x in shapes):
+        raise b.BatchError("WP5_PROBE_TRACE_SHAPE_UNKNOWN")
+    return {"state": "NO_USER_OR_MODEL_ROWS_OBSERVED", "user_rows": users, "model_rows": models}
+
+
+def run(parent, *, confirmed_no_submit=False, inspect_prompt=False):
+    if confirmed_no_submit is not True:
+        raise b.BatchError("WP5_PROBE_EXPLICIT_NO_SUBMIT_CONFIRMATION_REQUIRED")
+    if not b.is_windows():
+        raise b.BatchError("WP5_PROBE_WINDOWS_REQUIRED")
+    b.context_cli_preflight()
+    pg, clipboard = b.gui_context()
+    root, base, plan = prepare(parent)
+    job = plan["jobs"][0]
+    before = b.persist_session_baseline(root, base / job["id"])
+    hwnd, title = b.stage_window(root, base, job, plan, pg, clipboard,
+                                 return_identity=True, diagnostic_only=True)
+    # The existing staging path uses clipboard and file-drop only.
+    # No Enter, focus change or further paste is performed here.
+    observed = None
+    try:
+        observed = o.observe(hwnd, title, inspect_prompt=inspect_prompt)
+    finally:
+        close = b.close_pilot_window(pg, hwnd, title)
+        if close not in ("CLOSED", "ALREADY_CLOSED"):
+            raise b.BatchError("WP5_PROBE_MANUAL_CLOSE_REQUIRED")
+    traces = trace_summary(before)
+    report = {"schema": "wp5_no_submit_capability_report_v1",
+              "status": "CAPABILITY_PROBE_COMPLETE_NOT_AUTOMATION_APPROVAL",
+              "observation": observed, "trace_summary": traces,
+              "window_close_status": close, "script_submitted_model_requests": 0,
+              "provider_usage_verified": False, "model_requests": None,
+              "auto_capability_verified": False, "assisted_capability_verified": False,
+              "live_execution_authorized": False}
+    b.write_once(root, Path("capability-report.json"), b.json_bytes(report))
+    return report
