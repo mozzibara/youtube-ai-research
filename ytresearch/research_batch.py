@@ -1998,6 +1998,11 @@ def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
     source = FULL_PRIMARY_SOURCE if primary else "SESSION_TRACE_PILOT"
     write_once(root, folder / "live-session.snapshot", trace)
     write_once(root, folder / "live-session-alias.snapshot", alias)
+    pair_proof = None
+    if wp4_permit is not None:
+        from .production_controller import trace_pair_record
+        pair_proof = trace_pair_record(trace, alias, source)
+        write_once(root, folder / "wp5-trace-pair-evidence.json", json_bytes(pair_proof))
     elapsed = time.monotonic() - started
     if wp4_permit is None:
         status = capture(root, base, job, raw, elapsed, source=source)
@@ -2018,6 +2023,8 @@ def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
                 "script_submitted_model_requests": 0,
                 "session_sha256": digest(trace),
                 "window_close_status": close_status}
+    if pair_proof is not None:
+        evidence["trace_pair_evidence_sha256"] = digest(json_bytes(pair_proof))
     if intent_sha is not None:
         evidence["manual_submission_intent_sha256"] = intent_sha
         evidence["submission_mode"] = "MANUAL"
