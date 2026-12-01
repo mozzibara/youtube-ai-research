@@ -198,6 +198,30 @@ class WP5AutomationTests(unittest.TestCase):
         self.assertEqual(second["simulated_submissions_this_run"], 0)
         self.assertEqual(second["reserved"], 1)
 
+    def test_optional_prompt_probe_does_not_authorize_submission(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from ytresearch import wp5_observer as o
+        window = {"terminal_window_identity_sha256": "a"*64, "foreground_matches": True}
+        counts = {"nodes": 4, "text_patterns": 1, "value_patterns": 1,
+                  "edit_nodes": 1, "truncated": False, "focused_edit_candidates": 1,
+                  "exact_public_prompt_matches": 1, "unreadable_prompt_candidates": 0}
+        with patch.object(o.shutil, "which", return_value="powershell.exe"), \
+                patch.object(o.subprocess, "run") as run, \
+                patch.object(o, "window_state", return_value=window):
+            run.return_value = SimpleNamespace(stdout=json.dumps(counts).encode())
+            report = o.observe(123, "AGY_WP1_0123456789AB", inspect_prompt=True)
+            self.assertEqual(run.call_args.kwargs["env"]["WP5_OBSERVER_PROMPT_SHA"],
+                             b.digest(b.PROMPT.encode("utf-8")))
+            self.assertTrue(report["exact_public_prompt_candidate_observed"])
+            self.assertEqual(report["prompt_identity"], "UNKNOWN")
+            self.assertEqual(report["media_identity"], "UNKNOWN")
+            self.assertFalse(report["auto_capability_verified"])
+            self.assertFalse(report["live_execution_authorized"])
+            run.return_value = SimpleNamespace(stdout=json.dumps({
+                **counts, "exact_public_prompt_matches": 2}).encode())
+            self.assertIsNone(o.uia_capabilities(123, inspect_prompt=True))
+
     def test_scaled_synthetic_sequential_journals(self):
         for n in (6, 12, 30, 180, 720):
             with self.subTest(chunks=n), tempfile.TemporaryDirectory() as tmp:
