@@ -241,7 +241,9 @@ def record_manual_intent(root, base, plan, job, permit, hwnd, title):
 def validate_manual_intent(root, row, evidence):
     path = b.safe_path(root, manual_intent_path(row))
     if not path.exists():
-        if "manual_submission_intent_sha256" in evidence:
+        res = optional(root, file_for(row, "reservations"))
+        if ("manual_submission_intent_sha256" in evidence
+                or (res is not None and res["policy_sha256"] != load_legacy_policy(root)[1])):
             raise b.BatchError("WP5_MANUAL_INTENT_MISSING")
         return False  # historical WP4 evidence must remain readable
     raw = b.read_bytes(path)
@@ -289,6 +291,18 @@ def settled_evidence(root, row, report):
     if receipt["response_sha256"] != b.digest(raw):
         raise b.BatchError("WP4_PRODUCTION_RESPONSE_CHANGED")
     return b.digest(raw)
+
+
+def settlement_record(root, row, rep, reservation_sha):
+    record = {"reservation_sha256": reservation_sha,
+              "response_sha256": settled_evidence(root, row, rep)}
+    intent = b.safe_path(root, manual_intent_path(row))
+    if intent.exists():
+        folder = row["base"] / row["job"]["id"]
+        record["manual_submission_intent_sha256"] = b.digest(b.read_bytes(intent))
+        record["live_evidence_sha256"] = b.digest(b.read_bytes(
+            b.safe_path(root, folder / "live-pilot.json")))
+    return record
 
 
 def inventory(root, p, sha):
@@ -350,8 +364,7 @@ def inventory(root, p, sha):
             if done is not None:
                 if (review is not None or rep["status"] != "CAPTURED" or
                         (rep.get("capture_source") == b.FULL_PRIMARY_SOURCE and not owner_policy["allow_full_primary"]) or
-                        done != {"reservation_sha256": identity,
-                                 "response_sha256": settled_evidence(root, row, rep)}):
+                        done != settlement_record(root, row, rep, identity)):
                     raise b.BatchError("WP4_PRODUCTION_SETTLEMENT_INVALID")
                 state = "CAPTURED"
             elif review is not None:
@@ -524,8 +537,7 @@ def settle(root, row, sha):
     policy, _ = load_policy(root, sha)
     if rep.get("capture_source") == b.FULL_PRIMARY_SOURCE and not policy["allow_full_primary"]:
         raise b.BatchError("WP5_PRODUCTION_FULL_PRIMARY_NOT_AUTHORIZED")
-    record = {"reservation_sha256": b.digest(b.json_bytes(res)),
-              "response_sha256": settled_evidence(root, row, rep)}
+    record = settlement_record(root, row, rep, b.digest(b.json_bytes(res)))
     if optional(root, file_for(row, "reviews")) is not None:
         raise b.BatchError("WP4_PRODUCTION_REVIEWED_ATTEMPT_NO_SETTLEMENT")
     b.write_once(root, file_for(row, "settlements"), b.json_bytes(record))
