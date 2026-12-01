@@ -113,6 +113,9 @@ def load_policy(root, expected=None):
     return policy, sha
 
 
+CLOSURES = BASE / "closures"
+
+
 def history_digest(root, rows, plans):
     prior = []
     for row in rows:
@@ -120,6 +123,14 @@ def history_digest(root, rows, plans):
             records = {kind: optional(root, file_for(row, kind)) for kind in
                        ("reservations", "settlements", "reviews", "rate-pauses", "rate-resumes")}
             prior.append({"plan_id": row["plan_id"], "index": row["index"], "records": records})
+    directory = b.safe_path(root, CLOSURES)
+    if directory.exists():
+        for entry in sorted(directory.iterdir()):
+            rec = optional(root, CLOSURES / entry.name)
+            if not isinstance(rec, dict) or not isinstance(rec.get("plans"), list):
+                raise b.BatchError("WP5_CLOSURE_INVALID")
+            if set(rec["plans"]) <= plans:
+                prior.append({"closure": rec})
     return b.digest(b.json_bytes(prior))
 
 
@@ -388,6 +399,28 @@ def inventory(root, p, sha):
         for pid in policy["plans"]:
             owners[pid] = (policy, policy_sha)
     rows = rows_for(root, combined)
+    closed = {}
+    known_closures = set()
+    for policy, policy_sha, rec in chain:
+        path = CLOSURES / (policy_sha + ".json")
+        closure = optional(root, path)
+        if closure is None:
+            continue
+        known_closures.add(path.name)
+        expected = [r for r in rows if r["plan_id"] in policy["plans"]
+                    and optional(root, file_for(r, "reservations")) is None]
+        if (not isinstance(closure, dict) or set(closure) != {
+                "schema", "policy_sha256", "plans", "unstarted_bindings_sha256", "review_sha256"}
+                or closure["schema"] != "wp5_approval_closure_v1"
+                or closure["policy_sha256"] != policy_sha or closure["plans"] != policy["plans"]
+                or closure["unstarted_bindings_sha256"] != binding_digest(expected, policy)
+                or not isinstance(closure["review_sha256"], str)
+                or not re.fullmatch(r"[a-f0-9]{64}", closure["review_sha256"])):
+            raise b.BatchError("WP5_CLOSURE_INVALID")
+        closed[policy_sha] = closure
+    directory = b.safe_path(root, CLOSURES)
+    if directory.exists() and {x.name for x in directory.iterdir()} != known_closures:
+        raise b.BatchError("WP5_ORPHAN_CLOSURE")
     for policy, policy_sha, rec in chain:
         if policy["bindings_sha256"] != binding_digest(rows, policy):
             raise b.BatchError("WP4_PRODUCTION_APPROVED_BINDINGS_CHANGED")
@@ -412,11 +445,16 @@ def inventory(root, p, sha):
         if res is None:
             if rep["claim_exists"] or any(x is not None for x in (done, review, pause, resume)):
                 raise b.BatchError("WP4_PRODUCTION_UNTRACKED_CLAIM_OR_RECORD")
-            if row["plan_id"] in p["plans"]:
+            owner = owners.get(row["plan_id"])
+            if owner is not None and owner[1] in closed:
+                state = "CLOSED_UNSTARTED"
+            elif row["plan_id"] in p["plans"]:
                 pending.append(row)
+                state = "PENDING"
             elif row["plan_id"] in owners:
                 raise b.BatchError("WP5_HISTORICAL_GENERATION_NOT_TERMINAL")
-            state = "PENDING"
+            else:
+                state = "PENDING"
         else:
             owner = owners.get(row["plan_id"])
             if (owner is None or res != reservation(row, owner[1])
@@ -461,7 +499,7 @@ def inventory(root, p, sha):
             elif resume is not None:
                 raise b.BatchError("WP4_PRODUCTION_RESUME_WITHOUT_PAUSE")
         if row["plan_id"] in owners and owners[row["plan_id"]][1] != sha:
-            if state not in ("CAPTURED", "REVIEWED_FAILURE") or row in paused:
+            if state not in ("CAPTURED", "REVIEWED_FAILURE", "CLOSED_UNSTARTED") or row in paused:
                 raise b.BatchError("WP5_HISTORICAL_GENERATION_NOT_TERMINAL")
         states.append({"plan_id": row["plan_id"], "chunk_index": row["index"],
                        "state": state, "archive_status": rep["status"]})
@@ -478,15 +516,18 @@ def inventory(root, p, sha):
             raise b.BatchError("WP4_PRODUCTION_BUDGET_EXCEEDED")
         history.append({"policy_sha256": policy_sha, "max_total_calls": policy["total_calls"],
                         "consumed_or_reserved": total_used, "per_model": per_model,
-                        "active": policy_sha == sha})
-    return {"history": history, "rows": rows, "pending": pending, "blocked": blocked, "paused": paused,
+                        "active": policy_sha == sha, "closed": policy_sha in closed})
+    if any(owners[r["plan_id"]][1] in closed for r in blocked + paused):
+        raise b.BatchError("WP5_CLOSED_GENERATION_UNRESOLVED")
+    return {"closed": sha in closed, "history": history, "rows": rows, "pending": pending, "blocked": blocked, "paused": paused,
             "sources": sources, "media": media, "consumed": consumed, "states": states,
             "used": used}
 
 
 def summary(p, sha, inv):
     return {"policy_sha256": sha, "bindings_sha256": p["bindings_sha256"], "max_total_calls": p["total_calls"],
-            "consumed_or_reserved": inv["used"], "remaining_calls": p["total_calls"] - inv["used"],
+            "consumed_or_reserved": inv["used"], "remaining_calls": 0 if inv["closed"] else p["total_calls"] - inv["used"],
+            "approval_closed": inv["closed"], "revoked_unused_calls": p["total_calls"] - inv["used"] if inv["closed"] else 0,
             "per_model": {m: {"cap": n, "consumed_or_reserved": inv["consumed"][m]}
                           for m, n in p["model_caps"].items()},
             "generation_count": len(inv["history"]),
@@ -555,12 +596,35 @@ def inspect(root):
         return summary(p, sha, inventory(root, p, sha))
 
 
+def close_approval(root, expected_sha, *, actor, reason, confirmed=False):
+    """Permanently retire unused scope without creating attempts or refunding usage."""
+    if confirmed is not True:
+        raise b.BatchError("WP5_CLOSURE_CONFIRMATION_REQUIRED")
+    if not isinstance(expected_sha, str) or not re.fullmatch(r"[a-f0-9]{64}", expected_sha):
+        raise b.BatchError("WP4_PRODUCTION_POLICY_SHA_REQUIRED")
+    proof = c.review_digest(actor, reason)
+    with c.controller_lock(root) as root:
+        p, sha = load_policy(root, expected_sha)
+        inv = inventory(root, p, sha)
+        if inv["blocked"] or inv["paused"]:
+            raise b.BatchError("WP5_CLOSURE_UNRESOLVED_ATTEMPT")
+        if inv["closed"]:
+            raise b.BatchError("WP5_APPROVAL_ALREADY_CLOSED")
+        record = {"schema": "wp5_approval_closure_v1", "policy_sha256": sha,
+                  "plans": p["plans"], "unstarted_bindings_sha256": binding_digest(inv["pending"], p),
+                  "review_sha256": proof}
+        b.write_once(root, CLOSURES / (sha + ".json"), b.json_bytes(record))
+        return summary(p, sha, inventory(root, p, sha))
+
+
 def select(root, p, sha, pid, count):
     if pid not in p["plans"] or type(count) is not int or not 1 <= count <= w.MAX_CHUNKS:
         raise b.BatchError("WP4_PRODUCTION_RUN_SCOPE_INVALID")
     inv = inventory(root, p, sha)
     if inv["blocked"] or inv["paused"]:
         raise b.BatchError("WP4_PRODUCTION_RECOVERY_REQUIRED")
+    if inv["closed"]:
+        raise b.BatchError("WP5_APPROVAL_CLOSED")
     candidates = [r for r in inv["pending"] if r["plan_id"] == pid][:count]
     used = inv["used"]
     model_used = dict(inv["consumed"])
