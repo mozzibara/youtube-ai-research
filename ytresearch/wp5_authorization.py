@@ -111,6 +111,8 @@ def commit(root, plans, total, models, proposal_sha256, *, actor, reason,
         if path.exists():
             raise b.BatchError("WP5_GENERATION_ALREADY_EXISTS")
         b.write_once(root, p.GENERATION_DIR / path.name, raw)
+        b.write_once(root, p.GENERATION_SEALS / path.name,
+                     b.json_bytes({"generation_sha256": b.digest(raw)}))
         current, sha = p.load_policy(root, b.digest(raw))
         inv = p.inventory(root, current, sha)
         return {"status": "APPROVAL_SCOPE_RECORDED_NOT_DISPATCHED",
