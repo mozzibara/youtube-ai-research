@@ -570,6 +570,27 @@ class ProductionControllerTests(unittest.TestCase):
         with self.assertRaisesRegex(b.BatchError, "SETTLEMENT_INVALID"):
             p.inspect(self.root)
 
+    def test_twelve_chunk_production_rehearsal_pause_resume_and_no_repeat(self):
+        a = self.plan(n=12)
+        sha = self.configure([a], cap=12)
+        first, calls = self.execute(a, sha, count=12, pause_after=6)
+        self.assertEqual(calls, 6)
+        self.assertEqual(first["status"], "PAUSED_AT_SETTLEMENT_BOUNDARY")
+        self.assertEqual(first["remaining_calls"], 6)
+        self.assertEqual(first["blocked_attempts"], 0)
+        second, calls = self.execute(a, sha, count=12)
+        self.assertEqual(calls, 6)
+        self.assertEqual(second["remaining_calls"], 0)
+        self.assertEqual(second["cumulative_consumed_or_reserved"], 12)
+        self.assertEqual(self.execute(a, sha, count=12)[1], 0)
+        status = w.status(self.root, a)
+        self.assertEqual(status["captured_span_ms"], 3600000)
+        self.assertTrue(status["all_chunks_complete_self_report"])
+        self.assertEqual(status["missing_or_noncomplete_span_ms"], 0)
+        result = w.export(self.root, a)
+        self.assertTrue(result["review_required"])
+        self.assertEqual(result["model_requests"], 0)
+
     def test_policy_freezes_binding_digest(self):
         a = self.plan()
         self.configure([a])
