@@ -2045,3 +2045,17 @@ operator declarations, ACP config readback or self-report cannot substitute.
 If pre-provider proof is impossible, a separate owner decision on a tightly
 bounded experimental exception is required; no such exception is implemented
 or authorized. A blocked attempt never releases the reservation or retries.
+
+Exact input clone: release-stage-exact uses the existing full 300s historical
+physical window and source identity, verifies the explicit old media SHA,
+creates a new Carbon plan and byte-identical MP4 copies without re-encoding.
+Canonical lineage is retained and bound into release preview/audit. Existing
+complete unstarted clones can be read; incomplete clones are not overwritten.
+A second distinct, already available 300s source is optional; no download.
+Release export audit checks the actual persisted response text in addition to
+bundle/hash links. No new production approval is produced by staging.
+Pinned TUI launch candidate is separate from live dispatch. It uses native
+executable hash and exact Carbon base ID plus high effort, with both required
+flags. It can be used only in isolated diagnostic staging; the normal live
+model fence and old launch contract are untouched. This does not prove the
+installed TUI accepts those flags. No model/effort or MP4 claims are promoted.

@@ -24,6 +24,79 @@ def _hash(value):
     return isinstance(value, str) and SHA.fullmatch(value) is not None
 
 
+def clone_300s(root, historical_pid, expected_media_sha256):
+    """Stage a NEW Carbon plan from an exact existing full 300s input.
+
+    No re-encode, reference, download, model, approval or claim. The old
+    source identity and physical window are retained. An incomplete target
+    is never silently repaired or overwritten.
+    """
+    if not _hash(expected_media_sha256):
+        raise b.BatchError("WP5_RELEASE_EXPECTED_MEDIA_SHA_REQUIRED")
+    with c.controller_lock(root) as root:
+        old_policy, policy_sha = p.load_policy(root)
+        inv = p.inventory(root, old_policy, policy_sha)
+        if inv["blocked"] or inv["paused"] or inv["pending"]:
+            raise b.BatchError("WP5_RELEASE_PRIOR_GENERATION_NOT_TERMINAL")
+        if not inv["closed"] and old_policy["total_calls"] != inv["used"]:
+            raise b.BatchError("WP5_RELEASE_PRIOR_UNUSED_APPROVAL_MUST_CLOSE")
+        _, old_base, old = w.load(root, historical_pid)
+        if (old["model"] == MODEL or old["duration_ms"] != 300000 or
+                old["profile"] != "efficiency" or len(old["chunks"]) != 1):
+            raise b.BatchError("WP5_RELEASE_FULL_HISTORICAL_300S_REQUIRED")
+        win = old["chunks"][0]
+        bound = w.read_binding(root, old_base, historical_pid, old, win)
+        if bound is None or bound[0]["media_sha256"] != expected_media_sha256:
+            raise b.BatchError("WP5_RELEASE_HISTORICAL_MEDIA_MISMATCH")
+        if bound[2]["reference_kind"] != "UNVERIFIED" or bound[2]["reference_sha256"] is not None:
+            raise b.BatchError("WP5_RELEASE_INPUT_SCOPE_INVALID")
+        plan = w.make_plan(old["source_assets_sha256"], old["duration_ms"], old["audio_duration_ms"],
+                           "efficiency", MODEL, 1)
+        pid = w.plan_id(plan)
+        base = w.base_for(pid)
+        lineage = {"schema": "wp5_release_exact_input_lineage_v1",
+                   "historical_plan_id": historical_pid, "historical_batch_id": bound[0]["batch_id"],
+                   "target_plan_id": pid, "source_assets_sha256": old["source_assets_sha256"],
+                   "window": win, "media_sha256": expected_media_sha256,
+                   "prompt_sha256": old["prompt_sha256"], "reencoded": False}
+        folder = w.chunk_folder(base, win)
+        target = b.safe_path(root, base)
+        if target.exists():
+            # Idempotent reads only for a complete, exact previously staged clone.
+            if (not b.safe_path(root, base / "plan.json").is_file()
+                    or not b.safe_path(root, base / "wp5-release-lineage.json").is_file()):
+                raise b.BatchError("WP5_RELEASE_INCOMPLETE_CLONE_NO_OVERWRITE")
+            if b.read_bytes(b.safe_path(root, base / "wp5-release-lineage.json")) != b.json_bytes(lineage):
+                raise b.BatchError("WP5_RELEASE_CLONE_LINEAGE_CONFLICT")
+            slot = _slot(root, pid)
+            if slot["media_sha256"] != expected_media_sha256:
+                raise b.BatchError("WP5_RELEASE_CLONE_MEDIA_CHANGED")
+            if any(row["batch_id"] == slot["batch_id"] for row in inv["reused"]) or any(
+                    state["plan_id"] == pid and state["state"] != "PENDING" for state in inv["states"]):
+                raise b.BatchError("WP5_RELEASE_CLONE_NOT_UNSTARTED")
+        else:
+            source = b.safe_path(root, w.chunk_folder(old_base, win) / "sample.mp4")
+            # Refuse if the Carbon request identity already exists in history.
+            source_key, media_key = c.request_keys(plan, win, expected_media_sha256)
+            if source_key in inv["sources"] or media_key in inv["media"]:
+                raise b.BatchError("WP5_RELEASE_INPUT_ALREADY_RESERVED")
+            b.copy_media(root, folder / "sample.mp4", source, expected_media_sha256)
+            bid = b.prepare(root, folder / "sample.mp4", models=[MODEL], trial=w.trial_for(pid, 1))
+            _, _, batch = b.load_plan(root, bid)
+            if batch["media_sha256"] != expected_media_sha256 or b.sha(source) != expected_media_sha256:
+                raise b.BatchError("WP5_RELEASE_CLONE_MEDIA_CHANGED")
+            b.write_once(root, folder / "clip.json", b.json_bytes({
+                "plan_id": pid, "window": win, "media_sha256": expected_media_sha256}))
+            b.write_once(root, folder / "binding.json", b.json_bytes({
+                "plan_id": pid, "window": win, "batch_id": bid, "media_sha256": expected_media_sha256}))
+            b.write_once(root, base / "wp5-release-lineage.json", b.json_bytes(lineage))
+            b.write_once(root, base / "plan.json", b.json_bytes(plan))
+            slot = _slot(root, pid)
+        return {"status": "EXACT_HISTORICAL_MEDIA_STAGED_NO_APPROVAL", "slot": slot,
+                "lineage_sha256": b.digest(b.json_bytes(lineage)), "reencoded": False,
+                "new_approval_created": False, "live_execution_authorized": False, "model_requests": 0}
+
+
 def _slot(root, pid):
     root, base, plan = w.load(root, pid)
     if (plan["model"] != MODEL or plan["effort"] != b.MODELS[MODEL]
@@ -38,7 +111,27 @@ def _slot(root, pid):
     if (batch["reference_kind"] != "UNVERIFIED" or batch["reference_sha256"] is not None
             or batch["prompt_sha256"] != plan["prompt_sha256"]):
         raise b.BatchError("WP5_RELEASE_INPUT_SCOPE_INVALID")
-    return {"plan_id": pid, "batch_id": record["batch_id"],
+    lineage_path = b.safe_path(root, base / "wp5-release-lineage.json")
+    lineage_sha = None
+    if lineage_path.exists():
+        raw = b.read_bytes(lineage_path)
+        lineage = b.parse_json(raw)
+        if (not isinstance(lineage, dict) or lineage.get("schema") != "wp5_release_exact_input_lineage_v1"
+                or lineage.get("target_plan_id") != pid or lineage.get("source_assets_sha256") != plan["source_assets_sha256"]
+                or lineage.get("window") != plan["chunks"][0] or lineage.get("media_sha256") != record["media_sha256"]
+                or lineage.get("prompt_sha256") != plan["prompt_sha256"] or lineage.get("reencoded") is not False
+                or lineage.get("historical_plan_id") == pid):
+            raise b.BatchError("WP5_RELEASE_CLONE_LINEAGE_CONFLICT")
+        _, prior_base, prior = w.load(root, lineage.get("historical_plan_id"))
+        if (prior["chunks"] != plan["chunks"] or prior["source_assets_sha256"] != plan["source_assets_sha256"]
+                or prior["prompt_sha256"] != plan["prompt_sha256"]):
+            raise b.BatchError("WP5_RELEASE_CLONE_LINEAGE_CONFLICT")
+        prior_bound = w.read_binding(root, prior_base, lineage["historical_plan_id"], prior, prior["chunks"][0])
+        if (prior_bound is None or prior_bound[0]["batch_id"] != lineage.get("historical_batch_id")
+                or prior_bound[0]["media_sha256"] != record["media_sha256"]):
+            raise b.BatchError("WP5_RELEASE_CLONE_LINEAGE_CONFLICT")
+        lineage_sha = b.digest(raw)
+    return {"plan_id": pid, "batch_id": record["batch_id"], "lineage_sha256": lineage_sha,
             "source_assets_sha256": plan["source_assets_sha256"],
             "media_sha256": record["media_sha256"], "prompt_sha256": plan["prompt_sha256"],
             "window": plan["chunks"][0], "model": MODEL, "effort": b.MODELS[MODEL]}
@@ -205,7 +298,15 @@ def audit(root, contract, expected_sha, *, reviews=None, bundles=None):
                 folder = w.base_for(row["plan_id"]) / "wp6-exports" / key
                 transcript = b.parse_json(b.read_bytes(b.safe_path(root, folder / "transcript.json"), x.MAX_EXPORT_BYTES))
                 segments = transcript.get("segments") if isinstance(transcript, dict) else None
-                if (not isinstance(segments, list) or len(segments) != 1 or not isinstance(segments[0], dict)
+                captured_row, settled = inv["captured"][row["batch_id"]]
+                response_raw = b.read_bytes(b.safe_path(root, captured_row["base"] / captured_row["job"]["id"] / "response.txt"))
+                response = b.validate_response(response_raw)
+                if (b.digest(response_raw) != settled["response_sha256"] or not isinstance(segments, list)
+                        or len(segments) != 1 or not isinstance(segments[0], dict)
+                        or segments[0].get("original_transcript") != response["transcript"]
+                        or segments[0].get("restored_transcript") is not None
+                        or segments[0].get("index") != 1 or segments[0].get("start_ms") != 0
+                        or segments[0].get("end_ms") != 300000
                         or segments[0].get("response_sha256") != row["response_sha256"]
                         or segments[0].get("batch_id") != row["batch_id"]
                         or segments[0].get("state") != "CAPTURED_COMPLETE_SELF_REPORT"):

@@ -92,6 +92,10 @@ def add_parser(commands):
     final.add_argument("--chunk", type=int, required=True)
     final.add_argument("--model", choices=tuple(offline_review.NAMES), required=True)
     final.add_argument("--selection-report", required=True)
+    clone = sub.add_parser("release-stage-exact", help="reuse exact historical 300s media in NEW Carbon plan")
+    clone.add_argument("--root", dest="wp5_root", required=True)
+    clone.add_argument("--historical-plan", required=True)
+    clone.add_argument("--expected-media-sha256", required=True)
     release_preview = sub.add_parser("release-preview", help="one/two 300s acceptance slots, no approval")
     release_preview.add_argument("--root", dest="wp5_root", required=True)
     release_preview.add_argument("--plan", action="append", required=True)
@@ -340,6 +344,8 @@ def dispatch(args):
         elif args.wp5_operation == "final-no-submit-preflight":
             result = final_preflight.assess(args.wp5_root, args.plan, args.chunk, args.model,
                                             offline_review.strict_json(offline_review.read_artifact(args.selection_report)))
+        elif args.wp5_operation == "release-stage-exact":
+            result = release.clone_300s(args.wp5_root, args.historical_plan, args.expected_media_sha256)
         elif args.wp5_operation == "release-preview":
             result = release.preview(args.wp5_root, args.plan)
         elif args.wp5_operation == "release-audit":

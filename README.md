@@ -79,3 +79,6 @@ opens the production gate.
 Carbon High plans to the existing history. Each slot requires its own
 one-call generation and a complete, human-reviewed predecessor. A separate
 production run scope fence is implemented but never relaxes the model gate.
+
+`release-stage-exact` prepares a new offline Carbon plan using a hash-pinned
+existing full 300s window without re-encoding or approving a submission.

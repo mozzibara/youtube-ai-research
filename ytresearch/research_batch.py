@@ -511,7 +511,9 @@ def require_wp4_dispatch(root, base, plan, job=None, permit=None):
         raise BatchError("WP4_PRODUCTION_ROOT_LEGACY_DISPATCH_FORBIDDEN")
 
 
-def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_identity=False, prompt=PROMPT, wp4_permit=None, stop_check=None, diagnostic_only=False, diagnostic_ready_observer=None):
+def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_identity=False, prompt=PROMPT, wp4_permit=None, stop_check=None, diagnostic_only=False, diagnostic_ready_observer=None, diagnostic_native_sha256=None):
+    if diagnostic_native_sha256 is not None and diagnostic_only is not True:
+        raise BatchError("WP5_TUI_DIAGNOSTIC_ONLY")
     if diagnostic_ready_observer is not None and (diagnostic_only is not True or not callable(diagnostic_ready_observer)):
         raise BatchError("WP5_PROBE_SCOPE_INVALID")
     if diagnostic_only is True:
@@ -531,6 +533,12 @@ def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_
     title = "AGY_WP1_" + uuid.uuid4().hex[:12].upper()
     launcher = safe_path(root, base / job["id"] / (title + ".ps1"))
     exe = shutil.which("agy") or shutil.which("agy.cmd")
+    launch_args = ["--model", job["model"], "--effort", job["effort"], "--dangerously-skip-permissions", "--sandbox"]
+    if diagnostic_native_sha256 is not None:
+        from . import wp5_tui_launch as tui_launch
+        native, launch_args, candidate = tui_launch.candidate(job, diagnostic_native_sha256)
+        exe = str(native)
+        write_once(root, base / job["id"] / "tui-launch-candidate.json", json_bytes(candidate))
     log_arg = ""
     if log_path is not None:
         if log_path.exists():
@@ -540,11 +548,12 @@ def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_
         "$ErrorActionPreference = 'Stop'",
         "Set-Location -LiteralPath " + ps_quote(str(work)),
         "$env:AGY_CLI_DISABLE_AUTO_UPDATE = 'true'",
-        "& " + ps_quote(exe) + " --model " + job["model"]
-        + " --effort " + job["effort"] + " --dangerously-skip-permissions --sandbox" + log_arg,
+        "& " + ps_quote(exe) + " " + " ".join(launch_args) + log_arg,
     ]
     create_immutable(launcher, ("\r\n".join(lines) + "\r\n").encode("utf-8-sig"))
     before = {h for h, _, _ in windows(pg)}
+    if diagnostic_native_sha256 is not None and sha(Path(exe)) != diagnostic_native_sha256:
+        raise BatchError("WP5_TUI_EXECUTABLE_CHANGED")
     subprocess.Popen(["wt.exe", "-w", "new", "new-tab", "--title", title,
                       "--suppressApplicationTitle", "--startingDirectory", str(work),
                       "powershell.exe", "-NoLogo", "-NoProfile", "-File", str(launcher)],

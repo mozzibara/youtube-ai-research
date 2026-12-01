@@ -52,6 +52,24 @@ class ReleaseTests(unittest.TestCase):
         return auth.commit(self.root,[pid],1,{r.MODEL:1},v["proposal_sha256"],actor="fixture",
                            reason="Synthetic one slot approval only",confirmed=True)["policy"]["policy_sha256"]
 
+    def test_exact_clone_preserves_original_plan_and_bytes_without_approval(self):
+        original = w.load(self.root,self.old)[2]
+        prior = w.read_binding(self.root,w.base_for(self.old),self.old,original,original["chunks"][0])[0]
+        before=p.inspect(self.root)
+        with patch.object(b,"check_media",return_value={"duration_seconds":300.0,
+                    "bytes":(self.root/w.chunk_folder(w.base_for(self.old),original["chunks"][0])/"sample.mp4").stat().st_size}), \
+             patch("subprocess.Popen",side_effect=AssertionError("external process")):
+            clone=r.clone_300s(self.root,self.old,prior["media_sha256"])
+            self.assertEqual(clone,r.clone_300s(self.root,self.old,prior["media_sha256"]))
+        self.assertNotEqual(clone["slot"]["plan_id"],self.old)
+        self.assertEqual(clone["slot"]["media_sha256"],prior["media_sha256"])
+        self.assertEqual(clone["slot"]["source_assets_sha256"],original["source_assets_sha256"])
+        self.assertEqual(w.load(self.root,self.old)[2],original)
+        self.assertEqual(p.inspect(self.root)["generations"],before["generations"])
+        self.assertFalse(clone["new_approval_created"])
+        with self.assertRaisesRegex(b.BatchError,"HISTORICAL_MEDIA_MISMATCH"):
+            r.clone_300s(self.root,self.old,"0"*64)
+
     def test_preview_no_approval_or_reservation_and_pinned_two_slot_contract(self):
         before=p.inspect(self.root)
         contract,sha=self.preview()

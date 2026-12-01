@@ -1,0 +1,39 @@
+"""Pinned no-submit Carbon TUI launch candidate (not verified model evidence)."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import re
+import shutil
+
+from . import research_batch as b
+
+MODEL = "gemini-4-carbon-high"
+
+
+def resolve(expected_sha256):
+    """No process is launched. Accept one native executable; never a wrapper."""
+    if not isinstance(expected_sha256, str) or not re.fullmatch(r"[a-f0-9]{64}", expected_sha256):
+        raise b.BatchError("WP5_TUI_NATIVE_SHA_REQUIRED")
+    found = shutil.which("agy")
+    if not found:
+        raise b.BatchError("WP5_TUI_NATIVE_EXECUTABLE_REQUIRED")
+    exe = Path(found).resolve()
+    if not exe.is_file() or exe.name.lower() != ("agy.exe" if os.name == "nt" else "agy"):
+        raise b.BatchError("WP5_TUI_NATIVE_EXECUTABLE_REQUIRED")
+    if b.sha(exe) != expected_sha256:
+        raise b.BatchError("WP5_TUI_EXECUTABLE_CHANGED")
+    return exe
+
+
+def candidate(job, expected_sha256):
+    if job != {"id": "j01", "model": MODEL, "effort": "high"}:
+        raise b.BatchError("WP5_TUI_CARBON_HIGH_CANDIDATE_REQUIRED")
+    executable = resolve(expected_sha256)
+    argv = ["--model", "gemini-4-carbon", "--effort", "high",
+            "--dangerously-skip-permissions", "--sandbox"]
+    return executable, argv, {"schema": "wp5_tui_launch_candidate_v1",
+        "requested_model": MODEL, "requested_effort": "high", "native_executable_sha256": expected_sha256,
+        "arguments": argv, "selection_candidate_only": True,
+        "actual_model": "UNKNOWN", "actual_effort": "UNKNOWN", "native_mp4_support": "UNKNOWN",
+        "live_execution_authorized": False, "model_requests": 0}
