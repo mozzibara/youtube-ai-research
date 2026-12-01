@@ -222,6 +222,55 @@ class WP5AutomationTests(unittest.TestCase):
                 **counts, "exact_public_prompt_matches": 2}).encode())
             self.assertIsNone(o.uia_capabilities(123, inspect_prompt=True))
 
+    def test_no_submit_probe_isolated_fixture_and_live_dispatch_fence(self):
+        import shutil
+        import tempfile
+        from pathlib import Path
+        from ytresearch import wp5_capability_probe as probe
+        if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+            self.skipTest("FFmpeg unavailable")
+        with tempfile.TemporaryDirectory() as tmp:
+            root, base, plan = probe.prepare(Path(tmp))
+            job = plan["jobs"][0]
+            self.assertTrue(probe.verify_scope(root, base, job, plan))
+            self.assertFalse((root / base / job["id"] / "claim.json").exists())
+            self.assertEqual(plan["trial"], probe.TRIAL)
+            with self.assertRaisesRegex(b.BatchError, "PROBE_NO_LIVE_DISPATCH"):
+                b.require_wp4_dispatch(root, base, plan, job)
+            with self.assertRaisesRegex(b.BatchError, "PROBE_SCOPE_INVALID"):
+                b.stage_window(root, base, job, plan, None, None, diagnostic_only=True)
+            with self.assertRaisesRegex(b.BatchError, "PROBE_ROOT_NOT_ISOLATED"):
+                probe.prepare(root)
+
+    def test_no_submit_probe_requires_explicit_confirmation_and_closes_window(self):
+        from unittest.mock import patch
+        from pathlib import Path
+        from ytresearch import wp5_capability_probe as probe
+        from ytresearch import wp5_observer as observer
+        with patch.object(b, "context_cli_preflight") as preflight:
+            with self.assertRaisesRegex(b.BatchError, "NO_SUBMIT_CONFIRMATION_REQUIRED"):
+                probe.run("fixture")
+            preflight.assert_not_called()
+        j = self.fixture(1)
+        base = Path("phase2-batches/fixture")
+        plan = {"jobs": [{"id": "j01"}]}
+        with patch.object(b, "is_windows", return_value=True), \
+                patch.object(b, "context_cli_preflight"), \
+                patch.object(b, "gui_context", return_value=(object(), object())), \
+                patch.object(probe, "prepare", return_value=(j.root, base, plan)), \
+                patch.object(b, "persist_session_baseline", return_value=(Path("fixture"), set())), \
+                patch.object(b, "stage_window", return_value=(123, "AGY_WP1_0123456789AB")) as stage, \
+                patch.object(observer, "observe", return_value={"auto_capability_verified": False}), \
+                patch.object(b, "close_pilot_window", return_value="CLOSED") as close, \
+                patch.object(probe, "trace_summary", return_value={"state": "NO_NEW_SESSION_OBSERVED"}), \
+                offline_external_call_guard():
+            report = probe.run("fixture", confirmed_no_submit=True)
+            self.assertTrue(stage.call_args.kwargs["diagnostic_only"])
+            close.assert_called_once()
+        self.assertEqual(report["script_submitted_model_requests"], 0)
+        self.assertFalse(report["auto_capability_verified"])
+        self.assertFalse(report["live_execution_authorized"])
+
     def test_scaled_synthetic_sequential_journals(self):
         for n in (6, 12, 30, 180, 720):
             with self.subTest(chunks=n), tempfile.TemporaryDirectory() as tmp:
