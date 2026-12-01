@@ -181,7 +181,7 @@ def row_report(root, row):
     if not claim.exists() and any(b.safe_path(root, folder / name).exists() for name in
             ("response.txt", "receipt.json", "live-session.snapshot",
              "live-session-alias.snapshot", "live-pilot.json", "wp4-recovery-attestation.json",
-             "wp5-manual-submit-intent.json")):
+             "wp5-manual-submit-intent.json", "wp5-trace-pair-evidence.json")):
         raise b.BatchError("WP5_ORPHAN_CAPTURE_WITHOUT_CLAIM")
     if claim.exists() and b.parse_json(b.read_bytes(claim)) != {
             "job": row["job"], "reservation": "POSSIBLE_SUBMISSION"}:
@@ -273,6 +273,33 @@ def validate_manual_intent(root, row, evidence):
     return True
 
 
+def trace_pair_record(full, alias, source):
+    primary = source == b.FULL_PRIMARY_SOURCE
+    if source not in ("SESSION_TRACE_PILOT", b.FULL_PRIMARY_SOURCE):
+        raise b.BatchError("WP5_TRACE_PAIR_SOURCE_INVALID")
+    raw = b.session_log_candidate(full, live=True)
+    second = b.session_log_candidate(alias, live=True)
+    if (raw is None or not matching_user_envelopes(full, alias)
+            or (primary and b.full_primary_candidate(full, alias) != raw)
+            or (not primary and (second is None or
+                b.compare_capture_candidate(second, raw) not in ("EXACT_TEXT_MATCH", "JSON_CONTENT_MATCH")))):
+        raise b.BatchError("WP5_TRACE_PAIR_INVALID")
+    return {"schema": "wp5_trace_pair_evidence_v1", "capture_source": source,
+            "session_sha256": b.digest(full), "alias_sha256": b.digest(alias),
+            "response_sha256": b.digest(raw),
+            "completion_evidence": ("FULL_PRIMARY_MALFORMED_ALIAS_STABLE_30S" if primary
+                                    else "TWO_AGREEING_DONE_TRACES_STABLE_5S"),
+            "provider_ingress_verified": False}
+
+
+def saved_pair_proof(root, folder, full, alias):
+    proof = optional(root, folder / "wp5-trace-pair-evidence.json")
+    if proof is not None:
+        if not isinstance(proof, dict) or proof != trace_pair_record(full, alias, proof.get("capture_source")):
+            raise b.BatchError("WP5_SAVED_TRACE_PAIR_PROOF_INVALID")
+    return proof
+
+
 def settled_evidence(root, row, report):
     allowed = ("SESSION_TRACE_PILOT", "SESSION_TRACE_RECOVERY", b.FULL_PRIMARY_SOURCE)
     source = report.get("capture_source")
@@ -285,6 +312,14 @@ def settled_evidence(root, row, report):
     if (evidence.get("capture_source") != source or evidence.get("alias_sha256") != b.digest(alias)
             or not matching_user_envelopes(full, alias)):
         raise b.BatchError("WP5_PRODUCTION_INPUT_EVIDENCE_MISMATCH")
+    proof = saved_pair_proof(root, folder, full, alias)
+    if proof is not None:
+        if (evidence.get("trace_pair_evidence_sha256") != b.digest(b.json_bytes(proof))
+                or evidence.get("capture_source") != proof["capture_source"]
+                or evidence.get("completion_evidence") != proof["completion_evidence"]):
+            raise b.BatchError("WP5_TRACE_PAIR_PROOF_LINK_INVALID")
+    elif "trace_pair_evidence_sha256" in evidence:
+        raise b.BatchError("WP5_TRACE_PAIR_PROOF_MISSING")
     validate_manual_intent(root, row, evidence)
     raw = b.read_bytes(b.safe_path(root, folder / "response.txt"))
     receipt = b.parse_json(b.read_bytes(b.safe_path(root, folder / "receipt.json")))
@@ -302,6 +337,9 @@ def settlement_record(root, row, rep, reservation_sha):
         record["manual_submission_intent_sha256"] = b.digest(b.read_bytes(intent))
         record["live_evidence_sha256"] = b.digest(b.read_bytes(
             b.safe_path(root, folder / "live-pilot.json")))
+    proof_path = b.safe_path(root, row["base"] / row["job"]["id"] / "wp5-trace-pair-evidence.json")
+    if proof_path.exists():
+        record["trace_pair_evidence_sha256"] = b.digest(b.read_bytes(proof_path))
     return record
 
 
@@ -687,7 +725,7 @@ def recover(root, pid, index, *, operator_closed=False, actor="", reason=""):
         primary = False
         if raw is None:
             raise b.BatchError("WP4_PRODUCTION_RECOVERY_TRACE_INVALID")
-        if b.parse_json(full.splitlines()[0]) != b.parse_json(alias.splitlines()[0]):
+        if not matching_user_envelopes(full, alias):
             raise b.BatchError("WP4_PRODUCTION_RECOVERY_ENVELOPE_CONFLICT")
         if second is None:
             primary = p["allow_full_primary"] and b.full_primary_candidate(full, alias) == raw
@@ -697,6 +735,7 @@ def recover(root, pid, index, *, operator_closed=False, actor="", reason=""):
             raise b.BatchError("WP4_PRODUCTION_RECOVERY_TRACE_CONFLICT")
         b.validate_response(raw)
         source = b.FULL_PRIMARY_SOURCE if primary else "SESSION_TRACE_PILOT"
+        pair_proof = saved_pair_proof(root, folder, full, alias)
         evidence = optional(root, folder / "live-pilot.json")
         if evidence is None:
             evidence = {"capture_source": source,
@@ -710,14 +749,20 @@ def recover(root, pid, index, *, operator_closed=False, actor="", reason=""):
                         "window_close_status": "OPERATOR_CONFIRMED_CLOSED"}
             # Snapshots alone do not prove prior 30-second stabilization.
             # Never reconstruct degraded evidence when the original receipt is absent.
-            if primary:
+            if primary and pair_proof is None:
                 raise b.BatchError("WP4_PRODUCTION_DEGRADED_RECOVERY_REQUIRES_ORIGINAL_EVIDENCE")
-            evidence["completion_evidence"] = "POST_CLOSE_TWO_AGREEING_DONE_TRACES"
-            source = "SESSION_TRACE_RECOVERY"
+            if pair_proof is not None:
+                source = pair_proof["capture_source"]
+                evidence["trace_pair_evidence_sha256"] = b.digest(b.json_bytes(pair_proof))
+            else:
+                evidence["completion_evidence"] = "POST_CLOSE_TWO_AGREEING_DONE_TRACES"
+                source = "SESSION_TRACE_RECOVERY"
             evidence["capture_source"] = source
             if rep["status"] == "CAPTURED":
                 existing_raw = b.read_bytes(b.safe_path(root, folder / "response.txt"))
-                if (rep["capture_source"] not in ("SESSION_TRACE_PILOT", "SESSION_TRACE_RECOVERY")
+                if (rep["capture_source"] not in ("SESSION_TRACE_PILOT", "SESSION_TRACE_RECOVERY", b.FULL_PRIMARY_SOURCE)
+                        or (pair_proof is not None and rep["capture_source"] != pair_proof["capture_source"])
+                        or (primary and rep["capture_source"] != b.FULL_PRIMARY_SOURCE)
                         or b.compare_capture_candidate(raw, existing_raw) not in
                         ("EXACT_TEXT_MATCH", "JSON_CONTENT_MATCH")):
                     raise b.BatchError("WP4_PRODUCTION_EXISTING_CAPTURE_CONFLICT")
@@ -765,11 +810,12 @@ def review(root, pid, index, *, actor, reason, confirmed_inactive=False, rate_af
             first, second = (b.session_log_candidate(raw, live=True) for raw in (full, alias))
             if (first is not None and second is not None
                     and b.compare_capture_candidate(second, first) in ("EXACT_TEXT_MATCH", "JSON_CONTENT_MATCH")
-                    and b.parse_json(full.splitlines()[0]) == b.parse_json(alias.splitlines()[0])):
+                    and matching_user_envelopes(full, alias)):
                 raise b.BatchError("WP4_PRODUCTION_REVIEW_TRACE_RECOVERY_FIRST")
             if (p["allow_full_primary"] and first is not None
                     and b.full_primary_candidate(full, alias) == first
-                    and optional(root, folder / "live-pilot.json") is not None):
+                    and (optional(root, folder / "live-pilot.json") is not None
+                         or saved_pair_proof(root, folder, full, alias) is not None)):
                 raise b.BatchError("WP4_PRODUCTION_REVIEW_TRACE_RECOVERY_FIRST")
         res_sha = b.digest(b.json_bytes(reservation(row, sha)))
         if rate_after is not None:
