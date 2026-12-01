@@ -156,7 +156,8 @@ def check_media(path):
         if not shutil.which(binary):
             raise BatchError("FFMPEG_REQUIRED")
     probe = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(path)],
+        ["ffprobe", "-v", "error", "-protocol_whitelist", "file,pipe",
+         "-show_streams", "-show_format", "-of", "json", str(path)],
         capture_output=True, timeout=30, check=True,
     )
     obj = parse_json(probe.stdout)
@@ -169,7 +170,7 @@ def check_media(path):
     if not 0 < duration <= 600:
         raise BatchError("RESEARCH_CLIP_DURATION_OUT_OF_RANGE")
     subprocess.run(
-        ["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", str(path),
+        ["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file,pipe", "-i", str(path),
          "-map", "0:v:0", "-map", "0:a:0", "-f", "null", os.devnull],
         capture_output=True, timeout=180, check=True,
     )
@@ -1920,10 +1921,10 @@ def prepare_lecture(root, source_root, manifest, start, seconds, models=None, tr
         target.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
             candidate = Path(tmp) / "sample.mp4"
-            cmd = [ffmpeg, "-nostdin", "-v", "error", "-xerror", "-ss", str(start),
-                   "-i", str(source)]
+            cmd = [ffmpeg, "-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file,pipe",
+                   "-ss", str(start), "-i", str(source)]
             if audio is not None:
-                cmd += ["-ss", str(start), "-i", str(audio)]
+                cmd += ["-protocol_whitelist", "file,pipe", "-ss", str(start), "-i", str(audio)]
             cmd += ["-t", str(seconds), "-map", "0:v:0",
                     "-map", "1:a:0" if audio is not None else "0:a:0",
                     "-vf", "scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2,fps=1",

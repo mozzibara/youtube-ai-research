@@ -252,94 +252,8 @@ def screenshot(pg, workspace: Path, name: str) -> str:
 
 
 def run_gui(workspace: Path, media: Path, kind: str, args) -> dict:
-    # The historical hardcoded model has a demonstrated fallback risk.
-    # Direct script execution has no trusted effective-model observer.
-    if not args.attachment_probe or args.submit:
-        raise RuntimeError("WP5_LIVE_MODEL_KNOWN_FALLBACK_RISK")
-    if os.name != "nt":
-        raise RuntimeError("Interactive Windows desktop required")
-    import pyautogui as pg
-    import pyperclip
-    if not shutil.which("wt.exe"):
-        raise FileNotFoundError("Windows Terminal wt.exe missing")
-    agy = shutil.which("agy") or shutil.which("agy.cmd")
-    if not agy:
-        raise FileNotFoundError("agy executable not in PATH")
-    title = "AGY_MEDIA_" + uuid.uuid4().hex[:10].upper()
-    script, marker = launcher(workspace, title, agy)
-    before = {h for h, _, _ in windows(pg)}
-    pg.FAILSAFE = True
-    cmd = ["wt.exe", "-w", "new", "new-tab", "--title", title,
-           "--suppressApplicationTitle", "--startingDirectory", str(workspace),
-           "powershell.exe", "-NoLogo", "-NoProfile", "-NoExit",
-           "-ExecutionPolicy", "RemoteSigned", "-File", str(script)]
-    subprocess.Popen(cmd, cwd=workspace)
-    end = time.monotonic() + args.startup_seconds
-    hwnd = None
-    while time.monotonic() < end:
-        hwnd = choose_window(before, windows(pg), title)
-        if hwnd is not None:
-            break
-        time.sleep(.5)
-    if hwnd is None:
-        raise RuntimeError("Cannot uniquely identify a newly created AGY window")
-    wait_for_marker(marker, min(args.startup_seconds, 30))
-    time.sleep(args.ready_delay_seconds)
-    focus(pg, hwnd)
-    before_pic = screenshot(pg, workspace, "gui_01_ready")
-    pyperclip.copy(safe_prompt(kind, args.audio_format, args.transport))
-    pg.hotkey("ctrl", "v", interval=.1)
-    time.sleep(2)
-    focus(pg, hwnd)
-    prompt_pic = screenshot(pg, workspace, "gui_02_prompt")
-    if args.transport == "file-read":
-        focus(pg, hwnd)
-        stage = screenshot(pg, workspace, "gui_03_file_read_prompt")
-        evidence = {"launcher": str(marker), "media": str(media),
-                    "media_sha256": sha256(media), "transport": "file-read",
-                    "window_title": title, "screenshots": [before_pic, prompt_pic, stage],
-                    "clipboard_file_drop_ready": False, "native_payload_confirmed": False,
-                    "tool_read_observed_independently": False,
-                    "note": "File path prompt is not a native attachment; read_file audio support unverified"}
-        if args.attachment_probe:
-            evidence["status"] = "FILE_READ_PROMPT_STAGED_NO_SUBMISSION"
-            return evidence
-        focus(pg, hwnd)
-        pg.press("enter")
-        time.sleep(3)
-        evidence["screenshots"].append(screenshot(pg, workspace, "gui_04_submitted"))
-        evidence["status"] = "FILE_READ_PROMPT_SUBMITTED_UNVERIFIED"
-        return evidence
-    helper = HERE / "agy_media_file_drop.ps1"
-    proc = subprocess.run(["powershell.exe", "-NoLogo", "-NoProfile", "-STA",
-                           "-ExecutionPolicy", "Bypass", "-File", str(helper),
-                           "-FilePath", str(media)],
-                          capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", timeout=25)
-    if proc.returncode != 0 or "FILE_DROP_READY" not in proc.stdout:
-        raise RuntimeError("File-drop clipboard setup failed: " + proc.stderr[-500:])
-    focus(pg, hwnd)
-    pg.hotkey(*args.paste_hotkey.split("+"), interval=.1)
-    time.sleep(3)
-    focus(pg, hwnd)
-    attach_pic = screenshot(pg, workspace, "gui_03_attachment")
-    evidence = {"launcher": str(marker), "media": str(media),
-                "media_sha256": sha256(media),
-                "window_title": title, "screenshots": [before_pic, prompt_pic, attach_pic],
-                "clipboard_file_drop_ready": True,
-                "media_format": media.suffix.lstrip("."),
-                "native_payload_confirmed": False,
-                "note": "UI screenshot and model self-report are not independent transport proof"}
-    if args.attachment_probe:
-        evidence["status"] = "STAGED_NO_SUBMISSION"
-        return evidence
-    # Explicit --submit prevents accidentally issuing billable model calls.
-    focus(pg, hwnd)
-    pg.press("enter")
-    time.sleep(3)
-    evidence["screenshots"].append(screenshot(pg, workspace, "gui_04_submitted"))
-    evidence["status"] = "SUBMITTED"
-    return evidence
+    """Retired legacy GUI route: no new screenshots, staging or submission."""
+    raise RuntimeError("WP5_LEGACY_ATTACHMENT_PROBE_RETIRED_USE_SCOPED_DIAGNOSTIC")
 
 
 def wait_result(path: Path, media_type: str, timeout: int,
@@ -426,57 +340,18 @@ def main(argv=None) -> int:
                      "file-read is NOT a native media attachment.")
     if args.submit and not args.dry_run:
         parser.error("WP5_LIVE_MODEL_KNOWN_FALLBACK_RISK")
+    if not args.dry_run:
+        parser.error("WP5_LEGACY_ATTACHMENT_PROBE_RETIRED_USE_SCOPED_DIAGNOSTIC")
     run = args.run.resolve()
     workspace = run / "agy_clean_workspace"
     mp4 = workspace / "clip_00_30.mp4"
     if not mp4.is_file():
         raise FileNotFoundError(mp4)
-    media = (workspace / ("clip_00_30." + args.audio_format)
-             if args.media_type == "audio" else mp4)
-    result_path = workspace / audio_result_filename(args.media_type, args.audio_format,
-                                                     args.transport)
-    status_path = run / (
-        ("automation_status_audio_file_read_" + args.audio_format + ".json")
-        if args.transport == "file-read" else
-        ("automation_status_audio_mp3.json" if args.audio_format == "mp3"
-         else "automation_status_audio.json") if args.media_type == "audio" else
-        "automation_status.json")
     if args.dry_run:
         print("DRY_RUN:", {"run": str(run), "media_type": args.media_type,
                            "model": MODEL, "video_exists": True})
         return 0
-    if result_path.exists():
-        raise FileExistsError(f"Existing result must be archived, not overwritten: {result_path}")
-    if args.media_type == "audio":
-        manifest = (prepare_wav(mp4, media) if args.audio_format == "wav"
-                    else prepare_mp3(mp4, media))
-        (run / ("audio_manifest_mp3.json" if args.audio_format == "mp3"
-                else "audio_manifest.json")).write_text(
-            json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    evidence = {"audio_format": args.audio_format,
-                "media_type": args.media_type,
-                "attachment_transport_verified": False}
-    try:
-        evidence = run_gui(workspace, media, args.media_type, args)
-        if args.attachment_probe:
-            print("STAGED_NO_SUBMISSION:", evidence["screenshots"][-1])
-            return 0
-        result = wait_result(result_path, args.media_type, args.timeout_seconds,
-                             args.transport)
-        comparison = compare_references(run, result, args.media_type,
-                                        args.transport, args.audio_format)
-        evidence["status"] = "MODEL_SELF_REPORTED_AUDIO_TRANSCRIBED_UNVERIFIED"
-        evidence["comparison_created"] = comparison is not None
-        print("TRANSCRIPTION_SELF_REPORTED:", result_path)
-        return 0
-    except Exception as exc:
-        evidence["status"] = "FAILED_OR_UNVERIFIED"
-        evidence["error"] = str(exc)
-        print("EXPERIMENT_FAILED:", exc)
-        return 2
-    finally:
-        status_path.write_text(json.dumps(evidence, ensure_ascii=False, indent=2),
-                               encoding="utf-8")
+    raise RuntimeError("WP5_LEGACY_ATTACHMENT_PROBE_RETIRED_USE_SCOPED_DIAGNOSTIC")
 
 
 if __name__ == "__main__":

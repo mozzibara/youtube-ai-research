@@ -130,10 +130,10 @@ def _check_safe_path(
     if ".." in path.parts:
         raise VerbatimError("PATH_TRAVERSAL_FORBIDDEN")
     resolved = path.resolve()
-    if _is_inside_git_worktree(resolved):
-        raise VerbatimError("PUBLIC_GIT_RUNTIME_FORBIDDEN")
     if not resolved.is_relative_to(root_resolved):
         raise VerbatimError(outside_code)
+    if _is_inside_git_worktree(resolved):
+        raise VerbatimError("PUBLIC_GIT_RUNTIME_FORBIDDEN")
     prefix = root_resolved
     for part in required_subdir:
         prefix = prefix / part

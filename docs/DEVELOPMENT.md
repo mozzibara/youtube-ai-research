@@ -1872,3 +1872,14 @@ media. Existing approvals, claims, diagnostics and transcripts are not
 modified. All live gates remain hard-closed. Windows, actual AGY model/input
 identity and real Statusline/ACP/MP4 transport remain unverified. New CI and
 an updated pinned acceptance script are required before operator execution.
+
+Legacy GUI audit follow-up: tools/agy_media_probe.py previously allowed
+attachment-only runs to write fixed screenshot/status/manifest names and
+launch a known fallback-prone model outside the managed diagnostic scope.
+The old GUI route is now retired before any preparation or GUI action;
+dry-run and historical analysis helpers remain available. The managed
+wp5_capability_probe is the only retained new no-submit GUI diagnostic;
+this audit does not authorize repeating it. Central research MP4 validation
+and legacy lecture FFmpeg inputs now explicitly limit protocols to file,pipe,
+matching the existing WP4 physical planner. This is a local-protocol fence,
+not OS process isolation or a malicious-media sandbox.

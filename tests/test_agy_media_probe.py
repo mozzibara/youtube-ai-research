@@ -68,6 +68,17 @@ class AgymediaContractTests(unittest.TestCase):
                 self.assertEqual(stop.exception.code, 2)
             self.assertEqual(list(Path(td).iterdir()), [])
 
+    def test_legacy_attachment_probe_retired_before_any_write_or_gui(self):
+        with tempfile.TemporaryDirectory() as td:
+            folder = Path(td)
+            with patch.object(probe, "run_gui", side_effect=AssertionError("GUI forbidden")):
+                with self.assertRaises(SystemExit) as stop:
+                    probe.main(["--run", td, "--media-type", "video", "--attachment-probe"])
+                self.assertEqual(stop.exception.code, 2)
+            with self.assertRaisesRegex(RuntimeError, "LEGACY_ATTACHMENT_PROBE_RETIRED"):
+                probe.run_gui(folder, folder / "sample.mp4", "video", None)
+            self.assertEqual(list(folder.iterdir()), [])
+
     def test_file_read_prompt_requires_read_file_and_no_native_claim(self):
         prompt = probe.safe_prompt("audio", "mp3", "file-read")
         self.assertIn("read_file", prompt)

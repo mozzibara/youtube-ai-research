@@ -148,6 +148,19 @@ class ResearchBatchTests(unittest.TestCase):
         with self.assertRaisesRegex(b.VerbatimError, "MANIFEST_INVALID"):
             b.lecture_source_context(self.root, "data/manifest.json")
 
+    def test_media_validation_restricts_network_protocols(self):
+        from types import SimpleNamespace
+        data = {"format": {"format_name": "mov,mp4", "duration": "2.0"},
+                "streams": [{"codec_type": "video"}, {"codec_type": "audio"}]}
+        with patch.object(b.shutil, "which", return_value="fixture"), patch.object(
+                b.subprocess, "run", side_effect=[SimpleNamespace(stdout=b.json_bytes(data)),
+                                                  SimpleNamespace(stdout=b"")]) as run:
+            self.assertEqual(b.check_media(self.root / "source.mp4")["duration_seconds"], 2.0)
+            self.assertEqual(run.call_count, 2)
+            for call in run.call_args_list:
+                cmd = call.args[0]
+                self.assertEqual(cmd[cmd.index("-protocol_whitelist")+1], "file,pipe")
+
     def test_response_validation_and_metrics(self):
         for invalid in (
             b'[]',
