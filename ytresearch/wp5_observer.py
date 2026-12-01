@@ -22,6 +22,9 @@ from . import research_batch as b
 
 TITLE = re.compile(r"AGY_WP1_[0-9A-F]{12}")
 MAX_NODES = 128
+DIFFERENTIAL_KEYS = ("visible_prompt_candidate_nodes", "visible_flash_medium_footer_nodes",
+                     "visible_neon_high_footer_nodes", "visible_argon_high_footer_nodes",
+                     "visible_carbon_high_footer_nodes")
 # Static script, no interpolation of operator-controlled values.
 # Inputs are a validated integer HWND and optionally the fixed public prompt hash.
 UIA_SCRIPT = r"""
@@ -52,6 +55,15 @@ $unavailableNodes = 0
 $effortNodes = 0
 $modelLabelNodes = 0
 $mediaLabelNodes = 0
+$visiblePromptNodes = 0
+$flashFooterNodes = 0
+$neonFooterNodes = 0
+$argonFooterNodes = 0
+$carbonFooterNodes = 0
+$compactPublicPrompt = ''
+if ($promptProbe -and $env:WP5_OBSERVER_PUBLIC_PROMPT) {
+    $compactPublicPrompt = [regex]::Replace($env:WP5_OBSERVER_PUBLIC_PROMPT, '\s+', '')
+}
 $remainingVisibleChars = 32768
 while ($q.Count -gt 0 -and $count -lt 128) {
     $node = $q.Dequeue()
@@ -93,6 +105,13 @@ while ($q.Count -gt 0 -and $count -lt 128) {
                 if ($visible -match '(?i)--effort\s+is\s+not\s+supported\b') { $effortNodes++ }
                 if ($visible -match '(?i)\bGemini\s+(?:3\.8\s+Flash|4\s+(?:Neon|Carbon|Argon|Hydrogen))\s*(?:\W\s*)?(?:Medium|High)\b') { $modelLabelNodes++ }
                 if ($visible -match '(?i)\b[0-9]{1,3}\s+media\s+attached\b') { $mediaLabelNodes++ }
+                if ($compactPublicPrompt.Length -gt 0 -and
+                    [regex]::Replace($visible, '\s+', '').Contains($compactPublicPrompt)) { $visiblePromptNodes++ }
+                # Footer-shaped labels, not CLI IDs or proof of selected model.
+                if ($visible -match '(?im)^\s*Gemini\s+3\.8\s+Flash\s+\u00b7\s+medium\s*$') { $flashFooterNodes++ }
+                if ($visible -match '(?im)^\s*Gemini\s+4\s+Neon\s+\u00b7\s+high\s*$') { $neonFooterNodes++ }
+                if ($visible -match '(?im)^\s*Gemini\s+4\s+Argon\s+\u00b7\s+high\s*$') { $argonFooterNodes++ }
+                if ($visible -match '(?im)^\s*Gemini\s+4\s+Carbon\s+\u00b7\s+high\s*$') { $carbonFooterNodes++ }
                 $visible = $null
             } else { $visibleIncomplete++ }
             $parts.Clear()
@@ -137,6 +156,11 @@ if ($promptProbe) {
     $result['visible_effort_warning_nodes'] = $effortNodes
     $result['visible_model_label_nodes'] = $modelLabelNodes
     $result['visible_media_label_nodes'] = $mediaLabelNodes
+    $result['visible_prompt_candidate_nodes'] = $visiblePromptNodes
+    $result['visible_flash_medium_footer_nodes'] = $flashFooterNodes
+    $result['visible_neon_high_footer_nodes'] = $neonFooterNodes
+    $result['visible_argon_high_footer_nodes'] = $argonFooterNodes
+    $result['visible_carbon_high_footer_nodes'] = $carbonFooterNodes
 }
 $result | ConvertTo-Json -Compress
 """
@@ -182,8 +206,10 @@ def uia_capabilities(hwnd, *, inspect_prompt=False):
         return None
     env = dict(os.environ, WP5_OBSERVER_HWND=str(hwnd))
     env.pop("WP5_OBSERVER_PROMPT_SHA", None)
+    env.pop("WP5_OBSERVER_PUBLIC_PROMPT", None)
     if inspect_prompt:
         env["WP5_OBSERVER_PROMPT_SHA"] = b.digest(b.PROMPT.encode("utf-8"))
+        env["WP5_OBSERVER_PUBLIC_PROMPT"] = b.PROMPT
     try:
         proc = subprocess.run([exe, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", UIA_SCRIPT],
                               env=env, capture_output=True, timeout=12, check=True)
@@ -198,7 +224,8 @@ def uia_capabilities(hwnd, *, inspect_prompt=False):
                   "document_nodes", "visible_text_nodes", "visible_incomplete_nodes",
                   "selection_range_nodes", "visible_fallback_warning_nodes",
                   "visible_unavailable_warning_nodes", "visible_effort_warning_nodes",
-                  "visible_model_label_nodes", "visible_media_label_nodes")
+                  "visible_model_label_nodes", "visible_media_label_nodes",
+                  *DIFFERENTIAL_KEYS)
     if (not isinstance(obj, dict) or set(obj) != {*names, "truncated"}
             or type(obj["truncated"]) is not bool
             or any(type(obj[k]) is not int or not 0 <= obj[k] <= MAX_NODES for k in names)
@@ -212,7 +239,8 @@ def uia_capabilities(hwnd, *, inspect_prompt=False):
             or obj["selection_range_nodes"] > obj["text_patterns"]
             or any(obj[k] > obj["visible_text_nodes"] for k in (
                 "visible_fallback_warning_nodes", "visible_unavailable_warning_nodes",
-                "visible_effort_warning_nodes", "visible_model_label_nodes", "visible_media_label_nodes"))):
+                "visible_effort_warning_nodes", "visible_model_label_nodes", "visible_media_label_nodes",
+                *DIFFERENTIAL_KEYS))):
         return None
     return obj
 
@@ -244,3 +272,132 @@ def observe(hwnd, title, *, inspect_prompt=False):
             "auto_capability_verified": False, "assisted_capability_verified": False,
             "live_execution_authorized": False, "model_requests": 0}
 
+
+
+# A bounded read-only candidate census. Command lines never leave PowerShell.
+PROCESS_SCRIPT = r"""
+$ErrorActionPreference = 'Stop'
+$token = $env:WP5_OBSERVER_WINDOW_TOKEN
+if ($token -cnotmatch '^AGY_WP1_[0-9A-F]{12}$') { throw 'WP5_PROCESS_SCOPE_INVALID' }
+$rows = @(Get-CimInstance -ClassName Win32_Process -Property Name,ProcessId,ParentProcessId,CreationDate |
+    Select-Object -First 4097)
+$shells = @(Get-CimInstance -ClassName Win32_Process -Filter "Name = 'powershell.exe'" -Property ProcessId,CreationDate,CommandLine |
+    Select-Object -First 129)
+$truncated = ($rows.Count -gt 4096 -or $shells.Count -gt 128)
+$candidates = @()
+if (-not $truncated) {
+    $needle = '(?i)(?:^|\s)-File\s+(?:"[^"]*[\\/]' + [regex]::Escape($token) +
+        '\.ps1"|[^\s"]*[\\/]' + [regex]::Escape($token) + '\.ps1)(?:\s|$)'
+    $candidates = @($shells | Where-Object { $_.CommandLine -match $needle })
+}
+function TokenHash($row) {
+    if ($null -eq $row.CreationDate) { return $null }
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes(([string]$row.ProcessId) + ':' +
+        ([datetime]$row.CreationDate).ToUniversalTime().Ticks)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+}
+$desc = @()
+$launcherHash = $null
+if ($candidates.Count -eq 1) {
+    $launcher = $candidates[0]
+    $same = @($rows | Where-Object { $_.ProcessId -eq $launcher.ProcessId -and
+        $_.CreationDate -eq $launcher.CreationDate })
+    if ($same.Count -eq 1 -and $null -ne $launcher.CreationDate) {
+        $launcherHash = TokenHash $launcher
+        $seen = @{}
+        $seen[[string]$launcher.ProcessId] = $true
+        $queue = New-Object 'System.Collections.Generic.Queue[object]'
+        $queue.Enqueue($launcher)
+        while ($queue.Count -gt 0 -and $desc.Count -lt 128) {
+            $parent = $queue.Dequeue()
+            foreach ($row in $rows) {
+                if ($row.ParentProcessId -eq $parent.ProcessId -and
+                    -not $seen.ContainsKey([string]$row.ProcessId) -and
+                    $null -ne $row.CreationDate -and $row.CreationDate -ge $parent.CreationDate) {
+                    $seen[[string]$row.ProcessId] = $true
+                    $desc += $row
+                    if ($desc.Count -ge 128) { $truncated = $true; break }
+                    $queue.Enqueue($row)
+                }
+            }
+        }
+    }
+}
+$named = @($rows | Where-Object { $_.Name -ieq 'agy.exe' })
+$namedDesc = @($desc | Where-Object { $_.Name -ieq 'agy.exe' })
+$childHash = $null
+if (-not $truncated -and $namedDesc.Count -eq 1) { $childHash = TokenHash $namedDesc[0] }
+if ($truncated) { $launcherHash = $null; $childHash = $null }
+[ordered]@{truncated=$truncated; launcher_candidates=$candidates.Count; descendants=$desc.Count;
+    named_agy_processes=$named.Count; named_agy_descendants=$namedDesc.Count;
+    launcher_candidate_sha256=$launcherHash; named_child_candidate_sha256=$childHash} |
+    ConvertTo-Json -Compress
+"""
+
+
+def process_candidates(title):
+    if not isinstance(title, str) or not TITLE.fullmatch(title):
+        raise b.BatchError("WP5_OBSERVER_TARGET_INVALID")
+    exe = shutil.which("powershell.exe")
+    if not exe:
+        return None
+    try:
+        proc = subprocess.run([exe, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", PROCESS_SCRIPT],
+                              env=dict(os.environ, WP5_OBSERVER_WINDOW_TOKEN=title),
+                              capture_output=True, timeout=15, check=True)
+        if len(proc.stdout) > 4096:
+            return None
+        obj = json.loads(proc.stdout.decode("utf-8-sig"))
+    except (OSError, ValueError, UnicodeError, subprocess.SubprocessError):
+        return None
+    limits = {"launcher_candidates": 128, "descendants": 128,
+              "named_agy_processes": 4097, "named_agy_descendants": 128}
+    hashes = ("launcher_candidate_sha256", "named_child_candidate_sha256")
+    if (not isinstance(obj, dict) or set(obj) != {*limits, *hashes, "truncated"}
+            or type(obj["truncated"]) is not bool
+            or any(type(obj[k]) is not int or not 0 <= obj[k] <= limit for k, limit in limits.items())
+            or any(obj[k] is not None and (not isinstance(obj[k], str)
+                or not re.fullmatch(r"[a-f0-9]{64}", obj[k])) for k in hashes)
+            or obj["named_agy_descendants"] > min(obj["descendants"], obj["named_agy_processes"])
+            or (obj["launcher_candidate_sha256"] is not None and obj["launcher_candidates"] != 1)
+            or (obj["named_child_candidate_sha256"] is not None and
+                (obj["named_agy_descendants"] != 1 or obj["launcher_candidate_sha256"] is None))
+            or (obj["truncated"] and any(obj[k] is not None for k in hashes))):
+        return None
+    return obj
+
+
+def compare_stages(before, after):
+    """Differential capability evidence, never a verified submission input."""
+    def usable(obs):
+        if not isinstance(obs, dict) or obs.get("foreground_stable_during_probe") is not True:
+            return False
+        uia = obs.get("uia")
+        return (isinstance(uia, dict) and uia.get("truncated") is False
+                and uia.get("visible_incomplete_nodes") == 0
+                and type(uia.get("visible_text_nodes")) is int and uia["visible_text_nodes"] > 0)
+    same_window = (isinstance(before, dict) and isinstance(after, dict)
+                   and isinstance(before.get("terminal_window_identity_sha256"), str)
+                   and before["terminal_window_identity_sha256"] == after.get("terminal_window_identity_sha256"))
+    keys = (*DIFFERENTIAL_KEYS, "visible_media_label_nodes",
+            "visible_fallback_warning_nodes", "visible_unavailable_warning_nodes",
+            "visible_effort_warning_nodes")
+    p1 = before.get("process_candidates") if isinstance(before, dict) else None
+    p2 = after.get("process_candidates") if isinstance(after, dict) else None
+    same_launcher = (isinstance(p1, dict) and isinstance(p2, dict)
+                     and p1.get("truncated") is False and p2.get("truncated") is False
+                     and p1.get("launcher_candidates") == p2.get("launcher_candidates") == 1
+                     and isinstance(p1.get("launcher_candidate_sha256"), str)
+                     and p1["launcher_candidate_sha256"] == p2.get("launcher_candidate_sha256"))
+    delta = None
+    if same_window and usable(before) and usable(after):
+        first, second = before["uia"], after["uia"]
+        if all(type(x.get(k)) is int and 0 <= x[k] <= MAX_NODES for x in (first, second) for k in keys):
+            delta = {k: second[k] - first[k] for k in keys}
+    return {"status": "DIFFERENTIAL_CANDIDATES_ONLY" if delta is not None else "OBSERVATION_UNKNOWN",
+            "same_window_candidate": bool(same_window), "same_launcher_candidate": bool(same_launcher),
+            "visible_candidate_deltas": delta, "current_input_identity": "UNKNOWN",
+            "actual_model": "UNKNOWN", "actual_effort": "UNKNOWN", "media_identity": "UNKNOWN",
+            "agy_child_identity": "UNKNOWN", "live_execution_authorized": False}

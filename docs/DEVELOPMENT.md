@@ -1618,3 +1618,27 @@ same preflight fence. Archive-only replay remains separate. Automatic
 retry slots are removed from the generic adapter. The known CLI flags
 and update-disable environment are preserved for a future reviewed
 transport. No existing research receipts or approval are changed.
+
+WP5 consolidated differential no-submit verification:
+A single explicit transcribe verify-local command checks the existing
+settled archive, runs one isolated synthetic diagnostic window with
+READY-before-staging and STAGED observations, then checks the production
+history and archive status again. Existing immutable reports may be
+materialized by those status checks; approvals/claims/settlements are
+not modified. Diagnostic phase observations are retained separately;
+raw screen text and process command lines are not returned. The observer
+counts compact public-prompt candidates, footer-shaped model labels,
+warning candidates and attachment indicators; it compares before/after
+only when bounded UIA coverage and window checks permit. A separate
+bounded Windows CIM census looks for the unique managed launcher token,
+its descendant candidates and named agy.exe processes, recording only
+counts and process-creation identity hashes. Wrapper processes, races,
+scrollback, duplicate providers and incomplete readings remain UNKNOWN;
+no candidate proves effective model, current prompt, or attachment bytes.
+Multiple managed windows or named AGY process candidates stop the probe.
+Actual GUI submission stays quarantined in every mode. This single
+local procedure is still a no-submit capability investigation, not an
+acceptance of real automatic transcription or verified provider usage.
+Do not run it until the offline regression CI is green and the owner is
+ready for the consolidated diagnostic. No repeated historical rehearsal
+or real model submission is needed by this command.

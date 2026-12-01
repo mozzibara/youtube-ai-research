@@ -223,7 +223,10 @@ class WP5AutomationTests(unittest.TestCase):
                   "document_nodes": 0, "visible_text_nodes": 1, "visible_incomplete_nodes": 0,
                   "selection_range_nodes": 1, "visible_fallback_warning_nodes": 0,
                   "visible_unavailable_warning_nodes": 0, "visible_effort_warning_nodes": 0,
-                  "visible_model_label_nodes": 1, "visible_media_label_nodes": 1}
+                  "visible_model_label_nodes": 1, "visible_media_label_nodes": 1,
+                  "visible_prompt_candidate_nodes": 1, "visible_flash_medium_footer_nodes": 0,
+                  "visible_neon_high_footer_nodes": 1, "visible_argon_high_footer_nodes": 0,
+                  "visible_carbon_high_footer_nodes": 0}
         with patch.object(o.shutil, "which", return_value="powershell.exe"), \
                 patch.object(o.subprocess, "run") as run, \
                 patch.object(o, "window_state", return_value=window):
@@ -251,7 +254,10 @@ class WP5AutomationTests(unittest.TestCase):
                   "document_nodes": 1, "visible_text_nodes": 2, "visible_incomplete_nodes": 1,
                   "selection_range_nodes": 1, "visible_fallback_warning_nodes": 1,
                   "visible_unavailable_warning_nodes": 1, "visible_effort_warning_nodes": 1,
-                  "visible_model_label_nodes": 1, "visible_media_label_nodes": 1}
+                  "visible_model_label_nodes": 1, "visible_media_label_nodes": 1,
+                  "visible_prompt_candidate_nodes": 1, "visible_flash_medium_footer_nodes": 0,
+                  "visible_neon_high_footer_nodes": 1, "visible_argon_high_footer_nodes": 0,
+                  "visible_carbon_high_footer_nodes": 0}
         with patch.object(o.shutil, "which", return_value="powershell.exe"), \
                 patch.object(o.subprocess, "run") as run, \
                 patch.object(o, "window_state", return_value=window):
@@ -322,6 +328,48 @@ class WP5AutomationTests(unittest.TestCase):
         self.assertEqual(report["actual_effort"], "UNKNOWN")
         self.assertFalse(report["auto_capability_verified"])
         self.assertFalse(report["live_execution_authorized"])
+
+    def test_differential_candidates_never_establish_current_input(self):
+        from ytresearch import wp5_observer as o
+        keys = (*o.DIFFERENTIAL_KEYS, "visible_media_label_nodes",
+                "visible_fallback_warning_nodes", "visible_unavailable_warning_nodes",
+                "visible_effort_warning_nodes")
+        counts = dict.fromkeys(keys, 0)
+        counts.update(visible_text_nodes=2, visible_incomplete_nodes=0, truncated=False,
+                      visible_prompt_candidate_nodes=1)
+        process = {"truncated": False, "launcher_candidates": 1,
+                   "launcher_candidate_sha256": "b"*64}
+        before = {"terminal_window_identity_sha256": "a"*64, "foreground_stable_during_probe": True,
+                  "uia": counts, "process_candidates": process}
+        after = {**before, "uia": {**counts, "visible_media_label_nodes": 1,
+                                   "visible_prompt_candidate_nodes": 2}}
+        report = o.compare_stages(before, after)
+        self.assertEqual(report["visible_candidate_deltas"]["visible_prompt_candidate_nodes"], 1)
+        self.assertEqual(report["current_input_identity"], "UNKNOWN")
+        self.assertTrue(report["same_launcher_candidate"])
+        self.assertFalse(report["live_execution_authorized"])
+        for changed in ({**after, "foreground_stable_during_probe": False},
+                        {**after, "terminal_window_identity_sha256": "c"*64},
+                        {**after, "uia": {**after["uia"], "visible_incomplete_nodes": 1}}):
+            self.assertIsNone(o.compare_stages(before, changed)["visible_candidate_deltas"])
+        self.assertFalse(o.compare_stages(before, {**after, "process_candidates": None})["same_launcher_candidate"])
+
+    def test_process_candidates_reject_ambiguous_and_raw_evidence(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from ytresearch import wp5_observer as o
+        valid = {"truncated": False, "launcher_candidates": 1, "descendants": 2,
+                 "named_agy_processes": 1, "named_agy_descendants": 1,
+                 "launcher_candidate_sha256": "a"*64, "named_child_candidate_sha256": "b"*64}
+        with patch.object(o.shutil, "which", return_value="powershell.exe"), \
+                patch.object(o.subprocess, "run") as run:
+            for invalid in ({**valid, "launcher_candidates": 2}, {**valid, "truncated": True},
+                            {**valid, "named_agy_descendants": 3}, {**valid, "raw_command": "private"}):
+                run.return_value = SimpleNamespace(stdout=json.dumps(invalid).encode())
+                self.assertIsNone(o.process_candidates("AGY_WP1_0123456789AB"))
+            run.return_value = SimpleNamespace(stdout=json.dumps(valid).encode())
+            self.assertEqual(o.process_candidates("AGY_WP1_0123456789AB"), valid)
+            self.assertEqual(run.call_args.args[0][-1], o.PROCESS_SCRIPT)
 
     def test_scaled_synthetic_sequential_journals(self):
         for n in (6, 12, 30, 180, 720):

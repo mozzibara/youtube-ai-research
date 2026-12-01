@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import importlib.util
 import json
+from pathlib import Path
+import re
 import shutil
 import sys
 import subprocess
@@ -35,6 +37,11 @@ def add_parser(commands):
     diagnostic.add_argument("--diagnostic-parent", required=True)
     diagnostic.add_argument("--confirm-no-submit", action="store_true", required=True)
     diagnostic.add_argument("--inspect-prompt", action="store_true")
+    combined = sub.add_parser("verify-local", help="single isolated Windows differential no-submit check")
+    combined.add_argument("--root", dest="wp5_root", required=True)
+    combined.add_argument("--plan", required=True)
+    combined.add_argument("--diagnostic-parent", required=True)
+    combined.add_argument("--confirm-no-submit", action="store_true", required=True)
     fixture = sub.add_parser("validate")
     fixture.add_argument("--chunks", type=int, default=12)
     for name in ("history", "status", "preview", "approve", "export", "prepare", "pause", "recover", "review", "resume-rate", "run", "resume", "acceptance", "stop", "lock-status", "lock-release", "close-approval", "reuse"):
@@ -139,6 +146,43 @@ def acceptance(root, pid, chunks, *, check_agy_cli=False, hwnd=None,
             "live_execution_authorized": False, "model_requests": 0}
 
 
+def verify_local(root, pid, parent, *, confirmed_no_submit=False):
+    """One new diagnostic window, no approval, no model submission."""
+    if confirmed_no_submit is not True:
+        raise b.BatchError("WP5_PROBE_EXPLICIT_NO_SUBMIT_CONFIRMATION_REQUIRED")
+    root = b.safe_root(root)
+    parent = b.safe_root(parent)
+    if root == parent or root in parent.parents or parent in root.parents:
+        raise b.BatchError("WP5_PROBE_ROOT_NOT_ISOLATED")
+    history = p.inspect(root)
+    workflow = w.status(root, pid)
+    if (history["blocked_attempts"] or history["global_rate_paused"]
+            or not workflow["all_chunks_complete_self_report"]):
+        raise b.BatchError("WP5_ACCEPTANCE_ARCHIVE_NOT_SETTLED")
+    # Existing immutable reports may be materialized by inspect/status;
+    # no approval, claim, reservation or response is changed.
+    try:
+        report = probe.run(parent, confirmed_no_submit=True, inspect_prompt=True, compare_stages=True)
+    finally:
+        if p.inspect(root) != history or w.status(root, pid) != workflow:
+            raise b.BatchError("WP5_LOCAL_HISTORY_CHANGED")
+    diagnostic_id = report.get("diagnostic_id")
+    if not isinstance(diagnostic_id, str) or not re.fullmatch(r"wp5-probe-[a-f0-9]{32}", diagnostic_id):
+        raise b.BatchError("WP5_PROBE_SCOPE_INVALID")
+    result = {"status": "LOCAL_DIFFERENTIAL_DIAGNOSTIC_COMPLETE_NOT_LIVE_APPROVAL",
+              "production_history_unchanged": True, "history_sha256": b.digest(b.json_bytes(history)),
+              "archive_status_sha256": b.digest(b.json_bytes(workflow)),
+              "consumed_or_reserved": history["consumed_or_reserved"],
+              "cumulative_consumed_or_reserved": history["cumulative_consumed_or_reserved"],
+              "remaining_calls": history["remaining_calls"],
+              "diagnostic": report, "new_approval_created": False,
+              "script_submitted_model_requests": 0, "provider_usage_verified": False,
+              "model_requests": None, "auto_capability_verified": False,
+              "assisted_capability_verified": False, "live_execution_authorized": False}
+    b.write_once(parent, Path(diagnostic_id) / "combined-verification.json", b.json_bytes(result))
+    return result
+
+
 def dispatch(args):
     try:
         if args.wp5_operation == "doctor":
@@ -148,6 +192,9 @@ def dispatch(args):
         elif args.wp5_operation == "probe":
             result = probe.run(args.diagnostic_parent, confirmed_no_submit=args.confirm_no_submit,
                                inspect_prompt=args.inspect_prompt)
+        elif args.wp5_operation == "verify-local":
+            result = verify_local(args.wp5_root, args.plan, args.diagnostic_parent,
+                                  confirmed_no_submit=args.confirm_no_submit)
         elif args.wp5_operation == "validate":
             result = a.validate(args.chunks)
         elif args.wp5_operation == "history":

@@ -509,7 +509,9 @@ def require_wp4_dispatch(root, base, plan, job=None, permit=None):
         raise BatchError("WP4_PRODUCTION_ROOT_LEGACY_DISPATCH_FORBIDDEN")
 
 
-def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_identity=False, prompt=PROMPT, wp4_permit=None, stop_check=None, diagnostic_only=False):
+def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_identity=False, prompt=PROMPT, wp4_permit=None, stop_check=None, diagnostic_only=False, diagnostic_ready_observer=None):
+    if diagnostic_ready_observer is not None and (diagnostic_only is not True or not callable(diagnostic_ready_observer)):
+        raise BatchError("WP5_PROBE_SCOPE_INVALID")
     if diagnostic_only is True:
         if wp4_permit is not None or not return_identity or prompt != PROMPT or log_path is not None:
             raise BatchError("WP5_PROBE_SCOPE_INVALID")
@@ -556,44 +558,52 @@ def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_
         time.sleep(.5)
     if hwnd is None:
         raise BatchError("UNIQUE_WINDOW_NOT_FOUND")
-    print(f"{job['id']} {job['model']}: verify AGY is ready and shows the requested model.")
-    print("Dismiss any visible welcome/announcement banner before READY; do not submit.", flush=True)
-    if diagnostic_only:
-        print("NO-SUBMIT DIAGNOSTIC: never press Enter in the AGY window.", flush=True)
-    if input("Return to this controller and type READY (anything else stops): ").strip() != "READY":
-        raise BatchError("OPERATOR_STOPPED_BEFORE_STAGING")
+    try:
+        print(f"{job['id']} {job['model']}: verify AGY is ready and shows the requested model.")
+        print("Dismiss any visible welcome/announcement banner before READY; do not submit.", flush=True)
+        if diagnostic_only:
+            print("NO-SUBMIT DIAGNOSTIC: never press Enter in the AGY window.", flush=True)
+        if input("Return to this controller and type READY (anything else stops): ").strip() != "READY":
+            raise BatchError("OPERATOR_STOPPED_BEFORE_STAGING")
 
-    def target():
+        def target():
+            if stop_check is not None:
+                stop_check()
+            matches = [h for h, t, _ in windows(pg) if h == hwnd and title in t]
+            if len(matches) != 1:
+                raise BatchError("WINDOW_IDENTITY_CHANGED")
+            focus(pg, hwnd)
+
+        workspace(root, base, job, plan)
+        helper = Path(__file__).resolve().parents[1] / "tools" / "agy_media_file_drop.ps1"
         if stop_check is not None:
             stop_check()
-        matches = [h for h, t, _ in windows(pg) if h == hwnd and title in t]
-        if len(matches) != 1:
-            raise BatchError("WINDOW_IDENTITY_CHANGED")
-        focus(pg, hwnd)
-
-    workspace(root, base, job, plan)
-    helper = Path(__file__).resolve().parents[1] / "tools" / "agy_media_file_drop.ps1"
-    if stop_check is not None:
-        stop_check()
-    prepare_file_drop(helper, media)
-    target()
-    pg.hotkey("alt", "v", interval=.1)
-    time.sleep(3)
-    if prompt == PROMPT:
-        stage_prompt(pg, pyperclip, target)
-    else:
-        stage_prompt(pg, pyperclip, target, prompt=prompt)
-    if return_identity and diagnostic_only:
-        print("NO-SUBMIT DIAGNOSTIC: leave the input untouched. Do not press Enter.", flush=True)
-    elif return_identity:
-        print("If the prompt is absent, focus the empty AGY input and paste once from the retained clipboard.", flush=True)
-        if wp4_permit is not None:
-            print("Verify the prompt and one attachment, but DO NOT submit until the controller gives permission.", flush=True)
+        if diagnostic_ready_observer is not None:
+            target()
+            diagnostic_ready_observer(hwnd, title)
+        prepare_file_drop(helper, media)
+        target()
+        pg.hotkey("alt", "v", interval=.1)
+        time.sleep(3)
+        if prompt == PROMPT:
+            stage_prompt(pg, pyperclip, target)
         else:
-            print("Verify the entire prompt and exactly one media attachment before pressing Enter.", flush=True)
-    else:
-        # Historical clipboard-capture route retains its sentinel.
-        pyperclip.copy("WP1_WAITING_FOR_OPERATOR_CAPTURE_" + title)
+            stage_prompt(pg, pyperclip, target, prompt=prompt)
+        if return_identity and diagnostic_only:
+            print("NO-SUBMIT DIAGNOSTIC: leave the input untouched. Do not press Enter.", flush=True)
+        elif return_identity:
+            print("If the prompt is absent, focus the empty AGY input and paste once from the retained clipboard.", flush=True)
+            if wp4_permit is not None:
+                print("Verify the prompt and one attachment, but DO NOT submit until the controller gives permission.", flush=True)
+            else:
+                print("Verify the entire prompt and exactly one media attachment before pressing Enter.", flush=True)
+        else:
+            # Historical clipboard-capture route retains its sentinel.
+            pyperclip.copy("WP1_WAITING_FOR_OPERATOR_CAPTURE_" + title)
+    except BaseException as exc:
+        if diagnostic_only and close_pilot_window(pg, hwnd, title) not in ("CLOSED", "ALREADY_CLOSED"):
+            raise BatchError("WP5_PROBE_MANUAL_CLOSE_REQUIRED") from exc
+        raise
     return (hwnd, title) if return_identity else hwnd
 
 

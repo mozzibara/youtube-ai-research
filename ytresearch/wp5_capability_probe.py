@@ -77,23 +77,58 @@ def trace_summary(before):
     return {"state": "NO_USER_OR_MODEL_ROWS_OBSERVED", "user_rows": users, "model_rows": models}
 
 
-def run(parent, *, confirmed_no_submit=False, inspect_prompt=False):
+def run(parent, *, confirmed_no_submit=False, inspect_prompt=False, compare_stages=False):
     if confirmed_no_submit is not True:
         raise b.BatchError("WP5_PROBE_EXPLICIT_NO_SUBMIT_CONFIRMATION_REQUIRED")
     if not b.is_windows():
         raise b.BatchError("WP5_PROBE_WINDOWS_REQUIRED")
-    b.context_cli_preflight()
+    if compare_stages and not inspect_prompt:
+        raise b.BatchError("WP5_PROBE_COMPARE_REQUIRES_PROMPT_INSPECTION")
+    help_evidence = None
+    if compare_stages:
+        _, _, help_evidence = b.context_cli_preflight(return_help_evidence=True)
+    else:
+        b.context_cli_preflight()
     pg, clipboard = b.gui_context()
+    if compare_stages:
+        from tools.agy_media_probe import windows
+        if any(re.search(r"AGY_(?:WP1|MEDIA)_[0-9A-F]+", title) for _, title, _ in windows(pg)):
+            raise b.BatchError("WP5_PROBE_EXISTING_MANAGED_WINDOW")
     root, base, plan = prepare(parent)
     job = plan["jobs"][0]
     before = b.persist_session_baseline(root, base / job["id"])
+    observations = {}
+
+    def phase(name, hwnd, title):
+        from tools.agy_media_probe import windows
+        managed = [(h, t) for h, t, _ in windows(pg)
+                   if re.search(r"AGY_(?:WP1|MEDIA)_[0-9A-F]+", t)]
+        if managed != [(hwnd, title)]:
+            raise b.BatchError("WP5_PROBE_MANAGED_WINDOW_AMBIGUOUS")
+        result = o.observe(hwnd, title, inspect_prompt=True)
+        process = o.process_candidates(title)
+        later = o.window_state(hwnd, title)
+        if result["terminal_window_identity_sha256"] != later["terminal_window_identity_sha256"]:
+            raise b.BatchError("WP5_OBSERVER_WINDOW_IDENTITY_CHANGED")
+        result["foreground_stable_during_probe"] = (result["foreground_stable_during_probe"]
+                                                      and later["foreground_matches"])
+        result["process_candidates"] = process
+        b.write_once(root, Path(name + "-observation.json"), b.json_bytes(result))
+        observations[name] = result
+        if process is not None and (process["launcher_candidates"] > 1
+                                    or process["named_agy_processes"] > 1):
+            raise b.BatchError("WP5_PROBE_MULTIPLE_PROCESS_CANDIDATES")
+        return result
+
+    options = {"diagnostic_ready_observer": lambda h, t: phase("ready", h, t)} if compare_stages else {}
     hwnd, title = b.stage_window(root, base, job, plan, pg, clipboard,
-                                 return_identity=True, diagnostic_only=True)
+                                 return_identity=True, diagnostic_only=True, **options)
     # The existing staging path uses clipboard and file-drop only.
     # No Enter, focus change or further paste is performed here.
     observed = None
     try:
-        observed = o.observe(hwnd, title, inspect_prompt=inspect_prompt)
+        observed = (phase("staged", hwnd, title) if compare_stages else
+                    o.observe(hwnd, title, inspect_prompt=inspect_prompt))
     finally:
         close = b.close_pilot_window(pg, hwnd, title)
         if close not in ("CLOSED", "ALREADY_CLOSED"):
@@ -109,5 +144,9 @@ def run(parent, *, confirmed_no_submit=False, inspect_prompt=False):
               "provider_usage_verified": False, "model_requests": None,
               "auto_capability_verified": False, "assisted_capability_verified": False,
               "live_execution_authorized": False}
+    if compare_stages:
+        report.update(diagnostic_id=root.name, model_help_evidence=help_evidence,
+                      ready_observation=observations["ready"],
+                      stage_comparison=o.compare_stages(observations["ready"], observed))
     b.write_once(root, Path("capability-report.json"), b.json_bytes(report))
     return report
