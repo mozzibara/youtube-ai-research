@@ -26,6 +26,7 @@ from . import wp5_conpty as conpty
 from . import wp5_offline_review as offline_review
 from . import wp6_workspace as workspace
 from . import wp5_structured_observer as structured
+from . import wp6_acquisition as acquisition
 
 
 def add_parser(commands):
@@ -62,6 +63,20 @@ def add_parser(commands):
     acp = sub.add_parser("acp-review", help="review supplied ACP v1 initialization/session responses")
     acp.add_argument("--artifact", required=True)
     acp.add_argument("--model", choices=tuple(offline_review.NAMES), required=True)
+    draft = sub.add_parser("statusline-draft")
+    draft.add_argument("--diagnostic-root", required=True)
+    draft.add_argument("--workspace", required=True)
+    draft.add_argument("--model", choices=tuple(offline_review.NAMES), required=True)
+    fixture_acp = sub.add_parser("acp-fixture")
+    fixture_acp.add_argument("--model", choices=tuple(offline_review.NAMES), required=True)
+    fixture_acp.add_argument("--scenario", default="success")
+    download_plan = sub.add_parser("workspace-acquisition-plan")
+    download_plan.add_argument("--root", dest="wp5_root", required=True)
+    download_plan.add_argument("--video", required=True)
+    download = sub.add_parser("workspace-acquire", help="explicit non-model network download")
+    download.add_argument("--root", dest="wp5_root", required=True)
+    download.add_argument("--acquisition-sha256", required=True)
+    download.add_argument("--confirm-download", action="store_true")
     product = sub.add_parser("workspace-plan", help="offline local/cached input and physical plan")
     product.add_argument("--root", dest="wp5_root", required=True)
     product.add_argument("--source-root", required=True)
@@ -268,6 +283,14 @@ def dispatch(args):
             result = structured.capture_stdin(args.diagnostic_root, args.workspace, args.slot, args.model)
         elif args.wp5_operation == "acp-review":
             result = structured.acp_review(offline_review.read_artifact(args.artifact), args.model)
+        elif args.wp5_operation == "statusline-draft":
+            result = structured.callback_draft(args.diagnostic_root, args.workspace, args.model)
+        elif args.wp5_operation == "acp-fixture":
+            result = structured.synthetic_exchange(args.model, args.scenario)
+        elif args.wp5_operation == "workspace-acquisition-plan":
+            result = acquisition.plan(args.wp5_root, args.video)
+        elif args.wp5_operation == "workspace-acquire":
+            result = acquisition.acquire(args.wp5_root, args.acquisition_sha256, confirmed=args.confirm_download)
         elif args.wp5_operation == "workspace-plan":
             result = workspace.prepare(args.wp5_root, args.source_root, video=args.video,
                                        local_media=args.local_media, manifest=args.manifest,

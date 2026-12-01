@@ -308,6 +308,45 @@ def verify_export(root, pid, key):
             "source_faithfulness_verified": False, "live_execution_authorized": False, "model_requests": 0}
 
 
+def observed_progress(root, start):
+    folder = b.safe_path(root, production.control_path(start["run_id"], "progress"))
+    if not folder.exists():
+        return 0, 0, 0
+    names = sorted(x.name for x in folder.iterdir())
+    if (len(names) > 2*start["requested_count"] or
+            names != [f"{i:04d}.json" for i in range(1, len(names)+1)]):
+        raise b.BatchError("WP6_PROGRESS_SEQUENCE_INVALID")
+    reserved = settled = 0
+    active = None
+    seen = set()
+    for seq, name in enumerate(names, 1):
+        obj = b.parse_json(b.read_bytes(b.safe_path(root, folder.relative_to(root)/name)))
+        phase = "RESERVED" if seq % 2 else "SETTLED"
+        index = obj.get("chunk_index") if isinstance(obj, dict) else None
+        if type(index) is not int or not 1 <= index <= w.MAX_CHUNKS:
+            raise b.BatchError("WP6_PROGRESS_RECORD_INVALID")
+        if phase == "RESERVED":
+            if index in seen:
+                raise b.BatchError("WP6_PROGRESS_RECORD_INVALID")
+            seen.add(index)
+            active = index
+            reserved += 1
+        else:
+            if active != index:
+                raise b.BatchError("WP6_PROGRESS_RECORD_INVALID")
+            settled += 1
+            active = None
+        kind = "reservations" if phase == "RESERVED" else "settlements"
+        ledger = b.read_bytes(b.safe_path(root, production.file_for(
+            {"plan_id": start["plan_id"], "index": index}, kind)))
+        expected = {"start_sha256": b.digest(b.json_bytes(start)), "sequence": seq,
+                    "phase": phase, "chunk_index": index, "reserved": reserved,
+                    "settled": settled, "ledger_record_sha256": b.digest(ledger)}
+        if obj != expected:
+            raise b.BatchError("WP6_PROGRESS_RECORD_INVALID")
+    return reserved, settled, len(names)
+
+
 def progress(root, run_id):
     """Lock-free immutable run-control observation, not a budget snapshot."""
     root = b.safe_root(root)
@@ -331,8 +370,13 @@ def progress(root, run_id):
         except b.BatchError:
             state = "RUN_STATE_UNKNOWN"
         reserved = settled = None
+    observed_reserved, observed_settled, count = observed_progress(root, start)
+    if end is not None and (observed_reserved > reserved or observed_settled > settled):
+        raise b.BatchError("WP6_PROGRESS_END_CONTRADICTION")
     return {"status": state, "run_id": run_id, "plan_id": start["plan_id"],
             "requested_chunks": start["requested_count"], "reserved": reserved, "settled": settled,
+            "observed_reserved_boundaries": observed_reserved, "observed_settled_boundaries": observed_settled,
+            "progress_records": count, "observed_counts_are_lower_bounds": True,
             "snapshot_is_authoritative": False, "provider_usage_verified": False,
             "live_execution_authorized": False, "model_requests": 0}
 

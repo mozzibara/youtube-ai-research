@@ -1804,3 +1804,31 @@ persist ordered content-addressed plan lists, not an executable queue or
 pooled approval. workspace-verify-export validates a sealed bundle's five
 artifact hashes and rejects missing or modified sealed output without repair.
 No new model calls, private evidence changes or merge authorized.
+
+### WP5/WP6 remaining offline integration
+
+CI #276 Ubuntu 699 pass/1 platform skip; Windows still running at the
+start of this increment. ACP v1 initialization and session setup references:
+https://agentclientprotocol.com/protocol/v1/initialization and
+https://agentclientprotocol.com/protocol/v1/session-setup. The new acp-fixture
+exercises newline-framed in-memory RPC exchanges, with no prompt, external
+server or transport. Error, timeout, version, response ID and permission
+request cases stop without an automatic retry. This is not real ACP acceptance.
+The statusline-draft command creates a DISABLED private settings fragment and
+callback script; no global configuration changes. Bounded automatic callback
+slots deduplicate unchanged candidate state and never overwrite/rotate. The
+installed CLI's session-scoped configuration and shell invocation are still
+unverified. See https://antigravity.google/docs/cli/statusline/.
+WP6 workspace-acquisition-plan generates a private immutable single-video
+plan; workspace-acquire requires an explicit --confirm-download before any
+new network download. It uses optional installed yt-dlp, fixed combined MP4
+format, no playlist, no config/plugins/cookies, no application retry, bounded
+wall time and post-download size/stream validation. See https://github.com/yt-dlp/yt-dlp.
+The size option is not a hard disk quota. Network acquisition was not executed;
+fixture tests replace the downloader and validate receipt/reuse/no-replay.
+The production controller now records informational reservation/settlement
+boundaries pinned to the run start and exact ledger record hashes. Failure to
+write a boundary stops the run with the reservation preserved; observations
+are lower bounds, not provider counts or authorization. Existing records
+without checkpoints remain valid. Integration fixtures cover plan, queue,
+export and verify without live requests. All actual-model gates remain closed.

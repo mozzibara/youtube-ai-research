@@ -866,6 +866,18 @@ def pause_requested(root, start):
     return True
 
 
+def progress_checkpoint(root, start, row, reserved, settled, phase):
+    """Informational durable boundary, linked to the real ledger record."""
+    sequence = 2 * reserved - 1 if phase == "RESERVED" else 2 * settled
+    kind = "reservations" if phase == "RESERVED" else "settlements"
+    record = b.read_bytes(b.safe_path(root, file_for(row, kind)))
+    body = {"start_sha256": b.digest(b.json_bytes(start)), "sequence": sequence,
+            "phase": phase, "chunk_index": row["index"], "reserved": reserved,
+            "settled": settled, "ledger_record_sha256": b.digest(record)}
+    b.write_once(root, control_path(start["run_id"], f"progress/{sequence:04d}.json"),
+                 b.json_bytes(body))
+
+
 def run(root, pid, expected_sha, count, *, authorized=False):
     """Live entrypoint; only call after separate explicit owner authorization."""
     if authorized is not True:
@@ -911,6 +923,7 @@ def run(root, pid, expected_sha, count, *, authorized=False):
                 b.require_live_model_verification(row["model"], row["job"]["effort"])
                 b.write_once(root, file_for(row, "reservations"), b.json_bytes(reservation(row, sha)))
                 reserved += 1
+                progress_checkpoint(root, start, row, reserved, settled, "RESERVED")
                 permit = {"plan_id": pid, "index": row["index"], "policy_sha256": sha}
                 # A pause arriving after this reservation takes effect after
                 # this attempt settles. Exceptions retain the reservation.
@@ -919,6 +932,7 @@ def run(root, pid, expected_sha, count, *, authorized=False):
                            stop_check=lambda: check_emergency(root, start))
                 settle(root, row, sha)
                 settled += 1
+                progress_checkpoint(root, start, row, reserved, settled, "SETTLED")
                 check_emergency(root, start)
             else:
                 status = "CAPTURED_REQUESTED_SCOPE"

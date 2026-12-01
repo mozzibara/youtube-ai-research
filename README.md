@@ -51,3 +51,8 @@ Additional offline commands: `statusline-capture`, `acp-review`,
 `workspace-progress`, `workspace-queue`, `workspace-queue-status` and
 `workspace-verify-export`; cached input may use `workspace-plan --use-cache`.
 These are candidate evidence and private artifact tools, not live dispatch.
+
+The optional `workspace-acquisition-plan` / `workspace-acquire` interface
+separates network download confirmation from model approval. `acp-fixture`
+uses in-memory synthetic responses; `statusline-draft` creates only a disabled
+private settings fragment. No automatic AGY configuration or execution.

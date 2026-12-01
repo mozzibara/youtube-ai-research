@@ -145,3 +145,165 @@ def compare_candidates(before, after):
                                             for x in (before, after)),
             "actual_model": "UNKNOWN", "current_input_identity": "UNKNOWN",
             "media_identity": "UNKNOWN", "live_execution_authorized": False, "model_requests": 0}
+
+
+
+def isolated_workspace(root, workspace):
+    root = b.safe_root(root)
+    if any(b.safe_path(root, Path(name)).exists() for name in
+           ("wp4-production", "wp4-transcripts", "phase2-batches", "wp4-controller")):
+        raise b.BatchError("WP5_STATUSLINE_ISOLATED_ROOT_REQUIRED")
+    cwd = b.safe_path(root, workspace)
+    if not cwd.is_dir():
+        raise b.BatchError("WP5_STATUSLINE_WORKSPACE_REQUIRED")
+    return root, cwd
+
+
+def capture_next(root, workspace, model, raw):
+    """Cooperating callbacks append bounded immutable observations, no rollover."""
+    root, cwd = isolated_workspace(root, workspace)
+    obj = statusline_snapshot(raw, model, cwd)
+    folder = Path("wp5-statusline")
+    lock = b.safe_path(root, folder / "callback.lock")
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with lock.open("xb") as f:
+            f.write(b"WP5_STATUSLINE_CALLBACK")
+    except FileExistsError:
+        return {"status": "CALLBACK_BUSY_NO_WRITE", "model_requests": 0,
+                "live_execution_authorized": False}
+    try:
+        existing = sorted(x.name for x in lock.parent.glob("*.json"))
+        expected = [f"{i:02d}.json" for i in range(1, len(existing)+1)]
+        if existing != expected or len(existing) > MAX_SLOTS:
+            raise b.BatchError("WP5_STATUSLINE_SLOT_SEQUENCE_INVALID")
+        if existing:
+            last = review.strict_json(b.read_bytes(b.safe_path(root, folder / existing[-1])))
+            if not isinstance(last, dict):
+                raise b.BatchError("WP5_STATUSLINE_SLOT_INVALID")
+            # Ignore changes in unused source fields; a different candidate is retained.
+            if {k:v for k,v in last.items() if k != "source_sha256"} == {
+                    k:v for k,v in obj.items() if k != "source_sha256"}:
+                return {"status": "CANDIDATE_UNCHANGED", "model_requests": 0,
+                        "live_execution_authorized": False}
+        if len(existing) == MAX_SLOTS:
+            return {"status": "CALLBACK_CAPACITY_REACHED", "model_requests": 0,
+                    "live_execution_authorized": False}
+        b.write_once(root, folder / f"{len(existing)+1:02d}.json", b.json_bytes(obj))
+        return {"status": "CANDIDATE_CAPTURED", "model_requests": 0,
+                "live_execution_authorized": False}
+    finally:
+        lock.unlink()
+
+
+def callback_draft(root, workspace, model):
+    """Generate private, DISABLED settings fragment and bounded callback script.
+
+    Never read or change actual AGY user settings. Installed CLI scoping and
+    cmd /c quoting are not established; this is an inert draft.
+    """
+    root, cwd = isolated_workspace(root, workspace)
+    review.model_plan(model, b.MODELS.get(model))
+    repo = Path(__file__).resolve().parents[1]
+    identity = {"workspace": cwd.relative_to(root).as_posix(), "model": model,
+                "source_module_sha256": b.sha(Path(__file__))}
+    key = b.digest(b.json_bytes(identity))
+    prefix = Path("wp5-statusline-drafts") / key
+    script = b.safe_path(root, prefix / "callback.py")
+    executable = Path(sys.executable).resolve()
+    # Restrict shell metacharacters in command paths; do not use arbitrary
+    # operator shell fragments or substitute settings from the user's profile.
+    if any(any(ch in str(path) for ch in '%!&|^<>"\r\n') for path in (executable, script)):
+        raise b.BatchError("WP5_STATUSLINE_COMMAND_PATH_UNSAFE")
+    body = ("import sys\n"
+            f"sys.path.insert(0, {str(repo)!r})\n"
+            "from ytresearch.wp5_structured_observer import capture_next\n"
+            "try:\n"
+            f"    result = capture_next({str(root)!r}, {identity['workspace']!r}, {model!r}, "
+            "sys.stdin.buffer.read(131073))\n"
+            "    print('WP5 ' + result['status'])\n"
+            "except Exception:\n"
+            "    print('WP5 CANDIDATE_UNKNOWN')\n")
+    cmd = f'"{executable}" -I -B "{script}"'
+    fragment = {"statusLine": {"type": "command", "command": cmd,
+                               "enabled": False, "stack_with_default": True}}
+    b.write_once(root, prefix / "callback.py", body.encode("utf-8"))
+    b.write_once(root, prefix / "settings-draft.json", b.json_bytes(fragment))
+    return {"status": "DISABLED_STATUSLINE_DRAFT_CREATED", "draft_sha256": key,
+            "callback_sha256": b.digest(body.encode("utf-8")),
+            "settings_sha256": b.digest(b.json_bytes(fragment)),
+            "global_settings_touched": False, "installed_cli_scope_verified": False,
+            "live_execution_authorized": False, "model_requests": 0}
+
+
+def rpc_frame(obj):
+    import json
+    raw = json.dumps(obj, ensure_ascii=True, separators=(",", ":"), allow_nan=False).encode("ascii")
+    if len(raw) > review.MAX_ARTIFACT:
+        raise b.BatchError("WP5_ACP_FRAME_LIMIT")
+    return raw + b"\n"
+
+
+def read_frame(raw):
+    if (not isinstance(raw, bytes) or not raw.endswith(b"\n") or raw.count(b"\n") != 1
+            or len(raw) > review.MAX_ARTIFACT + 1):
+        raise b.BatchError("WP5_ACP_FRAME_INVALID")
+    return review.strict_json(raw[:-1])
+
+
+def synthetic_exchange(model, scenario="success"):
+    """A fixed in-memory ACP v1 client/peer, never an external RPC transport."""
+    review.model_plan(model, b.MODELS.get(model))
+    allowed = ("success", "initialize_error", "version_mismatch", "session_error",
+               "permission_request", "wrong_id", "malformed", "timeout")
+    if scenario not in allowed:
+        raise b.BatchError("WP5_ACP_FIXTURE_SCENARIO_INVALID")
+    methods = []
+    def peer(frame):
+        request = read_frame(frame)
+        method = request.get("method")
+        if method not in ("initialize", "session/new") or len(methods) >= 2:
+            raise b.BatchError("WP5_ACP_FIXTURE_METHOD_FORBIDDEN")
+        methods.append(method)
+        rid = request["id"]
+        if method == "initialize":
+            if request["params"]["protocolVersion"] != 1 or rid != 0:
+                raise b.BatchError("WP5_ACP_FIXTURE_INIT_INVALID")
+            if scenario == "timeout":
+                raise TimeoutError
+            if scenario == "malformed":
+                return b"not-json\n"
+            if scenario == "wrong_id":
+                rid = 9
+            if scenario == "initialize_error":
+                return rpc_frame({"jsonrpc": "2.0", "id": rid, "error": {"code": -32603}})
+            result = {"protocolVersion": 2 if scenario == "version_mismatch" else 1,
+                      "agentCapabilities": {"promptCapabilities": {"image": True, "audio": True,
+                                                                      "embeddedContext": True}}}
+        else:
+            if request["params"] != {"cwd": str(Path.cwd()), "mcpServers": []} or rid != 1:
+                raise b.BatchError("WP5_ACP_FIXTURE_SESSION_INVALID")
+            if scenario == "permission_request":
+                return rpc_frame({"jsonrpc": "2.0", "id": rid, "method": "session/request_permission"})
+            if scenario == "session_error":
+                return rpc_frame({"jsonrpc": "2.0", "id": rid, "error": {"code": -32000}})
+            result = {"sessionId": "synthetic-session", "models": {"currentModelId": model}}
+        return rpc_frame({"jsonrpc": "2.0", "id": rid, "result": result})
+    try:
+        first = read_frame(peer(rpc_frame({"jsonrpc": "2.0", "id": 0, "method": "initialize",
+                       "params": {"protocolVersion": 1, "clientCapabilities": {}}})))
+        responses = [first]
+        verdict = acp_review(b.json_bytes(responses), model)
+        if verdict["phase"] == "INITIALIZED_CANDIDATE":
+            second = read_frame(peer(rpc_frame({"jsonrpc": "2.0", "id": 1, "method": "session/new",
+                             "params": {"cwd": str(Path.cwd()), "mcpServers": []}})))
+            responses.append(second)
+            verdict = acp_review(b.json_bytes(responses), model)
+        status = verdict["phase"]
+    except TimeoutError:
+        status = "SYNTHETIC_TIMEOUT"
+    except b.BatchError:
+        status = "SYNTHETIC_PROTOCOL_BLOCKED"
+    return {"status": status, "scenario": scenario, "synthetic_only": True,
+            "methods": methods, "real_rpc_requests": 0, "native_mp4_support": "UNKNOWN",
+            "live_execution_authorized": False, "model_requests": 0}

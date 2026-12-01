@@ -589,6 +589,11 @@ class ProductionControllerTests(unittest.TestCase):
         a = self.plan(n=12)
         sha = self.configure([a], cap=12)
         first, calls = self.execute(a, sha, count=12, pause_after=6)
+        from ytresearch import wp6_workspace as workspace
+        progress = workspace.progress(self.root, first["run_id"])
+        self.assertEqual(progress["observed_reserved_boundaries"], 6)
+        self.assertEqual(progress["observed_settled_boundaries"], 6)
+        self.assertEqual(progress["progress_records"], 12)
         self.assertEqual(calls, 6)
         self.assertEqual(first["status"], "PAUSED_AT_SETTLEMENT_BOUNDARY")
         self.assertEqual(first["remaining_calls"], 6)
