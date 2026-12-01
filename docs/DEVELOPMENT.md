@@ -1261,3 +1261,21 @@ runs. No live AUTO integration, production generation migration,
 real lock recovery, actual assisted staging, or final user CLI
 has been implemented by this increment. WP5-A–J are not accepted
 until the remaining contracts and full CI pass.
+
+
+WP5-H initial CLI is available as an offline subset:
+
+    python -m ytresearch transcribe doctor
+    python -m ytresearch transcribe validate --chunks 12
+    python -m ytresearch transcribe history --root PRIVATE_OUTPUT
+    python -m ytresearch transcribe status --root PRIVATE_OUTPUT --plan PLAN_ID
+    python -m ytresearch transcribe preview --root PRIVATE_OUTPUT --plan NEXT_PLAN_ID --max-total-calls N --model-cap EXACT_MODEL=N --mode AUTO
+
+Doctor performs local executable/dependency discovery only; actual
+AGY version, UI capability and automatic submission remain unknown.
+History and status reuse the WP4 readers; preview never grants approval.
+No run, approve, resume or live input command is registered in this
+new interface. The existing WP4 manual CLI remains separately gated.
+The CI now includes an independent 12-chunk synthetic rehearsal in
+addition to the full unit suite. No user command is required during
+this development increment.
