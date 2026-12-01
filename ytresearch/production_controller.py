@@ -181,7 +181,8 @@ def row_report(root, row):
     if not claim.exists() and any(b.safe_path(root, folder / name).exists() for name in
             ("response.txt", "receipt.json", "live-session.snapshot",
              "live-session-alias.snapshot", "live-pilot.json", "wp4-recovery-attestation.json",
-             "wp5-manual-submit-intent.json", "wp5-trace-pair-evidence.json")):
+             "wp5-manual-submit-intent.json", "wp5-trace-pair-evidence.json",
+             "wp5-post-close-recovery.json")):
         raise b.BatchError("WP5_ORPHAN_CAPTURE_WITHOUT_CLAIM")
     if claim.exists() and b.parse_json(b.read_bytes(claim)) != {
             "job": row["job"], "reservation": "POSSIBLE_SUBMISSION"}:
@@ -735,7 +736,51 @@ def find_reserved(root, p, sha, pid, index):
     return rows[0]
 
 
-def recover(root, pid, index, *, operator_closed=False, actor="", reason=""):
+def recover_session_snapshots(root, row, attestation):
+    """Post-close, explicitly same-session recovery from original local aliases.
+
+    Only a unique new session since the immutable baseline and two independently
+    agreeing valid responses are accepted. No degraded proof is synthesized.
+    """
+    folder = row["base"] / row["job"]["id"]
+    baseline_raw = b.read_bytes(b.safe_path(root, folder / "session-baseline.json"))
+    baseline = b.parse_json(baseline_raw)
+    names = baseline.get("directory_names")
+    if (baseline.get("schema") != "wp1_session_baseline_v1"
+            or not isinstance(names, list) or len(names) > 10000
+            or any(not isinstance(n, str) for n in names) or len(names) != len(set(names))):
+        raise b.BatchError("WP5_RECOVERY_BASELINE_INVALID")
+    brain = b.brain_root()
+    if brain is None:
+        raise b.BatchError("WP5_RECOVERY_BASELINE_UNAVAILABLE")
+    session = b.session_from_baseline((brain, set(names)))
+    if session is None:
+        raise b.BatchError("WP5_RECOVERY_NO_NEW_SESSION")
+    pair, _ = b.read_agreeing_pair(session)
+    if pair is None or not matching_user_envelopes(pair[0], pair[2]):
+        raise b.BatchError("WP5_RECOVERY_SESSION_PAIR_NOT_AGREEING")
+    # Re-read both aliases after the operator confirms the session is closed.
+    # Equality is a local consistency check, not a provider completion proof.
+    again, _ = b.read_agreeing_pair(session)
+    if again != pair or b.session_from_baseline((brain, set(names))) != session:
+        raise b.BatchError("WP5_RECOVERY_SESSION_CHANGED")
+    full, raw, alias = pair
+    for name, data in (("live-session.snapshot", full), ("live-session-alias.snapshot", alias)):
+        path = b.safe_path(root, folder / name)
+        if path.exists() and b.read_bytes(path, b.MAX_LOG) != data:
+            raise b.BatchError("WP5_RECOVERY_EXISTING_SNAPSHOT_CONFLICT")
+    proof = {"schema": "wp5_post_close_session_recovery_v1",
+             "review_sha256": attestation, "baseline_sha256": b.digest(baseline_raw),
+             "session_sha256": b.digest(full), "alias_sha256": b.digest(alias),
+             "response_sha256": b.digest(raw), "same_session_operator_attested": True,
+             "provider_ingress_verified": False}
+    b.write_once(root, folder / "wp5-post-close-recovery.json", b.json_bytes(proof))
+    b.write_once(root, folder / "live-session.snapshot", full)
+    b.write_once(root, folder / "live-session-alias.snapshot", alias)
+
+
+def recover(root, pid, index, *, operator_closed=False, same_session_confirmed=False,
+            actor="", reason=""):
     """Recover saved trace pair/receipt only; never launch, replay or resubmit."""
     if operator_closed is not True:
         raise b.BatchError("WP4_PRODUCTION_CLOSE_ATTESTATION_REQUIRED")
@@ -747,6 +792,11 @@ def recover(root, pid, index, *, operator_closed=False, actor="", reason=""):
         if not rep["claim_exists"]:
             raise b.BatchError("WP4_PRODUCTION_EXISTING_CLAIM_REQUIRED")
         folder = row["base"] / row["job"]["id"]
+        if not all(b.safe_path(root, folder / name).exists() for name in
+                   ("live-session.snapshot", "live-session-alias.snapshot")):
+            if same_session_confirmed is not True:
+                raise b.BatchError("WP5_RECOVERY_SAME_SESSION_ATTESTATION_REQUIRED")
+            recover_session_snapshots(root, row, proof)
         full = b.read_bytes(b.safe_path(root, folder / "live-session.snapshot"), b.MAX_LOG)
         alias = b.read_bytes(b.safe_path(root, folder / "live-session-alias.snapshot"), b.MAX_LOG)
         raw = b.session_log_candidate(full, live=True)
@@ -905,6 +955,7 @@ def main(argv=None):
             x.add_argument("--reason", required=True)
         if op == "recover":
             x.add_argument("--operator-closed", action="store_true")
+            x.add_argument("--same-session-confirmed", action="store_true")
         if op == "review":
             x.add_argument("--confirmed-inactive", action="store_true")
             x.add_argument("--rate-after", type=int)
@@ -923,7 +974,8 @@ def main(argv=None):
             result = run(a.root, a.plan, a.policy_sha256, a.max_new_calls, authorized=a.authorize_live)
         elif a.command == "recover":
             result = recover(a.root, a.plan, a.chunk, operator_closed=a.operator_closed,
-                             actor=a.actor, reason=a.reason)
+                             actor=a.actor, reason=a.reason,
+                             same_session_confirmed=a.same_session_confirmed)
         elif a.command == "review":
             result = review(a.root, a.plan, a.chunk, actor=a.actor, reason=a.reason,
                             confirmed_inactive=a.confirmed_inactive, rate_after=a.rate_after)
