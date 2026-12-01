@@ -559,7 +559,10 @@ def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_
     if hwnd is None:
         raise BatchError("UNIQUE_WINDOW_NOT_FOUND")
     try:
-        print(f"{job['id']} {job['model']}: verify AGY is ready and shows the requested model.")
+        if diagnostic_only:
+            print(f"{job['id']} {job['model']}: inspect AGY readiness and model warnings; mismatch is diagnostic evidence.")
+        else:
+            print(f"{job['id']} {job['model']}: verify AGY is ready and shows the requested model.")
         print("Dismiss any visible welcome/announcement banner before READY; do not submit.", flush=True)
         if diagnostic_only:
             print("NO-SUBMIT DIAGNOSTIC: never press Enter in the AGY window.", flush=True)

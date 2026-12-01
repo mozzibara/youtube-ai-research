@@ -453,6 +453,29 @@ class WP5AutomationTests(unittest.TestCase):
             with self.assertRaisesRegex(b.BatchError, "WP5_PROBE_ROOT_NOT_ISOLATED"):
                 cli.verify_local(root, "fixture", root, confirmed_no_submit=True)
 
+    def test_candidate_scope_and_operator_declarations_remain_unverified(self):
+        from ytresearch import wp5_capability_probe as probe
+        base = Path("phase2-batches/fixture")
+        plan = {"media_sha256": "a"*64}
+        old = probe.scope_marker(base, plan, b.LENGTH_MODEL)
+        self.assertEqual(old["schema"], "wp5_no_submit_probe_v1")
+        for model in probe.CANDIDATE_MODELS:
+            marker = probe.scope_marker(base, plan, model)
+            self.assertEqual(marker["schema"], "wp5_no_submit_probe_v2")
+            self.assertEqual(marker["requested_model"], model)
+            self.assertEqual(marker["requested_effort"], b.MODELS[model])
+            self.assertTrue(marker["no_submit"])
+        with self.assertRaisesRegex(b.BatchError, "PROBE_MODEL_NOT_ALLOWED"):
+            probe.scope_marker(base, plan, "unknown")
+        with self.assertRaisesRegex(b.BatchError, "PROBE_MODEL_NOT_ALLOWED"):
+            probe.prepare("fixture", model="unknown")
+        declaration = probe.operator_observation("YNYUN")
+        self.assertEqual(declaration["state"], "OPERATOR_DECLARATION_ONLY")
+        self.assertEqual(declaration["answers"]["requested_effort_label_visible"], "N")
+        self.assertEqual(declaration["answers"]["one_media_chip_visible"], "U")
+        self.assertEqual(probe.operator_observation("private text")["state"], "UNAVAILABLE")
+        self.assertNotIn("private text", json.dumps(probe.operator_observation("private text")))
+
     def test_scaled_synthetic_sequential_journals(self):
         for n in (6, 12, 30, 180, 720):
             with self.subTest(chunks=n), tempfile.TemporaryDirectory() as tmp:

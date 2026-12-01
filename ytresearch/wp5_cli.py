@@ -22,6 +22,7 @@ from . import wp5_automation as a
 from . import wp5_observer as observer
 from . import wp5_lock_recovery as locks
 from . import wp5_capability_probe as probe
+from . import wp5_conpty as conpty
 
 
 def add_parser(commands):
@@ -42,6 +43,9 @@ def add_parser(commands):
     combined.add_argument("--plan", required=True)
     combined.add_argument("--diagnostic-parent", required=True)
     combined.add_argument("--confirm-no-submit", action="store_true", required=True)
+    combined.add_argument("--diagnostic-model", choices=probe.CANDIDATE_MODELS)
+    combined.add_argument("--operator-review", action="store_true")
+    combined.add_argument("--include-conpty", action="store_true")
     fixture = sub.add_parser("validate")
     fixture.add_argument("--chunks", type=int, default=12)
     for name in ("history", "status", "preview", "approve", "export", "prepare", "pause", "recover", "review", "resume-rate", "run", "resume", "acceptance", "stop", "lock-status", "lock-release", "close-approval", "reuse"):
@@ -146,7 +150,8 @@ def acceptance(root, pid, chunks, *, check_agy_cli=False, hwnd=None,
             "live_execution_authorized": False, "model_requests": 0}
 
 
-def verify_local(root, pid, parent, *, confirmed_no_submit=False):
+def verify_local(root, pid, parent, *, confirmed_no_submit=False, diagnostic_model=None,
+                 operator_review=False, include_conpty=False):
     """One new diagnostic window, no approval, no model submission."""
     if confirmed_no_submit is not True:
         raise b.BatchError("WP5_PROBE_EXPLICIT_NO_SUBMIT_CONFIRMATION_REQUIRED")
@@ -161,8 +166,17 @@ def verify_local(root, pid, parent, *, confirmed_no_submit=False):
         raise b.BatchError("WP5_ACCEPTANCE_ARCHIVE_NOT_SETTLED")
     # Existing immutable reports may be materialized by inspect/status;
     # no approval, claim, reservation or response is changed.
+    options = {}
+    if diagnostic_model is not None:
+        options["diagnostic_model"] = diagnostic_model
+    if operator_review:
+        options["operator_review"] = True
+    native = None
     try:
-        report = probe.run(parent, confirmed_no_submit=True, inspect_prompt=True, compare_stages=True)
+        if include_conpty:
+            native = conpty.smoke()
+        report = probe.run(parent, confirmed_no_submit=True, inspect_prompt=True,
+                           compare_stages=True, **options)
     finally:
         if p.inspect(root) != history or w.status(root, pid) != workflow:
             raise b.BatchError("WP5_LOCAL_HISTORY_CHANGED")
@@ -179,6 +193,8 @@ def verify_local(root, pid, parent, *, confirmed_no_submit=False):
               "script_submitted_model_requests": 0, "provider_usage_verified": False,
               "model_requests": None, "auto_capability_verified": False,
               "assisted_capability_verified": False, "live_execution_authorized": False}
+    if include_conpty:
+        result["conpty_synthetic_transport"] = native
     b.write_once(parent, Path(diagnostic_id) / "combined-verification.json", b.json_bytes(result))
     return result
 
@@ -194,7 +210,10 @@ def dispatch(args):
                                inspect_prompt=args.inspect_prompt)
         elif args.wp5_operation == "verify-local":
             result = verify_local(args.wp5_root, args.plan, args.diagnostic_parent,
-                                  confirmed_no_submit=args.confirm_no_submit)
+                                  confirmed_no_submit=args.confirm_no_submit,
+                                  diagnostic_model=args.diagnostic_model,
+                                  operator_review=args.operator_review,
+                                  include_conpty=args.include_conpty)
         elif args.wp5_operation == "validate":
             result = a.validate(args.chunks)
         elif args.wp5_operation == "history":

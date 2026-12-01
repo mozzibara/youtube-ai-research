@@ -1642,3 +1642,16 @@ acceptance of real automatic transcription or verified provider usage.
 Do not run it until the offline regression CI is green and the owner is
 ready for the consolidated diagnostic. No repeated historical rehearsal
 or real model submission is needed by this command.
+
+WP5 final local diagnostic extension:
+The combined verify-local command supports an explicitly selected alternative
+candidate model (Argon/Carbon/Neon high), bound in a v2 synthetic scope
+marker. No model is declared available, and old v1 Flash probe markers
+remain interpretable. The diagnostic operator can optionally record five
+bounded Y/N/U declarations after staging, separate from automatic evidence.
+The native ConPTY smoke is opt-in and starts only a fixed isolated Python
+child, with no AGY, input, network operation or media attachment. It checks
+bounded output transport and teardown; the small VT fixture renderer is
+not a general terminal emulator or proof of AGY input. Unsupported native
+transport, missing marker or truncated output is UNKNOWN. These diagnostic
+results do not unlock any live mode or alter the production ledger.
