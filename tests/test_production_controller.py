@@ -536,6 +536,40 @@ class ProductionControllerTests(unittest.TestCase):
         self.assertEqual(guard.read_bytes(), b"existing review")
         self.assertFalse((self.root / locks.LOCK).exists())
 
+    def test_timeout_original_session_recovery_requires_attested_matching_pair(self):
+        a = self.plan(n=1)
+        sha = self.configure([a], cap=1)
+        with self.assertRaisesRegex(b.BatchError, "TIMEOUT"):
+            self.execute(a, sha, fail="timeout")
+        row = self.row(a)
+        folder = self.root / row["base"] / "j01"
+        baseline = b.json_bytes({"schema": "wp1_session_baseline_v1", "directory_names": ["old-fixture"]})
+        b.write_once(self.root, row["base"] / "j01/session-baseline.json", baseline)
+        brain = self.root / "fixture-brain"
+        session = brain / "new-fixture"
+        kw = {"actor": "test", "reason": REASON, "operator_closed": True}
+        with self.assertRaisesRegex(b.BatchError, "SAME_SESSION_ATTESTATION_REQUIRED"):
+            p.recover(self.root, a, 1, **kw)
+        with patch.object(b, "brain_root", return_value=brain), \
+                patch.object(b, "session_from_baseline", return_value=session), \
+                patch.object(b, "read_agreeing_pair", return_value=(None, {})), \
+                patch.object(b, "live_job", side_effect=AssertionError("no live call")):
+            with self.assertRaisesRegex(b.BatchError, "SESSION_PAIR_NOT_AGREEING"):
+                p.recover(self.root, a, 1, same_session_confirmed=True, **kw)
+        self.assertFalse((folder / "live-session.snapshot").exists())
+        with patch.object(b, "brain_root", return_value=brain), \
+                patch.object(b, "session_from_baseline", return_value=session), \
+                patch.object(b, "read_agreeing_pair", return_value=((trace(), RAW, trace()), {})), \
+                patch.object(b, "live_job", side_effect=AssertionError("no live call")):
+            result = p.recover(self.root, a, 1, same_session_confirmed=True, **kw)
+        self.assertEqual(result["blocked_attempts"], 0)
+        self.assertEqual(result["remaining_calls"], 0)
+        self.assertEqual(w.status(self.root, a)["chunks"][0]["capture_source"], "SESSION_TRACE_RECOVERY")
+        self.assertTrue((folder / "wp5-post-close-recovery.json").exists())
+        (folder / "wp5-post-close-recovery.json").unlink()
+        with self.assertRaisesRegex(b.BatchError, "SETTLEMENT_INVALID"):
+            p.inspect(self.root)
+
     def test_policy_freezes_binding_digest(self):
         a = self.plan()
         self.configure([a])
