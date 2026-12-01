@@ -229,6 +229,43 @@ class ProductionControllerTests(unittest.TestCase):
         with self.assertRaisesRegex(b.BatchError, "PRODUCTION_INPUT_EVIDENCE_MISMATCH"):
             p.inspect(self.root)
 
+    def test_generation_preview_preserves_exhausted_policy(self):
+        from ytresearch import wp5_authorization as g
+        a, z = self.plan(n=1), self.plan("B", n=2)
+        sha = self.configure([a], cap=1)
+        self.execute(a, sha)
+        before = (self.root / p.BASE / "policy.json").read_bytes()
+        seal = (self.root / p.BASE / "policy-seal.json").read_bytes()
+        result = g.preview(self.root, [z], 2, {MODEL: 2}, mode="AUTO")
+        self.assertEqual(result, g.preview(self.root, [z], 2, {MODEL: 2}, mode="AUTO"))
+        self.assertEqual(result["proposal"]["previous_policy_sha256"], sha)
+        self.assertEqual(result["proposal"]["previous_consumed_or_reserved"], 1)
+        self.assertEqual(result["proposal"]["planned_new_calls"], 2)
+        self.assertFalse(result["proposal"]["live_execution_authorized"])
+        self.assertFalse(result["reservation_created"])
+        self.assertEqual((self.root / p.BASE / "policy.json").read_bytes(), before)
+        self.assertEqual((self.root / p.BASE / "policy-seal.json").read_bytes(), seal)
+        self.assertEqual(p.inspect(self.root)["remaining_calls"], 0)
+        with self.assertRaisesRegex(b.BatchError, "GENERATION_CAP_INSUFFICIENT"):
+            g.preview(self.root, [z], 1, {MODEL: 1})
+
+    def test_generation_preview_blocks_pending_unknown_and_duplicate(self):
+        from ytresearch import wp5_authorization as g
+        a, z = self.plan(n=1), self.plan("B", n=1)
+        sha = self.configure([a], cap=1)
+        with self.assertRaisesRegex(b.BatchError, "PREVIOUS_GENERATION_PENDING"):
+            g.preview(self.root, [z], 1, {MODEL: 1})
+        with self.assertRaises(OSError):
+            self.execute(a, sha, fail=OSError)
+        with self.assertRaisesRegex(b.BatchError, "PREVIOUS_GENERATION_BLOCKED"):
+            g.preview(self.root, [z], 1, {MODEL: 1})
+        p.review(self.root, a, 1, actor="test", reason=REASON, confirmed_inactive=True)
+        duplicate = self.plan(n=1, cap=2)
+        with self.assertRaisesRegex(b.BatchError, "GENERATION_DUPLICATE_INPUT"):
+            g.preview(self.root, [duplicate], 1, {MODEL: 1})
+        result = g.preview(self.root, [z], 1, {MODEL: 1})
+        self.assertEqual(result["proposal"]["previous_consumed_or_reserved"], 1)
+
     def test_policy_freezes_binding_digest(self):
         a = self.plan()
         self.configure([a])
