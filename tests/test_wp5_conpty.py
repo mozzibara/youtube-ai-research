@@ -1,6 +1,7 @@
 """WP5 ConPTY fixture tests; no AGY, no provider interaction."""
 import json
 import os
+from pathlib import Path
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -18,6 +19,14 @@ class ConptyTests(unittest.TestCase):
         self.assertIsNone(c.render_fixture(b"a", width=True))
         self.assertIsNone(c.render_fixture(b"x"*(c.MAX_BYTES+1)))
 
+    @staticmethod
+    def worker_result(raw, code=0):
+        def worker(*args, **kwargs):
+            if raw is not None:
+                (Path(kwargs["cwd"]) / "result.json").write_bytes(raw)
+            return SimpleNamespace(returncode=code, stdout=b"not the result channel")
+        return worker
+
     def test_worker_evidence_never_grants_live(self):
         good = {"completed": True, "drained": True, "truncated": False,
                 "marker_observed": True, "output_bytes": 200, "output_sha256": "a"*64}
@@ -26,9 +35,9 @@ class ConptyTests(unittest.TestCase):
             for bad in ({**good, "marker_observed": False}, {**good, "truncated": True},
                         {**good, "drained": False}, {**good, "output_bytes": 0},
                         {**good, "raw": "private"}, {**good, "completed": 1}):
-                run.return_value = SimpleNamespace(returncode=0, stdout=json.dumps(bad).encode())
+                run.side_effect = self.worker_result(json.dumps(bad).encode())
                 self.assertEqual(c.smoke()["status"], c.UNKNOWN)
-            run.return_value = SimpleNamespace(returncode=0, stdout=json.dumps(good).encode())
+            run.side_effect = self.worker_result(json.dumps(good).encode())
             result = c.smoke()
             self.assertEqual(result["status"], c.PASS)
             self.assertEqual(result["current_input_identity"], "UNKNOWN")
@@ -51,8 +60,9 @@ class ConptyTests(unittest.TestCase):
             run.side_effect = None
             for code, raw, reason in ((1, b"private", "WORKER_NONZERO_EXIT"),
                                       (0, b"private", "WORKER_INVALID_JSON"),
-                                      (0, b"x"*2049, "WORKER_OUTPUT_LIMIT")):
-                run.return_value = SimpleNamespace(returncode=code, stdout=raw)
+                                      (0, b"x"*2049, "WORKER_OUTPUT_LIMIT"),
+                                      (0, None, "WORKER_RESULT_MISSING")):
+                run.side_effect = self.worker_result(raw, code)
                 report = c.smoke()
                 self.assertEqual(report["reason"], reason)
                 self.assertFalse(report["live_execution_authorized"])

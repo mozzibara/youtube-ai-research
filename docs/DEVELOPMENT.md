@@ -1759,3 +1759,11 @@ with original response text, physical spans, missing/noncomplete flags,
 provenance and a final hash manifest. No automatic restoration or fabricated
 word timing; Markdown displays transcript text as literal indented blocks.
 Partial exports remain review-required. Existing WP4 exports are unchanged.
+
+CI #273 detected a synthetic URL-userinfo string in the WP6 test via the
+unchanged public email-pattern audit. The test now constructs that invalid
+URL from separate literals; the audit is not weakened. No real address was
+present. ConPTY synthetic worker result IPC now uses a bounded exclusive
+result file in the parent-created temporary directory instead of stdout.
+Missing, malformed, oversized and failed-worker results remain UNKNOWN;
+this change does not establish actual AGY transport or model capability.

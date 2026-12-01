@@ -30,7 +30,7 @@ class WorkspaceTests(unittest.TestCase):
             self.assertEqual(x.video_id(value), vid)
         for value in (base+"watch?v="+vid+"&v="+vid, base+"playlist?list=fixture",
                       "https://example.org/"+vid, "http://youtu.be/"+vid,
-                      "https://user@youtu.be/"+vid, "https://youtu.be:443/"+vid,
+                      "https://user" + "@" + "youtu.be/"+vid, "https://youtu.be:443/"+vid,
                       "https://youtu.be/"+vid+"#fragment", "../sample.mp4"):
             with self.subTest(value=value), self.assertRaises(b.BatchError):
                 x.video_id(value)

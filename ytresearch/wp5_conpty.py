@@ -226,18 +226,23 @@ def smoke():
             p = subprocess.run([sys.executable, "-I", "-S", str(Path(__file__).resolve()), "--worker"],
                                cwd=tmp, capture_output=True, timeout=25, check=False,
                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if p.returncode:
+                return _result(UNKNOWN, "WORKER_NONZERO_EXIT")
+            phase = "WORKER_RESULT_READ_FAILED"
+            result_file = Path(tmp) / "result.json"
+            if not result_file.is_file():
+                return _result(UNKNOWN, "WORKER_RESULT_MISSING")
+            with result_file.open("rb") as f:
+                raw = f.read(2049)
             phase = "WORKER_TEMP_CLEANUP_FAILED"
     except subprocess.TimeoutExpired:
         return _result(UNKNOWN, "WORKER_TIMEOUT")
     except (OSError, ValueError, subprocess.SubprocessError):
         return _result(UNKNOWN, phase)
-    if p.returncode:
-        # A worker failure code is bounded metadata; never relay stderr.
-        return _result(UNKNOWN, "WORKER_NONZERO_EXIT")
-    if len(p.stdout) > 2048:
+    if len(raw) > 2048:
         return _result(UNKNOWN, "WORKER_OUTPUT_LIMIT")
     try:
-        evidence = json.loads(p.stdout)
+        evidence = json.loads(raw)
     except (ValueError, UnicodeError):
         return _result(UNKNOWN, "WORKER_INVALID_JSON")
     booleans = ("completed", "drained", "truncated", "marker_observed")
@@ -258,6 +263,12 @@ if __name__ == "__main__":
     if sys.argv[1:] != ["--worker"] or os.name != "nt":
         raise SystemExit(2)
     try:
-        print(json.dumps(_native_worker(), ensure_ascii=True))
+        evidence = _native_worker()
+        # Fixed filename in the isolated parent-created worker directory.
+        # ConPTY setup may alter stdout behavior; never depend on it for result IPC.
+        with Path("result.json").open("xb") as f:
+            f.write(json.dumps(evidence, ensure_ascii=True).encode("ascii"))
+            f.flush()
+            os.fsync(f.fileno())
     except (OSError, ValueError, AttributeError, TypeError):
         raise SystemExit(1)
