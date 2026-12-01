@@ -99,12 +99,29 @@ def add_parser(commands):
     release_preview = sub.add_parser("release-preview", help="one/two 300s acceptance slots, no approval")
     release_preview.add_argument("--root", dest="wp5_root", required=True)
     release_preview.add_argument("--plan", action="append", required=True)
+    release_preview.add_argument("--expected-executable-sha256", required=True)
     release_audit = sub.add_parser("release-audit", help="read-only bounded release verdict")
     release_audit.add_argument("--root", dest="wp5_root", required=True)
     release_audit.add_argument("--contract", required=True)
     release_audit.add_argument("--contract-sha256", required=True)
     release_audit.add_argument("--reviews")
     release_audit.add_argument("--bundles")
+    for name in ("release-approval-preview", "release-approve", "release-run-step"):
+        step = sub.add_parser(name, help="bounded manual release contract; existing live fence remains mandatory")
+        step.add_argument("--root", dest="wp5_root", required=True)
+        step.add_argument("--plan", required=True)
+        step.add_argument("--contract", required=True)
+        step.add_argument("--contract-sha256", required=True)
+        step.add_argument("--reviews")
+        step.add_argument("--bundles")
+        if name == "release-approve":
+            step.add_argument("--proposal-sha256", required=True)
+            step.add_argument("--actor", required=True)
+            step.add_argument("--reason", required=True)
+            step.add_argument("--confirm-approval", action="store_true", required=True)
+        if name == "release-run-step":
+            step.add_argument("--policy-sha256", required=True)
+            step.add_argument("--authorize-live", action="store_true", required=True)
     join = sub.add_parser("acp-correlate", help="compare same-probe Statusline candidates only")
     join.add_argument("--diagnostic-root", required=True)
     join.add_argument("--slot", type=int, required=True)
@@ -347,12 +364,27 @@ def dispatch(args):
         elif args.wp5_operation == "release-stage-exact":
             result = release.clone_300s(args.wp5_root, args.historical_plan, args.expected_media_sha256)
         elif args.wp5_operation == "release-preview":
-            result = release.preview(args.wp5_root, args.plan)
+            result = release.preview(args.wp5_root, args.plan, args.expected_executable_sha256)
         elif args.wp5_operation == "release-audit":
             def supplied(path):
                 return offline_review.strict_json(offline_review.read_artifact(path)) if path else None
             result = release.audit(args.wp5_root, supplied(args.contract), args.contract_sha256,
                                    reviews=supplied(args.reviews), bundles=supplied(args.bundles))
+        elif args.wp5_operation in ("release-approval-preview", "release-approve", "release-run-step"):
+            def read_supplied(path):
+                return offline_review.strict_json(offline_review.read_artifact(path))
+            scope = {"contract": read_supplied(args.contract), "contract_sha256": args.contract_sha256,
+                     "reviews": read_supplied(args.reviews) if args.reviews else [],
+                     "bundles": read_supplied(args.bundles) if args.bundles else {}}
+            if args.wp5_operation == "release-approval-preview":
+                result = release.approval_preview(args.wp5_root, scope, args.plan)
+            elif args.wp5_operation == "release-approve":
+                result = g.commit(args.wp5_root, [args.plan], 1, {release.MODEL: 1}, args.proposal_sha256,
+                                  actor=args.actor, reason=args.reason, confirmed=args.confirm_approval,
+                                  release_scope=scope)
+            else:
+                result = p.run(args.wp5_root, args.plan, args.policy_sha256, 1,
+                               authorized=args.authorize_live, release_scope=scope)
         elif args.wp5_operation == "acp-correlate":
             result = acp_transport.correlate(args.diagnostic_root, args.slot)
         elif args.wp5_operation == "acp-turn-review":

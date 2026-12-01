@@ -148,8 +148,10 @@ def _scope(root, plans):
     return slots
 
 
-def preview(root, plans):
+def preview(root, plans, expected_executable_sha256):
     """Freeze a read-only proposed acceptance contract; no approval is made."""
+    if not _hash(expected_executable_sha256):
+        raise b.BatchError("WP5_RELEASE_NATIVE_SHA_REQUIRED")
     with c.controller_lock(root) as root:
         policy, sha = p.load_policy(root)
         inv = p.inventory(root, policy, sha)
@@ -169,6 +171,7 @@ def preview(root, plans):
             if any(row["batch_id"] == slot["batch_id"] for row in inv["reused"]):
                 raise b.BatchError("WP5_RELEASE_REUSED_CAPTURE_NOT_NEW_PILOT")
         payload = {"schema": SCHEMA, "slots": slots, "max_new_submissions": len(slots),
+                   "native_executable_sha256": expected_executable_sha256,
                    "baseline_generation_count": len(chain), "baseline_policy_sha256": sha,
                    "baseline_history_sha256": p.history_digest(root, inv["rows"], prior_plans),
                    "baseline_consumed_or_reserved": sum(g["consumed_or_reserved"] for g in inv["history"]),
@@ -180,7 +183,7 @@ def preview(root, plans):
 def _validate(root, contract, expected_sha):
     if (not isinstance(contract, dict) or set(contract) != {"schema", "slots", "max_new_submissions",
             "baseline_generation_count", "baseline_policy_sha256", "baseline_history_sha256",
-            "baseline_consumed_or_reserved", "mode", "retry_slots_authorized", "live_execution_authorized"}
+            "baseline_consumed_or_reserved", "native_executable_sha256", "mode", "retry_slots_authorized", "live_execution_authorized"}
             or contract.get("schema") != SCHEMA or not _hash(expected_sha)
             or b.digest(b.json_bytes(contract)) != expected_sha
             or type(contract.get("max_new_submissions")) is not int
@@ -190,6 +193,7 @@ def _validate(root, contract, expected_sha):
             or type(contract["baseline_consumed_or_reserved"]) is not int
             or contract["baseline_consumed_or_reserved"] < 0
             or not _hash(contract["baseline_policy_sha256"]) or not _hash(contract["baseline_history_sha256"])
+            or not _hash(contract["native_executable_sha256"])
             or contract["mode"] != "MANUAL" or type(contract["retry_slots_authorized"]) is not int
             or contract["retry_slots_authorized"] != 0 or contract["live_execution_authorized"] is not False):
         raise b.BatchError("WP5_RELEASE_CONTRACT_INVALID")
@@ -279,41 +283,54 @@ def _decide(inv, rows, reviews):
     return "STRUCTURAL_ACCEPTANCE_COMPLETE_RELEASE_BLOCKED", None
 
 
+def _verified_exports(root, inv, rows, bundles):
+    if not isinstance(bundles, dict) or not set(bundles) <= {r["plan_id"] for r in rows}:
+        raise b.BatchError("WP5_RELEASE_EXPORT_SCOPE_INVALID")
+    checked = []
+    for row in rows:
+        if row["plan_id"] in bundles:
+            if row["state"] != "CAPTURED":
+                raise b.BatchError("WP5_RELEASE_EXPORT_WITHOUT_CAPTURE")
+            key = bundles[row["plan_id"]]
+            proof = x.verify_export(root, row["plan_id"], key)
+            folder = w.base_for(row["plan_id"]) / "wp6-exports" / key
+            transcript = b.parse_json(b.read_bytes(b.safe_path(root, folder / "transcript.json"), x.MAX_EXPORT_BYTES))
+            segments = transcript.get("segments") if isinstance(transcript, dict) else None
+            captured_row, settled = inv["captured"][row["batch_id"]]
+            response_raw = b.read_bytes(b.safe_path(root, captured_row["base"] / captured_row["job"]["id"] / "response.txt"))
+            response = b.validate_response(response_raw)
+            if (b.digest(response_raw) != settled["response_sha256"] or not isinstance(segments, list)
+                    or len(segments) != 1 or not isinstance(segments[0], dict)
+                    or segments[0].get("original_transcript") != response["transcript"]
+                    or segments[0].get("restored_transcript") is not None
+                    or segments[0].get("index") != 1 or segments[0].get("start_ms") != 0
+                    or segments[0].get("end_ms") != 300000
+                    or segments[0].get("response_sha256") != row["response_sha256"]
+                    or segments[0].get("batch_id") != row["batch_id"]
+                    or segments[0].get("state") != "CAPTURED_COMPLETE_SELF_REPORT"):
+                raise b.BatchError("WP5_RELEASE_EXPORT_CAPTURE_MISMATCH")
+            checked.append(proof)
+    return checked
+
+
+def _decision_with_exports(root, inv, rows, reviews, bundles):
+    state, next_plan = _decide(inv, rows, reviews)
+    checked = _verified_exports(root, inv, rows, bundles)
+    verified = {item["plan_id"] for item in checked}
+    if state in ("NEED_SEPARATE_SLOT_APPROVAL", "SLOT_APPROVED_LIVE_FENCE_REQUIRED",
+                 "STRUCTURAL_ACCEPTANCE_COMPLETE_RELEASE_BLOCKED") and any(
+            row["state"] == "CAPTURED" and row["plan_id"] not in verified for row in rows):
+        return "STOP_EXPORT_INTEGRITY_REVIEW_REQUIRED", None, checked
+    return state, next_plan, checked
+
+
 def audit(root, contract, expected_sha, *, reviews=None, bundles=None):
     """Recompute the release verdict from persisted records, not UI claims."""
     reviews = [] if reviews is None else reviews
     bundles = {} if bundles is None else bundles
     with c.controller_lock(root) as root:
         inv, rows, consumed = _validate(root, contract, expected_sha)
-        state, next_plan = _decide(inv, rows, reviews)
-        if not isinstance(bundles, dict) or not set(bundles) <= {r["plan_id"] for r in rows}:
-            raise b.BatchError("WP5_RELEASE_EXPORT_SCOPE_INVALID")
-        checked = []
-        for row in rows:
-            if row["plan_id"] in bundles:
-                if row["state"] != "CAPTURED":
-                    raise b.BatchError("WP5_RELEASE_EXPORT_WITHOUT_CAPTURE")
-                key = bundles[row["plan_id"]]
-                proof = x.verify_export(root, row["plan_id"], key)
-                folder = w.base_for(row["plan_id"]) / "wp6-exports" / key
-                transcript = b.parse_json(b.read_bytes(b.safe_path(root, folder / "transcript.json"), x.MAX_EXPORT_BYTES))
-                segments = transcript.get("segments") if isinstance(transcript, dict) else None
-                captured_row, settled = inv["captured"][row["batch_id"]]
-                response_raw = b.read_bytes(b.safe_path(root, captured_row["base"] / captured_row["job"]["id"] / "response.txt"))
-                response = b.validate_response(response_raw)
-                if (b.digest(response_raw) != settled["response_sha256"] or not isinstance(segments, list)
-                        or len(segments) != 1 or not isinstance(segments[0], dict)
-                        or segments[0].get("original_transcript") != response["transcript"]
-                        or segments[0].get("restored_transcript") is not None
-                        or segments[0].get("index") != 1 or segments[0].get("start_ms") != 0
-                        or segments[0].get("end_ms") != 300000
-                        or segments[0].get("response_sha256") != row["response_sha256"]
-                        or segments[0].get("batch_id") != row["batch_id"]
-                        or segments[0].get("state") != "CAPTURED_COMPLETE_SELF_REPORT"):
-                    raise b.BatchError("WP5_RELEASE_EXPORT_CAPTURE_MISMATCH")
-                checked.append(proof)
-        if state == "STRUCTURAL_ACCEPTANCE_COMPLETE_RELEASE_BLOCKED" and len(checked) != len(rows):
-            state = "STOP_EXPORT_INTEGRITY_REVIEW_REQUIRED"
+        state, next_plan, checked = _decision_with_exports(root, inv, rows, reviews, bundles)
         return {"status": state, "contract_sha256": expected_sha, "slots": rows,
                 "next_plan_id": next_plan, "new_consumed_or_reserved": consumed,
                 "max_new_submissions": len(rows), "remaining_ceiling_not_authorization": len(rows)-consumed,
@@ -323,14 +340,36 @@ def audit(root, contract, expected_sha, *, reviews=None, bundles=None):
                 "model_requests": 0}
 
 
-def verify_step_locked(root, contract, expected_sha, pid, policy_sha, count, reviews):
+def verify_step_locked(root, contract, expected_sha, pid, policy_sha, count, reviews, bundles):
     """Production run calls this before the existing live fence, under its lock."""
     if type(count) is not int or count != 1:
         raise b.BatchError("WP5_RELEASE_ONE_SLOT_PER_RUN_REQUIRED")
     inv, rows, consumed = _validate(root, contract, expected_sha)
-    state, next_plan = _decide(inv, rows, reviews)
+    state, next_plan, _ = _decision_with_exports(root, inv, rows, reviews, bundles)
     if (state != "SLOT_APPROVED_LIVE_FENCE_REQUIRED" or next_plan != pid
             or consumed >= len(rows) or next(r["policy_sha256"] for r in rows if r["plan_id"] == pid) != policy_sha):
         raise b.BatchError("WP5_RELEASE_STEP_BLOCKED")
     # The live model fence in production.run is still mandatory.
     return True
+
+
+def verify_approval_locked(root, scope, plans, total, models, mode):
+    if (not isinstance(scope, dict) or set(scope) != {"contract", "contract_sha256", "reviews", "bundles"}
+            or type(total) is not int or total != 1 or models != {MODEL: 1} or mode != "MANUAL"):
+        raise b.BatchError("WP5_RELEASE_APPROVAL_SCOPE_INVALID")
+    inv, rows, consumed = _validate(root, scope["contract"], scope["contract_sha256"])
+    state, next_plan, _ = _decision_with_exports(root, inv, rows, scope["reviews"], scope["bundles"])
+    if state != "NEED_SEPARATE_SLOT_APPROVAL" or plans != [next_plan] or consumed >= len(rows):
+        raise b.BatchError("WP5_RELEASE_APPROVAL_BLOCKED")
+    # Do not create a stranded approval while the actual model fence is closed.
+    b.require_live_model_verification(MODEL, b.MODELS[MODEL])
+    from . import wp5_tui_launch as tui
+    tui.resolve(scope["contract"]["native_executable_sha256"])
+    return True
+
+
+def approval_preview(root, scope, pid):
+    from . import wp5_authorization as auth
+    with c.controller_lock(root) as root:
+        verify_approval_locked(root, scope, [pid], 1, {MODEL: 1}, "MANUAL")
+        return auth._preview_locked(root, [pid], 1, {MODEL: 1}, "MANUAL")

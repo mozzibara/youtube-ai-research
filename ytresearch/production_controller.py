@@ -887,17 +887,22 @@ def run(root, pid, expected_sha, count, *, authorized=False, release_scope=None)
     with c.controller_lock(root) as root:
         p, sha = load_policy(root, expected_sha)
         if release_scope is not None:
-            if not isinstance(release_scope, dict) or set(release_scope) != {"contract", "contract_sha256", "reviews"}:
+            if not isinstance(release_scope, dict) or set(release_scope) != {"contract", "contract_sha256", "reviews", "bundles"}:
                 raise b.BatchError("WP5_RELEASE_SCOPE_INVALID")
             from . import wp5_release_acceptance as release
             release.verify_step_locked(root, release_scope["contract"], release_scope["contract_sha256"],
-                                       pid, sha, count, release_scope["reviews"])
+                                       pid, sha, count, release_scope["reviews"], release_scope["bundles"])
         candidates = select(root, p, sha, pid, count)
         if not candidates:
             return {"status": "NO_PENDING", **summary(p, sha, inventory(root, p, sha))}
         # No reservation, GUI launch or submit permission without a trusted model adapter.
         for row in candidates:
             b.require_live_model_verification(row["model"], row["job"]["effort"])
+        release_native_sha256 = None
+        if release_scope is not None:
+            from . import wp5_tui_launch as tui
+            release_native_sha256 = release_scope["contract"]["native_executable_sha256"]
+            tui.resolve(release_native_sha256)
         if not b.is_windows():
             raise b.BatchError("WP4_PRODUCTION_WINDOWS_REQUIRED")
         b.validate_live_proofs(root, p["paired_batch"], p["pilot_batch"])
@@ -933,8 +938,9 @@ def run(root, pid, expected_sha, count, *, authorized=False, release_scope=None)
                 permit = {"plan_id": pid, "index": row["index"], "policy_sha256": sha}
                 # A pause arriving after this reservation takes effect after
                 # this attempt settles. Exceptions retain the reservation.
+                launch = {"release_native_sha256": release_native_sha256} if release_native_sha256 is not None else {}
                 b.live_job(root, row["base"], row["batch_plan"], row["job"], pg, clipboard,
-                           allow_full_primary=p["allow_full_primary"], wp4_permit=permit,
+                           allow_full_primary=p["allow_full_primary"], wp4_permit=permit, **launch,
                            stop_check=lambda: check_emergency(root, start))
                 settle(root, row, sha)
                 settled += 1

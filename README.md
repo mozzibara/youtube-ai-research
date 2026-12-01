@@ -82,3 +82,7 @@ production run scope fence is implemented but never relaxes the model gate.
 
 `release-stage-exact` prepares a new offline Carbon plan using a hash-pinned
 existing full 300s window without re-encoding or approving a submission.
+
+Release-specific approval/step commands are wired to the existing hard live
+fence and one-slot policy; predecessor review and verified export are required.
+They remain blocked until a trusted real TUI model/media contract exists.

@@ -86,7 +86,7 @@ def _preview_locked(root, plans, total, models, mode):
 
 
 def commit(root, plans, total, models, proposal_sha256, *, actor, reason,
-           confirmed=False, mode="MANUAL"):
+           confirmed=False, mode="MANUAL", release_scope=None):
     """Append a separately approved, exact manual execution scope.
 
     AUTO/ASSISTED approval remains unavailable. This operation never launches
@@ -98,6 +98,9 @@ def commit(root, plans, total, models, proposal_sha256, *, actor, reason,
         raise b.BatchError("WP5_AUTOMATION_CAPABILITY_UNVERIFIED")
     approval = c.review_digest(actor, reason)
     with c.controller_lock(root) as root:
+        if release_scope is not None:
+            from . import wp5_release_acceptance as release
+            release.verify_approval_locked(root, release_scope, plans, total, models, mode)
         proposal = _preview_locked(root, plans, total, models, mode)
         if proposal_sha256 != proposal["proposal_sha256"]:
             raise b.BatchError("WP5_GENERATION_PROPOSAL_CHANGED")

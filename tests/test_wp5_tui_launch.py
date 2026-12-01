@@ -31,3 +31,23 @@ class TuiLaunchTests(unittest.TestCase):
         with patch.object(b,"require_wp4_dispatch",side_effect=AssertionError("unexpected dispatch")):
             with self.assertRaisesRegex(b.BatchError,"DIAGNOSTIC_ONLY"):
                 b.stage_window(None,None,None,None,None,None,diagnostic_native_sha256="a"*64)
+
+
+    def test_staged_candidate_requires_visible_evidence_but_never_authorizes(self):
+        obs={"foreground_stable_during_probe":True,"exact_public_prompt_candidate_observed":True,
+             "model_warning_candidate_observed":False,"terminal_window_identity_sha256":"a"*64,
+             "uia":{"truncated":False,"visible_incomplete_nodes":0,"visible_carbon_high_footer_nodes":1,
+                    "visible_flash_medium_footer_nodes":0,"visible_neon_high_footer_nodes":0,
+                    "visible_argon_high_footer_nodes":0,"visible_fallback_warning_nodes":0,
+                    "visible_unavailable_warning_nodes":0,"visible_effort_warning_nodes":0,
+                    "visible_media_label_nodes":1},
+             "process_candidates":{"truncated":False,"launcher_candidates":1,"named_agy_descendants":1,
+                    "named_agy_processes":1,"launcher_candidate_sha256":"b"*64,"named_child_candidate_sha256":"c"*64}}
+        out=t.staged_candidate(obs)
+        self.assertEqual(out["status"],"TUI_STAGED_LABELS_CANDIDATE_ONLY")
+        self.assertEqual(out["actual_media_identity"],"UNKNOWN")
+        self.assertFalse(out["live_execution_authorized"])
+        for changed in ({**obs,"uia":None},{**obs,"foreground_stable_during_probe":False},
+                        {**obs,"uia":{**obs["uia"],"visible_fallback_warning_nodes":1}},
+                        {**obs,"process_candidates":{**obs["process_candidates"],"named_agy_processes":2}}):
+            self.assertEqual(t.staged_candidate(changed)["status"],"TUI_STAGED_UNKNOWN_OR_MISMATCH")

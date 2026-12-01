@@ -44,7 +44,7 @@ class ReleaseTests(unittest.TestCase):
         return pid
 
     def preview(self):
-        preview=r.preview(self.root,self.plans)
+        preview=r.preview(self.root,self.plans,"f"*64)
         return preview["contract"],preview["contract_sha256"]
 
     def approve(self,pid):
@@ -81,7 +81,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(before,p.inspect(self.root))
         for plans in ([],self.plans+[self.old],[self.plans[0]]*2,[self.old]):
             with self.assertRaises(b.BatchError):
-                r.preview(self.root,plans)
+                r.preview(self.root,plans,"f"*64)
         with self.assertRaises(b.BatchError):
             r.audit(self.root,contract,"0"*64)
 
@@ -90,7 +90,7 @@ class ReleaseTests(unittest.TestCase):
         policy=self.approve(self.plans[0])
         before=p.inspect(self.root)
         self.assertEqual(r.audit(self.root,contract,sha)["status"],"SLOT_APPROVED_LIVE_FENCE_REQUIRED")
-        scope={"contract":contract,"contract_sha256":sha,"reviews":[]}
+        scope={"contract":contract,"contract_sha256":sha,"reviews":[],"bundles":{}}
         with patch.object(b,"gui_context",side_effect=AssertionError("GUI forbidden")), \
              patch.object(b,"live_job",side_effect=AssertionError("model forbidden")):
             with self.assertRaisesRegex(b.BatchError,"ONE_SLOT_PER_RUN"):
@@ -99,6 +99,19 @@ class ReleaseTests(unittest.TestCase):
                 p.run(self.root,self.plans[0],policy,1,authorized=True,release_scope=scope)
         self.assertEqual(before,p.inspect(self.root))
         self.assertFalse((self.root/p.RUN_CONTROL).exists())
+
+    def test_release_approval_cannot_be_created_before_actual_live_fence(self):
+        contract,sha=self.preview()
+        scope={"contract":contract,"contract_sha256":sha,"reviews":[],"bundles":{}}
+        before=p.inspect(self.root)
+        with self.assertRaisesRegex(b.BatchError,"LIVE_MODEL_EVIDENCE_REQUIRED"):
+            r.approval_preview(self.root,scope,self.plans[0])
+        with self.assertRaisesRegex(b.BatchError,"APPROVAL_BLOCKED"):
+            r.approval_preview(self.root,scope,self.plans[1])
+        with self.assertRaisesRegex(b.BatchError,"LIVE_MODEL_EVIDENCE_REQUIRED"):
+            auth.commit(self.root,[self.plans[0]],1,{r.MODEL:1},"0"*64,actor="fixture",
+                        reason="Synthetic blocked release approval",confirmed=True,release_scope=scope)
+        self.assertEqual(before,p.inspect(self.root))
 
     def test_wrong_slot_approval_is_not_accepted(self):
         contract,sha=self.preview()

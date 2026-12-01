@@ -2059,3 +2059,18 @@ executable hash and exact Carbon base ID plus high effort, with both required
 flags. It can be used only in isolated diagnostic staging; the normal live
 model fence and old launch contract are untouched. This does not prove the
 installed TUI accepts those flags. No model/effort or MP4 claims are promoted.
+
+Final guarded CLI commands: release-approval-preview, release-approve and
+release-run-step use the same hashed contract and reviews/bundle mapping.
+The actual production gate is checked even before a release-specific approval
+can be created. Exactly one slot is allowed at a time; the predecessor must
+be settled, COMPLETE self-report, hash-bound human-reviewed and have a sealed
+verified export matching the original response text. Pin native executable
+SHA in the contract. After (and only after) the existing live gate passes,
+production release staging uses the pinned native Carbon base+high candidate
+and a fresh same-window UIA/launcher candidate veto before the existing
+manual-submit intent. Missing or ambiguous UI evidence stops and preserves
+any reservation; no automatic replay. UI candidates cannot authorize live
+execution or prove native media bytes. No automatic Enter. The former hard
+quarantine is unchanged, so these CLI commands cannot currently dispatch or
+grant release approval. No diagnostic window is launched in offline tests.

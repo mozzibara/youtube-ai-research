@@ -511,7 +511,9 @@ def require_wp4_dispatch(root, base, plan, job=None, permit=None):
         raise BatchError("WP4_PRODUCTION_ROOT_LEGACY_DISPATCH_FORBIDDEN")
 
 
-def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_identity=False, prompt=PROMPT, wp4_permit=None, stop_check=None, diagnostic_only=False, diagnostic_ready_observer=None, diagnostic_native_sha256=None):
+def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_identity=False, prompt=PROMPT, wp4_permit=None, stop_check=None, diagnostic_only=False, diagnostic_ready_observer=None, diagnostic_native_sha256=None, release_native_sha256=None):
+    if release_native_sha256 is not None and (diagnostic_only or wp4_permit is None or diagnostic_native_sha256 is not None):
+        raise BatchError("WP5_TUI_RELEASE_SCOPE_REQUIRED")
     if diagnostic_native_sha256 is not None and diagnostic_only is not True:
         raise BatchError("WP5_TUI_DIAGNOSTIC_ONLY")
     if diagnostic_ready_observer is not None and (diagnostic_only is not True or not callable(diagnostic_ready_observer)):
@@ -534,9 +536,10 @@ def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_
     launcher = safe_path(root, base / job["id"] / (title + ".ps1"))
     exe = shutil.which("agy") or shutil.which("agy.cmd")
     launch_args = ["--model", job["model"], "--effort", job["effort"], "--dangerously-skip-permissions", "--sandbox"]
-    if diagnostic_native_sha256 is not None:
+    native_pin = diagnostic_native_sha256 if diagnostic_native_sha256 is not None else release_native_sha256
+    if native_pin is not None:
         from . import wp5_tui_launch as tui_launch
-        native, launch_args, candidate = tui_launch.candidate(job, diagnostic_native_sha256)
+        native, launch_args, candidate = tui_launch.candidate(job, native_pin)
         exe = str(native)
         write_once(root, base / job["id"] / "tui-launch-candidate.json", json_bytes(candidate))
     log_arg = ""
@@ -552,7 +555,7 @@ def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_
     ]
     create_immutable(launcher, ("\r\n".join(lines) + "\r\n").encode("utf-8-sig"))
     before = {h for h, _, _ in windows(pg)}
-    if diagnostic_native_sha256 is not None and sha(Path(exe)) != diagnostic_native_sha256:
+    if native_pin is not None and sha(Path(exe)) != native_pin:
         raise BatchError("WP5_TUI_EXECUTABLE_CHANGED")
     subprocess.Popen(["wt.exe", "-w", "new", "new-tab", "--title", title,
                       "--suppressApplicationTitle", "--startingDirectory", str(work),
@@ -2029,7 +2032,10 @@ def authorize_clipboard_recovery(root, base, plan, job, pg, *, reason="FILE_DROP
 
 
 def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
-             recovery_reason="FILE_DROP_FAILED", allow_full_primary=False, wp4_permit=None, stop_check=None):
+             recovery_reason="FILE_DROP_FAILED", allow_full_primary=False, wp4_permit=None, stop_check=None,
+             release_native_sha256=None):
+    if release_native_sha256 is not None and wp4_permit is None:
+        raise BatchError("WP5_TUI_RELEASE_SCOPE_REQUIRED")
     require_wp4_dispatch(root, base, plan, job, wp4_permit)
     if wp4_permit is not None and recover_clipboard:
         raise BatchError("WP4_NO_AUTOMATIC_RESUBMISSION")
@@ -2047,9 +2053,22 @@ def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
     options = {"wp4_permit": wp4_permit} if wp4_permit is not None else {}
     if stop_check is not None:
         options["stop_check"] = stop_check
+    if release_native_sha256 is not None:
+        options["release_native_sha256"] = release_native_sha256
     hwnd, title = stage_window(root, base, job, plan, pg, pyperclip, return_identity=True, **options)
     if stop_check is not None:
         stop_check()
+    if release_native_sha256 is not None:
+        # A fresh UI observation can veto, never replace the hard model gate.
+        from . import wp5_tui_launch as tui_launch
+        candidate = tui_launch.observe_staged_candidate(hwnd, title)
+        write_once(root, folder / "wp5-release-tui-observation.json", json_bytes(candidate))
+        if candidate["status"] != "TUI_STAGED_LABELS_CANDIDATE_ONLY":
+            raise BatchError("WP5_RELEASE_TUI_OBSERVATION_UNKNOWN_OR_MISMATCH")
+        workspace(root, base, job, plan)
+        if stop_check is not None:
+            stop_check()
+        require_live_model_verification(job["model"], job["effort"])
     intent_sha = None
     if wp4_permit is not None:
         from .production_controller import record_manual_intent
