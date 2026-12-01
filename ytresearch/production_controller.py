@@ -86,7 +86,15 @@ def generation_chain(root):
         if seal != {"generation_sha256": b.digest(raw)}:
             raise b.BatchError("WP5_GENERATION_SEAL_MISMATCH")
         rec = b.parse_json(raw)
-        if (not isinstance(rec, dict) or set(rec) not in ({
+        allowed_fields = set(rec) if isinstance(rec, dict) else set()
+        release_fields = {"release_contract_sha256", "release_slot"}
+        if allowed_fields & release_fields:
+            if (not release_fields <= allowed_fields or not isinstance(rec["release_contract_sha256"], str)
+                    or not re.fullmatch(r"[a-f0-9]{64}", rec["release_contract_sha256"])
+                    or type(rec["release_slot"]) is not int or rec["release_slot"] not in (1, 2)):
+                raise b.BatchError("WP5_RELEASE_GENERATION_RECORD_INVALID")
+            allowed_fields -= release_fields
+        if (not isinstance(rec, dict) or allowed_fields not in ({
                 "schema", "generation", "previous_policy_sha256", "previous_history_sha256",
                 "policy", "mode", "approval_sha256", "proposal_sha256"}, {
                 "schema", "generation", "previous_policy_sha256", "previous_history_sha256",
@@ -106,6 +114,9 @@ def generation_chain(root):
                                   first["allow_full_primary"], pol["bindings_sha256"])
                 or pol["bindings_sha256"] is None or plans.intersection(pol["plans"])):
             raise b.BatchError("WP5_GENERATION_POLICY_INVALID")
+        if "release_contract_sha256" in rec and (len(pol["plans"]) != 1 or pol["total_calls"] != 1
+                or pol["model_caps"] != {"gemini-4-carbon-high": 1}):
+            raise b.BatchError("WP5_RELEASE_GENERATION_RECORD_INVALID")
         plans.update(pol["plans"])
         chain.append((pol, b.digest(raw), rec))
     return chain
@@ -378,6 +389,17 @@ def settled_evidence(root, row, report):
         raise b.BatchError("WP5_TRACE_PAIR_PROOF_MISSING")
     validate_post_close_proof(root, folder, full, alias)
     validate_manual_intent(root, row, evidence)
+    release_obs = b.safe_path(root, folder / "wp5-release-tui-observation.json")
+    if release_obs.exists() or "release_tui_observation_sha256" in evidence:
+        raw_obs = b.read_bytes(release_obs)
+        obs = b.parse_json(raw_obs)
+        if (not isinstance(obs, dict) or obs.get("status") != "TUI_STAGED_LABELS_CANDIDATE_ONLY"
+                or obs.get("live_execution_authorized") is not False
+                or obs.get("actual_model") != "UNKNOWN" or obs.get("actual_media_identity") != "UNKNOWN"
+                or evidence.get("release_tui_observation_sha256") != b.digest(raw_obs)
+                or not isinstance(evidence.get("release_native_executable_sha256"), str)
+                or not re.fullmatch(r"[a-f0-9]{64}", evidence["release_native_executable_sha256"])):
+            raise b.BatchError("WP5_RELEASE_TUI_EVIDENCE_CHANGED")
     raw = b.read_bytes(b.safe_path(root, folder / "response.txt"))
     receipt = b.parse_json(b.read_bytes(b.safe_path(root, folder / "receipt.json")))
     if receipt["response_sha256"] != b.digest(raw):
@@ -886,6 +908,11 @@ def run(root, pid, expected_sha, count, *, authorized=False, release_scope=None)
         raise b.BatchError("WP4_PRODUCTION_POLICY_SHA_REQUIRED")
     with c.controller_lock(root) as root:
         p, sha = load_policy(root, expected_sha)
+        current_record = generation_chain(root)[-1][2]
+        if current_record is not None and "release_contract_sha256" in current_record:
+            if (not isinstance(release_scope, dict)
+                    or release_scope.get("contract_sha256") != current_record["release_contract_sha256"]):
+                raise b.BatchError("WP5_RELEASE_CONTRACT_REQUIRED")
         if release_scope is not None:
             if not isinstance(release_scope, dict) or set(release_scope) != {"contract", "contract_sha256", "reviews", "bundles"}:
                 raise b.BatchError("WP5_RELEASE_SCOPE_INVALID")

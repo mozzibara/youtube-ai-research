@@ -222,6 +222,7 @@ def _validate(root, contract, expected_sha):
         if i < len(chain)-n:
             pol, owner_sha, record = chain[n+i]
             if (record is None or record.get("mode") != "MANUAL"
+                    or record.get("release_contract_sha256") != expected_sha or record.get("release_slot") != i+1
                     or pol["plans"] != [slot["plan_id"]] or pol["total_calls"] != 1
                     or pol["model_caps"] != {MODEL: 1} or pol["retry_slots_authorized"] != 0):
                 raise b.BatchError("WP5_RELEASE_GENERATION_SCOPE_CHANGED")
@@ -238,6 +239,10 @@ def _validate(root, contract, expected_sha):
             response_sha = settled["response_sha256"]
             report = p.row_report(root, row)
             self_report = report["model_reported_status"]
+            evidence = b.parse_json(b.read_bytes(b.safe_path(root, row["base"] / row["job"]["id"] / "live-pilot.json")))
+            if (evidence.get("release_native_executable_sha256") != contract["native_executable_sha256"]
+                    or not _hash(evidence.get("release_tui_observation_sha256"))):
+                raise b.BatchError("WP5_RELEASE_TUI_EVIDENCE_MISSING_OR_MISMATCH")
         rows.append({**slot, "state": state["state"], "policy_sha256": owner_sha,
                      "response_sha256": response_sha, "response_self_report": self_report})
     # Never permit an early second approval or submission, even if the ledger

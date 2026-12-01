@@ -3,7 +3,9 @@
 No actual GUI, model, external process, or new provider approval.
 """
 from pathlib import Path
+import os
 import tempfile
+from contextlib import ExitStack
 import unittest
 from unittest.mock import patch
 
@@ -12,11 +14,14 @@ from ytresearch import production_controller as p
 from ytresearch import transcript_workflow as w
 from ytresearch import wp5_authorization as auth
 from ytresearch import wp5_release_acceptance as r
+from ytresearch import wp5_tui_launch as tui
+from ytresearch import wp6_workspace as x
+from ytresearch.batch_worker_contract import offline_external_call_guard
 
 
 class ReleaseTests(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
+        temp = tempfile.TemporaryDirectory(prefix="w",dir=os.environ.get("RUNNER_TEMP") if os.name=="nt" else None)
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name).resolve()
         self.old = self.plan("previous", b.LENGTH_MODEL)
@@ -47,10 +52,11 @@ class ReleaseTests(unittest.TestCase):
         preview=r.preview(self.root,self.plans,"f"*64)
         return preview["contract"],preview["contract_sha256"]
 
-    def approve(self,pid):
-        v=auth.preview(self.root,[pid],1,{r.MODEL:1})
-        return auth.commit(self.root,[pid],1,{r.MODEL:1},v["proposal_sha256"],actor="fixture",
-                           reason="Synthetic one slot approval only",confirmed=True)["policy"]["policy_sha256"]
+    def approve(self,pid,scope=None):
+        with patch.object(b,"require_live_model_verification"), patch.object(tui,"resolve",return_value=Path("fixture")):
+            v=auth.preview(self.root,[pid],1,{r.MODEL:1}) if scope is None else r.approval_preview(self.root,scope,pid)
+            return auth.commit(self.root,[pid],1,{r.MODEL:1},v["proposal_sha256"],actor="fixture",
+                               reason="Synthetic one slot approval only",confirmed=True,release_scope=scope)["policy"]["policy_sha256"]
 
     def test_exact_clone_preserves_original_plan_and_bytes_without_approval(self):
         original = w.load(self.root,self.old)[2]
@@ -87,12 +93,14 @@ class ReleaseTests(unittest.TestCase):
 
     def test_approved_step_still_quarantined_before_gui_and_reservation(self):
         contract,sha=self.preview()
-        policy=self.approve(self.plans[0])
+        scope={"contract":contract,"contract_sha256":sha,"reviews":[],"bundles":{}}
+        policy=self.approve(self.plans[0],scope)
         before=p.inspect(self.root)
         self.assertEqual(r.audit(self.root,contract,sha)["status"],"SLOT_APPROVED_LIVE_FENCE_REQUIRED")
-        scope={"contract":contract,"contract_sha256":sha,"reviews":[],"bundles":{}}
         with patch.object(b,"gui_context",side_effect=AssertionError("GUI forbidden")), \
              patch.object(b,"live_job",side_effect=AssertionError("model forbidden")):
+            with self.assertRaisesRegex(b.BatchError,"CONTRACT_REQUIRED"):
+                p.run(self.root,self.plans[0],policy,1,authorized=True)
             with self.assertRaisesRegex(b.BatchError,"ONE_SLOT_PER_RUN"):
                 p.run(self.root,self.plans[0],policy,2,authorized=True,release_scope=scope)
             with self.assertRaisesRegex(b.BatchError,"LIVE_MODEL_EVIDENCE_REQUIRED"):
@@ -142,3 +150,51 @@ class ReleaseTests(unittest.TestCase):
                 "listened_full_window":True,"critical_content_preserved":True,"no_material_invention":True}
         self.assertEqual(r._decide({"blocked":[],"paused":[]},[a],[review]),
                          ("STRUCTURAL_ACCEPTANCE_COMPLETE_RELEASE_BLOCKED",None))
+
+
+    def test_two_slot_real_ledger_rehearsal_exports_and_no_third_slot(self):
+        contract,sha=self.preview()
+        scope={"contract":contract,"contract_sha256":sha,"reviews":[],"bundles":{}}
+        first,second=self.plans
+        raw=b.json_bytes({"transcript":"synthetic acceptance only","uncertainties":[],"status":"COMPLETE"})
+        trace=b"\n".join(b.json_bytes(row).strip() for row in (
+            {"type":"USER_INPUT","source":"USER_EXPLICIT","status":"DONE","content":b.PROMPT,"media":[{}]},
+            {"type":"PLANNER_RESPONSE","source":"MODEL","status":"DONE","content":raw.decode()}))
+        observation={"status":"TUI_STAGED_LABELS_CANDIDATE_ONLY","live_execution_authorized":False,
+                     "actual_model":"UNKNOWN","actual_media_identity":"UNKNOWN"}
+        def execute(pid,policy):
+            with ExitStack() as stack:
+                stack.enter_context(offline_external_call_guard())
+                for module,name,value in (
+                    (b,"require_live_model_verification",None),(tui,"resolve",Path("fixture")),
+                    (b,"is_windows",True),(b,"validate_live_proofs",{}),
+                    (b,"context_cli_preflight",("fixture",{})),(b,"gui_context",(object(),object())),
+                    (b,"persist_session_baseline",(Path("fixture"),set())),
+                    (b,"stage_window",(1,"synthetic")),(tui,"observe_staged_candidate",observation),
+                    (b,"wait_live_pair",(trace,raw,trace)),(b,"close_pilot_window","CLOSED")):
+                    stack.enter_context(patch.object(module,name,return_value=value))
+                return p.run(self.root,pid,policy,1,authorized=True,release_scope=scope)
+        for pid in (first,second):
+            policy=self.approve(pid,scope)
+            self.assertEqual(execute(pid,policy)["new_reserved_attempts"],1)
+            report=r.audit(self.root,contract,sha,reviews=scope["reviews"],bundles=scope["bundles"])
+            self.assertEqual(report["status"],"STOP_HUMAN_FIDELITY_REVIEW_REQUIRED")
+            slot=next(row for row in report["slots"] if row["plan_id"]==pid)
+            scope["reviews"].append({"plan_id":pid,"response_sha256":slot["response_sha256"],
+                "media_sha256":slot["media_sha256"],"listened_full_window":True,
+                "critical_content_preserved":True,"no_material_invention":True})
+            report=r.audit(self.root,contract,sha,reviews=scope["reviews"],bundles=scope["bundles"])
+            self.assertEqual(report["status"],"STOP_EXPORT_INTEGRITY_REVIEW_REQUIRED")
+            # Real production root, real controller lock and actual WP6 bundle.
+            self.assertEqual(x.status(self.root,pid)["complete_self_report_chunks"],1)
+            scope["bundles"][pid]=x.export(self.root,pid)["bundle_sha256"]
+            report=r.audit(self.root,contract,sha,reviews=scope["reviews"],bundles=scope["bundles"])
+            self.assertEqual(report["status"],"NEED_SEPARATE_SLOT_APPROVAL" if pid==first else
+                             "STRUCTURAL_ACCEPTANCE_COMPLETE_RELEASE_BLOCKED")
+        self.assertEqual(report["new_consumed_or_reserved"],2)
+        self.assertEqual(len(report["verified_exports"]),2)
+        self.assertFalse(report["release_ready"])
+        with self.assertRaisesRegex(b.BatchError,"APPROVAL_BLOCKED"):
+            r.approval_preview(self.root,scope,second)
+        with self.assertRaisesRegex(b.BatchError,"STEP_BLOCKED"):
+            p.run(self.root,second,policy,1,authorized=True,release_scope=scope)

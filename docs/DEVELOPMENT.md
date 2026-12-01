@@ -2074,3 +2074,14 @@ any reservation; no automatic replay. UI candidates cannot authorize live
 execution or prove native media bytes. No automatic Enter. The former hard
 quarantine is unchanged, so these CLI commands cannot currently dispatch or
 grant release approval. No diagnostic window is launched in offline tests.
+
+Release generation seals now include the acceptance contract SHA and slot
+number; generic run cannot bypass that bound scope. Prior generations retain
+their original schema. Release audit also requires the stored TUI observation
+hash and executable pin, without claiming model/attachment proof. WP6 status,
+batch status, stage and export reuse the already-held controller lock for
+production snapshots; this fixes nested exclusive lock acquisition on a
+production root. End-to-end synthetic tests exercise real generation,
+reservation, claim, response trace, settlement, human-review gate, WP6 export,
+second slot and third-slot rejection. The actual hard model gate is never
+patched outside a synthetic test. No live submissions are made by these tests.

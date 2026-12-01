@@ -220,7 +220,7 @@ def read_binding(root, base, pid, plan, window):
     return record, batch_base, batch_plan
 
 
-def stage(root, pid, source_root, manifest):
+def stage(root, pid, source_root, manifest, *, controller_locked=False):
     root, base, plan = load(root, pid)
     lock = b.safe_path(root, base / "stage.lock")
     with lock.open("xb") as handle:
@@ -268,18 +268,27 @@ def stage(root, pid, source_root, manifest):
             read_binding(root, base, pid, plan, window)
         return {"plan_id": pid, "generated_clips": generated, "reused_bound_clips": reused,
                 "model_requests": 0, "live_execution_authorized": False,
-                "status": status(root, pid)}
+                "status": status(root, pid, controller_locked=controller_locked)}
     finally:
         lock.unlink()
 
 
-def inspect(root, pid):
+def inspect(root, pid, *, controller_locked=False):
     root, base, plan = load(root, pid)
     rows, texts = [], []
     production_states = {}
     if b.safe_path(root, Path("wp4-production")).exists():
         from . import production_controller as production
-        prod = production.inspect(root)
+        if controller_locked:
+            # Internal callers already own the controller lock (WP6/CLI).
+            # Do not recursively acquire an exclusive filesystem lock.
+            lock = b.safe_path(root, Path("phase2-batches") / "live-controller.lock")
+            if not lock.is_file():
+                raise b.BatchError("WP4_PRODUCTION_LOCK_REQUIRED")
+            policy, sha = production.load_policy(root)
+            prod = production.summary(policy, sha, production.inventory(root, policy, sha))
+        else:
+            prod = production.inspect(root)
         production_states = {r["chunk_index"]: r for r in prod["states"]
                              if r["plan_id"] == pid}
     reserved = 0
@@ -372,8 +381,8 @@ def inspect(root, pid):
             "model_requests": 0, "chunks": rows}
 
 
-def status(root, pid):
-    return inspect(root, pid)[-1]
+def status(root, pid, *, controller_locked=False):
+    return inspect(root, pid, controller_locked=controller_locked)[-1]
 
 
 def schedule(root, pid, max_new_calls):

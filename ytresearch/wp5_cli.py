@@ -433,7 +433,7 @@ def dispatch(args):
             root = b.safe_root(args.wp5_root)
             with c.controller_lock(root):
                 plan = w.plan_run(root, args.source_root, args.manifest, args.profile, args.model, args.max_calls)
-                result = {"plan": plan, "stage": w.stage(root, plan["plan_id"], args.source_root, args.manifest),
+                result = {"plan": plan, "stage": w.stage(root, plan["plan_id"], args.source_root, args.manifest, controller_locked=True),
                           "model_requests": 0, "live_execution_authorized": False}
         elif args.wp5_operation == "reuse":
             result = p.reuse_completed(args.wp5_root, args.plan)

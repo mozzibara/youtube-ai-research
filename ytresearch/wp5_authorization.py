@@ -117,6 +117,10 @@ def commit(root, plans, total, models, proposal_sha256, *, actor, reason,
                   "previous_history_sha256": data["previous_history_sha256"],
                   "policy": policy, "mode": mode, "approval_sha256": approval,
                   "proposal_sha256": proposal_sha256, "reuse_sha256": data["reuse_sha256"]}
+        if release_scope is not None:
+            record["release_contract_sha256"] = release_scope["contract_sha256"]
+            record["release_slot"] = next(i for i, slot in enumerate(release_scope["contract"]["slots"], 1)
+                                          if slot["plan_id"] == plans[0])
         raw = b.json_bytes(record)
         path = b.safe_path(root, p.GENERATION_DIR / f"{len(chain):06d}.json")
         if path.exists():

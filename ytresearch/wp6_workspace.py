@@ -150,7 +150,7 @@ def prepare(root, source_root, *, video=None, local_media=None, manifest=None,
                            profile, model, slots if max_calls is None else max_calls)
         pid = w.plan_id(plan)
         b.write_once(root, w.base_for(pid) / "plan.json", b.json_bytes(plan))
-        stage = w.stage(root, pid, source_root, relative) if stage_media else None
+        stage = w.stage(root, pid, source_root, relative, controller_locked=True) if stage_media else None
         return {"status": "OFFLINE_WORKSPACE_PLAN_READY", "plan_id": pid,
                 "input_kind": kind, "duration_ms": video_ms, "planned_chunks": slots,
                 "profile": profile, "model": model, "effort": plan["effort"],
@@ -191,7 +191,7 @@ def summarize(summary):
 def status(root, pid):
     root = b.safe_root(root)
     with c.controller_lock(root):
-        return summarize(w.status(root, pid))
+        return summarize(w.status(root, pid, controller_locked=True))
 
 
 def batch_status(root, plans):
@@ -202,7 +202,7 @@ def batch_status(root, plans):
         w.base_for(pid)
     root = b.safe_root(root)
     with c.controller_lock(root):
-        rows = [summarize(w.status(root, pid)) for pid in plans]
+        rows = [summarize(w.status(root, pid, controller_locked=True)) for pid in plans]
     keys = ("planned_chunks", "staged_chunks", "captured_chunks", "complete_self_report_chunks",
             "reused_chunks", "duration_ms", "captured_span_ms", "complete_self_report_span_ms",
             "missing_or_noncomplete_span_ms")
@@ -305,7 +305,7 @@ def bundle(root, base, plan, rows, texts, summary):
 def export(root, pid):
     root = b.safe_root(root)
     with c.controller_lock(root):
-        return bundle(*w.inspect(root, pid))
+        return bundle(*w.inspect(root, pid, controller_locked=True))
 
 
 

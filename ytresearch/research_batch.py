@@ -2069,6 +2069,9 @@ def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
         if stop_check is not None:
             stop_check()
         require_live_model_verification(job["model"], job["effort"])
+    release_observation_sha = None
+    if release_native_sha256 is not None:
+        release_observation_sha = digest(read_bytes(safe_path(root, folder / "wp5-release-tui-observation.json")))
     intent_sha = None
     if wp4_permit is not None:
         from .production_controller import record_manual_intent
@@ -2114,6 +2117,9 @@ def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
                 "script_submitted_model_requests": 0,
                 "session_sha256": digest(trace),
                 "window_close_status": close_status}
+    if release_observation_sha is not None:
+        evidence["release_tui_observation_sha256"] = release_observation_sha
+        evidence["release_native_executable_sha256"] = release_native_sha256
     if pair_proof is not None:
         evidence["trace_pair_evidence_sha256"] = digest(json_bytes(pair_proof))
     if intent_sha is not None:
