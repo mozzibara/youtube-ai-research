@@ -18,6 +18,7 @@ from . import transcript_workflow as w
 from . import wp5_authorization as g
 from . import wp5_automation as a
 from . import wp5_observer as observer
+from . import wp5_lock_recovery as locks
 
 
 def add_parser(commands):
@@ -30,11 +31,17 @@ def add_parser(commands):
     observe.add_argument("--window-token", required=True)
     fixture = sub.add_parser("validate")
     fixture.add_argument("--chunks", type=int, default=12)
-    for name in ("history", "status", "preview", "approve", "export", "prepare", "pause", "recover", "review", "resume-rate", "run", "resume", "acceptance"):
+    for name in ("history", "status", "preview", "approve", "export", "prepare", "pause", "recover", "review", "resume-rate", "run", "resume", "acceptance", "stop", "lock-status", "lock-release"):
         op = sub.add_parser(name)
         op.add_argument("--root", dest="wp5_root", required=True)
-        if name == "pause":
+        if name in ("pause", "stop"):
             op.add_argument("--run-id", required=True)
+        if name == "lock-release":
+            op.add_argument("--lock-sha256", required=True)
+            op.add_argument("--actor", required=True)
+            op.add_argument("--reason", required=True)
+            op.add_argument("--local-owner-confirmed", action="store_true", required=True)
+            op.add_argument("--sessions-inactive-confirmed", action="store_true", required=True)
         if name in ("recover", "review", "resume-rate"):
             op.add_argument("--actor", required=True)
             op.add_argument("--reason", required=True)
@@ -136,6 +143,14 @@ def dispatch(args):
                           "model_requests": 0, "live_execution_authorized": False}
         elif args.wp5_operation == "pause":
             result = p.pause_request(args.wp5_root, args.run_id)
+        elif args.wp5_operation == "stop":
+            result = p.emergency_request(args.wp5_root, args.run_id)
+        elif args.wp5_operation == "lock-status":
+            result = locks.inspect(args.wp5_root)
+        elif args.wp5_operation == "lock-release":
+            result = locks.release(args.wp5_root, args.lock_sha256, actor=args.actor,
+                                   reason=args.reason, local_owner_confirmed=args.local_owner_confirmed,
+                                   sessions_inactive_confirmed=args.sessions_inactive_confirmed)
         elif args.wp5_operation == "acceptance":
             result = acceptance(args.wp5_root, args.plan, args.chunks)
         elif args.wp5_operation in ("run", "resume"):
