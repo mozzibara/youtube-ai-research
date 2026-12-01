@@ -483,6 +483,8 @@ def stage_prompt(pg, pyperclip, target, *, prompt=PROMPT):
 def require_wp4_dispatch(root, base, plan, job=None, permit=None):
     # WP4 batches cannot enter legacy dispatch routes. A production root
     # also rejects legacy dispatch, but historical read/recovery is preserved.
+    if str(plan.get("trial", "")).startswith("wp5-probe"):
+        raise BatchError("WP5_PROBE_NO_LIVE_DISPATCH")
     managed = str(plan.get("trial", "")).startswith("wp4-")
     configured = safe_path(root, Path("wp4-production")).exists()
     if managed:
@@ -494,8 +496,14 @@ def require_wp4_dispatch(root, base, plan, job=None, permit=None):
         raise BatchError("WP4_PRODUCTION_ROOT_LEGACY_DISPATCH_FORBIDDEN")
 
 
-def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_identity=False, prompt=PROMPT, wp4_permit=None, stop_check=None):
-    require_wp4_dispatch(root, base, plan, job, wp4_permit)
+def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_identity=False, prompt=PROMPT, wp4_permit=None, stop_check=None, diagnostic_only=False):
+    if diagnostic_only is True:
+        if wp4_permit is not None or not return_identity or prompt != PROMPT or log_path is not None:
+            raise BatchError("WP5_PROBE_SCOPE_INVALID")
+        from .wp5_capability_probe import verify_scope
+        verify_scope(root, base, job, plan)
+    else:
+        require_wp4_dispatch(root, base, plan, job, wp4_permit)
     if wp4_permit is not None and prompt != PROMPT:
         raise BatchError("WP4_PRODUCTION_PROMPT_OVERRIDE_FORBIDDEN")
     if stop_check is not None:
@@ -536,6 +544,8 @@ def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_
         raise BatchError("UNIQUE_WINDOW_NOT_FOUND")
     print(f"{job['id']} {job['model']}: verify AGY is ready and shows the requested model.")
     print("Dismiss any visible welcome/announcement banner before READY; do not submit.", flush=True)
+    if diagnostic_only:
+        print("NO-SUBMIT DIAGNOSTIC: never press Enter in the AGY window.", flush=True)
     if input("Return to this controller and type READY (anything else stops): ").strip() != "READY":
         raise BatchError("OPERATOR_STOPPED_BEFORE_STAGING")
 
@@ -559,7 +569,9 @@ def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_
         stage_prompt(pg, pyperclip, target)
     else:
         stage_prompt(pg, pyperclip, target, prompt=prompt)
-    if return_identity:
+    if return_identity and diagnostic_only:
+        print("NO-SUBMIT DIAGNOSTIC: leave the input untouched. Do not press Enter.", flush=True)
+    elif return_identity:
         print("If the prompt is absent, focus the empty AGY input and paste once from the retained clipboard.", flush=True)
         if wp4_permit is not None:
             print("Verify the prompt and one attachment, but DO NOT submit until the controller gives permission.", flush=True)
