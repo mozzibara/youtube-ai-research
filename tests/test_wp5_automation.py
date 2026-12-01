@@ -182,13 +182,54 @@ class WP5AutomationTests(unittest.TestCase):
                 patch.object(o.subprocess, "run") as run:
             run.return_value = SimpleNamespace(stdout=json.dumps(valid).encode())
             self.assertEqual(o.uia_capabilities(123), valid)
-            self.assertEqual(run.call_args.args[0][-1], o.UIA_SCRIPT)
+            import base64
+            self.assertEqual(run.call_args.args[0][-2], "-EncodedCommand")
+            self.assertEqual(base64.b64decode(run.call_args.args[0][-1]).decode("utf-16-le"), o.UIA_SCRIPT)
+            self.assertIn("-STA", run.call_args.args[0])
             self.assertEqual(run.call_args.kwargs["env"]["WP5_OBSERVER_HWND"], "123")
             self.assertEqual(run.call_args.kwargs["timeout"], 12)
             for invalid in ({**valid, "nodes": 129}, {**valid, "edit_nodes": 5},
                             {**valid, "text_patterns": True}, {**valid, "text": "not allowed"}):
                 run.return_value = SimpleNamespace(stdout=json.dumps(invalid).encode())
                 self.assertIsNone(o.uia_capabilities(123))
+
+    def test_uia_diagnostic_reasons_are_bounded_and_do_not_leak(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from ytresearch import wp5_observer as o
+        import subprocess
+        diag = {}
+        with patch.object(o.shutil, "which", return_value="powershell.exe"), \
+                patch.object(o.subprocess, "run") as run:
+            for error, reason in (
+                    (subprocess.TimeoutExpired("private", 12), "UIA_TIMEOUT"),
+                    (subprocess.CalledProcessError(1, "private", stderr=b"private"), "UIA_PROCESS_NONZERO"),
+                    (OSError("private"), "UIA_PROCESS_UNAVAILABLE")):
+                run.side_effect = error
+                self.assertIsNone(o.uia_capabilities(123, diagnostics=diag))
+                self.assertEqual(diag, {"reason": reason})
+            run.side_effect = None
+            for raw, reason in ((b"private", "UIA_INVALID_JSON"), (b"x"*8193, "UIA_OUTPUT_LIMIT"),
+                                (b'{"nodes":0}', "UIA_INVALID_COUNTS")):
+                run.return_value = SimpleNamespace(stdout=raw)
+                self.assertIsNone(o.uia_capabilities(123, diagnostics=diag))
+                self.assertEqual(diag, {"reason": reason})
+        with patch.object(o.shutil, "which", return_value=None):
+            self.assertIsNone(o.uia_capabilities(123, diagnostics=diag))
+            self.assertEqual(diag, {"reason": "POWERSHELL_NOT_FOUND"})
+
+    def test_named_child_continuity_is_not_verified_identity(self):
+        from ytresearch import wp5_observer as o
+        process = {"truncated": False, "launcher_candidates": 1,
+                   "launcher_candidate_sha256": "a"*64, "named_agy_descendants": 1,
+                   "named_child_candidate_sha256": "b"*64}
+        obs = {"terminal_window_identity_sha256": "c"*64, "process_candidates": process}
+        report = o.compare_stages(obs, obs)
+        self.assertTrue(report["same_named_agy_child_candidate"])
+        self.assertEqual(report["agy_child_identity"], "UNKNOWN")
+        self.assertFalse(report["live_execution_authorized"])
+        changed = {**obs, "process_candidates": {**process, "named_child_candidate_sha256": "d"*64}}
+        self.assertFalse(o.compare_stages(obs, changed)["same_named_agy_child_candidate"])
 
     def test_fresh_observation_after_intent_prevents_wrong_target_dispatch(self):
         for fault in ("AFTER_INTENT_FOCUS", "AFTER_INTENT_PROCESS", "AFTER_INTENT_UNKNOWN",
@@ -369,7 +410,9 @@ class WP5AutomationTests(unittest.TestCase):
                 self.assertIsNone(o.process_candidates("AGY_WP1_0123456789AB"))
             run.return_value = SimpleNamespace(stdout=json.dumps(valid).encode())
             self.assertEqual(o.process_candidates("AGY_WP1_0123456789AB"), valid)
-            self.assertEqual(run.call_args.args[0][-1], o.PROCESS_SCRIPT)
+            import base64
+            self.assertEqual(run.call_args.args[0][-2], "-EncodedCommand")
+            self.assertEqual(base64.b64decode(run.call_args.args[0][-1]).decode("utf-16-le"), o.PROCESS_SCRIPT)
 
     def test_combined_probe_observes_before_after_and_closes_once(self):
         from unittest.mock import patch

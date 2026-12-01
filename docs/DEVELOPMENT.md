@@ -1655,3 +1655,15 @@ bounded output transport and teardown; the small VT fixture renderer is
 not a general terminal emulator or proof of AGY input. Unsupported native
 transport, missing marker or truncated output is UNKNOWN. These diagnostic
 results do not unlock any live mode or alter the production ledger.
+
+WP5 diagnostic failure classification follow-up:
+UIA and process census use static UTF-16LE encoded PowerShell source and
+no new console on Windows; UIA runs in STA. The observer records bounded
+failure reasons without raw stdout, stderr, window text or process arguments.
+Same named-child candidate hash is reported separately from actual AGY
+identity. ConPTY synthetic worker failures distinguish startup, timeout,
+nonzero exit, temporary-directory cleanup, output limit and invalid JSON.
+Windows CI prints only the synthetic status and bounded reason; UNKNOWN is
+not transport success. These changes do not recover missing historical
+observations or permit any live submission. Model IDs and effort flags remain
+historical plan identities pending verified CLI model-selection semantics.

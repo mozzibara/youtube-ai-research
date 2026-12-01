@@ -219,17 +219,27 @@ def smoke():
     """Bounded native probe; unsupported and incomplete evidence stays UNKNOWN."""
     if os.name != "nt":
         return _result(UNKNOWN, "WINDOWS_REQUIRED")
+    phase = "WORKER_TEMP_SETUP_FAILED"
     try:
         with tempfile.TemporaryDirectory() as tmp:
+            phase = "WORKER_PROCESS_UNAVAILABLE"
             p = subprocess.run([sys.executable, "-I", "-S", str(Path(__file__).resolve()), "--worker"],
-                               cwd=tmp, capture_output=True, timeout=25, check=False)
-        if p.returncode or len(p.stdout) > 2048:
-            return _result(UNKNOWN, "WORKER_FAILED")
-        evidence = json.loads(p.stdout)
+                               cwd=tmp, capture_output=True, timeout=25, check=False,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            phase = "WORKER_TEMP_CLEANUP_FAILED"
     except subprocess.TimeoutExpired:
         return _result(UNKNOWN, "WORKER_TIMEOUT")
-    except (OSError, ValueError, UnicodeError, subprocess.SubprocessError):
-        return _result(UNKNOWN, "WORKER_UNAVAILABLE")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return _result(UNKNOWN, phase)
+    if p.returncode:
+        # A worker failure code is bounded metadata; never relay stderr.
+        return _result(UNKNOWN, "WORKER_NONZERO_EXIT")
+    if len(p.stdout) > 2048:
+        return _result(UNKNOWN, "WORKER_OUTPUT_LIMIT")
+    try:
+        evidence = json.loads(p.stdout)
+    except (ValueError, UnicodeError):
+        return _result(UNKNOWN, "WORKER_INVALID_JSON")
     booleans = ("completed", "drained", "truncated", "marker_observed")
     if (not isinstance(evidence, dict) or set(evidence) != {*booleans, "output_bytes", "output_sha256"}
             or any(type(evidence[k]) is not bool for k in booleans)

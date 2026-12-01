@@ -38,11 +38,32 @@ class ConptyTests(unittest.TestCase):
             self.assertEqual(run.call_args.args[0][-1], "--worker")
             self.assertEqual(run.call_args.kwargs["timeout"], 25)
 
+    def test_worker_errors_are_classified_without_raw_content(self):
+        import subprocess
+        with patch.object(c, "os", SimpleNamespace(name="nt")), \
+                patch.object(c.subprocess, "run") as run:
+            for err, reason in ((OSError("private"), "WORKER_PROCESS_UNAVAILABLE"),
+                                (subprocess.TimeoutExpired("private", 25), "WORKER_TIMEOUT")):
+                run.side_effect = err
+                report = c.smoke()
+                self.assertEqual(report["reason"], reason)
+                self.assertNotIn("private", json.dumps(report))
+            run.side_effect = None
+            for code, raw, reason in ((1, b"private", "WORKER_NONZERO_EXIT"),
+                                      (0, b"private", "WORKER_INVALID_JSON"),
+                                      (0, b"x"*2049, "WORKER_OUTPUT_LIMIT")):
+                run.return_value = SimpleNamespace(returncode=code, stdout=raw)
+                report = c.smoke()
+                self.assertEqual(report["reason"], reason)
+                self.assertFalse(report["live_execution_authorized"])
+                self.assertNotIn("private", json.dumps(report))
+
     @unittest.skipUnless(os.name == "nt", "Windows native API only")
     def test_native_smoke_is_bounded_and_does_not_authorize(self):
         # CI hosts may not expose ConPTY; record UNKNOWN rather than asserting
         # provider/UI capability from a synthetic transport.
         report = c.smoke()
+        print("WP5_CONPTY_SYNTHETIC_STATUS=" + report["status"] + ":" + report["reason"], flush=True)
         self.assertIn(report["status"], (c.PASS, c.UNKNOWN))
         self.assertTrue(report["synthetic_only"])
         self.assertFalse(report["agy_transport_verified"])

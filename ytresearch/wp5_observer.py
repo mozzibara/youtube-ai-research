@@ -10,6 +10,7 @@ providers. Only aggregate diagnostic candidate counts leave PowerShell.
 """
 from __future__ import annotations
 
+import base64
 import ctypes
 from ctypes import wintypes
 import json
@@ -200,10 +201,27 @@ def window_state(hwnd, title):
             "foreground_matches": user.GetForegroundWindow() == hwnd}
 
 
-def uia_capabilities(hwnd, *, inspect_prompt=False):
+def powershell_args(exe, script, *, sta=False):
+    """Encode static source, avoiding Windows native argument quote loss."""
+    flags = ["-STA"] if sta else []
+    encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
+    return [exe, "-NoLogo", "-NoProfile", "-NonInteractive", *flags, "-EncodedCommand", encoded]
+
+
+def no_console_options():
+    # The child must not acquire foreground by creating a console window.
+    return {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+
+
+def uia_capabilities(hwnd, *, inspect_prompt=False, diagnostics=None):
+    def finish(value, reason):
+        if diagnostics is not None:
+            diagnostics["reason"] = reason
+        return value
+
     exe = shutil.which("powershell.exe")
     if not exe:
-        return None
+        return finish(None, "POWERSHELL_NOT_FOUND")
     env = dict(os.environ, WP5_OBSERVER_HWND=str(hwnd))
     env.pop("WP5_OBSERVER_PROMPT_SHA", None)
     env.pop("WP5_OBSERVER_PUBLIC_PROMPT", None)
@@ -211,13 +229,21 @@ def uia_capabilities(hwnd, *, inspect_prompt=False):
         env["WP5_OBSERVER_PROMPT_SHA"] = b.digest(b.PROMPT.encode("utf-8"))
         env["WP5_OBSERVER_PUBLIC_PROMPT"] = b.PROMPT
     try:
-        proc = subprocess.run([exe, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", UIA_SCRIPT],
-                              env=env, capture_output=True, timeout=12, check=True)
-        if len(proc.stdout) > 8192:
-            return None
+        proc = subprocess.run(powershell_args(exe, UIA_SCRIPT, sta=True),
+                              env=env, capture_output=True, timeout=12, check=True,
+                              **no_console_options())
+    except subprocess.TimeoutExpired:
+        return finish(None, "UIA_TIMEOUT")
+    except subprocess.CalledProcessError:
+        return finish(None, "UIA_PROCESS_NONZERO")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return finish(None, "UIA_PROCESS_UNAVAILABLE")
+    if len(proc.stdout) > 8192:
+        return finish(None, "UIA_OUTPUT_LIMIT")
+    try:
         obj = json.loads(proc.stdout.decode("utf-8-sig"))
-    except (OSError, ValueError, UnicodeError, subprocess.SubprocessError):
-        return None
+    except (ValueError, UnicodeError):
+        return finish(None, "UIA_INVALID_JSON")
     names = ("nodes", "text_patterns", "value_patterns", "edit_nodes")
     if inspect_prompt:
         names += ("focused_edit_candidates", "exact_public_prompt_matches", "unreadable_prompt_candidates",
@@ -230,10 +256,10 @@ def uia_capabilities(hwnd, *, inspect_prompt=False):
             or type(obj["truncated"]) is not bool
             or any(type(obj[k]) is not int or not 0 <= obj[k] <= MAX_NODES for k in names)
             or not obj["nodes"] or any(obj[k] > obj["nodes"] for k in names[1:])):
-        return None
+        return finish(None, "UIA_INVALID_COUNTS")
     if inspect_prompt and (obj["focused_edit_candidates"] > obj["edit_nodes"]
                            or obj["exact_public_prompt_matches"] + obj["unreadable_prompt_candidates"] > obj["focused_edit_candidates"]):
-        return None
+        return finish(None, "UIA_INVALID_PROMPT_COUNTS")
     if inspect_prompt and (
             obj["visible_text_nodes"] + obj["visible_incomplete_nodes"] > obj["text_patterns"]
             or obj["selection_range_nodes"] > obj["text_patterns"]
@@ -241,20 +267,22 @@ def uia_capabilities(hwnd, *, inspect_prompt=False):
                 "visible_fallback_warning_nodes", "visible_unavailable_warning_nodes",
                 "visible_effort_warning_nodes", "visible_model_label_nodes", "visible_media_label_nodes",
                 *DIFFERENTIAL_KEYS))):
-        return None
-    return obj
+        return finish(None, "UIA_INVALID_VISIBLE_COUNTS")
+    return finish(obj, "UIA_COUNTS_OBSERVED")
 
 
 def observe(hwnd, title, *, inspect_prompt=False):
     validate_target(hwnd, title)
     before = window_state(hwnd, title)
-    capabilities = uia_capabilities(hwnd, inspect_prompt=True) if inspect_prompt else uia_capabilities(hwnd)
+    diagnostics = {}
+    capabilities = uia_capabilities(hwnd, inspect_prompt=inspect_prompt, diagnostics=diagnostics)
     after = window_state(hwnd, title)
     if before["terminal_window_identity_sha256"] != after["terminal_window_identity_sha256"]:
         raise b.BatchError("WP5_OBSERVER_WINDOW_IDENTITY_CHANGED")
     return {"status": "OBSERVATION_CAPABILITIES_ONLY", **after,
             "foreground_stable_during_probe": before["foreground_matches"] and after["foreground_matches"],
             "uia": capabilities, "uia_available": capabilities is not None,
+            "uia_diagnostic_reason": diagnostics.get("reason", "UIA_REASON_UNAVAILABLE"),
             "prompt_candidate_probe_requested": bool(inspect_prompt),
             "exact_public_prompt_candidate_observed": bool(inspect_prompt and capabilities is not None
                 and capabilities.get("exact_public_prompt_matches") == 1
@@ -344,9 +372,10 @@ def process_candidates(title):
     if not exe:
         return None
     try:
-        proc = subprocess.run([exe, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", PROCESS_SCRIPT],
+        proc = subprocess.run(powershell_args(exe, PROCESS_SCRIPT),
                               env=dict(os.environ, WP5_OBSERVER_WINDOW_TOKEN=title),
-                              capture_output=True, timeout=15, check=True)
+                              capture_output=True, timeout=15, check=True,
+                              **no_console_options())
         if len(proc.stdout) > 4096:
             return None
         obj = json.loads(proc.stdout.decode("utf-8-sig"))
@@ -391,6 +420,10 @@ def compare_stages(before, after):
                      and p1.get("launcher_candidates") == p2.get("launcher_candidates") == 1
                      and isinstance(p1.get("launcher_candidate_sha256"), str)
                      and p1["launcher_candidate_sha256"] == p2.get("launcher_candidate_sha256"))
+    same_named_child = (same_launcher and p1.get("named_agy_descendants") == p2.get("named_agy_descendants") == 1
+                        and isinstance(p1.get("named_child_candidate_sha256"), str)
+                        and bool(re.fullmatch(r"[a-f0-9]{64}", p1["named_child_candidate_sha256"]))
+                        and p1["named_child_candidate_sha256"] == p2.get("named_child_candidate_sha256"))
     delta = None
     if same_window and usable(before) and usable(after):
         first, second = before["uia"], after["uia"]
@@ -398,6 +431,7 @@ def compare_stages(before, after):
             delta = {k: second[k] - first[k] for k in keys}
     return {"status": "DIFFERENTIAL_CANDIDATES_ONLY" if delta is not None else "OBSERVATION_UNKNOWN",
             "same_window_candidate": bool(same_window), "same_launcher_candidate": bool(same_launcher),
+            "same_named_agy_child_candidate": bool(same_named_child),
             "visible_candidate_deltas": delta, "current_input_identity": "UNKNOWN",
             "actual_model": "UNKNOWN", "actual_effort": "UNKNOWN", "media_identity": "UNKNOWN",
             "agy_child_identity": "UNKNOWN", "live_execution_authorized": False}
