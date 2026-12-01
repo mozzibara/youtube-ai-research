@@ -413,6 +413,21 @@ class ProductionControllerTests(unittest.TestCase):
             self.execute(a, sha)
         self.assertEqual(p.inspect(self.root)["consumed_or_reserved"], 1)
 
+    def test_local_acceptance_reuses_archive_without_live_dispatch(self):
+        from ytresearch import wp5_cli as cli
+        a = self.plan(n=1)
+        sha = self.configure([a], cap=1)
+        self.execute(a, sha)
+        with patch.object(b, "live_job", side_effect=AssertionError("live call forbidden")), \
+                offline_external_call_guard():
+            result = cli.acceptance(self.root, a, 2)
+        self.assertEqual(result["status"], "LOCAL_ARCHIVE_AND_REHEARSAL_PASS")
+        self.assertEqual(result["history"]["cumulative_consumed_or_reserved"], 1)
+        self.assertEqual(result["rehearsal"]["settled_chunks"], 2)
+        self.assertEqual(result["model_requests"], 0)
+        self.assertFalse(result["auto_capability_verified"])
+        self.assertFalse(result["live_execution_authorized"])
+
     def test_policy_freezes_binding_digest(self):
         a = self.plan()
         self.configure([a])
