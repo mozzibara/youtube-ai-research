@@ -877,6 +877,9 @@ def run(root, pid, expected_sha, count, *, authorized=False):
         candidates = select(root, p, sha, pid, count)
         if not candidates:
             return {"status": "NO_PENDING", **summary(p, sha, inventory(root, p, sha))}
+        # No reservation, GUI launch or submit permission without a trusted model adapter.
+        for row in candidates:
+            b.require_live_model_verification(row["model"], row["job"]["effort"])
         if not b.is_windows():
             raise b.BatchError("WP4_PRODUCTION_WINDOWS_REQUIRED")
         b.validate_live_proofs(root, p["paired_batch"], p["pilot_batch"])
@@ -905,6 +908,7 @@ def run(root, pid, expected_sha, count, *, authorized=False):
                     status = "PAUSED_AT_SETTLEMENT_BOUNDARY"
                     break
                 check_emergency(root, start)
+                b.require_live_model_verification(row["model"], row["job"]["effort"])
                 b.write_once(root, file_for(row, "reservations"), b.json_bytes(reservation(row, sha)))
                 reserved += 1
                 permit = {"plan_id": pid, "index": row["index"], "policy_sha256": sha}

@@ -22,6 +22,16 @@ class ResearchBatchTests(unittest.TestCase):
             return b.prepare(self.root, "source.mp4", "ref.txt",
                              models=[self.model], **kwargs)
 
+    def test_live_model_quarantine_has_no_implicit_allowlist(self):
+        for model, effort in b.MODELS.items():
+            expected = ("WP5_LIVE_MODEL_KNOWN_FALLBACK_RISK"
+                        if model == "gemini-3.8-flash-medium"
+                        else "WP5_LIVE_MODEL_EVIDENCE_REQUIRED")
+            with self.assertRaisesRegex(b.BatchError, expected):
+                b.require_live_model_verification(model, effort)
+        with self.assertRaisesRegex(b.BatchError, "WP5_LIVE_MODEL_EVIDENCE_REQUIRED"):
+            b.require_live_model_verification("UNKNOWN", "UNKNOWN")
+
     def test_prepare_no_model_and_idempotent(self):
         with patch.object(b, "guided_run", side_effect=AssertionError("live forbidden")):
             bid = self.prepare()

@@ -53,6 +53,19 @@ class BatchError(ValueError):
     pass
 
 
+def require_live_model_verification(model, effort):
+    """Temporary hard fence: no trusted current AGY model/effort adapter exists.
+
+    Historical IDs remain valid for plans, reports and recovery, not live
+    availability. No operator answer, flag, or configuration can bypass this
+    fence. The observed Flash failure is environment-specific, not a claim
+    about availability everywhere. Replace only with a verified live contract.
+    """
+    if model == "gemini-3.8-flash-medium":
+        raise BatchError("WP5_LIVE_MODEL_KNOWN_FALLBACK_RISK")
+    raise BatchError("WP5_LIVE_MODEL_EVIDENCE_REQUIRED")
+
+
 def json_bytes(value):
     return (json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2,
                        allow_nan=False) + "\n").encode("utf-8")
@@ -504,6 +517,7 @@ def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_
         verify_scope(root, base, job, plan)
     else:
         require_wp4_dispatch(root, base, plan, job, wp4_permit)
+        require_live_model_verification(job["model"], job["effort"])
     if wp4_permit is not None and prompt != PROMPT:
         raise BatchError("WP4_PRODUCTION_PROMPT_OVERRIDE_FORBIDDEN")
     if stop_check is not None:
@@ -1116,6 +1130,7 @@ def guided_run(root, bid, max_calls, *, probe_log=False, probe_session=False):
             folder = base / job["id"]
             log_path = safe_path(root, folder / ("agy-" + uuid.uuid4().hex + ".log")) if probe_log else None
             brain_before = persist_session_baseline(root, folder) if (probe_log or probe_session) else None
+            require_live_model_verification(job["model"], job["effort"])
             claim(root, base, job)
             used += 1
             hwnd = stage_window(root, base, job, plan, pg, pyperclip, log_path=log_path)
@@ -1614,6 +1629,7 @@ def live_session_pilot(root, bid, paired_bid, max_calls):
         job = plan["jobs"][0]
         folder = base / job["id"]
         workspace(root, base, job, plan)
+        require_live_model_verification(job["model"], job["effort"])
         before = persist_session_baseline(root, folder)
         claim(root, base, job)
         hwnd, title = stage_window(root, base, job, plan, pg, pyperclip, return_identity=True)
@@ -1993,6 +2009,7 @@ def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
     require_wp4_dispatch(root, base, plan, job, wp4_permit)
     if wp4_permit is not None and recover_clipboard:
         raise BatchError("WP4_NO_AUTOMATIC_RESUBMISSION")
+    require_live_model_verification(job["model"], job["effort"])
     if stop_check is not None:
         stop_check()
     folder = base / job["id"]
@@ -3065,6 +3082,7 @@ def run_context_plan(root, cid, max_new_calls, *, authorized):
             raise BatchError("CONTEXT_PENDING_EXCEEDS_APPROVED_LIMIT")
         if not pending:
             return state
+        require_live_model_verification(LENGTH_MODEL, MODELS[LENGTH_MODEL])
         binary, env = context_cli_preflight()
         agent = Path(__file__).resolve().parent.parent / ".agents" / "agents" / "yt-research-no-tools.md"
         agent_raw = read_bytes(agent)

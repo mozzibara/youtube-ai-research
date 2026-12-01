@@ -107,6 +107,8 @@ def doctor(check_agy_cli=False):
             "gui_dependency_found": importlib.util.find_spec("pyautogui") is not None,
             "clipboard_dependency_found": importlib.util.find_spec("pyperclip") is not None,
             "agy_version_verified": bool(check_agy_cli), "actual_ui_observation": "UNKNOWN",
+            "live_model_gate": "BLOCKED_NO_TRUSTED_MODEL_EVIDENCE",
+            "model_availability": "UNKNOWN",
             "auto_capability_verified": False, "live_execution_authorized": False,
             "model_requests": 0}
 

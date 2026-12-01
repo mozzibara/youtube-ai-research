@@ -1538,3 +1538,38 @@ No additional AGY requests, real approval closure, private archive
 mutation, or main merge occurred. Real ASSISTED/AUTO transport
 and full PR-wide audit remain open; the offline foundation must
 not be labeled complete merely because the synthetic scenarios pass.
+
+
+### WP5-C P0 incident and live model quarantine (2026-12-01)
+
+Owner-provided Windows AGY 1.5.16 no-submit diagnostics supersede the
+previous unverified diagnostic status. Two attempts: the first stopped
+before staging; the second closed normally. No new session, user row,
+model row or script submission was observed; provider usage remains
+unverified. The existing production history and response hashes were
+reported unchanged (one consumed/reserved, zero remaining).
+
+The second screen showed the requested historical Flash Medium no longer
+available and AGY selecting Gemini 4 Neon (High); effort was reported
+unsupported. This is evidence from one environment, not a verified global
+model catalog. Do not automatically adopt Neon or infer CLI IDs from UI
+labels. Original operator reports Y Y Y Y Y are preserved; screenshot
+reassessment N Y Y U Y is separate. One MP4 attachment indicator and the
+prompt were visible, but byte identity and blocking-dialog state were not
+established. Win32 identity and foreground checks passed; UIA saw 31 nodes,
+9 TextPatterns, 0 ValuePatterns and 0 Edit nodes. Current prompt identity,
+AGY child identity, actual effort and attachment identity remain machine-
+UNKNOWN. No actual ASSISTED or AUTO capability was demonstrated.
+
+P0 mitigation: new live execution in the WP4/WP5 production controller
+is quarantined before reservation, including MANUAL run/resume; legacy
+research staging/live jobs and headless context submissions are fenced at
+their actual dispatch boundaries. Historical model IDs and archive/reuse/
+recovery formats remain unchanged. The isolated explicitly no-submit
+probe remains diagnostic only. No new model is allowed on the basis of a
+CLI flag, help/version, operator READY or a historical allowlist. This is a
+hard block, not a completed actual-model detector. Next: bounded general
+TextPattern evidence, trusted current input/child identity, a no-call model
+catalog investigation and per-submit revalidation before enabling any live
+mode. ConPTY is a candidate only; media ingress compatibility is unproven.
+No new owner approval, provider call, private artifact or main merge.

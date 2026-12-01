@@ -75,6 +75,8 @@ class ProductionControllerTests(unittest.TestCase):
     def execute(self, pid, sha, count=1, *, close="CLOSED", fail=None, authorized=True, pause_after=None, response_pair=None, emergency_after=None):
         with ExitStack() as stack:
             stack.enter_context(offline_external_call_guard())
+            # Synthetic transport only; the real model gate remains closed.
+            stack.enter_context(patch.object(b, "require_live_model_verification"))
             stack.enter_context(patch.object(b, "is_windows", return_value=True))
             stack.enter_context(patch.object(b, "context_cli_preflight", return_value=("fixture", {})))
             stack.enter_context(patch.object(b, "gui_context", return_value=(object(), object())))
@@ -103,6 +105,19 @@ class ProductionControllerTests(unittest.TestCase):
             stack.enter_context(patch.object(b, "close_pilot_window", return_value=close))
             result = p.run(self.root, pid, sha, count, authorized=authorized)
             return result, staged.call_count
+
+    def test_live_model_quarantine_precedes_reservation_and_gui(self):
+        pid = self.plan()
+        sha = self.configure([pid])
+        before = p.inspect(self.root)
+        with offline_external_call_guard(), patch.object(b, "is_windows", return_value=True), \
+                patch.object(b, "gui_context") as gui, patch.object(b, "live_job") as job:
+            with self.assertRaisesRegex(b.BatchError, "WP5_LIVE_MODEL_KNOWN_FALLBACK_RISK"):
+                p.run(self.root, pid, sha, 1, authorized=True)
+            gui.assert_not_called()
+            job.assert_not_called()
+        self.assertEqual(before, p.inspect(self.root))
+        self.assertFalse((self.root / p.RUN_CONTROL).exists())
 
     def test_full_controller_shared_cap_and_existing_capture_reuse(self):
         a, z = self.plan(), self.plan("B")
