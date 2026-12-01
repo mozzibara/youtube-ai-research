@@ -32,11 +32,16 @@ def add_parser(commands):
     observe.add_argument("--inspect-prompt", action="store_true")
     fixture = sub.add_parser("validate")
     fixture.add_argument("--chunks", type=int, default=12)
-    for name in ("history", "status", "preview", "approve", "export", "prepare", "pause", "recover", "review", "resume-rate", "run", "resume", "acceptance", "stop", "lock-status", "lock-release"):
+    for name in ("history", "status", "preview", "approve", "export", "prepare", "pause", "recover", "review", "resume-rate", "run", "resume", "acceptance", "stop", "lock-status", "lock-release", "close-approval", "reuse"):
         op = sub.add_parser(name)
         op.add_argument("--root", dest="wp5_root", required=True)
         if name in ("pause", "stop"):
             op.add_argument("--run-id", required=True)
+        if name == "close-approval":
+            op.add_argument("--policy-sha256", required=True)
+            op.add_argument("--actor", required=True)
+            op.add_argument("--reason", required=True)
+            op.add_argument("--confirm-close", action="store_true", required=True)
         if name == "lock-release":
             op.add_argument("--lock-sha256", required=True)
             op.add_argument("--actor", required=True)
@@ -65,7 +70,7 @@ def add_parser(commands):
             op.add_argument("--hwnd", type=int)
             op.add_argument("--window-token")
             op.add_argument("--inspect-prompt", action="store_true")
-        if name in ("status", "export", "recover", "review", "run", "resume", "acceptance"):
+        if name in ("status", "export", "recover", "review", "run", "resume", "acceptance", "reuse"):
             op.add_argument("--plan", required=True)
         if name in ("preview", "approve"):
             op.add_argument("--plan", action="append", required=True)
@@ -152,6 +157,11 @@ def dispatch(args):
                 plan = w.plan_run(root, args.source_root, args.manifest, args.profile, args.model, args.max_calls)
                 result = {"plan": plan, "stage": w.stage(root, plan["plan_id"], args.source_root, args.manifest),
                           "model_requests": 0, "live_execution_authorized": False}
+        elif args.wp5_operation == "reuse":
+            result = p.reuse_completed(args.wp5_root, args.plan)
+        elif args.wp5_operation == "close-approval":
+            result = p.close_approval(args.wp5_root, args.policy_sha256, actor=args.actor,
+                                      reason=args.reason, confirmed=args.confirm_close)
         elif args.wp5_operation == "pause":
             result = p.pause_request(args.wp5_root, args.run_id)
         elif args.wp5_operation == "stop":
