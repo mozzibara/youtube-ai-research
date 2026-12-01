@@ -180,7 +180,8 @@ def row_report(root, row):
     claim = b.safe_path(root, folder / "claim.json")
     if not claim.exists() and any(b.safe_path(root, folder / name).exists() for name in
             ("response.txt", "receipt.json", "live-session.snapshot",
-             "live-session-alias.snapshot", "live-pilot.json", "wp4-recovery-attestation.json")):
+             "live-session-alias.snapshot", "live-pilot.json", "wp4-recovery-attestation.json",
+             "wp5-manual-submit-intent.json")):
         raise b.BatchError("WP5_ORPHAN_CAPTURE_WITHOUT_CLAIM")
     if claim.exists() and b.parse_json(b.read_bytes(claim)) != {
             "job": row["job"], "reservation": "POSSIBLE_SUBMISSION"}:
@@ -204,6 +205,72 @@ def matching_user_envelopes(full, alias):
         return False
 
 
+def manual_intent_path(row):
+    return row["base"] / row["job"]["id"] / "wp5-manual-submit-intent.json"
+
+
+def record_manual_intent(root, base, plan, job, permit, hwnd, title):
+    """Exclusive local intent before operator is invited to submit.
+
+    Window identity is only a stage identifier, not proof of foreground,
+    prompt, attachment ingress, readiness, or actual submission.
+    """
+    verify_dispatch(root, base, plan, job, permit)
+    if type(hwnd) is not int or hwnd <= 0 or not isinstance(title, str) or not title:
+        raise b.BatchError("WP5_MANUAL_WINDOW_IDENTITY_INVALID")
+    row = {"base": base, "job": job}
+    folder = base / job["id"]
+    claim = b.read_bytes(b.safe_path(root, folder / "claim.json"))
+    if b.parse_json(claim) != {"job": job, "reservation": "POSSIBLE_SUBMISSION"}:
+        raise b.BatchError("WP4_PRODUCTION_CLAIM_INVALID")
+    obj = {"schema": "wp5_manual_submit_intent_v1",
+           "permit": permit, "batch_id": base.name,
+           "claim_sha256": b.digest(claim), "media_sha256": plan["media_sha256"],
+           "window_identity_sha256": b.digest(b.json_bytes({"hwnd": hwnd, "title": title})),
+           "operator_verification_required": True, "automatic_submission": False,
+           "provider_submission_verified": False}
+    raw = b.json_bytes(obj)
+    path = b.safe_path(root, manual_intent_path(row))
+    with path.open("xb") as handle:
+        handle.write(raw)
+        handle.flush()
+        b.os.fsync(handle.fileno())
+    return b.digest(raw)
+
+
+def validate_manual_intent(root, row, evidence):
+    path = b.safe_path(root, manual_intent_path(row))
+    if not path.exists():
+        if "manual_submission_intent_sha256" in evidence:
+            raise b.BatchError("WP5_MANUAL_INTENT_MISSING")
+        return False  # historical WP4 evidence must remain readable
+    raw = b.read_bytes(path)
+    obj = b.parse_json(raw)
+    res = optional(root, file_for(row, "reservations"))
+    folder = row["base"] / row["job"]["id"]
+    if (not isinstance(obj, dict) or set(obj) != {"schema", "permit", "batch_id",
+            "claim_sha256", "media_sha256", "window_identity_sha256",
+            "operator_verification_required", "automatic_submission",
+            "provider_submission_verified"}
+            or obj["schema"] != "wp5_manual_submit_intent_v1"
+            or res is None
+            or obj["permit"] != {"plan_id": row["plan_id"], "index": row["index"],
+                                 "policy_sha256": res["policy_sha256"]}
+            or obj["batch_id"] != row["batch_id"]
+            or obj["media_sha256"] != row["batch_plan"]["media_sha256"]
+            or obj["claim_sha256"] != b.digest(b.read_bytes(b.safe_path(root, folder / "claim.json")))
+            or not isinstance(obj["window_identity_sha256"], str)
+            or not re.fullmatch(r"[a-f0-9]{64}", obj["window_identity_sha256"])
+            or obj["operator_verification_required"] is not True
+            or obj["automatic_submission"] is not False
+            or obj["provider_submission_verified"] is not False
+            or raw != b.json_bytes(obj)
+            or evidence.get("submission_mode") != "MANUAL"
+            or evidence.get("manual_submission_intent_sha256") != b.digest(raw)):
+        raise b.BatchError("WP5_MANUAL_INTENT_INVALID")
+    return True
+
+
 def settled_evidence(root, row, report):
     allowed = ("SESSION_TRACE_PILOT", "SESSION_TRACE_RECOVERY", b.FULL_PRIMARY_SOURCE)
     source = report.get("capture_source")
@@ -216,6 +283,7 @@ def settled_evidence(root, row, report):
     if (evidence.get("capture_source") != source or evidence.get("alias_sha256") != b.digest(alias)
             or not matching_user_envelopes(full, alias)):
         raise b.BatchError("WP5_PRODUCTION_INPUT_EVIDENCE_MISMATCH")
+    validate_manual_intent(root, row, evidence)
     raw = b.read_bytes(b.safe_path(root, folder / "response.txt"))
     receipt = b.parse_json(b.read_bytes(b.safe_path(root, folder / "receipt.json")))
     if receipt["response_sha256"] != b.digest(raw):
@@ -643,6 +711,11 @@ def recover(root, pid, index, *, operator_closed=False, actor="", reason=""):
                     raise b.BatchError("WP4_PRODUCTION_EXISTING_CAPTURE_CONFLICT")
                 source = rep["capture_source"]
                 evidence["capture_source"] = source
+            intent = b.safe_path(root, manual_intent_path(row))
+            if intent.exists():
+                evidence["manual_submission_intent_sha256"] = b.digest(b.read_bytes(intent))
+                evidence["submission_mode"] = "MANUAL"
+                validate_manual_intent(root, row, evidence)
             b.write_once(root, folder / "live-pilot.json", b.json_bytes(evidence))
         else:
             source = evidence["capture_source"]
