@@ -333,13 +333,20 @@ def controller_lock(root):
     root = b.safe_root(root)
     lock = b.safe_path(root, Path("phase2-batches") / "live-controller.lock")
     lock.parent.mkdir(parents=True, exist_ok=True)
+    # An opaque ownership token prevents a cooperative controller from
+    # deleting another controller's replacement lock during cleanup.
+    import uuid
+    owner = b.json_bytes({"schema": "wp5_controller_lock_v1",
+                          "pid": b.os.getpid(), "token": uuid.uuid4().hex})
     with lock.open("xb") as handle:
-        handle.write(b"WP4_OFFLINE_REHEARSAL\n")
+        handle.write(owner)
         handle.flush()
         b.os.fsync(handle.fileno())
     try:
         yield root
     finally:
+        if not lock.is_file() or b.read_bytes(lock) != owner:
+            raise b.BatchError("WP5_CONTROLLER_LOCK_OWNERSHIP_LOST")
         lock.unlink()
 
 
