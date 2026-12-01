@@ -878,7 +878,7 @@ def progress_checkpoint(root, start, row, reserved, settled, phase):
                  b.json_bytes(body))
 
 
-def run(root, pid, expected_sha, count, *, authorized=False):
+def run(root, pid, expected_sha, count, *, authorized=False, release_scope=None):
     """Live entrypoint; only call after separate explicit owner authorization."""
     if authorized is not True:
         raise b.BatchError("WP4_PRODUCTION_EXPLICIT_AUTHORIZATION_REQUIRED")
@@ -886,6 +886,12 @@ def run(root, pid, expected_sha, count, *, authorized=False):
         raise b.BatchError("WP4_PRODUCTION_POLICY_SHA_REQUIRED")
     with c.controller_lock(root) as root:
         p, sha = load_policy(root, expected_sha)
+        if release_scope is not None:
+            if not isinstance(release_scope, dict) or set(release_scope) != {"contract", "contract_sha256", "reviews"}:
+                raise b.BatchError("WP5_RELEASE_SCOPE_INVALID")
+            from . import wp5_release_acceptance as release
+            release.verify_step_locked(root, release_scope["contract"], release_scope["contract_sha256"],
+                                       pid, sha, count, release_scope["reviews"])
         candidates = select(root, p, sha, pid, count)
         if not candidates:
             return {"status": "NO_PENDING", **summary(p, sha, inventory(root, p, sha))}

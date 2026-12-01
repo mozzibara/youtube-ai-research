@@ -2011,3 +2011,37 @@ pins the installed executable to the prior hash; and asks once for explicit
 selection consent. No new generation, downloads, approval, hook installation
 or prior connection replay. Actual selection is a new empty-session
 configuration experiment, not a repeat of the earlier read-only connection.
+
+### Final acceptance bounded release contract (after CI #286)
+Actual user report FINAL_NO_SUBMIT_CHECKS_COMPLETE_LIVE_BLOCKED confirmed
+Neon/high -> Carbon/high same ACP session, one set_config_option, no prompt,
+17 local tests passed, executable unchanged, prior 300s input and history
+preserved. Do not replay this connection. ACP audio false, native MP4 unknown.
+Final acceptance is explicitly MANUAL, at most two separate staged 300s
+Carbon High single-slot plans with distinct source assets and media bytes.
+Plan two only if a second lawful existing local source is available; no
+implicit download. Never relabel the old Flash plan; prepare a new offline
+plan from the exact verified local clip and retain its source lineage.
+release-preview binds plan/media/prompt hashes, original generation count,
+policy and history digest, and cumulative reservations. No approval is created.
+After an independently verified TUI live model/media contract exists, approve
+slot one only via existing preview/commit, reserve once through existing
+production controller, capture paired traces and settle. The release_scope
+check inside production.run's controller lock enforces exactly one request,
+correct approval generation and order; the existing hard model quarantine
+remains intact. No accessible live CLI shortcut is added. Do not patch or
+bypass the fence. After slot one, validate response COMPLETE self-report,
+full-window human listening and critical terms/numbers/no material invention
+with response/media-hash bound review; export the sealed bundle. Any partial,
+unknown, mismatch, timeout, unsettled reservation or failed review stops.
+Slot two requires a separate one-call generation after successful slot one;
+no second slot if only one requested. Afterward release-audit rechecks the
+original history and all new generations, exact settled responses, reviews
+and export/capture identity. Structural acceptance cannot assert provider
+model, MP4 delivery, AUTO capability or release readiness. No main merge
+without explicit review. Existing closed/archive records are not rewritten.
+A provider-confirmed model/effort and native media contract are still blockers;
+operator declarations, ACP config readback or self-report cannot substitute.
+If pre-provider proof is impossible, a separate owner decision on a tightly
+bounded experimental exception is required; no such exception is implemented
+or authorized. A blocked attempt never releases the reservation or retries.

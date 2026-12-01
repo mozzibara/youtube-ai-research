@@ -1,0 +1,235 @@
+"""Bounded two-step acceptance contract over the existing WP4/WP5 ledger.
+
+Preview and audit never submit or create approvals. The optional production
+step fence is evaluated under the existing controller lock. It cannot
+relax the model quarantine. Exactly one separate approval generation and
+one possible submission per slot; no replay, fallback, or budget refund.
+"""
+from __future__ import annotations
+
+import re
+
+from . import research_batch as b
+from . import transcript_workflow as w
+from . import transcript_controller as c
+from . import production_controller as p
+from . import wp6_workspace as x
+
+MODEL = "gemini-4-carbon-high"
+SHA = re.compile(r"[a-f0-9]{64}")
+SCHEMA = "wp5_release_acceptance_contract_v1"
+
+
+def _hash(value):
+    return isinstance(value, str) and SHA.fullmatch(value) is not None
+
+
+def _slot(root, pid):
+    root, base, plan = w.load(root, pid)
+    if (plan["model"] != MODEL or plan["effort"] != b.MODELS[MODEL]
+            or plan["profile"] != "efficiency" or plan["max_calls"] != 1
+            or len(plan["chunks"]) != 1 or plan["duration_ms"] != 300000
+            or plan["chunks"][0] != {"index": 1, "start_ms": 0, "end_ms": 300000}):
+        raise b.BatchError("WP5_RELEASE_SINGLE_300S_CARBON_PLAN_REQUIRED")
+    bound = w.read_binding(root, base, pid, plan, plan["chunks"][0])
+    if bound is None:
+        raise b.BatchError("WP5_RELEASE_STAGED_INPUT_REQUIRED")
+    record, _, batch = bound
+    if (batch["reference_kind"] != "UNVERIFIED" or batch["reference_sha256"] is not None
+            or batch["prompt_sha256"] != plan["prompt_sha256"]):
+        raise b.BatchError("WP5_RELEASE_INPUT_SCOPE_INVALID")
+    return {"plan_id": pid, "batch_id": record["batch_id"],
+            "source_assets_sha256": plan["source_assets_sha256"],
+            "media_sha256": record["media_sha256"], "prompt_sha256": plan["prompt_sha256"],
+            "window": plan["chunks"][0], "model": MODEL, "effort": b.MODELS[MODEL]}
+
+
+def _scope(root, plans):
+    if (not isinstance(plans, list) or not 1 <= len(plans) <= 2
+            or any(not isinstance(pid, str) for pid in plans) or len(set(plans)) != len(plans)):
+        raise b.BatchError("WP5_RELEASE_SCOPE_INVALID")
+    slots = [_slot(root, pid) for pid in plans]
+    for key in ("batch_id", "source_assets_sha256", "media_sha256"):
+        if len({slot[key] for slot in slots}) != len(slots):
+            raise b.BatchError("WP5_RELEASE_DISTINCT_INPUTS_REQUIRED")
+    return slots
+
+
+def preview(root, plans):
+    """Freeze a read-only proposed acceptance contract; no approval is made."""
+    with c.controller_lock(root) as root:
+        policy, sha = p.load_policy(root)
+        inv = p.inventory(root, policy, sha)
+        chain = p.generation_chain(root)
+        if inv["blocked"] or inv["paused"] or inv["pending"]:
+            raise b.BatchError("WP5_RELEASE_PRIOR_GENERATION_NOT_TERMINAL")
+        if not inv["closed"] and policy["total_calls"] != inv["used"]:
+            raise b.BatchError("WP5_RELEASE_PRIOR_UNUSED_APPROVAL_MUST_CLOSE")
+        slots = _scope(root, plans)
+        prior_plans = {pid for pol, _, _ in chain for pid in pol["plans"]}
+        if set(plans) & prior_plans:
+            raise b.BatchError("WP5_RELEASE_NEW_PLANS_REQUIRED")
+        for slot in slots:
+            rows = [r for r in inv["rows"] if r["batch_id"] == slot["batch_id"]]
+            if len(rows) != 1 or rows[0]["source_key"] in inv["sources"] or rows[0]["media_key"] in inv["media"]:
+                raise b.BatchError("WP5_RELEASE_INPUT_ALREADY_RESERVED")
+            if any(row["batch_id"] == slot["batch_id"] for row in inv["reused"]):
+                raise b.BatchError("WP5_RELEASE_REUSED_CAPTURE_NOT_NEW_PILOT")
+        payload = {"schema": SCHEMA, "slots": slots, "max_new_submissions": len(slots),
+                   "baseline_generation_count": len(chain), "baseline_policy_sha256": sha,
+                   "baseline_history_sha256": p.history_digest(root, inv["rows"], prior_plans),
+                   "baseline_consumed_or_reserved": sum(g["consumed_or_reserved"] for g in inv["history"]),
+                   "mode": "MANUAL", "retry_slots_authorized": 0, "live_execution_authorized": False}
+        return {"status": "RELEASE_CONTRACT_PREVIEW_NOT_APPROVAL", "contract": payload,
+                "contract_sha256": b.digest(b.json_bytes(payload)), "model_requests": 0}
+
+
+def _validate(root, contract, expected_sha):
+    if (not isinstance(contract, dict) or set(contract) != {"schema", "slots", "max_new_submissions",
+            "baseline_generation_count", "baseline_policy_sha256", "baseline_history_sha256",
+            "baseline_consumed_or_reserved", "mode", "retry_slots_authorized", "live_execution_authorized"}
+            or contract.get("schema") != SCHEMA or not _hash(expected_sha)
+            or b.digest(b.json_bytes(contract)) != expected_sha
+            or type(contract.get("max_new_submissions")) is not int
+            or not 1 <= contract["max_new_submissions"] <= 2
+            or type(contract["baseline_generation_count"]) is not int
+            or contract["baseline_generation_count"] < 1
+            or type(contract["baseline_consumed_or_reserved"]) is not int
+            or contract["baseline_consumed_or_reserved"] < 0
+            or not _hash(contract["baseline_policy_sha256"]) or not _hash(contract["baseline_history_sha256"])
+            or contract["mode"] != "MANUAL" or type(contract["retry_slots_authorized"]) is not int
+            or contract["retry_slots_authorized"] != 0 or contract["live_execution_authorized"] is not False):
+        raise b.BatchError("WP5_RELEASE_CONTRACT_INVALID")
+    slots = contract["slots"]
+    if (not isinstance(slots, list) or len(slots) != contract["max_new_submissions"]
+            or any(not isinstance(s, dict) for s in slots)
+            or _scope(root, [s.get("plan_id") for s in slots]) != slots):
+        raise b.BatchError("WP5_RELEASE_CONTRACT_INPUT_CHANGED")
+    policy, sha = p.load_policy(root)
+    inv = p.inventory(root, policy, sha)
+    chain = p.generation_chain(root)
+    n = contract["baseline_generation_count"]
+    if len(chain) < n or len(chain) > n+len(slots) or chain[n-1][1] != contract["baseline_policy_sha256"]:
+        raise b.BatchError("WP5_RELEASE_GENERATION_SCOPE_CHANGED")
+    prior = {pid for pol, _, _ in chain[:n] for pid in pol["plans"]}
+    if (prior.intersection(s["plan_id"] for s in slots)
+            or p.history_digest(root, inv["rows"], prior) != contract["baseline_history_sha256"]
+            or sum(g["consumed_or_reserved"] for g in inv["history"][:n]) != contract["baseline_consumed_or_reserved"]):
+        raise b.BatchError("WP5_RELEASE_BASELINE_HISTORY_CHANGED")
+    rows = []
+    for i, slot in enumerate(slots):
+        matches = [r for r in inv["rows"] if r["plan_id"] == slot["plan_id"] and r["index"] == 1]
+        if len(matches) != 1 or matches[0]["batch_id"] != slot["batch_id"]:
+            raise b.BatchError("WP5_RELEASE_CONTRACT_INPUT_CHANGED")
+        row = matches[0]
+        if i < len(chain)-n:
+            pol, owner_sha, record = chain[n+i]
+            if (record is None or record.get("mode") != "MANUAL"
+                    or pol["plans"] != [slot["plan_id"]] or pol["total_calls"] != 1
+                    or pol["model_caps"] != {MODEL: 1} or pol["retry_slots_authorized"] != 0):
+                raise b.BatchError("WP5_RELEASE_GENERATION_SCOPE_CHANGED")
+        else:
+            owner_sha = None
+        state = next(s for s in inv["states"] if s["plan_id"] == slot["plan_id"] and s["chunk_index"] == 1)
+        if state["state"] == "REUSED_CAPTURE":
+            raise b.BatchError("WP5_RELEASE_REUSED_CAPTURE_NOT_NEW_PILOT")
+        if owner_sha is None and state["state"] != "PENDING":
+            raise b.BatchError("WP5_RELEASE_UNAPPROVED_SLOT_CHANGED")
+        response_sha = self_report = None
+        if state["state"] == "CAPTURED":
+            _, settled = inv["captured"][slot["batch_id"]]
+            response_sha = settled["response_sha256"]
+            report = p.row_report(root, row)
+            self_report = report["model_reported_status"]
+        rows.append({**slot, "state": state["state"], "policy_sha256": owner_sha,
+                     "response_sha256": response_sha, "response_self_report": self_report})
+    # Never permit an early second approval or submission, even if the ledger
+    # itself would otherwise accept it under a separate generation.
+    for i, row in enumerate(rows):
+        if row["policy_sha256"] is not None and any(
+                r["state"] != "CAPTURED" or r["response_self_report"] != "COMPLETE" for r in rows[:i]):
+            raise b.BatchError("WP5_RELEASE_PREVIOUS_SLOT_NOT_COMPLETE")
+    consumed = sum(g["consumed_or_reserved"] for g in inv["history"][n:])
+    if not 0 <= consumed <= len(slots):
+        raise b.BatchError("WP5_RELEASE_BUDGET_EXCEEDED")
+    return inv, rows, consumed
+
+
+def _review_matches(row, review):
+    """An explicitly supplied human review, not independent provider proof."""
+    return (isinstance(review, dict) and set(review) == {"plan_id", "response_sha256", "media_sha256",
+                "listened_full_window", "critical_content_preserved", "no_material_invention"}
+            and review["plan_id"] == row["plan_id"] and review["response_sha256"] == row["response_sha256"]
+            and review["media_sha256"] == row["media_sha256"]
+            and all(review[k] is True for k in ("listened_full_window", "critical_content_preserved",
+                                                "no_material_invention")))
+
+
+def _decide(inv, rows, reviews):
+    if not isinstance(reviews, list) or len(reviews) > len(rows):
+        raise b.BatchError("WP5_RELEASE_REVIEW_SCOPE_INVALID")
+    ids = [r.get("plan_id") if isinstance(r, dict) else None for r in reviews]
+    if any(not isinstance(i, str) for i in ids) or len(set(ids)) != len(ids) or not set(ids) <= {r["plan_id"] for r in rows}:
+        raise b.BatchError("WP5_RELEASE_REVIEW_SCOPE_INVALID")
+    lookup = dict(zip(ids, reviews))
+    if any(r["state"] not in ("CAPTURED", "PENDING") for r in rows) or inv["blocked"] or inv["paused"]:
+        return "STOP_RECOVERY_OR_REVIEW_NO_REPLAY", None
+    for row in rows:
+        if row["state"] == "CAPTURED":
+            if row["response_self_report"] != "COMPLETE":
+                return "STOP_NONCOMPLETE_CAPTURE_NO_SECOND_CALL", None
+            if not _review_matches(row, lookup.get(row["plan_id"])):
+                return "STOP_HUMAN_FIDELITY_REVIEW_REQUIRED", None
+        elif row["state"] == "PENDING":
+            return ("NEED_SEPARATE_SLOT_APPROVAL" if row["policy_sha256"] is None
+                    else "SLOT_APPROVED_LIVE_FENCE_REQUIRED"), row["plan_id"]
+    return "STRUCTURAL_ACCEPTANCE_COMPLETE_RELEASE_BLOCKED", None
+
+
+def audit(root, contract, expected_sha, *, reviews=None, bundles=None):
+    """Recompute the release verdict from persisted records, not UI claims."""
+    reviews = [] if reviews is None else reviews
+    bundles = {} if bundles is None else bundles
+    with c.controller_lock(root) as root:
+        inv, rows, consumed = _validate(root, contract, expected_sha)
+        state, next_plan = _decide(inv, rows, reviews)
+        if not isinstance(bundles, dict) or not set(bundles) <= {r["plan_id"] for r in rows}:
+            raise b.BatchError("WP5_RELEASE_EXPORT_SCOPE_INVALID")
+        checked = []
+        for row in rows:
+            if row["plan_id"] in bundles:
+                if row["state"] != "CAPTURED":
+                    raise b.BatchError("WP5_RELEASE_EXPORT_WITHOUT_CAPTURE")
+                key = bundles[row["plan_id"]]
+                proof = x.verify_export(root, row["plan_id"], key)
+                folder = w.base_for(row["plan_id"]) / "wp6-exports" / key
+                transcript = b.parse_json(b.read_bytes(b.safe_path(root, folder / "transcript.json"), x.MAX_EXPORT_BYTES))
+                segments = transcript.get("segments") if isinstance(transcript, dict) else None
+                if (not isinstance(segments, list) or len(segments) != 1 or not isinstance(segments[0], dict)
+                        or segments[0].get("response_sha256") != row["response_sha256"]
+                        or segments[0].get("batch_id") != row["batch_id"]
+                        or segments[0].get("state") != "CAPTURED_COMPLETE_SELF_REPORT"):
+                    raise b.BatchError("WP5_RELEASE_EXPORT_CAPTURE_MISMATCH")
+                checked.append(proof)
+        if state == "STRUCTURAL_ACCEPTANCE_COMPLETE_RELEASE_BLOCKED" and len(checked) != len(rows):
+            state = "STOP_EXPORT_INTEGRITY_REVIEW_REQUIRED"
+        return {"status": state, "contract_sha256": expected_sha, "slots": rows,
+                "next_plan_id": next_plan, "new_consumed_or_reserved": consumed,
+                "max_new_submissions": len(rows), "remaining_ceiling_not_authorization": len(rows)-consumed,
+                "verified_exports": checked, "provider_model_verified": False,
+                "native_mp4_delivery_verified": False, "auto_capability_verified": False,
+                "release_ready": False, "main_merge_authorized": False, "live_execution_authorized": False,
+                "model_requests": 0}
+
+
+def verify_step_locked(root, contract, expected_sha, pid, policy_sha, count, reviews):
+    """Production run calls this before the existing live fence, under its lock."""
+    if type(count) is not int or count != 1:
+        raise b.BatchError("WP5_RELEASE_ONE_SLOT_PER_RUN_REQUIRED")
+    inv, rows, consumed = _validate(root, contract, expected_sha)
+    state, next_plan = _decide(inv, rows, reviews)
+    if (state != "SLOT_APPROVED_LIVE_FENCE_REQUIRED" or next_plan != pid
+            or consumed >= len(rows) or next(r["policy_sha256"] for r in rows if r["plan_id"] == pid) != policy_sha):
+        raise b.BatchError("WP5_RELEASE_STEP_BLOCKED")
+    # The live model fence in production.run is still mandatory.
+    return True

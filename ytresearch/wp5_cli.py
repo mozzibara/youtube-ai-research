@@ -29,6 +29,7 @@ from . import wp5_structured_observer as structured
 from . import wp6_acquisition as acquisition
 from . import wp5_acp_transport as acp_transport
 from . import wp5_final_preflight as final_preflight
+from . import wp5_release_acceptance as release
 from . import wp5_preinvoke_guard as preinvoke
 
 
@@ -91,6 +92,15 @@ def add_parser(commands):
     final.add_argument("--chunk", type=int, required=True)
     final.add_argument("--model", choices=tuple(offline_review.NAMES), required=True)
     final.add_argument("--selection-report", required=True)
+    release_preview = sub.add_parser("release-preview", help="one/two 300s acceptance slots, no approval")
+    release_preview.add_argument("--root", dest="wp5_root", required=True)
+    release_preview.add_argument("--plan", action="append", required=True)
+    release_audit = sub.add_parser("release-audit", help="read-only bounded release verdict")
+    release_audit.add_argument("--root", dest="wp5_root", required=True)
+    release_audit.add_argument("--contract", required=True)
+    release_audit.add_argument("--contract-sha256", required=True)
+    release_audit.add_argument("--reviews")
+    release_audit.add_argument("--bundles")
     join = sub.add_parser("acp-correlate", help="compare same-probe Statusline candidates only")
     join.add_argument("--diagnostic-root", required=True)
     join.add_argument("--slot", type=int, required=True)
@@ -330,6 +340,13 @@ def dispatch(args):
         elif args.wp5_operation == "final-no-submit-preflight":
             result = final_preflight.assess(args.wp5_root, args.plan, args.chunk, args.model,
                                             offline_review.strict_json(offline_review.read_artifact(args.selection_report)))
+        elif args.wp5_operation == "release-preview":
+            result = release.preview(args.wp5_root, args.plan)
+        elif args.wp5_operation == "release-audit":
+            def supplied(path):
+                return offline_review.strict_json(offline_review.read_artifact(path)) if path else None
+            result = release.audit(args.wp5_root, supplied(args.contract), args.contract_sha256,
+                                   reviews=supplied(args.reviews), bundles=supplied(args.bundles))
         elif args.wp5_operation == "acp-correlate":
             result = acp_transport.correlate(args.diagnostic_root, args.slot)
         elif args.wp5_operation == "acp-turn-review":

@@ -74,3 +74,8 @@ same-session setter response. It never sends a generation prompt.
 `final-no-submit-preflight` validates historical local input hashes and an
 explicit supplied selector report. It never creates an executable plan or
 opens the production gate.
+
+`release-preview` and `release-audit` bind at most two distinct staged 300s
+Carbon High plans to the existing history. Each slot requires its own
+one-call generation and a complete, human-reviewed predecessor. A separate
+production run scope fence is implemented but never relaxes the model gate.
