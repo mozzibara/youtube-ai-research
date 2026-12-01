@@ -16,20 +16,34 @@ from . import transcript_controller as c
 from . import transcript_workflow as w
 from . import wp5_authorization as g
 from . import wp5_automation as a
+from . import wp5_observer as observer
 
 
 def add_parser(commands):
     cmd = commands.add_parser("transcribe", help="WP5 initial offline transcription commands")
     sub = cmd.add_subparsers(dest="wp5_operation", required=True)
     sub.add_parser("doctor")
+    observe = sub.add_parser("observe", help="read-only existing AGY terminal capability check")
+    observe.add_argument("--hwnd", type=int, required=True)
+    observe.add_argument("--window-token", required=True)
     fixture = sub.add_parser("validate")
     fixture.add_argument("--chunks", type=int, default=12)
-    for name in ("history", "status", "preview", "approve", "export", "prepare", "pause"):
+    for name in ("history", "status", "preview", "approve", "export", "prepare", "pause", "recover", "review", "resume-rate"):
         op = sub.add_parser(name)
         op.add_argument("--root", dest="wp5_root", required=True)
         if name == "pause":
             op.add_argument("--run-id", required=True)
-        if name in ("status", "export"):
+        if name in ("recover", "review", "resume-rate"):
+            op.add_argument("--actor", required=True)
+            op.add_argument("--reason", required=True)
+        if name in ("recover", "review"):
+            op.add_argument("--chunk", required=True, type=int)
+        if name == "recover":
+            op.add_argument("--operator-closed", action="store_true", required=True)
+        if name == "review":
+            op.add_argument("--confirmed-inactive", action="store_true", required=True)
+            op.add_argument("--rate-after", type=int)
+        if name in ("status", "export", "recover", "review"):
             op.add_argument("--plan", required=True)
         if name in ("preview", "approve"):
             op.add_argument("--plan", action="append", required=True)
@@ -67,6 +81,8 @@ def dispatch(args):
     try:
         if args.wp5_operation == "doctor":
             result = doctor()
+        elif args.wp5_operation == "observe":
+            result = observer.observe(args.hwnd, args.window_token)
         elif args.wp5_operation == "validate":
             result = a.validate(args.chunks)
         elif args.wp5_operation == "history":
@@ -89,6 +105,15 @@ def dispatch(args):
                           "model_requests": 0, "live_execution_authorized": False}
         elif args.wp5_operation == "pause":
             result = p.pause_request(args.wp5_root, args.run_id)
+        elif args.wp5_operation == "recover":
+            result = p.recover(args.wp5_root, args.plan, args.chunk, actor=args.actor,
+                               reason=args.reason, operator_closed=args.operator_closed)
+        elif args.wp5_operation == "review":
+            result = p.review(args.wp5_root, args.plan, args.chunk, actor=args.actor,
+                              reason=args.reason, confirmed_inactive=args.confirmed_inactive,
+                              rate_after=args.rate_after)
+        elif args.wp5_operation == "resume-rate":
+            result = p.resume_rate(args.wp5_root, actor=args.actor, reason=args.reason)
         elif args.wp5_operation == "export":
             result = w.export(args.wp5_root, args.plan)
         else:
