@@ -6,6 +6,7 @@ production ledger. Source paths and response bytes stay in private roots.
 from __future__ import annotations
 
 from pathlib import Path
+import os
 import re
 from urllib.parse import urlsplit, parse_qs
 
@@ -22,7 +23,8 @@ BLOCKED = {"BLOCKED_UNSETTLED_CLAIM", "BLOCKED_UNSETTLED_PRODUCTION_RESERVATION"
 
 def video_id(value):
     """Only well-formed YouTube IDs/HTTPS URLs; never fetch or resolve."""
-    if not isinstance(value, str) or len(value) > 2048 or value != value.strip():
+    if (not isinstance(value, str) or len(value) > 2048 or value != value.strip()
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
         raise b.BatchError("WP6_VIDEO_INPUT_INVALID")
     if VIDEO_RE.fullmatch(value):
         return value
@@ -34,7 +36,7 @@ def video_id(value):
         host = url.hostname
         if host in ("youtube.com", "www.youtube.com", "m.youtube.com"):
             if url.path == "/watch":
-                ids = parse_qs(url.query, max_num_fields=32).get("v", [])
+                ids = parse_qs(url.query, keep_blank_values=True, max_num_fields=32).get("v", [])
                 if len(ids) != 1:
                     raise ValueError
                 vid = ids[0]
@@ -211,6 +213,25 @@ def batch_status(root, plans):
             "model_requests": 0}
 
 
+def export_path_preflight(root, folder, *, windows=None):
+    """Conservative portable path budget for new immutable export artifacts.
+    
+    No OS configuration change. Count UTF-16 code units, including the
+    actual create_immutable temporary filename structure. Existing sealed
+    bundles can still be verified without this new-write check.
+    """
+    windows = os.name == "nt" if windows is None else windows
+    if not windows:
+        return
+    pid_chars = max(10, len(str(os.getpid())))
+    for name in sorted(EXPORT_NAMES | {"manifest.json"}):
+        path = b.safe_path(root, folder / name)
+        tmp = path.parent / ("." + name + "." + "0"*pid_chars + "." + "a"*8 + ".partial")
+        chars = len(str(tmp).encode("utf-16-le")) // 2
+        if chars > 259:
+            raise b.BatchError("WP6_EXPORT_WINDOWS_PATH_BUDGET_EXCEEDED_USE_SHORT_PRIVATE_ROOT")
+
+
 def bundle(root, base, plan, rows, texts, summary):
     # Called only after w.inspect validates exact bindings and capture hashes.
     segments = []
@@ -263,6 +284,8 @@ def bundle(root, base, plan, rows, texts, summary):
     # A sealed but damaged bundle must not be silently repaired.
     if b.safe_path(root, folder / "manifest.json").exists():
         verify_export(root, summary["plan_id"], key)
+    else:
+        export_path_preflight(root, folder)
     # Publish the immutable manifest last. Partial artifacts never count as sealed.
     for name, raw in artifacts.items():
         b.write_once(root, folder / name, raw)

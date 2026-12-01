@@ -56,3 +56,9 @@ The optional `workspace-acquisition-plan` / `workspace-acquire` interface
 separates network download confirmation from model approval. `acp-fixture`
 uses in-memory synthetic responses; `statusline-draft` creates only a disabled
 private settings fragment. No automatic AGY configuration or execution.
+
+The opt-in `transcribe acp-probe` connects a native AGY executable over stdio
+for initialization and optional empty session creation only. It never sends a
+prompt or authenticates, and may use cached credentials/network. The
+`acp-correlate` command joins supplied Statusline candidates for the same
+probe/session; it does not install settings or grant live execution.

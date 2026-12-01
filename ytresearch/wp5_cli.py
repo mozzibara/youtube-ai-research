@@ -1,7 +1,7 @@
 """Unified WP5 CLI; live MANUAL dispatch is quarantined pending model evidence.
 
-Read-only diagnostics never launch AGY except explicit version/help checks.
-AUTO and ASSISTED execution remain intentionally unavailable.
+Read-only diagnostics never launch AGY except explicitly confirmed metadata,
+no-submit GUI or ACP connection probes. AUTO and ASSISTED remain unavailable.
 """
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ from . import wp5_offline_review as offline_review
 from . import wp6_workspace as workspace
 from . import wp5_structured_observer as structured
 from . import wp6_acquisition as acquisition
+from . import wp5_acp_transport as acp_transport
 
 
 def add_parser(commands):
@@ -70,6 +71,15 @@ def add_parser(commands):
     fixture_acp = sub.add_parser("acp-fixture")
     fixture_acp.add_argument("--model", choices=tuple(offline_review.NAMES), required=True)
     fixture_acp.add_argument("--scenario", default="success")
+    handshake = sub.add_parser("acp-probe", help="explicit no-prompt ACP connection; may use cached credentials")
+    handshake.add_argument("--diagnostic-parent", required=True)
+    handshake.add_argument("--probe-id", required=True)
+    handshake.add_argument("--model", choices=tuple(offline_review.NAMES), required=True)
+    handshake.add_argument("--confirm-connect-no-prompt", action="store_true", required=True)
+    handshake.add_argument("--create-session", action="store_true")
+    join = sub.add_parser("acp-correlate", help="compare same-probe Statusline candidates only")
+    join.add_argument("--diagnostic-root", required=True)
+    join.add_argument("--slot", type=int, required=True)
     download_plan = sub.add_parser("workspace-acquisition-plan")
     download_plan.add_argument("--root", dest="wp5_root", required=True)
     download_plan.add_argument("--video", required=True)
@@ -287,6 +297,11 @@ def dispatch(args):
             result = structured.callback_draft(args.diagnostic_root, args.workspace, args.model)
         elif args.wp5_operation == "acp-fixture":
             result = structured.synthetic_exchange(args.model, args.scenario)
+        elif args.wp5_operation == "acp-probe":
+            result = acp_transport.probe(args.diagnostic_parent, args.probe_id, args.model,
+                                         confirmed=args.confirm_connect_no_prompt, create_session=args.create_session)
+        elif args.wp5_operation == "acp-correlate":
+            result = acp_transport.correlate(args.diagnostic_root, args.slot)
         elif args.wp5_operation == "workspace-acquisition-plan":
             result = acquisition.plan(args.wp5_root, args.video)
         elif args.wp5_operation == "workspace-acquire":

@@ -1883,3 +1883,60 @@ this audit does not authorize repeating it. Central research MP4 validation
 and legacy lecture FFmpeg inputs now explicitly limit protocols to file,pipe,
 matching the existing WP4 physical planner. This is a local-protocol fence,
 not OS process isolation or a malicious-media sandbox.
+
+### WP5 real ACP connection boundary / final acceptance plan
+
+Baseline c2a84313791637d9dfc1ac27c4ac36532956d9f5, CI #280 passed Windows
+712 and Ubuntu 711 (one platform skip). Local no-submit acceptance completed
+on that baseline. Catalog evidence: Carbon, Hydrogen, Neon high exact rows;
+account availability and actual selection still UNKNOWN. No completed
+diagnostic or approval may be replayed. Actual native ConPTY marker absent.
+
+Official contracts: https://antigravity.google/docs/cli/acp/ and
+https://antigravity.google/docs/ide/extensions/acp/;
+https://agentclientprotocol.com/protocol/v1/content and
+https://agentclientprotocol.com/protocol/v1/session-config-options.
+ACP stdio real connection adapter implements only initialize and optional
+session/new with empty MCP list. Explicit confirmation, native executable,
+new isolated empty workspace, exclusive attempt, bounded frames/notifications,
+timeout, exact child shutdown and redacted immutable report. Real startup
+can use cached credentials/network and create AGY-owned logs or sessions.
+No auth, tool response, model selection mutation, prompt, retry, or fallback.
+The fixed Python stdio peer exercises the same transport in offline CI.
+No actual AGY connection performed during development.
+
+Statusline is TUI-scoped in public documentation, not confirmed ACP-scoped.
+The existing disabled draft remains disabled; correlate a supplied candidate
+slot only if workspace, requested model, session digest and version match.
+Even matching labels never certify effective provider model or media ingress.
+The native ACP v1 content union has no standard video block. Neither audio
+nor generic embedded resources are proof of native MP4. Do not send an
+audio/text-only substitution or invent an extension. Model selection and
+generation remain hard-blocked.
+
+WP6 conservative Windows new-export path budget counts UTF-16 units including
+the actual immutable temporary filename structure. Fail before bundle
+publication, suggest shorter private root; existing sealed reads unchanged.
+This mitigates, but does not prove the cause of, the prior local path failure.
+Reject URL control characters and duplicate blank watch IDs.
+
+Final acceptance design (not executable live approval):
+1. Pin successful CI and commit; reuse sealed baseline local report, check
+   production history/approval unchanged, isolate a short private work root.
+2. With explicit no-prompt connection authorization, run one ACP handshake
+   and optional empty session, record declared capabilities and session model
+   / effort candidates. No automatic login, settings edit or retry.
+3. Stop unless a documented and locally verified MP4 input contract and
+   effective model/effort pre-submit evidence exist. If unsupported, select a
+   separately reviewed alternative; do not auto-switch transport or model.
+4. After implementation and separate explicit approval, pin one new 300s
+   source window, model, effort, prompt, media SHA, transport, prior budget
+   and approval generation. Require both --sandbox and
+   --dangerously-skip-permissions for actual generation; reserve before
+   dispatch, capture raw response and settle. A second distinct chunk may
+   be separately authorized only after first settlement, to prove sequential
+   behavior. Stop on uncertainty, timeout, partial/invalid capture or mismatch.
+5. Export original response with missing spans, verify sealed artifacts and
+   history, report actual evidence separately from self-report. No automatic
+   restoration, budget refund, retry, default model change or main merge.
+   Until step 3 succeeds no executable final live script can be approved.
