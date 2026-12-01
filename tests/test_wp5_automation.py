@@ -114,6 +114,50 @@ class WP5AutomationTests(unittest.TestCase):
             with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 parser.parse_args(["transcribe", operation])
 
+    def test_observer_never_treats_terminal_patterns_as_input_proof(self):
+        from unittest.mock import patch
+        from ytresearch import wp5_observer as o
+        window = {"terminal_window_identity_sha256": "a"*64, "foreground_matches": True}
+        capability = {"nodes": 4, "text_patterns": 1, "value_patterns": 1,
+                      "edit_nodes": 1, "truncated": False}
+        with patch.object(o, "window_state", return_value=window), \
+                patch.object(o, "uia_capabilities", return_value=capability), \
+                offline_external_call_guard():
+            result = o.observe(123, "AGY_WP1_0123456789AB")
+        self.assertTrue(result["uia_available"])
+        self.assertEqual(result["prompt_identity"], "UNKNOWN")
+        self.assertEqual(result["media_identity"], "UNKNOWN")
+        self.assertFalse(result["auto_capability_verified"])
+        self.assertFalse(result["assisted_capability_verified"])
+        self.assertEqual(result["model_requests"], 0)
+        with patch.object(o, "window_state", side_effect=[
+                window, {**window, "terminal_window_identity_sha256": "b"*64}]), \
+                patch.object(o, "uia_capabilities", return_value=capability):
+            with self.assertRaisesRegex(b.BatchError, "WINDOW_IDENTITY_CHANGED"):
+                o.observe(123, "AGY_WP1_0123456789AB")
+        for hwnd, token in ((True, "AGY_WP1_0123456789AB"), (0, "AGY_WP1_0123456789AB"),
+                            (123, "not-a-managed-window")):
+            with self.assertRaisesRegex(b.BatchError, "TARGET_INVALID"):
+                o.observe(hwnd, token)
+
+    def test_uia_probe_uses_static_command_and_accepts_only_bounded_counts(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from ytresearch import wp5_observer as o
+        valid = {"nodes": 4, "text_patterns": 1, "value_patterns": 1,
+                 "edit_nodes": 1, "truncated": False}
+        with patch.object(o.shutil, "which", return_value="powershell.exe"), \
+                patch.object(o.subprocess, "run") as run:
+            run.return_value = SimpleNamespace(stdout=json.dumps(valid).encode())
+            self.assertEqual(o.uia_capabilities(123), valid)
+            self.assertEqual(run.call_args.args[0][-1], o.UIA_SCRIPT)
+            self.assertEqual(run.call_args.kwargs["env"]["WP5_OBSERVER_HWND"], "123")
+            self.assertEqual(run.call_args.kwargs["timeout"], 12)
+            for invalid in ({**valid, "nodes": 129}, {**valid, "edit_nodes": 5},
+                            {**valid, "text_patterns": True}, {**valid, "text": "not allowed"}):
+                run.return_value = SimpleNamespace(stdout=json.dumps(invalid).encode())
+                self.assertIsNone(o.uia_capabilities(123))
+
     def test_scaled_synthetic_sequential_journals(self):
         for n in (6, 12, 30, 180, 720):
             with self.subTest(chunks=n), tempfile.TemporaryDirectory() as tmp:
