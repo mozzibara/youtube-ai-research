@@ -1,4 +1,8 @@
 """WP5 submission-state tests: synthetic evidence only, no actual input or AGY."""
+import argparse
+from contextlib import redirect_stdout, redirect_stderr
+import io
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -95,6 +99,20 @@ class WP5AutomationTests(unittest.TestCase):
         (j.root / "wp4-production").mkdir()
         with self.assertRaisesRegex(b.BatchError, "FIXTURE_ROOT_MUST_BE_ISOLATED"):
             a.FixtureJournal(j.root, 1)
+
+    def test_initial_cli_is_offline_and_live_operations_absent(self):
+        from ytresearch import wp5_cli as cli
+        parser = argparse.ArgumentParser()
+        cli.add_parser(parser.add_subparsers(dest="command", required=True))
+        for args in (["transcribe", "doctor"], ["transcribe", "validate", "--chunks", "2"]):
+            with offline_external_call_guard(), redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(cli.dispatch(parser.parse_args(args)), 0)
+            report = json.loads(out.getvalue())
+            self.assertEqual(report["model_requests"], 0)
+            self.assertFalse(report["live_execution_authorized"])
+        for operation in ("run", "approve", "resume"):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                parser.parse_args(["transcribe", operation])
 
     def test_scaled_synthetic_sequential_journals(self):
         for n in (6, 12, 30, 180, 720):
