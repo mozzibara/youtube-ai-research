@@ -311,6 +311,10 @@ class ProductionControllerTests(unittest.TestCase):
             g.preview(self.root, [a], 1, {MODEL: 1})
         # Removing the newest generation after dispatch must not allow replay.
         (self.root / p.GENERATION_DIR / "000002.json").unlink()
+        with self.assertRaisesRegex(b.BatchError, "GENERATION_SEAL_SET_MISMATCH"):
+            p.inspect(self.root)
+        # Even coordinated suffix deletion cannot hide the remaining claims.
+        (self.root / p.GENERATION_SEALS / "000002.json").unlink()
         with self.assertRaisesRegex(b.BatchError, "RESERVATION_IDENTITY_MISMATCH"):
             p.inspect(self.root)
 
