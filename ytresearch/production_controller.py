@@ -301,6 +301,31 @@ def saved_pair_proof(root, folder, full, alias):
     return proof
 
 
+def validate_post_close_proof(root, folder, full, alias):
+    record = optional(root, folder / "wp5-post-close-recovery.json")
+    if record is None:
+        return None
+    attestation = optional(root, folder / "wp4-recovery-attestation.json")
+    raw = b.session_log_candidate(full, live=True)
+    second = b.session_log_candidate(alias, live=True)
+    if (not isinstance(record, dict) or not isinstance(attestation, dict)
+            or raw is None or second is None
+            or not matching_user_envelopes(full, alias)
+            or b.compare_capture_candidate(second, raw) not in ("EXACT_TEXT_MATCH", "JSON_CONTENT_MATCH")
+            or record != {"schema": "wp5_post_close_session_recovery_v1",
+                "review_sha256": attestation.get("review_sha256"),
+                "baseline_sha256": b.digest(b.read_bytes(b.safe_path(root, folder / "session-baseline.json"))),
+                "session_sha256": b.digest(full), "alias_sha256": b.digest(alias),
+                "response_sha256": b.digest(raw), "same_session_operator_attested": True,
+                "provider_ingress_verified": False}
+            or attestation.get("session_sha256") != b.digest(full)
+            or attestation.get("alias_sha256") != b.digest(alias)
+            or not isinstance(record["review_sha256"], str)
+            or not re.fullmatch(r"[a-f0-9]{64}", record["review_sha256"])):
+        raise b.BatchError("WP5_POST_CLOSE_RECOVERY_PROOF_INVALID")
+    return record
+
+
 def settled_evidence(root, row, report):
     allowed = ("SESSION_TRACE_PILOT", "SESSION_TRACE_RECOVERY", b.FULL_PRIMARY_SOURCE)
     source = report.get("capture_source")
@@ -321,6 +346,7 @@ def settled_evidence(root, row, report):
             raise b.BatchError("WP5_TRACE_PAIR_PROOF_LINK_INVALID")
     elif "trace_pair_evidence_sha256" in evidence:
         raise b.BatchError("WP5_TRACE_PAIR_PROOF_MISSING")
+    validate_post_close_proof(root, folder, full, alias)
     validate_manual_intent(root, row, evidence)
     raw = b.read_bytes(b.safe_path(root, folder / "response.txt"))
     receipt = b.parse_json(b.read_bytes(b.safe_path(root, folder / "receipt.json")))
@@ -341,6 +367,9 @@ def settlement_record(root, row, rep, reservation_sha):
     proof_path = b.safe_path(root, row["base"] / row["job"]["id"] / "wp5-trace-pair-evidence.json")
     if proof_path.exists():
         record["trace_pair_evidence_sha256"] = b.digest(b.read_bytes(proof_path))
+    recovered_path = b.safe_path(root, row["base"] / row["job"]["id"] / "wp5-post-close-recovery.json")
+    if recovered_path.exists():
+        record["post_close_recovery_sha256"] = b.digest(b.read_bytes(recovered_path))
     return record
 
 
@@ -745,8 +774,8 @@ def recover_session_snapshots(root, row, attestation):
     folder = row["base"] / row["job"]["id"]
     baseline_raw = b.read_bytes(b.safe_path(root, folder / "session-baseline.json"))
     baseline = b.parse_json(baseline_raw)
-    names = baseline.get("directory_names")
-    if (baseline.get("schema") != "wp1_session_baseline_v1"
+    names = baseline.get("directory_names") if isinstance(baseline, dict) else None
+    if (not isinstance(baseline, dict) or baseline.get("schema") != "wp1_session_baseline_v1"
             or not isinstance(names, list) or len(names) > 10000
             or any(not isinstance(n, str) for n in names) or len(names) != len(set(names))):
         raise b.BatchError("WP5_RECOVERY_BASELINE_INVALID")
