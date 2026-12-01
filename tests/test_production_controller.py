@@ -71,7 +71,7 @@ class ProductionControllerTests(unittest.TestCase):
         b.require_wp4_dispatch(root, base, plan, job, kwargs["wp4_permit"])
         return 1, "synthetic"
 
-    def execute(self, pid, sha, count=1, *, close="CLOSED", fail=None, authorized=True):
+    def execute(self, pid, sha, count=1, *, close="CLOSED", fail=None, authorized=True, pause_after=None):
         with ExitStack() as stack:
             stack.enter_context(offline_external_call_guard())
             stack.enter_context(patch.object(b, "is_windows", return_value=True))
@@ -79,7 +79,19 @@ class ProductionControllerTests(unittest.TestCase):
             stack.enter_context(patch.object(b, "gui_context", return_value=(object(), object())))
             stack.enter_context(patch.object(b, "persist_session_baseline", return_value=(Path("fixture"), set()),
                                              side_effect=fail if fail == OSError else None))
-            staged = stack.enter_context(patch.object(b, "stage_window", side_effect=self.stage))
+            stages = 0
+            def stage(*args, **kwargs):
+                nonlocal stages
+                result = self.stage(*args, **kwargs)
+                stages += 1
+                if stages == pause_after:
+                    active = [x for x in (self.root / p.RUN_CONTROL).iterdir()
+                              if not (x / "end.json").exists()]
+                    self.assertEqual(len(active), 1)
+                    response = p.pause_request(self.root, active[0].name)
+                    self.assertEqual(response["status"], "PAUSE_REQUEST_RECORDED_NOT_ACKNOWLEDGED")
+                return result
+            staged = stack.enter_context(patch.object(b, "stage_window", side_effect=stage))
             stack.enter_context(patch.object(b, "wait_live_pair", return_value=(trace(), RAW, trace()),
                                              side_effect=b.BatchError("LIVE_CAPTURE_TIMEOUT_NO_RETRY")
                                              if fail == "timeout" else None))
@@ -339,6 +351,32 @@ class ProductionControllerTests(unittest.TestCase):
         path.write_bytes(b.json_bytes(review))
         with self.assertRaisesRegex(b.BatchError, "GENERATION_HISTORY_CHANGED"):
             p.inspect(self.root)
+
+    def test_production_pause_preserves_current_settlement_and_resumes_pending(self):
+        a = self.plan(n=3)
+        sha = self.configure([a], cap=3)
+        r, calls = self.execute(a, sha, count=3, pause_after=1)
+        self.assertEqual(calls, 1)
+        self.assertEqual(r["status"], "PAUSED_AT_SETTLEMENT_BOUNDARY")
+        self.assertEqual(r["consumed_or_reserved"], 1)
+        self.assertEqual(r["remaining_calls"], 2)
+        self.assertEqual(r["blocked_attempts"], 0)
+        self.assertEqual(r["new_reserved_attempts"], 1)
+        with self.assertRaisesRegex(b.BatchError, "RUN_LOCK_CHANGED"):
+            p.pause_request(self.root, r["run_id"])
+        resumed, calls = self.execute(a, sha, count=3)
+        self.assertEqual(calls, 2)
+        self.assertEqual(resumed["remaining_calls"], 0)
+        self.assertEqual(resumed["status"], "CAPTURED_REQUESTED_SCOPE")
+        self.assertNotEqual(resumed["run_id"], r["run_id"])
+        self.assertTrue(w.status(self.root, a)["all_chunks_complete_self_report"])
+
+    def test_lock_owner_change_is_not_removed(self):
+        lock = self.root / "phase2-batches/live-controller.lock"
+        with self.assertRaisesRegex(b.BatchError, "LOCK_OWNERSHIP_LOST"):
+            with c.controller_lock(self.root):
+                lock.write_bytes(b"changed owner")
+        self.assertEqual(lock.read_bytes(), b"changed owner")
 
     def test_policy_freezes_binding_digest(self):
         a = self.plan()
