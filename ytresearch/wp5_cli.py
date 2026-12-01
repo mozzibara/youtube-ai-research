@@ -78,6 +78,12 @@ def add_parser(commands):
     handshake.add_argument("--model", choices=tuple(offline_review.NAMES), required=True)
     handshake.add_argument("--confirm-connect-no-prompt", action="store_true", required=True)
     handshake.add_argument("--create-session", action="store_true")
+    selector = sub.add_parser("acp-select-probe", help="explicit empty-session model/effort selection, no prompt")
+    selector.add_argument("--diagnostic-parent", required=True)
+    selector.add_argument("--probe-id", required=True)
+    selector.add_argument("--model", choices=tuple(offline_review.NAMES), required=True)
+    selector.add_argument("--expected-executable-sha256", required=True)
+    selector.add_argument("--confirm-select-no-prompt", action="store_true", required=True)
     join = sub.add_parser("acp-correlate", help="compare same-probe Statusline candidates only")
     join.add_argument("--diagnostic-root", required=True)
     join.add_argument("--slot", type=int, required=True)
@@ -309,6 +315,11 @@ def dispatch(args):
         elif args.wp5_operation == "acp-probe":
             result = acp_transport.probe(args.diagnostic_parent, args.probe_id, args.model,
                                          confirmed=args.confirm_connect_no_prompt, create_session=args.create_session)
+        elif args.wp5_operation == "acp-select-probe":
+            result = acp_transport.probe(args.diagnostic_parent, args.probe_id, args.model,
+                                         confirmed=args.confirm_select_no_prompt, create_session=True,
+                                         configure=True, confirmed_selection=args.confirm_select_no_prompt,
+                                         expected_executable_sha256=args.expected_executable_sha256)
         elif args.wp5_operation == "acp-correlate":
             result = acp_transport.correlate(args.diagnostic_root, args.slot)
         elif args.wp5_operation == "acp-turn-review":

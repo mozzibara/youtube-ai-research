@@ -1,8 +1,8 @@
-"""Real bounded ACP stdio handshake; no generation or settings mutation.
+"""Bounded ACP stdio handshake and explicitly authorized session selectors.
 
-Only initialize and optionally session/new may be sent. The installed server
-may use cached credentials/network and write its own logs. No authentication,
-tools, prompt, arbitrary command, or provider-usage claim is implemented.
+Only initialize, session/new and at most two declared selector changes may
+be sent. The server may use cached credentials/network and write its own logs.
+No auth, tools, prompt, arbitrary command or provider-usage claim is implemented.
 """
 from __future__ import annotations
 
@@ -94,7 +94,12 @@ def candidate_options(session, model):
         elif model_state != "UNKNOWN" and old != model_state:
             model_state = "CONFLICT"
     declared = advertised.get("model", [])
+    known_current = next((m for m, label in review.NAMES.items() if current in (m, label)), None)
+    if current in bases:
+        known_current = current
     return {"model_label_state": model_state, "effort_label_state": effort_state,
+            "current_known_model_candidate": known_current,
+            "current_known_effort_candidate": level.lower() if isinstance(level, str) and level.lower() in allowed_levels else None,
             "model_label_form": form, "config_options_observed": isinstance(options, list),
             "declared_known_variant_candidates": sorted(m for m, label in review.NAMES.items()
                                                           if m in declared or label in declared),
@@ -105,7 +110,7 @@ def candidate_options(session, model):
             "effective_model": "UNKNOWN", "effective_effort": "UNKNOWN"}
 
 
-def _receive(stream, rid, notifications):
+def _receive(stream, rid, notifications, *, selector_session=None, config_updates=None):
     while True:
         raw = stream.readline(review.MAX_ARTIFACT + 2)
         if not raw:
@@ -113,7 +118,8 @@ def _receive(stream, rid, notifications):
         obj = s.read_frame(raw)
         if isinstance(obj, dict) and "method" in obj:
             # No server request is answered, including permission and file RPC.
-            if (rid != 1 or set(obj) != {"jsonrpc", "method", "params"}
+            if ((rid != 1 and not (rid in (2, 3) and selector_session is not None))
+                    or set(obj) != {"jsonrpc", "method", "params"}
                     or obj.get("jsonrpc") != "2.0" or obj["method"] != "session/update"
                     or len(notifications) >= MAX_NOTIFICATIONS):
                 raise b.BatchError("WP5_ACP_UNEXPECTED_MESSAGE")
@@ -125,16 +131,21 @@ def _receive(stream, rid, notifications):
             if (not isinstance(sid, str) or not 0 < len(sid) <= 256
                     or not isinstance(kind, str) or kind not in SAFE_UPDATES):
                 raise b.BatchError("WP5_ACP_UNEXPECTED_MESSAGE")
+            if selector_session is not None and sid != selector_session:
+                raise b.BatchError("WP5_ACP_NOTIFICATION_SCOPE_MISMATCH")
+            if config_updates is not None and kind == "config_option_update":
+                config_updates.append(params["update"].get("configOptions"))
             notifications.append((b.digest(sid.encode("utf-8")), kind))
             continue
         s._response(obj, rid)
         return obj
 
 
-def _exchange(proc, cwd, model, create_session, methods):
+def _exchange(proc, cwd, model, create_session, methods, *, configure=False):
     """All sends are constructed internally; caller cannot supply RPC content."""
     responses = []
     notifications = []
+    config_updates = []
     def request(rid, method, params):
         expected = ("initialize", "session/new")
         if rid != len(methods) or method != expected[rid]:
@@ -143,7 +154,8 @@ def _exchange(proc, cwd, model, create_session, methods):
         methods.append(method)  # attempted, not proof of complete write
         proc.stdin.write(frame)
         proc.stdin.flush()
-        responses.append(_receive(proc.stdout, rid, notifications))
+        responses.append(_receive(proc.stdout, rid, notifications,
+                                  config_updates=config_updates if configure else None))
         return s.acp_review(b.json_bytes(responses), model)
     verdict = request(0, "initialize", {"protocolVersion": 1, "clientCapabilities": {}})
     options = {"model_label_state": "UNKNOWN", "effort_label_state": "UNKNOWN",
@@ -160,14 +172,23 @@ def _exchange(proc, cwd, model, create_session, methods):
             # The initial response alone cannot establish the latest options.
             options.update(model_label_state="UNKNOWN", effort_label_state="UNKNOWN", model_label_form="UNKNOWN",
                            declared_known_variant_candidates=[], declared_known_base_candidates=[],
-                           declared_effort_candidates=[])
+                           declared_effort_candidates=[], current_known_model_candidate=None,
+                           current_known_effort_candidate=None)
+    selection = None
+    if configure:
+        if not create_session or verdict["phase"] != "SESSION_CANDIDATE":
+            raise b.BatchError("WP5_ACP_SELECTION_SESSION_REQUIRED")
+        from . import wp5_acp_selection as selector
+        selection = selector.select(proc, session, model, methods, notifications, config_updates)
+        options = selection["final_candidates"]
     return {"protocol": verdict, "session_options": options,
+            "selection": selection,
             "metadata_notifications": len(notifications),
             "metadata_notification_types": sorted({kind for _, kind in notifications}),
             "observation_scope": "THROUGH_MATCHED_RESPONSE_ONLY"}
 
 
-def _run_process(command, cwd, model, create_session, *, timeout=TIMEOUT):
+def _run_process(command, cwd, model, create_session, *, timeout=TIMEOUT, configure=False):
     """Internal transport shared by fixed real and fixed synthetic entrypoints."""
     result = queue.Queue(maxsize=1)
     methods = []
@@ -176,7 +197,8 @@ def _run_process(command, cwd, model, create_session, *, timeout=TIMEOUT):
                             stderr=subprocess.DEVNULL, env=env, shell=False)
     def worker():
         try:
-            result.put(("EXCHANGE_COMPLETE", _exchange(proc, cwd, model, create_session, methods)))
+            result.put(("EXCHANGE_COMPLETE", _exchange(proc, cwd, model, create_session, methods,
+                                                       configure=configure)))
         except b.BatchError as exc:
             result.put((b.public_error_code(exc), None))
         except (OSError, ValueError, UnicodeError, TypeError, KeyError, RecursionError):
@@ -214,10 +236,15 @@ def _run_process(command, cwd, model, create_session, *, timeout=TIMEOUT):
             "model_requests": 0}
 
 
-def probe(parent, probe_id, model, *, confirmed=False, create_session=False):
+def probe(parent, probe_id, model, *, confirmed=False, create_session=False,
+          configure=False, confirmed_selection=False, expected_executable_sha256=None):
     """One explicitly approved no-prompt connection, in a new empty workspace."""
     if confirmed is not True or type(create_session) is not bool:
         raise b.BatchError("WP5_ACP_EXPLICIT_CONNECTION_CONFIRMATION_REQUIRED")
+    if (type(configure) is not bool or (configure and (create_session is not True
+            or confirmed_selection is not True or not isinstance(expected_executable_sha256, str)
+            or not HASH.fullmatch(expected_executable_sha256)))):
+        raise b.BatchError("WP5_ACP_SELECTION_CONFIRMATION_REQUIRED")
     if not isinstance(probe_id, str) or not PROBE_ID.fullmatch(probe_id):
         raise b.BatchError("WP5_ACP_PROBE_ID_INVALID")
     review.model_plan(model, b.MODELS.get(model))
@@ -234,18 +261,30 @@ def probe(parent, probe_id, model, *, confirmed=False, create_session=False):
     if (not executable.is_file() or
             executable.name.lower() != ("agy.exe" if os.name == "nt" else "agy")):
         raise b.BatchError("WP5_ACP_NATIVE_EXECUTABLE_REQUIRED")
-    folder = b.safe_path(parent, "acp-" + probe_id)
+    executable_hash = b.sha(executable)
+    if configure and executable_hash != expected_executable_sha256:
+        raise b.BatchError("WP5_ACP_EXECUTABLE_CHANGED_NO_CONNECTION")
+    folder = b.safe_path(parent, ("acp-select-" if configure else "acp-") + probe_id)
     folder.mkdir(exist_ok=False)  # exclusive; never reopen a previous attempt
     cwd = folder / "workspace"
     cwd.mkdir(exist_ok=False)
     _, cwd = s.isolated_workspace(folder, "workspace")
     intent = {"schema": "wp5_acp_probe_intent_v1", "probe_id": probe_id,
               "requested_model": model, "create_session": create_session,
-              "executable_sha256": b.sha(executable), "no_prompt": True}
+              "executable_sha256": executable_hash, "no_prompt": True}
+    if configure:
+        intent["selection_confirmed"] = True
+        intent["selection_scope"] = "NEW_EMPTY_SESSION_MODEL_AND_THOUGHT_LEVEL_ONLY"
     b.write_once(folder, "intent.json", b.json_bytes(intent))
     try:
         # No permission skipping in a metadata-only connection. No auth or model flags.
-        out = _run_process([str(executable), "acp", "--sandbox"], cwd, model, create_session)
+        if configure:
+            if b.sha(executable) != executable_hash:
+                raise b.BatchError("WP5_ACP_EXECUTABLE_CHANGED_NO_CONNECTION")
+            out = _run_process([str(executable), "acp", "--sandbox"], cwd, model, create_session,
+                               configure=True)
+        else:
+            out = _run_process([str(executable), "acp", "--sandbox"], cwd, model, create_session)
     except (OSError, subprocess.SubprocessError):
         out = {"status": "WP5_ACP_PROCESS_FAILED_NO_REPLAY", "exchange": None,
                "attempted_methods": [], "owned_child_stopped": False, "reader_finished": False,
@@ -253,6 +292,7 @@ def probe(parent, probe_id, model, *, confirmed=False, create_session=False):
                "provider_usage_verified": False, "native_mp4_support": "UNKNOWN",
                "live_execution_authorized": False, "model_requests": 0}
     report = {**out, "schema": "wp5_acp_probe_report_v1", "probe_id": probe_id,
+              "selection_requested": configure, "agent_owned_persistence_verified": False,
               "requested_model": model, "intent_sha256": b.digest(b.json_bytes(intent)),
               "synthetic_only": False, "global_settings_changed_by_script": False,
               "actual_model": "UNKNOWN", "actual_effort": "UNKNOWN",

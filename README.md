@@ -66,3 +66,7 @@ probe/session; it does not install settings or grant live execution.
 `acp-turn-review` validates supplied turn bytes without dispatch or settlement.
 `preinvoke-draft` creates a disabled termination-only hook fragment; never
 install or enable it as proof of a safe live connection.
+
+`acp-select-probe` explicitly changes only the new empty ACP session's declared
+model/effort selectors, pins the native executable hash and checks the full
+same-session setter response. It never sends a generation prompt.

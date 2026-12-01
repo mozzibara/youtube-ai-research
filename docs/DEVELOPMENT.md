@@ -1977,3 +1977,21 @@ short directory names. The long-path integration regression invokes the
 real Windows budget calculation on both platforms and verifies that no
 export directory is published, instead of injecting a synthetic error.
 No live calls, settings changes, history rewrites or approval changes.
+
+### ACP selector delta after CI #284
+The real no-prompt report established v1 initialize/session-new on AGY 1.5.16,
+with image/embeddedContext true, audio false, known Carbon/Neon/Hydrogen base
+choices and low/medium/high effort. Carbon was a comparison target, not set;
+the initial model label differed. Reuse that evidence; no repeat of its probe.
+ACP v1 https://agentclientprotocol.com/protocol/v1/session-config-options
+specifies session/set_config_option and a complete configuration readback.
+New explicitly confirmed selector probe pins the native executable SHA,
+opens one fresh isolated empty session, changes at most model then effort
+using exact advertised IDs/values, and reads back both settings. No-op
+selectors are not sent. Duplicate selectors, target ambiguity, unrelated
+settings changes, foreign notifications, conflicting config updates, errors
+and timeout stop without retry. Known current base/variant and effort are
+reported, not arbitrary private labels. Model/effort candidates are not
+provider proof. No generation method exists; agent-owned setting persistence
+and descendant cleanup are not verified. No model default changes or native
+MP4 support are inferred. Actual selector mutation requires separate consent.
