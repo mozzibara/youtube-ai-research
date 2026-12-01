@@ -1474,3 +1474,67 @@ and automated cross-generation reuse remain open. Final WP5-A–J
 acceptance requires completing these gaps and a green final CI,
 not only the previous green matrix. Continue to defer all local
 operator verification to a single final procedure.
+
+
+### WP5 offline continuation — approval retirement, exact reuse and final probe
+
+CI #250 failed both OSes at Python compilation: the observer edit
+accidentally duplicated source following the PowerShell regex. Fixed
+the literal regex and removed the duplicate source in 7998762.
+Do not count the failed run as acceptance. Subsequent changes require
+a complete green matrix.
+
+WP5-B: explicit close-approval permanently retires all unstarted
+slots of the current policy. It requires the active policy SHA and
+operator confirmation, refuses unresolved or paused attempts, and
+writes an immutable closure plus a separate seal. Closed unstarted
+windows are marked missing, never claimed or counted as consumed.
+Unused budget is revoked, not credited to the next generation.
+Prior closure records are included in successor history digests.
+The closure and seal must match; coordinated whole-root rollback
+is outside this cooperative filesystem guarantee.
+
+Exact reuse links a not-yet-approved plan's staged window to a
+settled COMPLETE source capture only when source/window/model/prompt
+and exact media/model/prompt identities match. A link pins original
+settlement and response hashes. No response bytes are copied into
+a fabricated new receipt; no new claim/reservation. The production
+inventory checks the source and link on every validation. New
+generation approval binds the reuse list digest and counts only
+unreused windows; all-reused plans require no new approval.
+Status/export distinguish reused captures and preserve provenance.
+Partial responses, failed attempts, mismatched source/media and
+unresolved histories do not authorize reuse or a retry. Old
+generation records without reuse digests retain their original
+format. New reports may have a new export hash; old exports remain.
+
+WP5-C/H: the explicitly opt-in transcribe probe command prepares
+an independent two-second synthetic local clip in a fresh diagnostic
+root, checks the pinned AGY CLI version/flags, stages via the
+existing operator READY path, performs read-only observer inspection
+and attempts verified window closure. It does not send Enter and
+its diagnostic trial is barred from legacy/live dispatch. Never
+submit in the diagnostic window. New-session trace shapes are checked
+after closure; no user/model rows observed is not independent
+provider-usage verification. No real probe was run during this
+development. The operator must not run it until the final consolidated
+procedure. Actual AGY child identity, readiness, model, exact
+attachment bytes, and trusted prompt binding remain UNKNOWN;
+ASSISTED and AUTO are disabled, not silently downgraded. This
+is a capability investigation, not a model-free proof of live
+automation. The probe may require manual window closure on errors.
+
+New CLI examples (not current required operator commands):
+
+    python -m ytresearch transcribe close-approval --root PRIVATE_OUTPUT --policy-sha256 SHA --actor ACTOR --reason REASON --confirm-close
+    python -m ytresearch transcribe reuse --root PRIVATE_OUTPUT --plan NEW_PLAN_ID
+    python -m ytresearch transcribe probe --diagnostic-parent SEPARATE_PRIVATE_DIAGNOSTIC_ROOT --confirm-no-submit --inspect-prompt
+
+Regression tests cover closing a partially consumed generation,
+blocking unresolved closure, exact reuse with mixed new/reused
+windows, all-reused plans, missing closure seal, tampered reuse
+scope, generated diagnostic media and no-live-dispatch fences.
+No additional AGY requests, real approval closure, private archive
+mutation, or main merge occurred. Real ASSISTED/AUTO transport
+and full PR-wide audit remain open; the offline foundation must
+not be labeled complete merely because the synthetic scenarios pass.
