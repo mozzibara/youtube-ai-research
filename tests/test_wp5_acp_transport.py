@@ -177,6 +177,24 @@ class ACPTransportTests(unittest.TestCase):
             with self.subTest(rows=len(rows)), self.assertRaises(b.BatchError):
                 t.review_turn(wire(rows),sha,2)
 
+    def test_grouped_base_and_effort_selectors_are_candidates_only(self):
+        base = "gemini-4-carbon"
+        choices = [{"group":"fixture","options":[{"value":base},{"value":"gemini-4-neon-high"}]}]
+        opts = [{"category":"model","type":"select","currentValue":base,"options":choices},
+                {"category":"thought_level","type":"select","currentValue":"High",
+                 "options":[{"value":"High"},{"value":"Medium"}]}]
+        result = t.candidate_options({"configOptions":opts},MODEL)
+        self.assertEqual(result["model_label_state"],"LABEL_MATCH_CANDIDATE")
+        self.assertEqual(result["declared_known_base_candidates"],[base])
+        self.assertEqual(result["declared_known_variant_candidates"],["gemini-4-neon-high"])
+        self.assertEqual(result["declared_effort_candidates"],["high","medium"])
+        self.assertFalse(result["declared_options_are_account_availability_proof"])
+        self.assertEqual(result["effective_model"],"UNKNOWN")
+        self.assertEqual(t.candidate_options({"configOptions":opts[:1]},MODEL)["model_label_state"],"UNKNOWN")
+        wrong = [opts[0],{**opts[1],"currentValue":"Medium"}]
+        self.assertEqual(t.candidate_options({"configOptions":wrong},MODEL)["effort_label_state"],
+                         "LABEL_MISMATCH_CANDIDATE")
+
     def test_cli_requires_explicit_confirmation(self):
         from ytresearch import wp5_cli
         parser = argparse.ArgumentParser()

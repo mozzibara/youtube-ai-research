@@ -1951,3 +1951,19 @@ Correlation checks model and effort labels separately; evidence is still
 candidate-only and observed through the matched response, not ongoing state.
 Windows export path budget uses the actual current PID and measures before
 filesystem lookup; existing sealed bundles are read and verified, not rewritten.
+
+Additional documented alternative: https://antigravity.google/docs/hooks/
+describes a workspace .agents/hooks.json PreInvocation event with modelName,
+lastUserInput, cwd and conversationId, and a terminationBehavior=terminate
+response. No authenticated native MP4 digest or independent effort proof is
+documented in that payload. A disabled termination-only private hook draft
+now records at most one scoped redacted candidate and emits the constant
+terminate response even on callback parsing or import failure. The synthetic
+test invokes the generated Python callback directly, never AGY. Hook loading,
+Windows shell execution, actual pre-provider timing and termination behavior
+are not verified. Do not install, enable or submit a prompt on the assumption
+that this guard works. Any future intentional hook-triggering submission
+requires explicit authorization for possible provider ingress if the hook
+is absent or fails. ACP model selectors now read flat or grouped choices,
+retain only known variant/base and effort candidates, and treat base+effort
+as a candidate combination, never account availability or selection proof.

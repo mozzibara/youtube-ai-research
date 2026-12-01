@@ -28,6 +28,7 @@ from . import wp6_workspace as workspace
 from . import wp5_structured_observer as structured
 from . import wp6_acquisition as acquisition
 from . import wp5_acp_transport as acp_transport
+from . import wp5_preinvoke_guard as preinvoke
 
 
 def add_parser(commands):
@@ -84,6 +85,10 @@ def add_parser(commands):
     turn.add_argument("--artifact", required=True)
     turn.add_argument("--session-sha256", required=True)
     turn.add_argument("--request-id", type=int, required=True)
+    hook = sub.add_parser("preinvoke-draft", help="disabled termination-only hook fragment, never install")
+    hook.add_argument("--diagnostic-root", required=True)
+    hook.add_argument("--workspace", required=True)
+    hook.add_argument("--model", choices=tuple(offline_review.NAMES), required=True)
     download_plan = sub.add_parser("workspace-acquisition-plan")
     download_plan.add_argument("--root", dest="wp5_root", required=True)
     download_plan.add_argument("--video", required=True)
@@ -309,6 +314,8 @@ def dispatch(args):
         elif args.wp5_operation == "acp-turn-review":
             _, result = acp_transport.review_turn(b.read_bytes(Path(args.artifact), acp_transport.MAX_TURN_BYTES),
                                                   args.session_sha256, args.request_id)
+        elif args.wp5_operation == "preinvoke-draft":
+            result = preinvoke.draft(args.diagnostic_root, args.workspace, args.model)
         elif args.wp5_operation == "workspace-acquisition-plan":
             result = acquisition.plan(args.wp5_root, args.video)
         elif args.wp5_operation == "workspace-acquire":

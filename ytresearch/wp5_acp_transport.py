@@ -26,42 +26,82 @@ HASH = re.compile(r"[a-f0-9]{64}")
 PROBE_ID = re.compile(r"[a-f0-9]{16}")
 
 
+def _select_values(option):
+    choices = option.get("options")
+    if not isinstance(choices, list) or not 1 <= len(choices) <= 128:
+        return []
+    if all(isinstance(x, dict) and "value" in x and "options" not in x for x in choices):
+        flat = choices
+    elif all(isinstance(x, dict) and "group" in x and "value" not in x
+             and isinstance(x.get("options"), list) for x in choices):
+        flat = [item for group in choices for item in group["options"]]
+    else:
+        return []
+    if not 1 <= len(flat) <= 128 or any(
+            not isinstance(x, dict) or not isinstance(x.get("value"), str)
+            or not 0 < len(x["value"]) <= 256 or "options" in x for x in flat):
+        return []
+    values = [x["value"] for x in flat]
+    return values if len(values) == len(set(values)) else []
+
+
 def candidate_options(session, model):
-    """Read only exact standard selectors; never set an option or assume support."""
+    """Redacted standard selectors; no setter or account-availability assertion."""
     review.model_plan(model, b.MODELS.get(model))
+    if not isinstance(session, dict):
+        raise b.BatchError("WP5_ACP_SESSION_INVALID")
     options = session.get("configOptions")
-    values = {}
+    values, advertised = {}, {}
     for category in ("model", "thought_level"):
         matches = ([o for o in options if isinstance(o, dict) and o.get("category") == category]
                    if isinstance(options, list) and len(options) <= 64 else [])
         if len(matches) != 1 or matches[0].get("type") != "select":
             continue
         val = matches[0].get("currentValue")
-        choices = matches[0].get("options")
-        if (isinstance(val, str) and isinstance(choices, list) and len(choices) <= 128
-                and sum(isinstance(x, dict) and x.get("value") == val for x in choices) == 1):
+        choices = _select_values(matches[0])
+        if isinstance(val, str) and val in choices:
             values[category] = val
+            advertised[category] = choices
+    bases = {m[:-(len(b.MODELS[m])+1)] for m in review.NAMES}
+    base = model[:-(len(b.MODELS[model])+1)]
+    level = values.get("thought_level")
+    effort_state = "UNKNOWN"
+    allowed_levels = {"low", "medium", "high", "extra", "max"}
+    if isinstance(level, str) and level.lower() in allowed_levels:
+        effort_state = ("LABEL_MATCH_CANDIDATE" if level.lower() == b.MODELS[model]
+                        else "LABEL_MISMATCH_CANDIDATE")
     current = values.get("model")
-    model_state = "UNKNOWN"
+    model_state, form = "UNKNOWN", "UNKNOWN"
     if current in review.NAMES or current in review.NAMES.values():
         model_state = ("LABEL_MATCH_CANDIDATE" if current in (model, review.NAMES[model])
                        else "LABEL_MISMATCH_CANDIDATE")
-    level = values.get("thought_level")
-    effort_state = "UNKNOWN"
-    if isinstance(level, str) and level.lower() in {"low", "medium", "high", "extra", "max"}:
-        effort_state = ("LABEL_MATCH_CANDIDATE" if level.lower() == b.MODELS[model]
-                        else "LABEL_MISMATCH_CANDIDATE")
+        form = "VARIANT_LABEL_CANDIDATE"
+    elif current in bases:
+        form = "BASE_LABEL_CANDIDATE"
+        if current != base:
+            model_state = "LABEL_MISMATCH_CANDIDATE"
+        elif effort_state == "LABEL_MATCH_CANDIDATE":
+            model_state = "LABEL_MATCH_CANDIDATE"
+        elif effort_state == "LABEL_MISMATCH_CANDIDATE":
+            model_state = "LABEL_MISMATCH_CANDIDATE"
     legacy = session.get("models")
     if (isinstance(legacy, dict) and isinstance(legacy.get("currentModelId"), str)
             and legacy["currentModelId"] in review.NAMES):
         old = ("LABEL_MATCH_CANDIDATE" if legacy["currentModelId"] == model
                else "LABEL_MISMATCH_CANDIDATE")
         if model_state == "UNKNOWN" and not isinstance(options, list):
-            model_state = old
+            model_state, form = old, "LEGACY_VARIANT_CANDIDATE"
         elif model_state != "UNKNOWN" and old != model_state:
             model_state = "CONFLICT"
+    declared = advertised.get("model", [])
     return {"model_label_state": model_state, "effort_label_state": effort_state,
-            "config_options_observed": isinstance(options, list),
+            "model_label_form": form, "config_options_observed": isinstance(options, list),
+            "declared_known_variant_candidates": sorted(m for m, label in review.NAMES.items()
+                                                          if m in declared or label in declared),
+            "declared_known_base_candidates": sorted(bases.intersection(declared)),
+            "declared_effort_candidates": sorted({v.lower() for v in advertised.get("thought_level", [])
+                                                   if v.lower() in allowed_levels}),
+            "declared_options_are_account_availability_proof": False,
             "effective_model": "UNKNOWN", "effective_effort": "UNKNOWN"}
 
 
@@ -118,7 +158,9 @@ def _exchange(proc, cwd, model, create_session, methods):
             raise b.BatchError("WP5_ACP_NOTIFICATION_SCOPE_MISMATCH")
         if any(kind == "config_option_update" for _, kind in notifications):
             # The initial response alone cannot establish the latest options.
-            options.update(model_label_state="UNKNOWN", effort_label_state="UNKNOWN")
+            options.update(model_label_state="UNKNOWN", effort_label_state="UNKNOWN", model_label_form="UNKNOWN",
+                           declared_known_variant_candidates=[], declared_known_base_candidates=[],
+                           declared_effort_candidates=[])
     return {"protocol": verdict, "session_options": options,
             "metadata_notifications": len(notifications),
             "metadata_notification_types": sorted({kind for _, kind in notifications}),

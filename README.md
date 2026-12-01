@@ -62,3 +62,7 @@ for initialization and optional empty session creation only. It never sends a
 prompt or authenticates, and may use cached credentials/network. The
 `acp-correlate` command joins supplied Statusline candidates for the same
 probe/session; it does not install settings or grant live execution.
+
+`acp-turn-review` validates supplied turn bytes without dispatch or settlement.
+`preinvoke-draft` creates a disabled termination-only hook fragment; never
+install or enable it as proof of a safe live connection.
