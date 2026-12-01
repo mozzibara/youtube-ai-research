@@ -19,6 +19,7 @@ from . import wp5_authorization as g
 from . import wp5_automation as a
 from . import wp5_observer as observer
 from . import wp5_lock_recovery as locks
+from . import wp5_capability_probe as probe
 
 
 def add_parser(commands):
@@ -30,6 +31,10 @@ def add_parser(commands):
     observe.add_argument("--hwnd", type=int, required=True)
     observe.add_argument("--window-token", required=True)
     observe.add_argument("--inspect-prompt", action="store_true")
+    diagnostic = sub.add_parser("probe", help="isolated no-submit AGY capability diagnostic")
+    diagnostic.add_argument("--diagnostic-parent", required=True)
+    diagnostic.add_argument("--confirm-no-submit", action="store_true", required=True)
+    diagnostic.add_argument("--inspect-prompt", action="store_true")
     fixture = sub.add_parser("validate")
     fixture.add_argument("--chunks", type=int, default=12)
     for name in ("history", "status", "preview", "approve", "export", "prepare", "pause", "recover", "review", "resume-rate", "run", "resume", "acceptance", "stop", "lock-status", "lock-release", "close-approval", "reuse"):
@@ -137,6 +142,9 @@ def dispatch(args):
             result = doctor(args.check_agy_cli)
         elif args.wp5_operation == "observe":
             result = observer.observe(args.hwnd, args.window_token, inspect_prompt=args.inspect_prompt)
+        elif args.wp5_operation == "probe":
+            result = probe.run(args.diagnostic_parent, confirmed_no_submit=args.confirm_no_submit,
+                               inspect_prompt=args.inspect_prompt)
         elif args.wp5_operation == "validate":
             result = a.validate(args.chunks)
         elif args.wp5_operation == "history":
