@@ -57,8 +57,9 @@ class ProductionControllerTests(unittest.TestCase):
         b.write_once(self.root, base / "plan.json", b.json_bytes(plan))
         return pid
 
-    def configure(self, plans, cap=3):
-        return p.configure(self.root, plans, cap, {MODEL: cap}, PAIRED, PILOT)["policy_sha256"]
+    def configure(self, plans, cap=3, allow_full_primary=False):
+        return p.configure(self.root, plans, cap, {MODEL: cap}, PAIRED, PILOT,
+                           allow_full_primary=allow_full_primary)["policy_sha256"]
 
     def row(self, pid, index=1):
         policy, sha = p.load_policy(self.root)
@@ -71,7 +72,7 @@ class ProductionControllerTests(unittest.TestCase):
         b.require_wp4_dispatch(root, base, plan, job, kwargs["wp4_permit"])
         return 1, "synthetic"
 
-    def execute(self, pid, sha, count=1, *, close="CLOSED", fail=None, authorized=True, pause_after=None):
+    def execute(self, pid, sha, count=1, *, close="CLOSED", fail=None, authorized=True, pause_after=None, response_pair=None):
         with ExitStack() as stack:
             stack.enter_context(offline_external_call_guard())
             stack.enter_context(patch.object(b, "is_windows", return_value=True))
@@ -92,7 +93,7 @@ class ProductionControllerTests(unittest.TestCase):
                     self.assertEqual(response["status"], "PAUSE_REQUEST_RECORDED_NOT_ACKNOWLEDGED")
                 return result
             staged = stack.enter_context(patch.object(b, "stage_window", side_effect=stage))
-            stack.enter_context(patch.object(b, "wait_live_pair", return_value=(trace(), RAW, trace()),
+            stack.enter_context(patch.object(b, "wait_live_pair", return_value=response_pair if response_pair is not None else (trace(), RAW, trace()),
                                              side_effect=b.BatchError("LIVE_CAPTURE_TIMEOUT_NO_RETRY")
                                              if fail == "timeout" else None))
             stack.enter_context(patch.object(b, "close_pilot_window", return_value=close))
@@ -427,6 +428,48 @@ class ProductionControllerTests(unittest.TestCase):
         self.assertEqual(result["model_requests"], 0)
         self.assertFalse(result["auto_capability_verified"])
         self.assertFalse(result["live_execution_authorized"])
+
+    def test_full_primary_close_failure_recovers_preserved_stability_proof(self):
+        a = self.plan(n=1)
+        sha = self.configure([a], cap=1, allow_full_primary=True)
+        raw = b.json_bytes({"transcript": "synthetic " * 100, "uncertainties": [], "status": "COMPLETE"})
+        body = raw.decode("utf-8")
+        # Preserve a substantial common prefix but truncate a string before
+        # an invalid JSON suffix. The degraded alias is never repaired.
+        malformed = body[:200] + '"BROKEN}'
+        full, alias = trace(raw), trace(malformed.encode())
+        self.assertEqual(b.full_primary_candidate(full, alias), raw)
+        with self.assertRaisesRegex(b.BatchError, "WINDOW_CLOSE_CONFIRMATION"):
+            self.execute(a, sha, close="UNKNOWN", response_pair=(full, raw, alias))
+        row = self.row(a)
+        folder = self.root / row["base"] / "j01"
+        self.assertFalse((folder / "live-pilot.json").exists())
+        proof = b.parse_json((folder / "wp5-trace-pair-evidence.json").read_bytes())
+        self.assertEqual(proof["capture_source"], b.FULL_PRIMARY_SOURCE)
+        self.assertEqual(proof["completion_evidence"], "FULL_PRIMARY_MALFORMED_ALIAS_STABLE_30S")
+        with patch.object(b, "live_job", side_effect=AssertionError("no live call")):
+            result = p.recover(self.root, a, 1, actor="test", reason=REASON, operator_closed=True)
+        self.assertEqual(result["remaining_calls"], 0)
+        self.assertEqual(result["blocked_attempts"], 0)
+        self.assertEqual(w.status(self.root, a)["chunks"][0]["capture_source"], b.FULL_PRIMARY_SOURCE)
+
+    def test_trace_pair_proof_tamper_blocks_settled_archive(self):
+        a = self.plan(n=1)
+        sha = self.configure([a], cap=1)
+        self.execute(a, sha)
+        row = self.row(a)
+        folder = self.root / row["base"] / "j01"
+        proof = folder / "wp5-trace-pair-evidence.json"
+        original = proof.read_bytes()
+        record = b.parse_json(original)
+        record["response_sha256"] = "0"*64
+        proof.write_bytes(b.json_bytes(record))
+        with self.assertRaisesRegex(b.BatchError, "SAVED_TRACE_PAIR_PROOF_INVALID"):
+            p.inspect(self.root)
+        proof.write_bytes(original)
+        proof.unlink()
+        with self.assertRaisesRegex(b.BatchError, "TRACE_PAIR_PROOF_MISSING"):
+            p.inspect(self.root)
 
     def test_policy_freezes_binding_digest(self):
         a = self.plan()
