@@ -1611,3 +1611,10 @@ media compatibility before considering a real adapter. References:
 https://learn.microsoft.com/en-us/windows/console/createpseudoconsole
 https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session
 https://learn.microsoft.com/en-us/windows/console/console-virtual-terminal-sequences
+
+WP5 P0 legacy adapter fence: Agy.run and direct Agy._invoke now reject
+unverified live models; both multimodal direct entrypoints have the
+same preflight fence. Archive-only replay remains separate. Automatic
+retry slots are removed from the generic adapter. The known CLI flags
+and update-disable environment are preserved for a future reviewed
+transport. No existing research receipts or approval are changed.
