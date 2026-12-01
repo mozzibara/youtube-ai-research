@@ -177,6 +177,27 @@ class WP5AutomationTests(unittest.TestCase):
                 run.return_value = SimpleNamespace(stdout=json.dumps(invalid).encode())
                 self.assertIsNone(o.uia_capabilities(123))
 
+    def test_fresh_observation_after_intent_prevents_wrong_target_dispatch(self):
+        for fault in ("AFTER_INTENT_FOCUS", "AFTER_INTENT_PROCESS", "AFTER_INTENT_UNKNOWN"):
+            j = self.fixture(2)
+            first = a.run_fixture(j, dispatch_fault=fault)
+            self.assertTrue(first["status"].startswith("BLOCKED_OBSERVATION_"))
+            self.assertEqual(first["blocking_phase"], "SUBMIT_INTENT")
+            self.assertEqual(first["simulated_submissions_this_run"], 0)
+            self.assertEqual(a.run_fixture(j)["status"], "BLOCKED_EXISTING_ATTEMPT_NO_REPLAY")
+
+    def test_ambiguous_dispatch_never_replays_after_restart(self):
+        j = self.fixture(2)
+        first = a.run_fixture(j, dispatch_fault="AMBIGUOUS_SUBMISSION")
+        self.assertEqual(first["status"], "SUBMISSION_UNKNOWN")
+        self.assertEqual(first["simulated_submissions_this_run"], 1)
+        self.assertEqual(first["simulated_observed_submissions"], 0)
+        self.assertEqual(first["blocking_phase"], "SUBMIT_INTENT")
+        second = a.run_fixture(a.FixtureJournal(j.root, 2))
+        self.assertEqual(second["status"], "BLOCKED_EXISTING_ATTEMPT_NO_REPLAY")
+        self.assertEqual(second["simulated_submissions_this_run"], 0)
+        self.assertEqual(second["reserved"], 1)
+
     def test_scaled_synthetic_sequential_journals(self):
         for n in (6, 12, 30, 180, 720):
             with self.subTest(chunks=n), tempfile.TemporaryDirectory() as tmp:
