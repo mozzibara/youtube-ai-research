@@ -493,6 +493,49 @@ class ProductionControllerTests(unittest.TestCase):
         self.assertEqual(self.execute(a, sha, count=3)[1], 2)
         self.assertEqual(p.inspect(self.root)["remaining_calls"], 0)
 
+    def test_stale_lock_release_requires_exact_owner_and_explicit_attestations(self):
+        from ytresearch import wp5_lock_recovery as locks
+        a = self.plan(n=1)
+        self.configure([a], cap=1)
+        path = self.root / locks.LOCK
+        raw = b.json_bytes({"schema": "wp5_controller_lock_v1",
+                            "pid": 1234, "token": "a"*32})
+        path.write_bytes(raw)
+        sha = b.digest(raw)
+        kwargs = {"actor": "test", "reason": REASON, "local_owner_confirmed": True,
+                  "sessions_inactive_confirmed": True}
+        with patch.object(locks, "process_state", return_value="RUNNING"):
+            self.assertFalse(locks.inspect(self.root)["release_eligible"])
+            with self.assertRaisesRegex(b.BatchError, "OWNER_NOT_PROVEN_INACTIVE"):
+                locks.release(self.root, sha, **kwargs)
+        with patch.object(locks, "process_state", return_value="UNKNOWN"):
+            with self.assertRaisesRegex(b.BatchError, "OWNER_NOT_PROVEN_INACTIVE"):
+                locks.release(self.root, sha, **kwargs)
+        with patch.object(locks, "process_state", return_value="NOT_RUNNING"):
+            self.assertTrue(locks.inspect(self.root)["release_eligible"])
+            with self.assertRaisesRegex(b.BatchError, "OPERATOR_ATTESTATION_REQUIRED"):
+                locks.release(self.root, sha, **{**kwargs, "sessions_inactive_confirmed": False})
+            with self.assertRaisesRegex(b.BatchError, "LOCK_CHANGED"):
+                locks.release(self.root, "0"*64, **kwargs)
+            with offline_external_call_guard():
+                result = locks.release(self.root, sha, **kwargs)
+        self.assertFalse(path.exists())
+        self.assertFalse((self.root / locks.GUARD).exists())
+        self.assertEqual((self.root / locks.ARCHIVE / sha / "original-lock.json").read_bytes(), raw)
+        self.assertFalse(result["reservations_changed"])
+        self.assertEqual(p.inspect(self.root)["consumed_or_reserved"], 0)
+
+    def test_stale_lock_review_guard_blocks_controller(self):
+        from ytresearch import wp5_lock_recovery as locks
+        a = self.plan(n=1)
+        self.configure([a], cap=1)
+        guard = self.root / locks.GUARD
+        guard.write_bytes(b"existing review")
+        with self.assertRaisesRegex(b.BatchError, "LOCK_REVIEW_ACTIVE"):
+            p.inspect(self.root)
+        self.assertEqual(guard.read_bytes(), b"existing review")
+        self.assertFalse((self.root / locks.LOCK).exists())
+
     def test_policy_freezes_binding_digest(self):
         a = self.plan()
         self.configure([a])
