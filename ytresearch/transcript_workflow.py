@@ -280,7 +280,7 @@ def inspect(root, pid):
     if b.safe_path(root, Path("wp4-production")).exists():
         from . import production_controller as production
         prod = production.inspect(root)
-        production_states = {r["chunk_index"]: r["state"] for r in prod["states"]
+        production_states = {r["chunk_index"]: r for r in prod["states"]
                              if r["plan_id"] == pid}
     reserved = 0
     for window in plan["chunks"]:
@@ -292,7 +292,34 @@ def inspect(root, pid):
             job = batch_plan["jobs"][0]
             result = b.report(root, record["batch_id"])["jobs"][0]
             row.update(batch_id=record["batch_id"], state=result["status"], reserved=result["claim_exists"])
-            prod_state = production_states.get(window["index"])
+            prod_row = production_states.get(window["index"], {})
+            prod_state = prod_row.get("state")
+            if prod_state == "CLOSED_UNSTARTED":
+                row.update(state="CLOSED_UNSTARTED", production_state=prod_state)
+                rows.append(row)
+                texts.append(None)
+                continue
+            if prod_state == "REUSED_CAPTURE":
+                _, source_base, source_plan = b.load_plan(root, prod_row["reused_from_batch_id"])
+                if len(source_plan["jobs"]) != 1 or source_plan["media_sha256"] != batch_plan["media_sha256"]:
+                    raise b.BatchError("WP5_REUSE_IDENTITY_MISMATCH")
+                source_job = source_plan["jobs"][0]
+                source_result = b.report(root, prod_row["reused_from_batch_id"])["jobs"][0]
+                b.completed_live_job(root, source_base, source_job, source_result)
+                raw = b.read_bytes(b.safe_path(root, source_base / source_job["id"] / "response.txt"))
+                if b.digest(raw) != prod_row["response_sha256"]:
+                    raise b.BatchError("WP5_REUSE_RESPONSE_CHANGED")
+                response = b.validate_response(raw)
+                if response["status"] != "COMPLETE":
+                    raise b.BatchError("WP5_REUSE_INCOMPLETE")
+                row.update(state="CAPTURED_REUSED_COMPLETE_SELF_REPORT", production_state=prod_state,
+                           reserved=False, model_reported_status=response["status"],
+                           signals=b.retry_quality(response), capture_source=source_result["capture_source"],
+                           reused_from_batch_id=prod_row["reused_from_batch_id"],
+                           response_sha256=b.digest(raw))
+                rows.append(row)
+                texts.append(response["transcript"])
+                continue
             if prod_state in ("RESERVED_UNRESOLVED", "REVIEWED_FAILURE"):
                 row.update(state=("BLOCKED_UNSETTLED_PRODUCTION_RESERVATION" if prod_state == "RESERVED_UNRESOLVED"
                                   else "REVIEWED_FAILURE_NO_RETRY"), reserved=True,
@@ -330,13 +357,14 @@ def inspect(root, pid):
     if reserved > plan["max_calls"] or reserved > plan["primary_call_slots"]:
         raise b.BatchError("WP4_BUDGET_EXCEEDED")
     complete = sum(r["end_ms"] - r["start_ms"] for r in rows
-                   if r["state"] == "CAPTURED_COMPLETE_SELF_REPORT")
+                   if r["state"] in ("CAPTURED_COMPLETE_SELF_REPORT", "CAPTURED_REUSED_COMPLETE_SELF_REPORT"))
     captured = sum(r["end_ms"] - r["start_ms"] for r in rows
                    if r["state"].startswith("CAPTURED_"))
     return root, base, plan, rows, texts, {"plan_id": pid, "duration_ms": plan["duration_ms"],
             "staged_chunks": sum(r["batch_id"] is not None for r in rows),
             "planned_chunks": len(rows), "reserved_primary_calls": reserved,
             "max_calls": plan["max_calls"], "retry_slots_authorized": 0,
+            "reused_chunks": sum(r["state"] == "CAPTURED_REUSED_COMPLETE_SELF_REPORT" for r in rows),
             "captured_span_ms": captured, "complete_self_report_span_ms": complete,
             "missing_or_noncomplete_span_ms": plan["duration_ms"] - complete,
             "all_chunks_complete_self_report": complete == plan["duration_ms"],
@@ -386,7 +414,9 @@ def export(root, pid):
                "review_required": True, "source_faithfulness_verified": False,
                "summary": summary, "segments": [
                    {"start_ms": row["start_ms"], "end_ms": row["end_ms"],
-                    "state": row["state"], "transcript": text}
+                    "state": row["state"], "transcript": text,
+                    **({"reused_from_batch_id": row["reused_from_batch_id"],
+                        "response_sha256": row["response_sha256"]} if "reused_from_batch_id" in row else {})}
                    for row, text in zip(rows, texts)]}
     raw = b.json_bytes(payload)
     key = b.digest(raw)
