@@ -46,3 +46,8 @@ The `transcribe workspace-plan`, `workspace-status`, `workspace-export` and
 They accept explicitly identified private cached assets or a local MP4, do not
 fetch a URL or launch AGY, and never grant approval. See the development guide
 for examples and the remaining live-acceptance gates.
+
+Additional offline commands: `statusline-capture`, `acp-review`,
+`workspace-progress`, `workspace-queue`, `workspace-queue-status` and
+`workspace-verify-export`; cached input may use `workspace-plan --use-cache`.
+These are candidate evidence and private artifact tools, not live dispatch.

@@ -25,6 +25,7 @@ from . import wp5_capability_probe as probe
 from . import wp5_conpty as conpty
 from . import wp5_offline_review as offline_review
 from . import wp6_workspace as workspace
+from . import wp5_structured_observer as structured
 
 
 def add_parser(commands):
@@ -53,6 +54,14 @@ def add_parser(commands):
     review.add_argument("--catalog")
     review.add_argument("--statusline")
     review.add_argument("--model", choices=tuple(offline_review.NAMES))
+    statusline = sub.add_parser("statusline-capture", help="bounded stdin candidate sink, no AGY launch")
+    statusline.add_argument("--diagnostic-root", required=True)
+    statusline.add_argument("--workspace", required=True)
+    statusline.add_argument("--slot", type=int, required=True)
+    statusline.add_argument("--model", choices=tuple(offline_review.NAMES), required=True)
+    acp = sub.add_parser("acp-review", help="review supplied ACP v1 initialization/session responses")
+    acp.add_argument("--artifact", required=True)
+    acp.add_argument("--model", choices=tuple(offline_review.NAMES), required=True)
     product = sub.add_parser("workspace-plan", help="offline local/cached input and physical plan")
     product.add_argument("--root", dest="wp5_root", required=True)
     product.add_argument("--source-root", required=True)
@@ -60,6 +69,7 @@ def add_parser(commands):
     inputs.add_argument("--video", help="YouTube ID or URL, cached manifest required")
     inputs.add_argument("--local-media", help="relative MP4 within private source root")
     product.add_argument("--manifest")
+    product.add_argument("--use-cache", action="store_true")
     product.add_argument("--profile", choices=tuple(w.PROFILES), default="efficiency")
     product.add_argument("--model", choices=w.MODELS, default=b.LENGTH_MODEL)
     product.add_argument("--max-calls", type=int)
@@ -71,6 +81,18 @@ def add_parser(commands):
             op.add_argument("--plan", action="append", required=True)
         else:
             op.add_argument("--plan", required=True)
+    for name in ("workspace-verify-export", "workspace-progress", "workspace-queue", "workspace-queue-status"):
+        op = sub.add_parser(name)
+        op.add_argument("--root", dest="wp5_root", required=True)
+        if name == "workspace-verify-export":
+            op.add_argument("--plan", required=True)
+            op.add_argument("--bundle-sha256", required=True)
+        elif name == "workspace-progress":
+            op.add_argument("--run-id", required=True)
+        elif name == "workspace-queue":
+            op.add_argument("--plan", action="append", required=True)
+        else:
+            op.add_argument("--queue-sha256", required=True)
     fixture = sub.add_parser("validate")
     fixture.add_argument("--chunks", type=int, default=12)
     for name in ("history", "status", "preview", "approve", "export", "prepare", "pause", "recover", "review", "resume-rate", "run", "resume", "acceptance", "stop", "lock-status", "lock-release", "close-approval", "reuse"):
@@ -242,17 +264,29 @@ def dispatch(args):
         elif args.wp5_operation == "offline-review":
             result = offline_review.review(report=args.report, catalog=args.catalog,
                                            statusline=args.statusline, model=args.model)
+        elif args.wp5_operation == "statusline-capture":
+            result = structured.capture_stdin(args.diagnostic_root, args.workspace, args.slot, args.model)
+        elif args.wp5_operation == "acp-review":
+            result = structured.acp_review(offline_review.read_artifact(args.artifact), args.model)
         elif args.wp5_operation == "workspace-plan":
             result = workspace.prepare(args.wp5_root, args.source_root, video=args.video,
                                        local_media=args.local_media, manifest=args.manifest,
                                        profile=args.profile, model=args.model, max_calls=args.max_calls,
-                                       stage_media=args.stage_media)
+                                       stage_media=args.stage_media, use_cache=args.use_cache)
         elif args.wp5_operation == "workspace-status":
             result = workspace.status(args.wp5_root, args.plan)
         elif args.wp5_operation == "workspace-batch-status":
             result = workspace.batch_status(args.wp5_root, args.plan)
         elif args.wp5_operation == "workspace-export":
             result = workspace.export(args.wp5_root, args.plan)
+        elif args.wp5_operation == "workspace-verify-export":
+            result = workspace.verify_export(args.wp5_root, args.plan, args.bundle_sha256)
+        elif args.wp5_operation == "workspace-progress":
+            result = workspace.progress(args.wp5_root, args.run_id)
+        elif args.wp5_operation == "workspace-queue":
+            result = workspace.queue_plan(args.wp5_root, args.plan)
+        elif args.wp5_operation == "workspace-queue-status":
+            result = workspace.queue_status(args.wp5_root, args.queue_sha256)
         elif args.wp5_operation == "validate":
             result = a.validate(args.chunks)
         elif args.wp5_operation == "history":

@@ -1775,3 +1775,32 @@ invoking that client, including injected clients. Exact historical checkpoint
 reuse remains before the new-call path. Synthetic tests patch only the
 fixture gate; a negative test proves zero client interactions. This is
 not completion of the entire PR-wide audit.
+
+### WP5 structured observation and WP6 offline workspace increment
+
+CI #275 passed Ubuntu 693/694 (one platform skip) and Windows 694/694;
+ConPTY result IPC now parses, but native synthetic evidence remains incomplete.
+Official sources: https://antigravity.google/docs/cli/statusline/ and
+https://antigravity.google/docs/cli/acp/ plus
+https://agentclientprotocol.com/protocol/v1/initialization and
+https://agentclientprotocol.com/protocol/v1/content. Statusline callbacks
+receive JSON on stdin; ACP v1 negotiates text/resource, image, audio and
+embedded context, not verified native MP4 ingress. No AGY process, settings
+change, authentication or session/prompt dispatch is implemented here.
+The bounded statusline-capture sink writes a redacted immutable slot (1–64)
+only under an explicitly isolated private root; cwd/session/model are
+candidate evidence. It is not automatically installed or wired to AGY.
+The acp-review parser accepts a supplied initialize response and optional
+session/new response only, rejects unexpected RPC messages, and never
+sends a request. Matching labels and advertised capabilities never grant
+live authorization. Actual transport and media identity remain UNKNOWN.
+WP6 workspace-plan --video VIDEO_ID --use-cache reads the exact existing
+private data/videos/VIDEO_ID/media_cache.json and validates video/audio bytes
+before creating a single-input manifest. No network fetch, directory scan,
+caption injection or external path import. workspace-progress reads an
+explicit run's immutable control records without acquiring the controller
+lock; active counts stay unknown. workspace-queue / workspace-queue-status
+persist ordered content-addressed plan lists, not an executable queue or
+pooled approval. workspace-verify-export validates a sealed bundle's five
+artifact hashes and rejects missing or modified sealed output without repair.
+No new model calls, private evidence changes or merge authorized.

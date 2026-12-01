@@ -12,6 +12,7 @@ from urllib.parse import urlsplit, parse_qs
 from . import research_batch as b
 from . import transcript_workflow as w
 from . import transcript_controller as c
+from . import production_controller as production
 from .manual_verbatim import SINGLE_INPUT_CONTRACT, VIDEO_RE
 
 MAX_PLANS = 100
@@ -73,11 +74,52 @@ def local_manifest(source_root, local_media):
     return relative
 
 
+def cache_manifest(source_root, requested):
+    """Read the exact existing media_cache.json, no directory scan or download."""
+    root = b.safe_root(source_root)
+    if not isinstance(requested, str) or not VIDEO_RE.fullmatch(requested):
+        raise b.BatchError("WP6_VIDEO_INPUT_INVALID")
+    raw = b.read_bytes(b.safe_path(root, Path("data/videos") / requested / "media_cache.json"))
+    obj = b.parse_json(raw)
+    if (not isinstance(obj, dict) or type(obj.get("schema_version")) is not int
+            or obj["schema_version"] != 1 or obj.get("video_id") != requested
+            or not isinstance(obj.get("assets"), dict)):
+        raise b.BatchError("WP6_CACHE_MANIFEST_INVALID")
+    assets = {}
+    for old, new in (("video", "primary_video"), ("audio", "audio")):
+        item = obj["assets"].get(old)
+        if item is None and old == "audio":
+            continue
+        if (not isinstance(item, dict) or not isinstance(item.get("cached_path"), str)
+                or type(item.get("size_bytes")) is not int or item["size_bytes"] <= 0
+                or not isinstance(item.get("sha256"), str)
+                or not re.fullmatch(r"[a-f0-9]{64}", item["sha256"])):
+            raise b.BatchError("WP6_CACHE_ASSET_INVALID")
+        path = Path(item["cached_path"])
+        if path.is_absolute():
+            try:
+                path = path.relative_to(root)
+            except ValueError:
+                raise b.BatchError("WP6_CACHE_ASSET_OUTSIDE_ROOT") from None
+        path = b.safe_path(root, path)
+        if (not path.is_file() or path.stat().st_size != item["size_bytes"]
+                or b.sha(path) != item["sha256"]):
+            raise b.BatchError("WP6_CACHE_ASSET_CHANGED")
+        assets[new] = {"path": path.relative_to(root).as_posix(),
+                       "size_bytes": item["size_bytes"], "sha256": item["sha256"]}
+    # Captions/high-res evaluation material intentionally excluded.
+    doc = b.json_bytes({"schema_version": SINGLE_INPUT_CONTRACT, "video_id": requested, "assets": assets})
+    relative = Path("data/wp6-cache-inputs") / (b.digest(doc) + ".json")
+    b.write_once(root, relative, doc)
+    return relative
+
+
 def prepare(root, source_root, *, video=None, local_media=None, manifest=None,
-            profile="efficiency", model=b.LENGTH_MODEL, max_calls=None, stage_media=False):
+            profile="efficiency", model=b.LENGTH_MODEL, max_calls=None, stage_media=False, use_cache=False):
     if ((video is None) == (local_media is None) or type(stage_media) is not bool
-            or (video is not None and manifest is None)
-            or (local_media is not None and manifest is not None)):
+            or type(use_cache) is not bool
+            or (video is not None and ((manifest is None) == (not use_cache)))
+            or (local_media is not None and (manifest is not None or use_cache))):
         raise b.BatchError("WP6_INPUT_SCOPE_INVALID")
     root, source_root = b.safe_root(root), b.safe_root(source_root)
     if profile not in w.PROFILES or model not in w.MODELS:
@@ -87,7 +129,8 @@ def prepare(root, source_root, *, video=None, local_media=None, manifest=None,
     with c.controller_lock(root):
         if video is not None:
             requested = video_id(video)
-            relative = b.safe_path(source_root, manifest).relative_to(source_root)
+            relative = (cache_manifest(source_root, requested) if use_cache else
+                        b.safe_path(source_root, manifest).relative_to(source_root))
             kind = "CACHED_YOUTUBE_MANIFEST"
             # Verify the requested identity before media probing.
             declared = b.parse_json(b.read_bytes(b.safe_path(source_root, relative)))
@@ -214,6 +257,9 @@ def bundle(root, base, plan, rows, texts, summary):
     seal = b.json_bytes(manifest)
     key = b.digest(seal)
     folder = base / "wp6-exports" / key
+    # A sealed but damaged bundle must not be silently repaired.
+    if b.safe_path(root, folder / "manifest.json").exists():
+        verify_export(root, summary["plan_id"], key)
     # Publish the immutable manifest last. Partial artifacts never count as sealed.
     for name, raw in artifacts.items():
         b.write_once(root, folder / name, raw)
@@ -229,3 +275,95 @@ def export(root, pid):
     root = b.safe_root(root)
     with c.controller_lock(root):
         return bundle(*w.inspect(root, pid))
+
+
+
+EXPORT_NAMES = {"transcript.json", "transcript.raw.txt", "transcript.final.md",
+                "quality-report.json", "provenance.json"}
+MAX_EXPORT_BYTES = 256 * 1024 * 1024
+
+
+def verify_export(root, pid, key):
+    root = b.safe_root(root)
+    if not isinstance(key, str) or not re.fullmatch(r"[a-f0-9]{64}", key):
+        raise b.BatchError("WP6_EXPORT_KEY_INVALID")
+    folder = w.base_for(pid) / "wp6-exports" / key
+    raw = b.read_bytes(b.safe_path(root, folder / "manifest.json"))
+    obj = b.parse_json(raw)
+    if (b.digest(raw) != key or not isinstance(obj, dict)
+            or obj.get("schema") != "wp6_export_bundle_v1" or obj.get("plan_id") != pid
+            or obj.get("review_required") is not True or obj.get("source_faithfulness_verified") is not False
+            or not isinstance(obj.get("artifacts"), dict) or set(obj["artifacts"]) != EXPORT_NAMES):
+        raise b.BatchError("WP6_EXPORT_MANIFEST_INVALID")
+    for name, item in obj["artifacts"].items():
+        if (not isinstance(item, dict) or set(item) != {"sha256", "size_bytes"}
+                or type(item["size_bytes"]) is not int or not 0 <= item["size_bytes"] <= MAX_EXPORT_BYTES
+                or not isinstance(item["sha256"], str) or not re.fullmatch(r"[a-f0-9]{64}", item["sha256"])):
+            raise b.BatchError("WP6_EXPORT_ARTIFACT_INVALID")
+        path = b.safe_path(root, folder / name)
+        if not path.is_file() or path.stat().st_size != item["size_bytes"] or b.sha(path) != item["sha256"]:
+            raise b.BatchError("WP6_EXPORT_ARTIFACT_CHANGED")
+    return {"status": "EXPORT_INTEGRITY_VERIFIED_REVIEW_REQUIRED", "plan_id": pid,
+            "bundle_sha256": key, "verified_artifacts": len(EXPORT_NAMES),
+            "source_faithfulness_verified": False, "live_execution_authorized": False, "model_requests": 0}
+
+
+def progress(root, run_id):
+    """Lock-free immutable run-control observation, not a budget snapshot."""
+    root = b.safe_root(root)
+    start = production.read_run_start(root, run_id)
+    start_sha = b.digest(b.json_bytes(start))
+    end = production.optional(root, production.control_path(run_id, "end.json"))
+    if end is not None:
+        if (not isinstance(end, dict) or set(end) != {"start_sha256", "status", "reserved", "settled"}
+                or end["start_sha256"] != start_sha
+                or end["status"] not in ("STOPPED_OR_FAILED", "PAUSED_AT_SETTLEMENT_BOUNDARY",
+                                         "CAPTURED_REQUESTED_SCOPE")
+                or type(end["reserved"]) is not int or type(end["settled"]) is not int
+                or not 0 <= end["settled"] <= end["reserved"] <= start["requested_count"]):
+            raise b.BatchError("WP6_RUN_END_INVALID")
+        state = "ENDED_RECORD_OBSERVED"
+        reserved, settled = end["reserved"], end["settled"]
+    else:
+        try:
+            production.verify_run_lock(root, start)
+            state = "RUN_LOCK_MATCH_CANDIDATE"
+        except b.BatchError:
+            state = "RUN_STATE_UNKNOWN"
+        reserved = settled = None
+    return {"status": state, "run_id": run_id, "plan_id": start["plan_id"],
+            "requested_chunks": start["requested_count"], "reserved": reserved, "settled": settled,
+            "snapshot_is_authoritative": False, "provider_usage_verified": False,
+            "live_execution_authorized": False, "model_requests": 0}
+
+
+def queue_plan(root, plans):
+    root = b.safe_root(root)
+    with c.controller_lock(root):
+        if (not isinstance(plans, (list, tuple)) or not 1 <= len(plans) <= MAX_PLANS
+                or any(not isinstance(pid, str) for pid in plans) or len(set(plans)) != len(plans)):
+            raise b.BatchError("WP6_BATCH_PLAN_SCOPE_INVALID")
+        for pid in plans:
+            w.load(root, pid)
+        obj = {"schema": "wp6_offline_queue_v1", "plans": list(plans),
+               "live_execution_authorized": False}
+        raw = b.json_bytes(obj)
+        key = b.digest(raw)
+        b.write_once(root, Path("wp6-queues") / (key + ".json"), raw)
+        return {"status": "OFFLINE_QUEUE_CREATED", "queue_sha256": key,
+                "planned_videos": len(plans), "approval_created": False,
+                "live_execution_authorized": False, "model_requests": 0}
+
+
+def queue_status(root, key):
+    root = b.safe_root(root)
+    if not isinstance(key, str) or not re.fullmatch(r"[a-f0-9]{64}", key):
+        raise b.BatchError("WP6_QUEUE_KEY_INVALID")
+    raw = b.read_bytes(b.safe_path(root, Path("wp6-queues") / (key + ".json")))
+    obj = b.parse_json(raw)
+    if (b.digest(raw) != key or not isinstance(obj, dict)
+            or set(obj) != {"schema", "plans", "live_execution_authorized"}
+            or obj["schema"] != "wp6_offline_queue_v1" or obj["live_execution_authorized"] is not False):
+        raise b.BatchError("WP6_QUEUE_INVALID")
+    result = batch_status(root, obj["plans"])
+    return {**result, "queue_sha256": key, "queue_execution_enabled": False}
