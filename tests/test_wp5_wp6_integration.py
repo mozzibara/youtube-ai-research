@@ -65,7 +65,8 @@ class IntegratedOfflineTests(unittest.TestCase):
             self.assertIn("--ignore-config", cmd)
             self.assertIn("--no-playlist", cmd)
             (kw["cwd"]/"source.mp4").write_bytes(b"synthetic media")
-            return SimpleNamespace(returncode=0, stdout=VID.encode()+b"\n")
+            kw["stdout"].write(VID.encode()+b"\n")
+            return SimpleNamespace(returncode=0)
         with patch.object(a.importlib.util, "find_spec", return_value=object()), \
                 patch.object(a.subprocess, "run", side_effect=downloader) as run, \
                 patch.object(w, "probe_source", return_value=300001):
@@ -83,13 +84,46 @@ class IntegratedOfflineTests(unittest.TestCase):
         self.assertEqual(export["missing_or_noncomplete_span_ms"], 300001)
         self.assertFalse((self.root/"wp4-production").exists())
 
+    def test_progress_ignores_only_unpublished_atomic_temp(self):
+        from ytresearch import production_controller as p
+        plan = w.make_plan("a"*64, 300000, 300000, "efficiency", b.LENGTH_MODEL, 1)
+        pid = w.plan_id(plan)
+        run_id = "a"*32
+        lock = Path("phase2-batches/live-controller.lock")
+        b.write_once(self.root, lock, b"fixture")
+        start = {"run_id": run_id, "policy_sha256": "b"*64, "plan_id": pid,
+                 "requested_count": 1, "lock_sha256": b.digest(b"fixture")}
+        b.write_once(self.root, p.control_path(run_id, "start.json"), b.json_bytes(start))
+        row = {"plan_id": pid, "index": 1}
+        b.write_once(self.root, p.file_for(row, "reservations"), b"synthetic reservation")
+        p.progress_checkpoint(self.root, start, row, 1, 0, "RESERVED")
+        tmp = self.root / p.control_path(run_id, "progress/.0002.json.123.abcdef01.partial")
+        tmp.write_bytes(b"unpublished")
+        observed = x.progress(self.root, run_id)
+        self.assertEqual(observed["observed_reserved_boundaries"], 1)
+        self.assertEqual(observed["observed_settled_boundaries"], 0)
+        self.assertIsNone(observed["settled"])
+        self.assertTrue(tmp.exists())
+        (tmp.parent / "unexpected.json").write_bytes(b"unexpected")
+        with self.assertRaisesRegex(b.BatchError, "PROGRESS_SEQUENCE"):
+            x.progress(self.root, run_id)
+
+    def test_export_size_limit_applies_before_seal(self):
+        plan = w.make_plan("a"*64, 300000, 300000, "efficiency", b.LENGTH_MODEL, 1)
+        pid = w.plan_id(plan)
+        b.write_once(self.root, w.base_for(pid)/"plan.json", b.json_bytes(plan))
+        with patch.object(x, "MAX_EXPORT_BYTES", 1):
+            with self.assertRaisesRegex(b.BatchError, "ARTIFACT_TOO_LARGE"):
+                x.export(self.root, pid)
+        self.assertFalse((self.root / w.base_for(pid) / "wp6-exports").exists())
+
     def test_failed_acquisition_keeps_intent_no_retry(self):
         key = a.plan(self.root, VID)["acquisition_sha256"]
         with patch.object(a.importlib.util, "find_spec", return_value=object()), \
                 patch.object(a.subprocess, "run", return_value=SimpleNamespace(returncode=1, stdout=b"")) as run:
             with self.assertRaisesRegex(b.BatchError, "NO_REPLAY"):
                 a.acquire(self.root, key, confirmed=True)
-            with self.assertRaises(FileExistsError):
+            with self.assertRaisesRegex(b.BatchError, "UNSEALED_NO_REPLAY"):
                 a.acquire(self.root, key, confirmed=True)
             self.assertEqual(run.call_count, 1)
 

@@ -1832,3 +1832,11 @@ write a boundary stops the run with the reservation preserved; observations
 are lower bounds, not provider counts or authorization. Existing records
 without checkpoints remain valid. Integration fixtures cover plan, queue,
 export and verify without live requests. All actual-model gates remain closed.
+
+Review hardening: lock-free progress readers ignore only the exact unpublished
+atomic temporary filename pattern, never remove temporary files, and reject
+unexpected committed names. Export size limits apply before sealing and
+Markdown normalizes CR/LF for literal rendering only. Acquisition receipts
+bind the exclusive intent and bounded downloader ID evidence; stdout is
+written to an isolated file rather than captured into unbounded RAM. Existing
+unsealed acquisitions remain blocked, with no automatic replay.

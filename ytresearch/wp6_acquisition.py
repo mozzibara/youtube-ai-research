@@ -66,14 +66,23 @@ def command(vid):
 def validate_receipt(root, base, obj, key):
     raw = b.read_bytes(b.safe_path(root, base / "receipt.json"))
     rec = b.parse_json(raw)
-    if (not isinstance(rec, dict) or set(rec) != {"acquisition_sha256", "manifest_sha256", "media_sha256"}
+    if (not isinstance(rec, dict) or set(rec) != {"acquisition_sha256", "manifest_sha256", "media_sha256",
+                                                   "intent_sha256", "download_id_sha256"}
             or rec["acquisition_sha256"] != key):
         raise b.BatchError("WP6_ACQUISITION_RECEIPT_INVALID")
+    intent = b.read_bytes(b.safe_path(root, base / "intent.json"))
+    download_id = b.read_bytes(b.safe_path(root, base / "download-id.txt"), limit=128)
+    expected_intent = b.json_bytes({"acquisition_sha256": key, "action": "ONE_EXPLICIT_NETWORK_DOWNLOAD"})
+    if (intent != expected_intent or b.digest(intent) != rec["intent_sha256"]
+            or download_id.strip() != obj["video_id"].encode("ascii")
+            or b.digest(download_id) != rec["download_id_sha256"]):
+        raise b.BatchError("WP6_ACQUISITION_EVIDENCE_CHANGED")
     mf = base / "manifest.json"
     if b.digest(b.read_bytes(b.safe_path(root, mf))) != rec["manifest_sha256"]:
         raise b.BatchError("WP6_ACQUISITION_MANIFEST_CHANGED")
     ctx = b.lecture_source_context(root, mf)
     if (ctx.video_id != obj["video_id"] or set(ctx.validated_assets) != {"primary_video"}
+            or not 0 < ctx.validated_assets["primary_video"]["size_bytes"] <= LIMIT
             or ctx.validated_assets["primary_video"]["sha256"] != rec["media_sha256"]
             or ctx.found["primary_video"] != b.safe_path(root, base / "source.mp4")):
         raise b.BatchError("WP6_ACQUISITION_MEDIA_CHANGED")
@@ -92,17 +101,22 @@ def acquire(root, key, *, confirmed=False):
         raise b.BatchError("WP6_YTDLP_NOT_INSTALLED")
     intent = b.safe_path(root, base / "intent.json")
     # Exclusive claim, not idempotent write_once: unresolved attempt is never retried.
-    if any(b.safe_path(root, base / name).exists() for name in ("source.mp4", "manifest.json")):
+    if any(b.safe_path(root, base / name).exists() for name in ("source.mp4", "manifest.json", "download-id.txt")):
         raise b.BatchError("WP6_ACQUISITION_EXISTING_UNSEALED_NO_REPLAY")
+    intent_raw = b.json_bytes({"acquisition_sha256": key, "action": "ONE_EXPLICIT_NETWORK_DOWNLOAD"})
     with intent.open("xb") as f:
-        f.write(b.json_bytes({"acquisition_sha256": key, "action": "ONE_EXPLICIT_NETWORK_DOWNLOAD"}))
+        f.write(intent_raw)
         f.flush()
         b.os.fsync(f.fileno())
     cwd = b.safe_path(root, base)
-    result = subprocess.run(command(obj["video_id"]), cwd=cwd, stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                            timeout=TIMEOUT, check=False)
-    if result.returncode != 0 or result.stdout.strip() != obj["video_id"].encode("ascii"):
+    output = b.safe_path(root, base / "download-id.txt")
+    with output.open("xb") as f:
+        result = subprocess.run(command(obj["video_id"]), cwd=cwd, stdin=subprocess.DEVNULL,
+                                stdout=f, stderr=subprocess.DEVNULL, timeout=TIMEOUT, check=False)
+        f.flush()
+        b.os.fsync(f.fileno())
+    download_id = b.read_bytes(output, limit=128)
+    if result.returncode != 0 or download_id.strip() != obj["video_id"].encode("ascii"):
         raise b.BatchError("WP6_ACQUISITION_RESULT_UNVERIFIED_NO_REPLAY")
     media = b.safe_path(root, base / "source.mp4")
     if not media.is_file() or not 0 < media.stat().st_size <= LIMIT:
@@ -117,6 +131,7 @@ def acquire(root, key, *, confirmed=False):
     b.write_once(root, base / "manifest.json", manifest)
     b.lecture_source_context(root, base / "manifest.json")
     b.write_once(root, base / "receipt.json", b.json_bytes({"acquisition_sha256": key,
-                 "manifest_sha256": b.digest(manifest), "media_sha256": h}))
+                 "manifest_sha256": b.digest(manifest), "media_sha256": h,
+                 "intent_sha256": b.digest(intent_raw), "download_id_sha256": b.digest(download_id)}))
     return {**validate_receipt(root, base, obj, key), "status": "ACQUISITION_RECEIPT_CREATED",
             "network_download_performed": True}

@@ -229,7 +229,8 @@ def bundle(root, base, plan, rows, texts, summary):
         display = text if isinstance(text, str) and text.strip() else "[MISSING OR UNAVAILABLE]"
         raw_blocks.extend((label, display))
         # Literal indented code block: model-supplied markdown/HTML is data.
-        markdown.extend(("## " + label, "\n".join("    " + line for line in display.split("\n"))))
+        literal = display.replace("\r\n", "\n").replace("\r", "\n")
+        markdown.extend(("## " + label, "\n".join("    " + line for line in literal.split("\n"))))
     quality = {"schema": "wp6_quality_summary_v1", **summarize(summary),
                "review_required": True, "caption_or_human_accuracy_measured": False,
                "automatic_restoration_applied": False,
@@ -250,6 +251,8 @@ def bundle(root, base, plan, rows, texts, summary):
         "quality-report.json": b.json_bytes(quality),
         "provenance.json": b.json_bytes(provenance),
     }
+    if any(len(raw) > MAX_EXPORT_BYTES for raw in artifacts.values()):
+        raise b.BatchError("WP6_EXPORT_ARTIFACT_TOO_LARGE")
     manifest = {"schema": "wp6_export_bundle_v1", "plan_id": summary["plan_id"],
                 "review_required": True, "source_faithfulness_verified": False,
                 "artifacts": {name: {"sha256": b.digest(raw), "size_bytes": len(raw)}
@@ -312,7 +315,10 @@ def observed_progress(root, start):
     folder = b.safe_path(root, production.control_path(start["run_id"], "progress"))
     if not folder.exists():
         return 0, 0, 0
-    names = sorted(x.name for x in folder.iterdir())
+    # create_immutable publishes via a temporary file plus hardlink. A reader
+    # may see the unpublished temporary during a live checkpoint write.
+    names = sorted(x.name for x in folder.iterdir()
+                   if not re.fullmatch(r"\.[0-9]{4}\.json\.[0-9]+\.[a-f0-9]{8}\.partial", x.name))
     if (len(names) > 2*start["requested_count"] or
             names != [f"{i:04d}.json" for i in range(1, len(names)+1)]):
         raise b.BatchError("WP6_PROGRESS_SEQUENCE_INVALID")
