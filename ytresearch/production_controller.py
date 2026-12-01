@@ -86,15 +86,20 @@ def generation_chain(root):
         if seal != {"generation_sha256": b.digest(raw)}:
             raise b.BatchError("WP5_GENERATION_SEAL_MISMATCH")
         rec = b.parse_json(raw)
-        if (not isinstance(rec, dict) or set(rec) != {
+        if (not isinstance(rec, dict) or set(rec) not in ({
                 "schema", "generation", "previous_policy_sha256", "previous_history_sha256",
-                "policy", "mode", "approval_sha256", "proposal_sha256"}
+                "policy", "mode", "approval_sha256", "proposal_sha256"}, {
+                "schema", "generation", "previous_policy_sha256", "previous_history_sha256",
+                "policy", "mode", "approval_sha256", "proposal_sha256", "reuse_sha256"})
                 or rec["schema"] != GENERATION_SCHEMA or type(rec["generation"]) is not int
                 or rec["generation"] != i or rec["previous_policy_sha256"] != chain[-1][1]
                 or rec["mode"] != "MANUAL" or raw != b.json_bytes(rec)
                 or any(not isinstance(rec[k], str) or not re.fullmatch(r"[a-f0-9]{64}", rec[k])
                        for k in ("previous_history_sha256", "approval_sha256", "proposal_sha256"))):
             raise b.BatchError("WP5_GENERATION_RECORD_INVALID")
+        if "reuse_sha256" in rec and (not isinstance(rec["reuse_sha256"], str)
+                or not re.fullmatch(r"[a-f0-9]{64}", rec["reuse_sha256"])):
+            raise b.BatchError("WP5_GENERATION_REUSE_SHA_INVALID")
         pol = rec["policy"]
         if (pol != policy_payload(pol["plans"], pol["total_calls"], pol["model_caps"],
                                   first["paired_batch"], first["pilot_batch"],
@@ -115,6 +120,16 @@ def load_policy(root, expected=None):
 
 CLOSURES = BASE / "closures"
 CLOSURE_SEALS = BASE / "closure-seals"
+
+
+def reuse_digest(root, rows, plans):
+    records = []
+    for row in rows:
+        if row["plan_id"] in plans:
+            link = optional(root, file_for(row, "reuses"))
+            if link is not None:
+                records.append(link)
+    return b.digest(b.json_bytes(records))
 
 
 def history_digest(root, rows, plans):
@@ -433,6 +448,10 @@ def inventory(root, p, sha):
     for policy, policy_sha, rec in chain:
         if policy["bindings_sha256"] != binding_digest(rows, policy):
             raise b.BatchError("WP4_PRODUCTION_APPROVED_BINDINGS_CHANGED")
+        reuse_sha = reuse_digest(root, rows, policy["plans"])
+        expected_reuse = rec.get("reuse_sha256") if rec is not None else None
+        if reuse_sha != (expected_reuse or b.digest(b.json_bytes([]))):
+            raise b.BatchError("WP5_GENERATION_REUSE_CHANGED")
         if rec is not None and rec["previous_history_sha256"] != history_digest(root, rows, historical_plans):
             raise b.BatchError("WP5_GENERATION_HISTORY_CHANGED")
         historical_plans.update(policy["plans"])
@@ -526,7 +545,8 @@ def inventory(root, p, sha):
         if not isinstance(reuse, dict):
             raise b.BatchError("WP5_REUSE_RECORD_INVALID")
         source = captured.get(reuse.get("source_batch_id"))
-        if source is None or reuse != reuse_record(row, *source):
+        if (source is None or row_report(root, source[0]).get("model_reported_status") != "COMPLETE"
+                or reuse != reuse_record(row, *source)):
             raise b.BatchError("WP5_REUSE_RECORD_INVALID")
         state = next(x for x in states if x["plan_id"] == row["plan_id"] and x["chunk_index"] == row["index"])
         state["reused_from_batch_id"] = source[0]["batch_id"]
