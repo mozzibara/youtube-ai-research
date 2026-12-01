@@ -625,6 +625,31 @@ def pause_request(root, run_id):
             "provider_cancellation": False, "model_requests": 0}
 
 
+def emergency_request(root, run_id):
+    """Stop at the next cooperative checkpoint, never terminate a process."""
+    root = b.safe_root(root)
+    start = read_run_start(root, run_id)
+    verify_run_lock(root, start)
+    if optional(root, control_path(run_id, "end.json")) is not None:
+        raise b.BatchError("WP5_RUN_ALREADY_ENDED")
+    request = {"run_id": run_id, "start_sha256": b.digest(b.json_bytes(start)),
+               "action": "STOP_AT_NEXT_CHECKPOINT"}
+    b.write_once(root, control_path(run_id, "emergency.json"), b.json_bytes(request))
+    return {"status": "EMERGENCY_REQUEST_RECORDED_NOT_ACKNOWLEDGED", "run_id": run_id,
+            "provider_cancellation": False, "model_requests": 0}
+
+
+def check_emergency(root, start):
+    verify_run_lock(root, start)
+    run_id = start["run_id"]
+    request = optional(root, control_path(run_id, "emergency.json"))
+    if request is not None:
+        if request != {"run_id": run_id, "start_sha256": b.digest(b.json_bytes(start)),
+                       "action": "STOP_AT_NEXT_CHECKPOINT"}:
+            raise b.BatchError("WP5_EMERGENCY_REQUEST_INVALID")
+        raise b.BatchError("WP5_EMERGENCY_STOP_NO_REPLAY")
+
+
 def pause_requested(root, start):
     verify_run_lock(root, start)
     run_id = start["run_id"]
@@ -664,6 +689,7 @@ def run(root, pid, expected_sha, count, *, authorized=False):
         status = "STOPPED_OR_FAILED"
         try:
             for row in candidates:
+                check_emergency(root, start)
                 if pause_requested(root, start):
                     status = "PAUSED_AT_SETTLEMENT_BOUNDARY"
                     break
@@ -674,15 +700,18 @@ def run(root, pid, expected_sha, count, *, authorized=False):
                 if pause_requested(root, start):
                     status = "PAUSED_AT_SETTLEMENT_BOUNDARY"
                     break
+                check_emergency(root, start)
                 b.write_once(root, file_for(row, "reservations"), b.json_bytes(reservation(row, sha)))
                 reserved += 1
                 permit = {"plan_id": pid, "index": row["index"], "policy_sha256": sha}
                 # A pause arriving after this reservation takes effect after
                 # this attempt settles. Exceptions retain the reservation.
                 b.live_job(root, row["base"], row["batch_plan"], row["job"], pg, clipboard,
-                           allow_full_primary=p["allow_full_primary"], wp4_permit=permit)
+                           allow_full_primary=p["allow_full_primary"], wp4_permit=permit,
+                           stop_check=lambda: check_emergency(root, start))
                 settle(root, row, sha)
                 settled += 1
+                check_emergency(root, start)
             else:
                 status = "CAPTURED_REQUESTED_SCOPE"
             result = {"status": status, **summary(p, sha, inventory(root, p, sha)),
