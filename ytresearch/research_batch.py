@@ -494,10 +494,12 @@ def require_wp4_dispatch(root, base, plan, job=None, permit=None):
         raise BatchError("WP4_PRODUCTION_ROOT_LEGACY_DISPATCH_FORBIDDEN")
 
 
-def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_identity=False, prompt=PROMPT, wp4_permit=None):
+def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_identity=False, prompt=PROMPT, wp4_permit=None, stop_check=None):
     require_wp4_dispatch(root, base, plan, job, wp4_permit)
     if wp4_permit is not None and prompt != PROMPT:
         raise BatchError("WP4_PRODUCTION_PROMPT_OVERRIDE_FORBIDDEN")
+    if stop_check is not None:
+        stop_check()
     from tools.agy_media_probe import choose_window, focus, ps_quote, windows
     work, media = workspace(root, base, job, plan)
     title = "AGY_WP1_" + uuid.uuid4().hex[:12].upper()
@@ -524,6 +526,8 @@ def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_
     until = time.monotonic() + 45
     hwnd = None
     while time.monotonic() < until:
+        if stop_check is not None:
+            stop_check()
         hwnd = choose_window(before, windows(pg), title)
         if hwnd is not None:
             break
@@ -536,6 +540,8 @@ def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_
         raise BatchError("OPERATOR_STOPPED_BEFORE_STAGING")
 
     def target():
+        if stop_check is not None:
+            stop_check()
         matches = [h for h, t, _ in windows(pg) if h == hwnd and title in t]
         if len(matches) != 1:
             raise BatchError("WINDOW_IDENTITY_CHANGED")
@@ -543,6 +549,8 @@ def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_
 
     workspace(root, base, job, plan)
     helper = Path(__file__).resolve().parents[1] / "tools" / "agy_media_file_drop.ps1"
+    if stop_check is not None:
+        stop_check()
     prepare_file_drop(helper, media)
     target()
     pg.hotkey("alt", "v", interval=.1)
@@ -1484,7 +1492,7 @@ def audit_job_traces(root, bid, job_id, *, operator_closed, full_hash, short_has
 
 
 def wait_live_pair(before, *, timeout=180, settle=5, review=None, review_settle=30,
-                   allow_full_primary=False):
+                   allow_full_primary=False, stop_check=None):
     """Bounded polling of both final responses, with safe progress reporting."""
     started = time.monotonic()
     deadline = started + timeout
@@ -1492,6 +1500,8 @@ def wait_live_pair(before, *, timeout=180, settle=5, review=None, review_settle=
     review_key = review_since = None
     next_progress = started + 15
     while time.monotonic() < deadline:
+        if stop_check is not None:
+            stop_check()
         session = session_from_baseline(before)
         pair, info = (read_agreeing_pair(session) if session is not None else
                       (None, {"status": "WAITING_FOR_NEW_SESSION", "candidate_count": 0}))
@@ -1967,10 +1977,12 @@ def authorize_clipboard_recovery(root, base, plan, job, pg, *, reason="FILE_DROP
 
 
 def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
-             recovery_reason="FILE_DROP_FAILED", allow_full_primary=False, wp4_permit=None):
+             recovery_reason="FILE_DROP_FAILED", allow_full_primary=False, wp4_permit=None, stop_check=None):
     require_wp4_dispatch(root, base, plan, job, wp4_permit)
     if wp4_permit is not None and recover_clipboard:
         raise BatchError("WP4_NO_AUTOMATIC_RESUBMISSION")
+    if stop_check is not None:
+        stop_check()
     folder = base / job["id"]
     workspace(root, base, job, plan)
     if recover_clipboard:
@@ -1980,18 +1992,25 @@ def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
         before = persist_session_baseline(root, folder)
         claim(root, base, job)
     options = {"wp4_permit": wp4_permit} if wp4_permit is not None else {}
+    if stop_check is not None:
+        options["stop_check"] = stop_check
     hwnd, title = stage_window(root, base, job, plan, pg, pyperclip, return_identity=True, **options)
+    if stop_check is not None:
+        stop_check()
     intent_sha = None
     if wp4_permit is not None:
         from .production_controller import record_manual_intent
         intent_sha = record_manual_intent(root, base, plan, job, wp4_permit, hwnd, title)
+    if stop_check is not None:
+        stop_check()
     print("Verify the MP4 chip and prompt. Press Enter ONCE in AGY. No copy or close needed.", flush=True)
     print("Do not start other AGY sessions. On timeout do not resubmit.", flush=True)
     started = time.monotonic()
+    wait_options = {"stop_check": stop_check} if stop_check is not None else {}
     trace, raw, alias = wait_live_pair(
         before, timeout=600,
         review=lambda session, expected: audit_trace_pair(root, folder, session, expected),
-        allow_full_primary=allow_full_primary)
+        allow_full_primary=allow_full_primary, **wait_options)
     primary = session_log_candidate(alias, live=True) is None
     if primary and (not allow_full_primary or full_primary_candidate(trace, alias) != raw):
         raise BatchError("FULL_PRIMARY_POLICY_REQUIRED")
