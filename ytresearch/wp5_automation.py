@@ -167,7 +167,34 @@ class FixtureJournal:
                 "reserved": index+1, "remaining": self.count-index-1, "blocked": not complete}
 
 
-def run_fixture(journal, *, mode="AUTO", pause_after=None, fail_at=None, observation_fault=None):
+class SyntheticSubmissionTransport:
+    """A real in-memory dispatch boundary, never a GUI or provider adapter."""
+    def __init__(self):
+        self.dispatched = set()
+
+    def send_once(self, journal, state, index, identity, observed, *, ambiguous=False):
+        # Require the already-persisted canonical SUBMIT_INTENT and a fresh
+        # matching input observation immediately before the simulated action.
+        if state["phase"] != "SUBMIT_INTENT" or state["active_chunk"] != index:
+            raise b.BatchError("WP5_SYNTHETIC_SUBMIT_INTENT_REQUIRED")
+        path = b.safe_path(journal.root, journal.base / "events" / f'{state["events"]:06d}.json')
+        raw = b.read_bytes(path)
+        obj = b.parse_json(raw)
+        if (b.digest(raw) != state["previous_sha256"]
+                or obj["phase"] != "SUBMIT_INTENT" or obj["chunk_index"] != index
+                or obj["evidence"]["identity"] != identity):
+            raise b.BatchError("WP5_SYNTHETIC_SUBMIT_INTENT_CHANGED")
+        verdict = assess_observation(identity, observed, staged=True)
+        if verdict != "SYNTHETIC_MATCH_ONLY":
+            return "BLOCKED_OBSERVATION_" + verdict
+        if index in self.dispatched:
+            raise b.BatchError("WP5_SYNTHETIC_DUPLICATE_DISPATCH")
+        self.dispatched.add(index)
+        return "SUBMISSION_UNKNOWN" if ambiguous else "SUBMISSION_OBSERVED"
+
+
+def run_fixture(journal, *, mode="AUTO", pause_after=None, fail_at=None, observation_fault=None,
+                dispatch_fault=None):
     """Simulate a sequential run only. No arbitrary callback or live adapter."""
     if mode not in MODES:
         raise b.BatchError("WP5_MODE_INVALID")
@@ -179,8 +206,12 @@ def run_fixture(journal, *, mode="AUTO", pause_after=None, fail_at=None, observa
         raise b.BatchError("WP5_FAILURE_INJECTION_INVALID")
     if observation_fault not in (None, "FOCUS", "MEDIA", "PROMPT", "UNKNOWN"):
         raise b.BatchError("WP5_OBSERVATION_FAULT_INVALID")
+    if dispatch_fault not in (None, "AFTER_INTENT_FOCUS", "AFTER_INTENT_PROCESS",
+                              "AFTER_INTENT_UNKNOWN", "AMBIGUOUS_SUBMISSION"):
+        raise b.BatchError("WP5_DISPATCH_FAULT_INVALID")
     state = journal.scan()
-    submits = 0
+    transport = SyntheticSubmissionTransport()
+    observed_submissions = 0
     actions = 0
     result = "COMPLETE"
     if state["blocked"]:
@@ -210,11 +241,25 @@ def run_fixture(journal, *, mode="AUTO", pause_after=None, fail_at=None, observa
                         result = "BLOCKED_OBSERVATION_" + verdict
                         break
                     evidence["observation"] = observed
+                if phase == "SUBMISSION_OBSERVED":
+                    # A separate fresh observation after durable intent.
+                    fresh = fixture_observation(identity, True)
+                    if dispatch_fault == "AFTER_INTENT_FOCUS":
+                        fresh["foreground_matches"] = False
+                    elif dispatch_fault == "AFTER_INTENT_PROCESS":
+                        fresh["process_token"] = "0"*64
+                    elif dispatch_fault == "AFTER_INTENT_UNKNOWN":
+                        fresh.pop("attachment_count")
+                    verdict = transport.send_once(journal, state, index, identity, fresh,
+                                                  ambiguous=dispatch_fault == "AMBIGUOUS_SUBMISSION")
+                    if verdict != "SUBMISSION_OBSERVED":
+                        result = verdict
+                        break
+                    observed_submissions += 1
                 state = journal.append(state, phase, evidence)
                 if phase == "READY_VERIFIED" and mode == "MANUAL":
                     actions += 1
                 if phase == "SUBMISSION_OBSERVED":
-                    submits += 1
                     actions += int(mode != "AUTO")
                 if fail_at == (index, phase):
                     result = "INJECTED_INTERRUPTION"
@@ -228,7 +273,9 @@ def run_fixture(journal, *, mode="AUTO", pause_after=None, fail_at=None, observa
     return {"mode": mode, "status": result, "planned_chunks": journal.count,
             "settled_chunks": final["settled"], "reserved": final["reserved"],
             "remaining": final["remaining"], "blocking_phase": final["phase"],
-            "simulated_submissions_this_run": submits, "simulated_operator_actions": actions,
+            "simulated_submissions_this_run": len(transport.dispatched),
+            "simulated_observed_submissions": observed_submissions,
+            "simulated_operator_actions": actions,
             "provider_usage_verified": False, "model_requests": 0,
             "live_execution_authorized": False, "synthetic_only": True}
 
