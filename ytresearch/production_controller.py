@@ -112,16 +112,46 @@ def reservation(row, sha):
 
 
 def row_report(root, row):
-    claim = b.safe_path(root, row["base"] / row["job"]["id"] / "claim.json")
+    folder = row["base"] / row["job"]["id"]
+    claim = b.safe_path(root, folder / "claim.json")
+    if not claim.exists() and any(b.safe_path(root, folder / name).exists() for name in
+            ("response.txt", "receipt.json", "live-session.snapshot",
+             "live-session-alias.snapshot", "live-pilot.json", "wp4-recovery-attestation.json")):
+        raise b.BatchError("WP5_ORPHAN_CAPTURE_WITHOUT_CLAIM")
     if claim.exists() and b.parse_json(b.read_bytes(claim)) != {
             "job": row["job"], "reservation": "POSSIBLE_SUBMISSION"}:
         raise b.BatchError("WP4_PRODUCTION_CLAIM_INVALID")
     return b.report(root, row["batch_id"])["jobs"][0]
 
 
+def matching_user_envelopes(full, alias):
+    """Production requires correlation of input envelopes, not only output text."""
+    try:
+        def input_row(raw):
+            return b.parse_json(next(line for line in raw.splitlines() if line.strip()))
+        first, second = input_row(full), input_row(alias)
+        keys = ("type", "source", "status", "content", "media")
+        return (isinstance(first, dict) and isinstance(second, dict)
+                and all(k in first and k in second and first[k] == second[k] for k in keys)
+                and first["type"] == "USER_INPUT" and first["source"] == "USER_EXPLICIT"
+                and first["status"] == "DONE" and isinstance(first["media"], list)
+                and len(first["media"]) == 1)
+    except (StopIteration, ValueError, TypeError, KeyError, UnicodeError, b.BatchError):
+        return False
+
+
 def settled_evidence(root, row, report):
-    b.completed_live_job(root, row["base"], row["job"], report)
+    allowed = ("SESSION_TRACE_PILOT", "SESSION_TRACE_RECOVERY", b.FULL_PRIMARY_SOURCE)
+    source = report.get("capture_source")
+    if source not in allowed:
+        raise b.BatchError("WP5_PRODUCTION_CAPTURE_SOURCE_REQUIRED")
+    evidence = b.completed_live_job(root, row["base"], row["job"], report)
     folder = row["base"] / row["job"]["id"]
+    full = b.read_bytes(b.safe_path(root, folder / "live-session.snapshot"), b.MAX_LOG)
+    alias = b.read_bytes(b.safe_path(root, folder / "live-session-alias.snapshot"), b.MAX_LOG)
+    if (evidence.get("capture_source") != source or evidence.get("alias_sha256") != b.digest(alias)
+            or not matching_user_envelopes(full, alias)):
+        raise b.BatchError("WP5_PRODUCTION_INPUT_EVIDENCE_MISMATCH")
     raw = b.read_bytes(b.safe_path(root, folder / "response.txt"))
     receipt = b.parse_json(b.read_bytes(b.safe_path(root, folder / "receipt.json")))
     if receipt["response_sha256"] != b.digest(raw):
@@ -165,6 +195,7 @@ def inventory(root, p, sha):
             identity = b.digest(b.json_bytes(res))
             if done is not None:
                 if (review is not None or rep["status"] != "CAPTURED" or
+                        (rep.get("capture_source") == b.FULL_PRIMARY_SOURCE and not p["allow_full_primary"]) or
                         done != {"reservation_sha256": identity,
                                  "response_sha256": settled_evidence(root, row, rep)}):
                     raise b.BatchError("WP4_PRODUCTION_SETTLEMENT_INVALID")
@@ -323,6 +354,9 @@ def settle(root, row, sha):
     rep = row_report(root, row)
     if rep["status"] != "CAPTURED":
         raise b.BatchError("WP4_PRODUCTION_CAPTURE_REQUIRED")
+    policy, _ = load_policy(root, sha)
+    if rep.get("capture_source") == b.FULL_PRIMARY_SOURCE and not policy["allow_full_primary"]:
+        raise b.BatchError("WP5_PRODUCTION_FULL_PRIMARY_NOT_AUTHORIZED")
     record = {"reservation_sha256": b.digest(b.json_bytes(res)),
               "response_sha256": settled_evidence(root, row, rep)}
     if optional(root, file_for(row, "reviews")) is not None:
