@@ -553,7 +553,10 @@ def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_
         stage_prompt(pg, pyperclip, target, prompt=prompt)
     if return_identity:
         print("If the prompt is absent, focus the empty AGY input and paste once from the retained clipboard.", flush=True)
-        print("Verify the entire prompt and exactly one media attachment before pressing Enter.", flush=True)
+        if wp4_permit is not None:
+            print("Verify the prompt and one attachment, but DO NOT submit until the controller gives permission.", flush=True)
+        else:
+            print("Verify the entire prompt and exactly one media attachment before pressing Enter.", flush=True)
     else:
         # Historical clipboard-capture route retains its sentinel.
         pyperclip.copy("WP1_WAITING_FOR_OPERATOR_CAPTURE_" + title)
@@ -1978,6 +1981,10 @@ def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
         claim(root, base, job)
     options = {"wp4_permit": wp4_permit} if wp4_permit is not None else {}
     hwnd, title = stage_window(root, base, job, plan, pg, pyperclip, return_identity=True, **options)
+    intent_sha = None
+    if wp4_permit is not None:
+        from .production_controller import record_manual_intent
+        intent_sha = record_manual_intent(root, base, plan, job, wp4_permit, hwnd, title)
     print("Verify the MP4 chip and prompt. Press Enter ONCE in AGY. No copy or close needed.", flush=True)
     print("Do not start other AGY sessions. On timeout do not resubmit.", flush=True)
     started = time.monotonic()
@@ -2011,6 +2018,9 @@ def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
                 "script_submitted_model_requests": 0,
                 "session_sha256": digest(trace),
                 "window_close_status": close_status}
+    if intent_sha is not None:
+        evidence["manual_submission_intent_sha256"] = intent_sha
+        evidence["submission_mode"] = "MANUAL"
     if wp4_permit is not None and close_status not in ("CLOSED", "ALREADY_CLOSED"):
         raise BatchError("WP4_WINDOW_CLOSE_CONFIRMATION_REQUIRED")
     write_once(root, folder / "live-pilot.json", json_bytes(evidence))
