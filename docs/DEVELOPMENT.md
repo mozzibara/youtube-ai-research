@@ -1201,3 +1201,63 @@ AUTO capability is unknown. Separate future gate WP5-K: no-submit
 local capability check first; at most two separately approved calls
 proposed for sequential automatic integration, second only if first
 settles. No such calls are currently approved.
+
+
+### WP5 initial offline implementation and audit findings
+
+The initial comparison of the pinned WP4 head with main enumerated
+77 commits and 14 changed files. This increment audits the highest
+risk production dispatch/settlement path first, not a completed
+line-by-line PR audit. Production row_report now rejects orphan
+response/receipt/trace evidence when no per-clip claim exists.
+Production settlement requires an allowed session-trace capture
+source, both original trace aliases with the matching input envelope,
+and explicit policy permission for FULL_PRIMARY. This is local
+evidence correlation, not a media-byte ingress proof. Historical
+research capture readers are unchanged. WP4-J FULL_PRIMARY satisfies
+the previously required content/media envelope rule; its private
+archive has not been independently reopened here.
+
+WP5-B: wp5_authorization.preview is a read-only next-generation
+proposal over the sealed legacy WP4 policy. It refuses an unresolved,
+paused or still-pending prior generation, verifies the existing
+reservation/settlement inventory, fingerprints the previous policy
+and terminal records, checks all staged new inputs for duplicate
+source/media identities and caps, and returns a proposed SHA.
+No policy or reservation is created. It does not yet support an
+actual append-only approval commit, closing unstarted old slots,
+multiple committed generations, cross-generation result reuse or
+live dispatch. Existing policy/seal bytes are preserved.
+
+WP5-C/E/F/G/I: wp5_automation defines a pure fail-closed observation
+predicate and a synthetic-only durable sequential event journal.
+Exact process/window identity, model/effort, foreground, readiness,
+no dialog or prior submission, and actual observed prompt/media
+hash and attachment count are required by the synthetic contract.
+No real observation adapter is supplied. A fresh observation is
+required at the simulated submit-intent boundary. Missing fields
+are UNKNOWN; mismatches stop before simulated submission.
+The journal exclusively creates canonical, hash-linked events with
+synthetic evidence from RESERVED through SETTLED; it replays and
+validates deterministic observations from disk, blocks any partial
+attempt on restart, and resumes only at a settled boundary. Graceful
+pause is simulated at a settlement boundary. It never launches a
+window, invokes a model, presses a key, creates a production claim
+or authorizes live execution. Whole-directory rollback or removal
+of a journal suffix is not detected by a standalone hash chain;
+production append-only authority must address durable head/rollback
+and cooperative lock ownership separately. Fixture roots must be
+isolated from existing production/research roots.
+
+    python -m ytresearch.wp5_automation validate --chunks 12
+
+The CLI uses a disposable temporary fixture. Tests exercise all
+seven interruption boundaries, missing/mismatched UI observations,
+mode-specific simulated operator actions, graceful pause/resume,
+changed or missing intermediate events, generation preview against
+the real WP4 inventory via mocked TUI, and 2/6/12/30/180/720
+synthetic chunk scenarios. These are not actual AGY or long-video
+runs. No live AUTO integration, production generation migration,
+real lock recovery, actual assisted staging, or final user CLI
+has been implemented by this increment. WP5-A–J are not accepted
+until the remaining contracts and full CI pass.
