@@ -571,6 +571,9 @@ def run(root, pid, expected_sha, count, *, authorized=False):
                       "run_id": run_id, "model_requests": None if reserved else 0,
                       "new_reserved_attempts": reserved, "script_submitted_model_requests": 0}
             return result
+        except BaseException:
+            status = "STOPPED_OR_FAILED"
+            raise
         finally:
             b.write_once(root, control_path(run_id, "end.json"), b.json_bytes({
                 "start_sha256": b.digest(b.json_bytes(start)), "status": status,
