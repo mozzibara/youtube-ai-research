@@ -1339,3 +1339,59 @@ during a mocked production attempt, subsequent pending-only resume,
 and changed lock ownership. CI #205 passed public audit and Ubuntu;
 Windows was canceled by newer commits, not a test failure. Do not
 claim acceptance until the latest full matrix is green.
+
+
+### WP5 offline continuation: manual intent, observer and unified CLI
+
+WP5-A/E: the managed live_job path now persists an exclusive
+manual-submit intent after staging, before asking the operator to
+press Enter. It binds the active reservation permit, claim hash,
+batch/media identity and hashed stage window identity. It is NOT
+proof of readiness, focus, actual attachment bytes, automatic
+submission or provider ingress. New settlements with this intent
+pin the intent and live-pilot evidence hashes; historical WP4
+settlements retain their original format. New approval generations
+require the intent. Recovery may bind an already saved intent
+to verified traces; it never creates a replacement intent or
+submits a request. No existing private WP4-J data was modified.
+Timeout tests verify that a pending intent is not replayed.
+
+WP5-C: wp5_observer implements a Windows read-only terminal-host
+identity and foreground observation plus bounded UI Automation
+ControlView traversal. The PowerShell command is static, accepts
+only a validated HWND through its child environment, reads only
+control/pattern availability counts (128-node cap, 12-second
+subprocess timeout), and does not print or persist accessibility
+text. It does not launch AGY, change focus, use the clipboard,
+click or type. Terminal process identity is not AGY child identity.
+Before/after identity must agree. Readiness/model/effort/prompt/
+attachment/media/prior submission stay UNKNOWN even if text or
+value patterns exist. Real Windows accessibility capability has
+not been observed yet. No ASSISTED or AUTO live mode was enabled.
+Tests use mocked window metadata and subprocess outputs on both
+OSes; they are not actual Windows UIA execution tests.
+
+WP5-H: the unified transcribe interface now also exposes observe,
+recover, review, resume-rate, explicit MANUAL run/resume, and
+acceptance. run/resume wrap the existing production_controller
+with required active policy SHA, bounded new-call count, explicit
+MANUAL mode and --authorize-live. This code is not authorization
+to run it. No real approval was committed or live request issued.
+Optional doctor --check-agy-cli performs the existing bounded
+version/help preflight only. Acceptance verifies a settled local
+archive and an isolated synthetic rehearsal; it creates no
+approval or reservation and does not establish live UI capability.
+
+    python -m ytresearch transcribe acceptance --root PRIVATE_OUTPUT --plan HISTORICAL_PLAN_ID --chunks 12
+    python -m ytresearch transcribe observe --hwnd HANDLE --window-token AGY_WP1_0123456789AB
+
+These commands are examples for later consolidated local
+verification, not current required user actions. WP5-D real assisted
+staging, WP5-E actual automatic submit/transport, trusted pre-submit
+observations, hard-kill stale-lock recovery, long real multi-clip
+operation and final WP5 acceptance remain open. No fixed sleep,
+clipboard hash or terminal title is sufficient to enable AUTO.
+The existing MANUAL route remains supported. The PR-wide audit is
+not yet complete. Intermediate CI #218 audit/Ubuntu passed;
+Windows canceled by newer commits. Full acceptance requires
+latest complete matrix. No additional AGY call or main merge.
