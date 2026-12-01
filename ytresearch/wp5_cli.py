@@ -80,6 +80,10 @@ def add_parser(commands):
     join = sub.add_parser("acp-correlate", help="compare same-probe Statusline candidates only")
     join.add_argument("--diagnostic-root", required=True)
     join.add_argument("--slot", type=int, required=True)
+    turn = sub.add_parser("acp-turn-review", help="read-only supplied ACP turn structural validation")
+    turn.add_argument("--artifact", required=True)
+    turn.add_argument("--session-sha256", required=True)
+    turn.add_argument("--request-id", type=int, required=True)
     download_plan = sub.add_parser("workspace-acquisition-plan")
     download_plan.add_argument("--root", dest="wp5_root", required=True)
     download_plan.add_argument("--video", required=True)
@@ -302,6 +306,9 @@ def dispatch(args):
                                          confirmed=args.confirm_connect_no_prompt, create_session=args.create_session)
         elif args.wp5_operation == "acp-correlate":
             result = acp_transport.correlate(args.diagnostic_root, args.slot)
+        elif args.wp5_operation == "acp-turn-review":
+            _, result = acp_transport.review_turn(b.read_bytes(Path(args.artifact), acp_transport.MAX_TURN_BYTES),
+                                                  args.session_sha256, args.request_id)
         elif args.wp5_operation == "workspace-acquisition-plan":
             result = acquisition.plan(args.wp5_root, args.video)
         elif args.wp5_operation == "workspace-acquire":

@@ -223,10 +223,10 @@ def export_path_preflight(root, folder, *, windows=None):
     windows = os.name == "nt" if windows is None else windows
     if not windows:
         return
-    pid_chars = max(10, len(str(os.getpid())))
     for name in sorted(EXPORT_NAMES | {"manifest.json"}):
-        path = b.safe_path(root, folder / name)
-        tmp = path.parent / ("." + name + "." + "0"*pid_chars + "." + "a"*8 + ".partial")
+        # Lexical measurement before any OS lookup of an overlong path.
+        path = Path(root) / folder / name
+        tmp = path.parent / ("." + name + "." + str(os.getpid()) + "." + "a"*8 + ".partial")
         chars = len(str(tmp).encode("utf-16-le")) // 2
         if chars > 259:
             raise b.BatchError("WP6_EXPORT_WINDOWS_PATH_BUDGET_EXCEEDED_USE_SHORT_PRIVATE_ROOT")
@@ -282,14 +282,19 @@ def bundle(root, base, plan, rows, texts, summary):
     key = b.digest(seal)
     folder = base / "wp6-exports" / key
     # A sealed but damaged bundle must not be silently repaired.
-    if b.safe_path(root, folder / "manifest.json").exists():
+    try:
+        sealed = b.safe_path(root, folder / "manifest.json").exists()
+    except OSError:
+        export_path_preflight(root, folder)
+        raise
+    if sealed:
         verify_export(root, summary["plan_id"], key)
     else:
         export_path_preflight(root, folder)
-    # Publish the immutable manifest last. Partial artifacts never count as sealed.
-    for name, raw in artifacts.items():
-        b.write_once(root, folder / name, raw)
-    b.write_once(root, folder / "manifest.json", seal)
+        # Publish the immutable manifest last. Partial artifacts never count as sealed.
+        for name, raw in artifacts.items():
+            b.write_once(root, folder / name, raw)
+        b.write_once(root, folder / "manifest.json", seal)
     return {"status": "REVIEW_REQUIRED_EXPORT", "plan_id": summary["plan_id"],
             "bundle_sha256": key, "relative_directory": folder.as_posix(),
             "artifacts": manifest["artifacts"], "review_required": True,

@@ -150,6 +150,33 @@ class ACPTransportTests(unittest.TestCase):
                                              MODEL)["model_label_state"], "CONFLICT")
         self.assertEqual(t.candidate_options({"configOptions":opts+opts}, MODEL)["model_label_state"], "UNKNOWN")
 
+    def test_supplied_turn_review_preserves_exact_chunks_and_blocks_ambiguity(self):
+        sid = "fixture-session"
+        sha = b.digest(sid.encode())
+        answer = b'{"transcript":"alpha","uncertainties":[],"status":"COMPLETE"}'
+        def update(text, *, kind="agent_message_chunk", mid="msg", session=sid):
+            return {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":session,
+                    "update":{"sessionUpdate":kind,"messageId":mid,"content":{"type":"text","text":text}}}}
+        end = {"jsonrpc":"2.0","id":2,"result":{"stopReason":"end_turn"}}
+        parts = [update("ignored",kind="agent_thought_chunk"),
+                 update(answer[:20].decode()),update(answer[20:].decode()),end]
+        def wire(rows):
+            return b"".join(s.rpc_frame(row) for row in rows)
+        joined, report = t.review_turn(wire(parts), sha, 2)
+        self.assertEqual(joined, answer)
+        self.assertEqual(report["response_sha256"], b.digest(answer))
+        self.assertEqual(report["thought_chunks_ignored"], 1)
+        self.assertNotIn("alpha", json.dumps(report))
+        self.assertFalse(report["settlement_created"])
+        for rows in (parts[:-1], parts+[end], parts[:-1]+[{**end,"id":3}],
+                     parts[:-1]+[{**end,"result":{"stopReason":"max_tokens"}}],
+                     [update(answer.decode(),session="wrong"),end],
+                     [update("x",kind="tool_call"),end],
+                     [update(answer[:20].decode()),update(answer[20:].decode(),mid="other"),end],
+                     [{"jsonrpc":"2.0","id":3,"method":"session/request_permission"},end]):
+            with self.subTest(rows=len(rows)), self.assertRaises(b.BatchError):
+                t.review_turn(wire(rows),sha,2)
+
     def test_cli_requires_explicit_confirmation(self):
         from ytresearch import wp5_cli
         parser = argparse.ArgumentParser()

@@ -52,7 +52,8 @@ def candidate_options(session, model):
         effort_state = ("LABEL_MATCH_CANDIDATE" if level.lower() == b.MODELS[model]
                         else "LABEL_MISMATCH_CANDIDATE")
     legacy = session.get("models")
-    if isinstance(legacy, dict) and legacy.get("currentModelId") in review.NAMES:
+    if (isinstance(legacy, dict) and isinstance(legacy.get("currentModelId"), str)
+            and legacy["currentModelId"] in review.NAMES):
         old = ("LABEL_MATCH_CANDIDATE" if legacy["currentModelId"] == model
                else "LABEL_MISMATCH_CANDIDATE")
         if model_state == "UNKNOWN" and not isinstance(options, list):
@@ -115,9 +116,13 @@ def _exchange(proc, cwd, model, create_session, methods):
             options = candidate_options(session, model)
         if any(sid != verdict["session_candidate_sha256"] for sid, _ in notifications):
             raise b.BatchError("WP5_ACP_NOTIFICATION_SCOPE_MISMATCH")
+        if any(kind == "config_option_update" for _, kind in notifications):
+            # The initial response alone cannot establish the latest options.
+            options.update(model_label_state="UNKNOWN", effort_label_state="UNKNOWN")
     return {"protocol": verdict, "session_options": options,
             "metadata_notifications": len(notifications),
-            "metadata_notification_types": sorted({kind for _, kind in notifications})}
+            "metadata_notification_types": sorted({kind for _, kind in notifications}),
+            "observation_scope": "THROUGH_MATCHED_RESPONSE_ONLY"}
 
 
 def _run_process(command, cwd, model, create_session, *, timeout=TIMEOUT):
@@ -153,8 +158,11 @@ def _run_process(command, cwd, model, create_session, *, timeout=TIMEOUT):
             pass
         thread.join(timeout=2)
         if not thread.is_alive():
-            proc.stdin.close()
-            proc.stdout.close()
+            try:
+                proc.stdin.close()
+                proc.stdout.close()
+            except OSError:
+                stopped = False
     return {"status": state if stopped and not thread.is_alive() else "WP5_ACP_CLEANUP_UNKNOWN",
             "exchange": evidence, "attempted_methods": list(methods),
             "owned_child_stopped": stopped, "reader_finished": not thread.is_alive(),
@@ -251,9 +259,97 @@ def correlate(root, slot):
     state = opts.get("model_label_state") if isinstance(opts, dict) else None
     label = candidate.get("model_label_state")
     match = same and state == label == "LABEL_MATCH_CANDIDATE"
+    effort = same and isinstance(opts, dict) and opts.get("effort_label_state") == "LABEL_MATCH_CANDIDATE" and label == "LABEL_MATCH_CANDIDATE"
     return {"status": "CORRELATED_CANDIDATES_ONLY" if same else "UNRELATED_OR_UNKNOWN",
             "same_session_candidate": bool(same), "model_label_agreement_candidate": bool(match),
+            "effort_label_agreement_candidate": bool(effort),
             "acp_report_sha256": b.digest(raw), "statusline_slot_sha256": b.digest(candidate_raw),
             "effective_model": "UNKNOWN", "effective_effort": "UNKNOWN",
             "current_input_identity": "UNKNOWN", "media_identity": "UNKNOWN",
             "live_execution_authorized": False, "model_requests": 0}
+
+
+MAX_TURN_BYTES = 4 * 1024 * 1024
+MAX_TURN_FRAMES = 4096
+
+
+def review_turn(raw, session_sha256, request_id):
+    """Validate supplied private ACP turn bytes, not an execution/settlement API.
+
+    Original bytes are not mutated. Output is (exact joined response, redacted
+    summary). A valid terminal frame and JSON only prove structural consistency.
+    Tool activity, multiple message identities, unknown updates, and incomplete
+    terminal reasons are intentionally blocked rather than repaired.
+    """
+    if (not isinstance(raw, bytes) or not 0 < len(raw) <= MAX_TURN_BYTES
+            or not raw.endswith(b"\n") or raw.count(b"\n") > MAX_TURN_FRAMES
+            or not isinstance(session_sha256, str) or not HASH.fullmatch(session_sha256)
+            or type(request_id) is not int or not 2 <= request_id <= 64):
+        raise b.BatchError("WP5_ACP_TURN_SCOPE_INVALID")
+    chunks = []
+    message_id = None
+    message_id_seen = False
+    thoughts = 0
+    size = 0
+    terminal = False
+    frames = raw.split(b"\n")[:-1]
+    for frame in frames:
+        if terminal:
+            raise b.BatchError("WP5_ACP_TURN_TRAILING_FRAME")
+        obj = s.read_frame(frame + b"\n")
+        if not isinstance(obj, dict):
+            raise b.BatchError("WP5_ACP_TURN_INVALID")
+        if "method" not in obj:
+            result = s._response(obj, request_id)
+            if result is None or result.get("stopReason") != "end_turn":
+                raise b.BatchError("WP5_ACP_TURN_NONCOMPLETE_NO_RETRY")
+            terminal = True
+            continue
+        if (set(obj) != {"jsonrpc", "method", "params"} or obj["jsonrpc"] != "2.0"
+                or obj["method"] != "session/update" or not isinstance(obj["params"], dict)):
+            raise b.BatchError("WP5_ACP_TURN_UNEXPECTED_RPC")
+        params = obj["params"]
+        sid = params.get("sessionId")
+        update = params.get("update")
+        if (not isinstance(sid, str) or not 0 < len(sid) <= 256
+                or b.digest(sid.encode("utf-8")) != session_sha256
+                or not isinstance(update, dict)):
+            raise b.BatchError("WP5_ACP_TURN_SESSION_MISMATCH")
+        kind = update.get("sessionUpdate")
+        if kind == "usage_update":
+            # Usage notifications are not proof of actual billed requests.
+            continue
+        if kind not in ("agent_message_chunk", "agent_thought_chunk"):
+            raise b.BatchError("WP5_ACP_TURN_UNEXPECTED_UPDATE")
+        content = update.get("content")
+        if (not isinstance(content, dict) or content.get("type") != "text"
+                or not isinstance(content.get("text"), str)):
+            raise b.BatchError("WP5_ACP_TURN_CONTENT_INVALID")
+        if kind == "agent_thought_chunk":
+            thoughts += 1
+            continue  # Never append reasoning to transcription.
+        mid = update.get("messageId")
+        if mid is not None and (not isinstance(mid, str) or not 0 < len(mid) <= 256):
+            raise b.BatchError("WP5_ACP_TURN_MESSAGE_ID_INVALID")
+        if message_id_seen and mid != message_id:
+            raise b.BatchError("WP5_ACP_TURN_MULTIPLE_MESSAGE_IDENTITIES")
+        message_id, message_id_seen = mid, True
+        text = content["text"].encode("utf-8")
+        size += len(text)
+        if size > b.MAX_TEXT:
+            raise b.BatchError("WP5_ACP_TURN_TEXT_LIMIT")
+        chunks.append(text)
+    if not terminal or not chunks:
+        raise b.BatchError("WP5_ACP_TURN_INCOMPLETE_NO_RETRY")
+    joined = b"".join(chunks)
+    obj = b.validate_response(joined)
+    return joined, {"status": "SUPPLIED_TURN_STRUCTURALLY_VALID",
+                    "wire_sha256": b.digest(raw), "response_sha256": b.digest(joined),
+                    "frames": len(frames), "message_chunks": len(chunks),
+                    "thought_chunks_ignored": thoughts, "terminal_reason": "end_turn",
+                    "response_self_report": obj["status"],
+                    "session_candidate_sha256": session_sha256,
+                    "provider_usage_verified": False, "source_faithfulness_verified": False,
+                    "effective_model": "UNKNOWN", "media_identity": "UNKNOWN",
+                    "settlement_created": False, "live_execution_authorized": False,
+                    "model_requests": 0}

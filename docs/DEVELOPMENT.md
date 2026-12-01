@@ -1940,3 +1940,14 @@ Final acceptance design (not executable live approval):
    history, report actual evidence separately from self-report. No automatic
    restoration, budget refund, retry, default model change or main merge.
    Until step 3 succeeds no executable final live script can be approved.
+
+ACP follow-up: supplied-turn review uses bounded newline frames, same session
+digest, one message identity, text chunks only, and exact end_turn response
+ID. Thought chunks are not appended; tool requests, foreign sessions,
+multiple message IDs, extra terminal frames and noncomplete stop reasons
+block. Raw input is not rewritten, no settlement or prompt sender exists.
+Configuration-change notifications invalidate initial label candidates.
+Correlation checks model and effort labels separately; evidence is still
+candidate-only and observed through the matched response, not ongoing state.
+Windows export path budget uses the actual current PID and measures before
+filesystem lookup; existing sealed bundles are read and verified, not rewritten.

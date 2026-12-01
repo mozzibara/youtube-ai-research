@@ -14,11 +14,9 @@ class PathBudgetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             folder = Path("wp4-transcripts") / ("wp4-"+"a"*64) / "wp6-exports" / ("b"*64)
-            with patch.object(b, "safe_path", side_effect=lambda root, rel: Path("R:/") / rel):
-                x.export_path_preflight(root, folder, windows=True)
-            with patch.object(b, "safe_path", side_effect=lambda root, rel: Path("R:/") / ("a"*100) / rel):
-                with self.assertRaisesRegex(b.BatchError, "WINDOWS_PATH_BUDGET"):
-                    x.export_path_preflight(root, folder, windows=True)
+            x.export_path_preflight(Path("R:/"), folder, windows=True)
+            with self.assertRaisesRegex(b.BatchError, "WINDOWS_PATH_BUDGET"):
+                x.export_path_preflight(Path("R:/") / ("a"*100), folder, windows=True)
             plan = w.make_plan("a"*64, 300000, 300000, "efficiency", b.LENGTH_MODEL, 1)
             pid = w.plan_id(plan)
             b.write_once(root, w.base_for(pid)/"plan.json", b.json_bytes(plan))
