@@ -43,19 +43,26 @@ def _preview_locked(root, plans, total, models, mode):
     rows = [r for r in p.rows_for(root, candidate) if r["plan_id"] in plans]
     seen_source, seen_media = set(inv["sources"]), set(inv["media"])
     counts = {m: 0 for m in caps["model_caps"]}
+    reused = {r["batch_id"] for r in inv["reused"]}
+    new_calls = 0
     for row in rows:
         report = p.row_report(root, row)
         if report["claim_exists"] or report["status"] != "PENDING":
             raise b.BatchError("WP5_NEW_GENERATION_UNTRACKED_CLAIM")
+        if row["batch_id"] in reused:
+            continue
+        new_calls += 1
         if row["source_key"] in seen_source or row["media_key"] in seen_media:
             raise b.BatchError("WP5_GENERATION_DUPLICATE_INPUT")
         seen_source.add(row["source_key"])
         seen_media.add(row["media_key"])
         counts[row["model"]] += 1
-    if len(rows) > total or any(counts[m] > cap for m, cap in models.items()):
+    if new_calls > total or any(counts[m] > cap for m, cap in models.items()):
         raise b.BatchError("WP5_GENERATION_CAP_INSUFFICIENT")
     if not rows:
         raise b.BatchError("WP5_GENERATION_EMPTY")
+    if new_calls == 0:
+        raise b.BatchError("WP5_ALL_INPUTS_REUSED_NO_APPROVAL_NEEDED")
     history = p.history_digest(root, inv["rows"], historical_plans)
     cumulative_models = {}
     for generation in inv["history"]:
@@ -67,7 +74,8 @@ def _preview_locked(root, plans, total, models, mode):
                 "previous_consumed_or_reserved": sum(cumulative_models.values()),
                 "previous_per_model": cumulative_models,
                 "plans": sorted(plans), "bindings_sha256": p.binding_digest(rows, candidate),
-                "planned_new_calls": len(rows), "planned_per_model": counts,
+                "planned_new_calls": new_calls, "planned_per_model": counts,
+                "reused_chunks": len(rows)-new_calls, "reuse_sha256": p.reuse_digest(root, rows, plans),
                 "max_new_calls": total, "model_caps": caps["model_caps"],
                 "requested_mode": mode, "auto_capability_verified": False,
                 "allow_full_primary": old["allow_full_primary"],
@@ -105,7 +113,7 @@ def commit(root, plans, total, models, proposal_sha256, *, actor, reason,
                   "previous_policy_sha256": previous,
                   "previous_history_sha256": data["previous_history_sha256"],
                   "policy": policy, "mode": mode, "approval_sha256": approval,
-                  "proposal_sha256": proposal_sha256}
+                  "proposal_sha256": proposal_sha256, "reuse_sha256": data["reuse_sha256"]}
         raw = b.json_bytes(record)
         path = b.safe_path(root, p.GENERATION_DIR / f"{len(chain):06d}.json")
         if path.exists():
