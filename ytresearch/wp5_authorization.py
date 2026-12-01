@@ -1,4 +1,4 @@
-"""WP5 offline approval-generation preview. Never authorizes or dispatches AGY."""
+"""WP5 approval generation planning and explicit commit; never dispatches AGY."""
 from __future__ import annotations
 
 from . import production_controller as p
@@ -16,59 +16,103 @@ def preview(root, plans, total, models, mode="MANUAL"):
     are not rewritten; only existing diagnostic reports may be created.
     No approval, reservation, live authorization or provider call is made.
     """
+    with c.controller_lock(root) as root:
+        return _preview_locked(root, plans, total, models, mode)
+
+
+def _preview_locked(root, plans, total, models, mode):
     caps = c.policy(total, models)
     if (not isinstance(plans, list) or not 1 <= len(plans) <= 100
             or len(set(plans)) != len(plans) or mode not in MODES):
         raise b.BatchError("WP5_GENERATION_SCOPE_INVALID")
     for pid in plans:
         w.base_for(pid)
+    old, old_sha = p.load_policy(root)
+    inv = p.inventory(root, old, old_sha)
+    if inv["blocked"] or inv["paused"]:
+        raise b.BatchError("WP5_PREVIOUS_GENERATION_BLOCKED")
+    if inv["pending"]:
+        raise b.BatchError("WP5_PREVIOUS_GENERATION_PENDING_REQUIRES_CLOSE")
+    chain = p.generation_chain(root)
+    historical_plans = {pid for pol, _, _ in chain for pid in pol["plans"]}
+    if set(plans) & historical_plans:
+        raise b.BatchError("WP5_PREVIOUS_PLAN_REUSE_REQUIRES_REVIEW")
+    # Reuse WP4 staging validation without replacing its sealed policy.
+    candidate = p.policy_payload(plans, total, models, old["paired_batch"],
+                                 old["pilot_batch"], old["allow_full_primary"])
+    rows = [r for r in p.rows_for(root, candidate) if r["plan_id"] in plans]
+    seen_source, seen_media = set(inv["sources"]), set(inv["media"])
+    counts = {m: 0 for m in caps["model_caps"]}
+    for row in rows:
+        report = p.row_report(root, row)
+        if report["claim_exists"] or report["status"] != "PENDING":
+            raise b.BatchError("WP5_NEW_GENERATION_UNTRACKED_CLAIM")
+        if row["source_key"] in seen_source or row["media_key"] in seen_media:
+            raise b.BatchError("WP5_GENERATION_DUPLICATE_INPUT")
+        seen_source.add(row["source_key"])
+        seen_media.add(row["media_key"])
+        counts[row["model"]] += 1
+    if len(rows) > total or any(counts[m] > cap for m, cap in models.items()):
+        raise b.BatchError("WP5_GENERATION_CAP_INSUFFICIENT")
+    if not rows:
+        raise b.BatchError("WP5_GENERATION_EMPTY")
+    history = p.history_digest(root, inv["rows"], historical_plans)
+    cumulative_models = {}
+    for generation in inv["history"]:
+        for model, count in generation["per_model"].items():
+            cumulative_models[model] = cumulative_models.get(model, 0) + count
+    proposal = {"schema": "wp5_generation_preview_v1",
+                "previous_policy_sha256": old_sha,
+                "previous_history_sha256": history,
+                "previous_consumed_or_reserved": sum(cumulative_models.values()),
+                "previous_per_model": cumulative_models,
+                "plans": sorted(plans), "bindings_sha256": p.binding_digest(rows, candidate),
+                "planned_new_calls": len(rows), "planned_per_model": counts,
+                "max_new_calls": total, "model_caps": caps["model_caps"],
+                "requested_mode": mode, "auto_capability_verified": False,
+                "allow_full_primary": old["allow_full_primary"],
+                "retry_slots_authorized": 0, "live_execution_authorized": False}
+    return {"status": "PREVIEW_ONLY_NOT_AUTHORIZED", "proposal": proposal,
+            "proposal_sha256": b.digest(b.json_bytes(proposal)),
+            "reservation_created": False, "model_requests": 0}
+
+
+def commit(root, plans, total, models, proposal_sha256, *, actor, reason,
+           confirmed=False, mode="MANUAL"):
+    """Append a separately approved, exact manual execution scope.
+
+    AUTO/ASSISTED approval remains unavailable. This operation never launches
+    AGY. Actual run still requires the new policy SHA and --authorize-live.
+    """
+    if confirmed is not True:
+        raise b.BatchError("WP5_GENERATION_EXPLICIT_APPROVAL_REQUIRED")
+    if mode != "MANUAL":
+        raise b.BatchError("WP5_AUTOMATION_CAPABILITY_UNVERIFIED")
+    approval = c.review_digest(actor, reason)
     with c.controller_lock(root) as root:
-        old, old_sha = p.load_policy(root)
-        inv = p.inventory(root, old, old_sha)
-        if inv["blocked"] or inv["paused"]:
-            raise b.BatchError("WP5_PREVIOUS_GENERATION_BLOCKED")
-        if inv["pending"]:
-            raise b.BatchError("WP5_PREVIOUS_GENERATION_PENDING_REQUIRES_CLOSE")
-        if set(plans) & set(old["plans"]):
-            raise b.BatchError("WP5_PREVIOUS_PLAN_REUSE_REQUIRES_REVIEW")
-        # Reuse WP4 staging validation without replacing its sealed policy.
-        candidate = p.policy_payload(plans, total, models, old["paired_batch"],
-                                     old["pilot_batch"], old["allow_full_primary"])
-        rows = [r for r in p.rows_for(root, candidate) if r["plan_id"] in plans]
-        seen_source, seen_media = set(inv["sources"]), set(inv["media"])
-        counts = {m: 0 for m in caps["model_caps"]}
-        for row in rows:
-            report = p.row_report(root, row)
-            if report["claim_exists"] or report["status"] != "PENDING":
-                raise b.BatchError("WP5_NEW_GENERATION_UNTRACKED_CLAIM")
-            if row["source_key"] in seen_source or row["media_key"] in seen_media:
-                raise b.BatchError("WP5_GENERATION_DUPLICATE_INPUT")
-            seen_source.add(row["source_key"])
-            seen_media.add(row["media_key"])
-            counts[row["model"]] += 1
-        if len(rows) > total or any(counts[m] > cap for m, cap in models.items()):
-            raise b.BatchError("WP5_GENERATION_CAP_INSUFFICIENT")
-        if not rows:
-            raise b.BatchError("WP5_GENERATION_EMPTY")
-        # Fingerprint the terminal legacy records themselves, not just counts.
-        prior = []
-        for row in inv["rows"]:
-            if row["plan_id"] not in old["plans"]:
-                continue
-            records = {kind: p.optional(root, p.file_for(row, kind)) for kind in
-                       ("reservations", "settlements", "reviews", "rate-pauses", "rate-resumes")}
-            prior.append({"plan_id": row["plan_id"], "index": row["index"], "records": records})
-        proposal = {"schema": "wp5_generation_preview_v1",
-                    "previous_policy_sha256": old_sha,
-                    "previous_history_sha256": b.digest(b.json_bytes(prior)),
-                    "previous_consumed_or_reserved": inv["used"],
-                    "previous_per_model": inv["consumed"],
-                    "plans": sorted(plans), "bindings_sha256": p.binding_digest(rows, candidate),
-                    "planned_new_calls": len(rows), "planned_per_model": counts,
-                    "max_new_calls": total, "model_caps": caps["model_caps"],
-                    "requested_mode": mode, "auto_capability_verified": False,
-                    "allow_full_primary": old["allow_full_primary"],
-                    "retry_slots_authorized": 0, "live_execution_authorized": False}
-        return {"status": "PREVIEW_ONLY_NOT_AUTHORIZED", "proposal": proposal,
-                "proposal_sha256": b.digest(b.json_bytes(proposal)),
-                "reservation_created": False, "model_requests": 0}
+        proposal = _preview_locked(root, plans, total, models, mode)
+        if proposal_sha256 != proposal["proposal_sha256"]:
+            raise b.BatchError("WP5_GENERATION_PROPOSAL_CHANGED")
+        old, previous = p.load_policy(root)
+        data = proposal["proposal"]
+        chain = p.generation_chain(root)
+        if len(chain) > 100:
+            raise b.BatchError("WP5_GENERATION_LIMIT")
+        policy = p.policy_payload(plans, total, models, old["paired_batch"],
+                                  old["pilot_batch"], old["allow_full_primary"],
+                                  data["bindings_sha256"])
+        record = {"schema": p.GENERATION_SCHEMA, "generation": len(chain),
+                  "previous_policy_sha256": previous,
+                  "previous_history_sha256": data["previous_history_sha256"],
+                  "policy": policy, "mode": mode, "approval_sha256": approval,
+                  "proposal_sha256": proposal_sha256}
+        raw = b.json_bytes(record)
+        path = b.safe_path(root, p.GENERATION_DIR / f"{len(chain):06d}.json")
+        if path.exists():
+            raise b.BatchError("WP5_GENERATION_ALREADY_EXISTS")
+        b.write_once(root, p.GENERATION_DIR / path.name, raw)
+        current, sha = p.load_policy(root, b.digest(raw))
+        inv = p.inventory(root, current, sha)
+        return {"status": "APPROVAL_SCOPE_RECORDED_NOT_DISPATCHED",
+                "generation": len(chain), "policy": p.summary(current, sha, inv),
+                "live_execution_authorized": False, "model_requests": 0}
