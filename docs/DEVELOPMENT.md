@@ -1995,3 +1995,19 @@ reported, not arbitrary private labels. Model/effort candidates are not
 provider proof. No generation method exists; agent-owned setting persistence
 and descendant cleanup are not verified. No model default changes or native
 MP4 support are inferred. Actual selector mutation requires separate consent.
+
+Final no-submit preflight verifies the existing physical-window binding,
+both local MP4 copies, historical prompt hash and absence of a reference.
+It does not relabel or reuse the old plan as a new executable Carbon plan.
+It checks selector report structure, request count, session and readback
+consistency, and confirms that the actual production model fence remains
+closed. A separate supplied TUI-candidate comparison checks only one
+explicit TUI session, never borrows ACP observations. Native MP4 delivery,
+actual hook timing, effective provider model and real settlement remain
+unverified. Configuration update conflicts and mode changes are rejected.
+The final no-submit script reuses CI #284's sealed actual ACP report and
+its historical baseline; runs only new selector and preflight tests;
+pins the installed executable to the prior hash; and asks once for explicit
+selection consent. No new generation, downloads, approval, hook installation
+or prior connection replay. Actual selection is a new empty-session
+configuration experiment, not a repeat of the earlier read-only connection.

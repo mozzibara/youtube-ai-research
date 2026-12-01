@@ -56,6 +56,9 @@ for n,line in enumerate(sys.stdin):
         if case=='unrelated': mode='auto'
         if case=='model_revert' and n==3: model='gemini-4-neon';effort='medium'
         result={'configOptions':options()}
+        if case=='mode_notify':
+            print(json.dumps({'jsonrpc':'2.0','method':'session/update','params':{
+                'sessionId':sid,'update':{'sessionUpdate':'current_mode_update','currentModeId':'auto'}}}),flush=True)
         if case in ('notify','wrong_session','conflict'):
             update=options()
             if case=='conflict': update[2]['currentValue']='auto'
@@ -93,7 +96,7 @@ class SelectionTests(unittest.TestCase):
 
     def test_fail_closed_no_fallback_or_prompt(self):
         for case in ("unavailable","ambiguous","effort_unavailable","mismatch","reject","unrelated",
-                     "model_revert","permission","wrong_session","conflict","timeout"):
+                     "model_revert","permission","wrong_session","conflict","mode_notify","timeout"):
             with self.subTest(case=case):
                 report=self.run_peer(case)
                 self.assertNotEqual(report["status"],"EXCHANGE_COMPLETE")

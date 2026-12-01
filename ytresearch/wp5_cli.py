@@ -28,6 +28,7 @@ from . import wp6_workspace as workspace
 from . import wp5_structured_observer as structured
 from . import wp6_acquisition as acquisition
 from . import wp5_acp_transport as acp_transport
+from . import wp5_final_preflight as final_preflight
 from . import wp5_preinvoke_guard as preinvoke
 
 
@@ -84,6 +85,12 @@ def add_parser(commands):
     selector.add_argument("--model", choices=tuple(offline_review.NAMES), required=True)
     selector.add_argument("--expected-executable-sha256", required=True)
     selector.add_argument("--confirm-select-no-prompt", action="store_true", required=True)
+    final = sub.add_parser("final-no-submit-preflight", help="historical input and supplied selector evidence; no dispatch")
+    final.add_argument("--root", dest="wp5_root", required=True)
+    final.add_argument("--plan", required=True)
+    final.add_argument("--chunk", type=int, required=True)
+    final.add_argument("--model", choices=tuple(offline_review.NAMES), required=True)
+    final.add_argument("--selection-report", required=True)
     join = sub.add_parser("acp-correlate", help="compare same-probe Statusline candidates only")
     join.add_argument("--diagnostic-root", required=True)
     join.add_argument("--slot", type=int, required=True)
@@ -320,6 +327,9 @@ def dispatch(args):
                                          confirmed=args.confirm_select_no_prompt, create_session=True,
                                          configure=True, confirmed_selection=args.confirm_select_no_prompt,
                                          expected_executable_sha256=args.expected_executable_sha256)
+        elif args.wp5_operation == "final-no-submit-preflight":
+            result = final_preflight.assess(args.wp5_root, args.plan, args.chunk, args.model,
+                                            offline_review.strict_json(offline_review.read_artifact(args.selection_report)))
         elif args.wp5_operation == "acp-correlate":
             result = acp_transport.correlate(args.diagnostic_root, args.slot)
         elif args.wp5_operation == "acp-turn-review":

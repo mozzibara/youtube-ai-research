@@ -133,6 +133,8 @@ def _receive(stream, rid, notifications, *, selector_session=None, config_update
                 raise b.BatchError("WP5_ACP_UNEXPECTED_MESSAGE")
             if selector_session is not None and sid != selector_session:
                 raise b.BatchError("WP5_ACP_NOTIFICATION_SCOPE_MISMATCH")
+            if config_updates is not None and kind == "current_mode_update":
+                raise b.BatchError("WP5_ACP_CONFIG_UNRELATED_CHANGE")
             if config_updates is not None and kind == "config_option_update":
                 config_updates.append(params["update"].get("configOptions"))
             notifications.append((b.digest(sid.encode("utf-8")), kind))

@@ -75,7 +75,7 @@ def select(proc, session, model, methods, notifications, initial_updates):
         raise b.BatchError("WP5_ACP_SELECTION_SESSION_INVALID")
     options = session.get("configOptions")
     selectors, others = snapshot(options)
-    if initial_updates and snapshot(initial_updates[-1]) != (selectors, others):
+    if any(snapshot(update) != (selectors, others) for update in initial_updates):
         raise b.BatchError("WP5_ACP_CONFIG_UPDATE_CONFLICT")
     initial = t.candidate_options(session, model)
     model_target = targets(selectors, model)
@@ -109,7 +109,7 @@ def select(proc, session, model, methods, notifications, initial_updates):
             raise b.BatchError("WP5_ACP_CONFIG_UNRELATED_CHANGE")
         if next_selectors[category][1] != value:
             raise b.BatchError("WP5_ACP_CONFIG_READBACK_MISMATCH")
-        if updates and snapshot(updates[-1]) != (next_selectors, next_others):
+        if any(snapshot(update) != (next_selectors, next_others) for update in updates):
             raise b.BatchError("WP5_ACP_CONFIG_UPDATE_CONFLICT")
         selectors, options = next_selectors, updated
         changed.append(category)
