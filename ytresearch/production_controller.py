@@ -46,7 +46,7 @@ def policy_file(root):
     return b.safe_path(root, BASE / "policy.json")
 
 
-def load_policy(root, expected=None):
+def load_legacy_policy(root, expected=None):
     raw = b.read_bytes(policy_file(root))
     p = b.parse_json(raw)
     if p != policy_payload(p["plans"], p["total_calls"], p["model_caps"],
@@ -57,6 +57,61 @@ def load_policy(root, expected=None):
     if marker != {"policy_sha256": sha} or (expected is not None and expected != sha):
         raise b.BatchError("WP4_PRODUCTION_POLICY_CHANGED")
     return p, sha
+
+
+GENERATION_DIR = BASE / "generations"
+GENERATION_SCHEMA = "wp5_approval_generation_v1"
+
+
+def generation_chain(root):
+    """Keep the sealed WP4 policy as generation zero; append canonical records."""
+    first, sha = load_legacy_policy(root)
+    chain = [(first, sha, None)]
+    path = b.safe_path(root, GENERATION_DIR)
+    entries = sorted(path.iterdir()) if path.exists() else []
+    if len(entries) > 100:
+        raise b.BatchError("WP5_GENERATION_LIMIT")
+    plans = set(first["plans"])
+    for i, entry in enumerate(entries, 1):
+        if entry.name != f"{i:06d}.json":
+            raise b.BatchError("WP5_GENERATION_SEQUENCE_GAP")
+        raw = b.read_bytes(b.safe_path(root, GENERATION_DIR / entry.name))
+        rec = b.parse_json(raw)
+        if (not isinstance(rec, dict) or set(rec) != {
+                "schema", "generation", "previous_policy_sha256", "previous_history_sha256",
+                "policy", "mode", "approval_sha256", "proposal_sha256"}
+                or rec["schema"] != GENERATION_SCHEMA or type(rec["generation"]) is not int
+                or rec["generation"] != i or rec["previous_policy_sha256"] != chain[-1][1]
+                or rec["mode"] != "MANUAL" or raw != b.json_bytes(rec)
+                or any(not isinstance(rec[k], str) or not re.fullmatch(r"[a-f0-9]{64}", rec[k])
+                       for k in ("previous_history_sha256", "approval_sha256", "proposal_sha256"))):
+            raise b.BatchError("WP5_GENERATION_RECORD_INVALID")
+        pol = rec["policy"]
+        if (pol != policy_payload(pol["plans"], pol["total_calls"], pol["model_caps"],
+                                  first["paired_batch"], first["pilot_batch"],
+                                  first["allow_full_primary"], pol["bindings_sha256"])
+                or pol["bindings_sha256"] is None or plans.intersection(pol["plans"])):
+            raise b.BatchError("WP5_GENERATION_POLICY_INVALID")
+        plans.update(pol["plans"])
+        chain.append((pol, b.digest(raw), rec))
+    return chain
+
+
+def load_policy(root, expected=None):
+    policy, sha, _ = generation_chain(root)[-1]
+    if expected is not None and expected != sha:
+        raise b.BatchError("WP4_PRODUCTION_POLICY_CHANGED")
+    return policy, sha
+
+
+def history_digest(root, rows, plans):
+    prior = []
+    for row in rows:
+        if row["plan_id"] in plans:
+            records = {kind: optional(root, file_for(row, kind)) for kind in
+                       ("reservations", "settlements", "reviews", "rate-pauses", "rate-resumes")}
+            prior.append({"plan_id": row["plan_id"], "index": row["index"], "records": records})
+    return b.digest(b.json_bytes(prior))
 
 
 def file_for(row, kind):
@@ -161,9 +216,25 @@ def settled_evidence(root, row, report):
 
 def inventory(root, p, sha):
     """Revalidate all bound claims, settled receipts and immutable records."""
-    rows = rows_for(root, p)
-    if p["bindings_sha256"] != binding_digest(rows, p):
-        raise b.BatchError("WP4_PRODUCTION_APPROVED_BINDINGS_CHANGED")
+    # configure validates a new legacy policy before the first seal exists.
+    chain = generation_chain(root) if policy_file(root).exists() else [(p, sha, None)]
+    if (p, sha) != chain[-1][:2]:
+        raise b.BatchError("WP4_PRODUCTION_POLICY_CHANGED")
+    owners, counts, historical_plans = {}, {}, set()
+    combined = {**p, "plans": [], "model_caps": {}}
+    for policy, policy_sha, rec in chain:
+        combined["plans"].extend(policy["plans"])
+        combined["model_caps"].update(policy["model_caps"])
+        counts[policy_sha] = {m: 0 for m in policy["model_caps"]}
+        for pid in policy["plans"]:
+            owners[pid] = (policy, policy_sha)
+    rows = rows_for(root, combined)
+    for policy, policy_sha, rec in chain:
+        if policy["bindings_sha256"] != binding_digest(rows, policy):
+            raise b.BatchError("WP4_PRODUCTION_APPROVED_BINDINGS_CHANGED")
+        if rec is not None and rec["previous_history_sha256"] != history_digest(root, rows, historical_plans):
+            raise b.BatchError("WP5_GENERATION_HISTORY_CHANGED")
+        historical_plans.update(policy["plans"])
     seen = {kind: set() for kind in ("reservations", "settlements", "reviews", "rate-pauses", "rate-resumes")}
     consumed = {m: 0 for m in p["model_caps"]}
     sources, media = set(), set()
@@ -184,18 +255,24 @@ def inventory(root, p, sha):
                 raise b.BatchError("WP4_PRODUCTION_UNTRACKED_CLAIM_OR_RECORD")
             if row["plan_id"] in p["plans"]:
                 pending.append(row)
+            elif row["plan_id"] in owners:
+                raise b.BatchError("WP5_HISTORICAL_GENERATION_NOT_TERMINAL")
             state = "PENDING"
         else:
-            if (row["plan_id"] not in p["plans"] or res != reservation(row, sha)
+            owner = owners.get(row["plan_id"])
+            if (owner is None or res != reservation(row, owner[1])
                     or row["source_key"] in sources or row["media_key"] in media):
                 raise b.BatchError("WP4_PRODUCTION_RESERVATION_IDENTITY_MISMATCH")
             sources.add(row["source_key"])
             media.add(row["media_key"])
-            consumed[row["model"]] += 1
+            owner_policy, owner_sha = owner
+            counts[owner_sha][row["model"]] += 1
+            if owner_sha == sha:
+                consumed[row["model"]] += 1
             identity = b.digest(b.json_bytes(res))
             if done is not None:
                 if (review is not None or rep["status"] != "CAPTURED" or
-                        (rep.get("capture_source") == b.FULL_PRIMARY_SOURCE and not p["allow_full_primary"]) or
+                        (rep.get("capture_source") == b.FULL_PRIMARY_SOURCE and not owner_policy["allow_full_primary"]) or
                         done != {"reservation_sha256": identity,
                                  "response_sha256": settled_evidence(root, row, rep)}):
                     raise b.BatchError("WP4_PRODUCTION_SETTLEMENT_INVALID")
@@ -225,6 +302,9 @@ def inventory(root, p, sha):
                     raise b.BatchError("WP4_PRODUCTION_RESUME_INVALID")
             elif resume is not None:
                 raise b.BatchError("WP4_PRODUCTION_RESUME_WITHOUT_PAUSE")
+        if row["plan_id"] in owners and owners[row["plan_id"]][1] != sha:
+            if state not in ("CAPTURED", "REVIEWED_FAILURE") or row in paused:
+                raise b.BatchError("WP5_HISTORICAL_GENERATION_NOT_TERMINAL")
         states.append({"plan_id": row["plan_id"], "chunk_index": row["index"],
                        "state": state, "archive_status": rep["status"]})
     for kind, known in seen.items():
@@ -232,9 +312,16 @@ def inventory(root, p, sha):
         if directory.exists() and {x.name for x in directory.iterdir()} != known:
             raise b.BatchError("WP4_PRODUCTION_ORPHAN_RECORD")
     used = sum(consumed.values())
-    if used > p["total_calls"] or any(consumed[m] > cap for m, cap in p["model_caps"].items()):
-        raise b.BatchError("WP4_PRODUCTION_BUDGET_EXCEEDED")
-    return {"rows": rows, "pending": pending, "blocked": blocked, "paused": paused,
+    history = []
+    for policy, policy_sha, rec in chain:
+        per_model = counts[policy_sha]
+        total_used = sum(per_model.values())
+        if total_used > policy["total_calls"] or any(per_model[m] > cap for m, cap in policy["model_caps"].items()):
+            raise b.BatchError("WP4_PRODUCTION_BUDGET_EXCEEDED")
+        history.append({"policy_sha256": policy_sha, "max_total_calls": policy["total_calls"],
+                        "consumed_or_reserved": total_used, "per_model": per_model,
+                        "active": policy_sha == sha})
+    return {"history": history, "rows": rows, "pending": pending, "blocked": blocked, "paused": paused,
             "sources": sources, "media": media, "consumed": consumed, "states": states,
             "used": used}
 
@@ -244,6 +331,9 @@ def summary(p, sha, inv):
             "consumed_or_reserved": inv["used"], "remaining_calls": p["total_calls"] - inv["used"],
             "per_model": {m: {"cap": n, "consumed_or_reserved": inv["consumed"][m]}
                           for m, n in p["model_caps"].items()},
+            "generation_count": len(inv["history"]),
+            "cumulative_consumed_or_reserved": sum(x["consumed_or_reserved"] for x in inv["history"]),
+            "generations": inv["history"],
             "blocked_attempts": len(inv["blocked"]), "global_rate_paused": bool(inv["paused"]),
             "states": inv["states"], "provider_usage_verified": False,
             "retry_slots_authorized": 0, "model_requests": 0}
