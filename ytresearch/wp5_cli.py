@@ -29,6 +29,7 @@ def add_parser(commands):
     observe = sub.add_parser("observe", help="read-only existing AGY terminal capability check")
     observe.add_argument("--hwnd", type=int, required=True)
     observe.add_argument("--window-token", required=True)
+    observe.add_argument("--inspect-prompt", action="store_true")
     fixture = sub.add_parser("validate")
     fixture.add_argument("--chunks", type=int, default=12)
     for name in ("history", "status", "preview", "approve", "export", "prepare", "pause", "recover", "review", "resume-rate", "run", "resume", "acceptance", "stop", "lock-status", "lock-release"):
@@ -60,6 +61,10 @@ def add_parser(commands):
             op.add_argument("--authorize-live", action="store_true", required=True)
         if name == "acceptance":
             op.add_argument("--chunks", type=int, default=12)
+            op.add_argument("--check-agy-cli", action="store_true")
+            op.add_argument("--hwnd", type=int)
+            op.add_argument("--window-token")
+            op.add_argument("--inspect-prompt", action="store_true")
         if name in ("status", "export", "recover", "review", "run", "resume", "acceptance"):
             op.add_argument("--plan", required=True)
         if name in ("preview", "approve"):
@@ -96,11 +101,14 @@ def doctor(check_agy_cli=False):
             "model_requests": 0}
 
 
-def acceptance(root, pid, chunks):
+def acceptance(root, pid, chunks, *, check_agy_cli=False, hwnd=None,
+               window_token=None, inspect_prompt=False):
     """No-call local archive compatibility and isolated rehearsal check.
 
     Not a WP5 live/GUI acceptance result. No approval or reservation is created.
     """
+    if (hwnd is None) != (window_token is None) or (inspect_prompt and hwnd is None):
+        raise b.BatchError("WP5_ACCEPTANCE_OBSERVER_SCOPE_REQUIRED")
     history = p.inspect(root)
     workflow = w.status(root, pid)
     if (history["blocked_attempts"] or history["global_rate_paused"]
@@ -110,8 +118,10 @@ def acceptance(root, pid, chunks):
     if (rehearsal["status"] != "COMPLETE" or rehearsal["settled_chunks"] != chunks
             or rehearsal["model_requests"] != 0):
         raise b.BatchError("WP5_ACCEPTANCE_REHEARSAL_FAILED")
+    observed = observer.observe(hwnd, window_token, inspect_prompt=inspect_prompt) if hwnd is not None else None
     return {"status": "LOCAL_ARCHIVE_AND_REHEARSAL_PASS", "history": history,
-            "archive": workflow, "rehearsal": rehearsal, "environment": doctor(),
+            "archive": workflow, "rehearsal": rehearsal, "environment": doctor(check_agy_cli),
+            "window_capability_observation": observed,
             "actual_ui_observation": "UNKNOWN", "auto_capability_verified": False,
             "live_execution_authorized": False, "model_requests": 0}
 
@@ -121,7 +131,7 @@ def dispatch(args):
         if args.wp5_operation == "doctor":
             result = doctor(args.check_agy_cli)
         elif args.wp5_operation == "observe":
-            result = observer.observe(args.hwnd, args.window_token)
+            result = observer.observe(args.hwnd, args.window_token, inspect_prompt=args.inspect_prompt)
         elif args.wp5_operation == "validate":
             result = a.validate(args.chunks)
         elif args.wp5_operation == "history":
@@ -153,7 +163,9 @@ def dispatch(args):
                                    reason=args.reason, local_owner_confirmed=args.local_owner_confirmed,
                                    sessions_inactive_confirmed=args.sessions_inactive_confirmed)
         elif args.wp5_operation == "acceptance":
-            result = acceptance(args.wp5_root, args.plan, args.chunks)
+            result = acceptance(args.wp5_root, args.plan, args.chunks, check_agy_cli=args.check_agy_cli,
+                                hwnd=args.hwnd, window_token=args.window_token,
+                                inspect_prompt=args.inspect_prompt)
         elif args.wp5_operation in ("run", "resume"):
             result = p.run(args.wp5_root, args.plan, args.policy_sha256,
                            args.max_new_calls, authorized=args.authorize_live)
