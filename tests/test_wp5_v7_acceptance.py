@@ -51,16 +51,16 @@ class StaticTests(unittest.TestCase):
                     s._inspect(path)
 
     def test_normalized_path_comparison_remains_fail_closed(self):
-        expected = r"C:\Users\RunnerAdmin\AppData\Local\Temp\fixture\agy.exe"
+        expected = r"C:\WP5Fixture\LongDirectory\fixture\agy.exe"
         s._require_normalized_path_match(
-            r"\\?\C:\USERS\RunnerAdmin\AppData\Local\Temp\fixture\agy.exe", expected)
-        for invalid in (r"C:\Users\RunnerAdmin\AppData\Local\Temp\fixture\agy.exe",
+            r"\\?\C:\WP5FIXTURE\LongDirectory\fixture\agy.exe", expected)
+        for invalid in (r"C:\WP5Fixture\LongDirectory\fixture\agy.exe",
                         r"\\?\UNC\server\share\agy.exe",
                         r"\\?\GLOBALROOT\Device\HarddiskVolume1\agy.exe",
-                        r"\\?\D:\Users\RunnerAdmin\AppData\Local\Temp\fixture\agy.exe",
-                        r"\\?\C:\Users\RunnerAdmin\AppData\Local\Temp\other\agy.exe",
-                        r"\\?\C:\Users\RunnerAdmin\AppData\Local\Temp\fixture\agy.exe:stream",
-                        r"\\?\C:\Users\RUNNER~1\AppData\Local\Temp\fixture\agy.exe"):
+                        r"\\?\D:\WP5Fixture\LongDirectory\fixture\agy.exe",
+                        r"\\?\C:\WP5Fixture\LongDirectory\other\agy.exe",
+                        r"\\?\C:\WP5Fixture\LongDirectory\fixture\agy.exe:stream",
+                        r"\\?\C:\WP5Fixture\LONGDI~1\fixture\agy.exe"):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 s._require_normalized_path_match(invalid, expected)
 

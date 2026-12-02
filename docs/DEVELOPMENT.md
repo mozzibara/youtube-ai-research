@@ -2568,3 +2568,8 @@ required before bounded offline exit. Actual transport BLOCKED; release HOLD.
 References:
 - https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfinalpathnamebyhandlew
 - https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getlongpathnamew
+
+CI #302 (46823754358) stopped at the public source audit because the
+portable negative test included an example profile absolute path. Replace
+it with an invented fixture-only directory. The audit rule and native
+identity/path checks are unchanged; platform suites did not run in #302.
