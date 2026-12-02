@@ -30,9 +30,14 @@ CHILD_EXIT_STAGES = {
     14: "READY_WRITE_FAILED", 15: "INPUT_READ_FAILED", 16: "INPUT_MISMATCH",
     17: "RESPONSE_WRITE_FAILED", 18: "ACK_READ_FAILED", 19: "ACK_MISMATCH",
     20: "CONSOLE_HANDLE_CLOSE_FAILED", 21: "CHILD_API_UNAVAILABLE",
+    22: "FIXTURE_NONZERO_EXIT",
 }
 PASS = "SYNTHETIC_TRANSPORT_PASS"
 UNKNOWN = "SYNTHETIC_TRANSPORT_UNKNOWN"
+FAULT_SCENARIOS = ("nonzero_exit", "timeout", "cancel_after_response", "partial_input", "wrong_input")
+SCENARIOS = ("success", *FAULT_SCENARIOS)
+CLEANUP_FLAGS = ("child_exit_verified", "reader_joined", "pseudoconsole_close_returned")
+COUNTERS = ("input_write_attempts", "input_bytes_requested", "input_bytes_written", "ack_write_attempts", "handle_close_failures")
 
 
 def render_fixture(raw, *, width=80, height=12):
@@ -115,7 +120,7 @@ def _fixture_exchange(read_line, write_line, pid, std_console_mask):
     return 0 if ack == FIXED_ACK.decode("ascii") else 19
 
 
-def _native_child():
+def _native_child(scenario="success"):
     """Open the attached console devices explicitly, not redirected stdio.
 
     Only the worker's fixed Python child uses this function. No file path,
@@ -200,10 +205,12 @@ def _native_child():
     finally:
         # Release both owned handles even if the first close fails.
         closed = [bool(close(handle)) for handle in reversed(handles)]
-    return 20 if not all(closed) and code == 0 else code
+    if not all(closed):
+        return 20
+    return 22 if code == 0 and scenario == "nonzero_exit" else code
 
 
-def _native_worker():
+def _native_worker(scenario="success"):
     import ctypes as ct
     from ctypes import wintypes as w
     import threading
@@ -261,17 +268,38 @@ def _native_worker():
     code = D(259)
     wait_result = None
     input_written = ack_written = False
+    child_exit_verified = pc_closed = False
+    termination_requested = termination_succeeded = False
+    close_failures = 0
+    input_attempts = input_requested = input_bytes = ack_attempts = 0
 
-    def send_fixed(payload):
+    def send_fixed(payload, *, ack=False, prefix_only=False):
         # One bounded write. Never retry a partial or failed write.
+        nonlocal input_attempts, input_requested, input_bytes, ack_attempts
         wire = payload + b"\r"
+        # The partial-input fixture deliberately writes a prefix to the real
+        # pipe. It does NOT claim Windows returned a short WriteFile count.
+        sent = wire[:3] if prefix_only else wire
+        if ack:
+            ack_attempts += 1
+        else:
+            input_attempts += 1
+            input_requested = len(wire)
         got = D()
-        buf = ct.create_string_buffer(wire)
-        return bool(write(win, buf, len(wire), ct.byref(got), None)) and got.value == len(wire)
+        buf = ct.create_string_buffer(sent)
+        ok = bool(write(win, buf, len(sent), ct.byref(got), None))
+        if not ack:
+            input_bytes = got.value
+        return ok and got.value == len(wire)
+
+    def close_raw(handle):
+        nonlocal close_failures
+        if handle and not close(handle):
+            close_failures += 1
 
     def close_owned(handle):
         if handle.value:
-            close(handle)
+            close_raw(handle)
             handle.value = None
 
     def drain():
@@ -319,7 +347,7 @@ def _native_worker():
         # second process and invalidate the CreateProcess/PID binding.
         executable = sys._base_executable
         command = ct.create_unicode_buffer(subprocess.list2cmdline(
-            [executable, "-I", "-S", str(Path(__file__).resolve()), "--fixture-child"]))
+            [executable, "-I", "-S", str(Path(__file__).resolve()), "--fixture-child", scenario]))
         if not create(executable, command, None, None, False, 0x00080000,
                       None, None, ct.byref(si), ct.byref(info)):
             raise OSError("CHILD_CREATE")
@@ -328,26 +356,33 @@ def _native_worker():
         # Do not let a short-lived child exit before its output is observed.
         # The fixed ACK is transport control, not a second submission.
         if ready.wait(4):
-            input_written = send_fixed(FIXED_INPUT)
-            if input_written and answer.wait(4):
-                ack_written = send_fixed(FIXED_ACK)
-        wait_result = wait(info.hProcess, 5000)
+            payload = b"wp5-wrong-fixture" if scenario == "wrong_input" else FIXED_INPUT
+            input_written = send_fixed(payload, prefix_only=scenario == "partial_input")
+            if input_written and scenario != "wrong_input" and answer.wait(4):
+                if scenario not in ("timeout", "cancel_after_response"):
+                    ack_written = send_fixed(FIXED_ACK, ack=True)
+        delay = 0 if scenario == "cancel_after_response" else (
+            1000 if scenario in ("timeout", "partial_input") else 5000)
+        wait_result = wait(info.hProcess, delay)
         completed = wait_result == 0 and bool(exit_code(info.hProcess, ct.byref(code)))
     finally:
-        if info.hProcess and not completed:
-            terminate(info.hProcess, 1)
-            wait(info.hProcess, 2000)
+        if info.hProcess:
+            if not completed:
+                termination_requested = True
+                termination_succeeded = bool(terminate(info.hProcess, 1))
+            child_exit_verified = (wait(info.hProcess, 2000) == 0
+                                   and bool(exit_code(info.hProcess, ct.byref(code)))
+                                   and code.value != 259)
         if initialized:
             del_attr(ct.cast(attrs, P))
-        if info.hThread:
-            close(info.hThread)
-        if info.hProcess:
-            close(info.hProcess)
+        close_raw(info.hThread)
+        close_raw(info.hProcess)
         close_owned(rin)
         close_owned(wout)
         close_owned(win)
         if pc.value:
             close_pc(pc)
+            pc_closed = True
         if reader is not None:
             reader.join(4)
         if reader is None or not reader.is_alive():
@@ -366,7 +401,15 @@ def _native_worker():
             "pid_observed": bool(info.dwProcessId) and pid_marker in data,
             "wait_result": wait_result, "exit_code": code.value,
             "read_error": state["read_error"], "windows_build": sys.getwindowsversion().build,
-            "std_console_mask": std_console_mask}
+            "std_console_mask": std_console_mask,
+            "child_exit_verified": child_exit_verified,
+            "reader_joined": reader is not None and not reader.is_alive(),
+            "pseudoconsole_close_returned": pc_closed,
+            "termination_requested": termination_requested,
+            "termination_succeeded": termination_succeeded,
+            "handle_close_failures": close_failures,
+            "input_write_attempts": input_attempts, "input_bytes_requested": input_requested,
+            "input_bytes_written": input_bytes, "ack_write_attempts": ack_attempts}
 
 
 def evidence_failures(evidence):
@@ -390,7 +433,79 @@ def evidence_failures(evidence):
         failures.append("STD_CONSOLE_DIAGNOSTIC_NOT_OBSERVED")
     if evidence.get("read_error") not in (0, 109, 232):
         failures.append("UNEXPECTED_READ_ERROR")
+    for key in CLEANUP_FLAGS:
+        if evidence.get(key) is not True:
+            failures.append(key.upper() + "_NOT_VERIFIED")
+    if evidence.get("handle_close_failures") != 0:
+        failures.append("HANDLE_CLOSE_FAILED_OR_UNKNOWN")
+    if (evidence.get("termination_requested") is not False
+            or evidence.get("termination_succeeded") is not False):
+        failures.append("UNEXPECTED_TERMINATION")
+    if (evidence.get("input_write_attempts") != 1 or evidence.get("ack_write_attempts") != 1
+            or evidence.get("input_bytes_requested") != len(FIXED_INPUT)+1
+            or evidence.get("input_bytes_written") != len(FIXED_INPUT)+1):
+        failures.append("WRITE_COUNTS_NOT_VERIFIED")
     return failures
+
+
+def valid_evidence(evidence):
+    """Strict current worker schema; legacy aggregate reports are not current proof."""
+    booleans = ("completed", "drained", "truncated", "marker_observed",
+                "ready_observed", "input_written", "ack_written", "input_hash_observed", "pid_observed",
+                *CLEANUP_FLAGS, "termination_requested", "termination_succeeded")
+    integers = ("wait_result", "exit_code", "read_error", "windows_build", *COUNTERS)
+    return (isinstance(evidence, dict)
+            and set(evidence) == {*booleans, *integers, "output_bytes", "output_sha256", "std_console_mask"}
+            and (evidence["std_console_mask"] is None or
+                 (type(evidence["std_console_mask"]) is int and 0 <= evidence["std_console_mask"] <= 7))
+            and all(type(evidence[k]) is int and 0 <= evidence[k] <= 0xffffffff for k in integers)
+            and all(type(evidence[k]) is bool for k in booleans)
+            and type(evidence["output_bytes"]) is int and 0 <= evidence["output_bytes"] <= MAX_BYTES
+            and isinstance(evidence["output_sha256"], str)
+            and re.fullmatch(r"[a-f0-9]{64}", evidence["output_sha256"]) is not None)
+
+
+def fault_verified(scenario, e):
+    """A deliberate native fault is not a successful transport."""
+    if scenario not in FAULT_SCENARIOS or not valid_evidence(e):
+        return False
+    common = (e["ready_observed"] and e["drained"] and not e["truncated"]
+              and not e["completed"] and all(e[k] for k in CLEANUP_FLAGS)
+              and e["handle_close_failures"] == 0 and e["read_error"] in (0, 109, 232)
+              and e["input_write_attempts"] == 1 and e["output_bytes"] >= len(READY))
+    if not common:
+        return False
+    response = (e["marker_observed"] and e["input_hash_observed"] and e["pid_observed"]
+                and e["std_console_mask"] is not None)
+    no_response = not (e["marker_observed"] or e["input_hash_observed"] or e["pid_observed"])
+    terminated = (e["wait_result"] == 258 and e["termination_requested"]
+                  and e["termination_succeeded"] and e["exit_code"] == 1)
+    no_term = (e["wait_result"] == 0 and not e["termination_requested"] and not e["termination_succeeded"])
+    full = (e["input_written"] and e["input_bytes_written"] == e["input_bytes_requested"] == len(FIXED_INPUT)+1)
+    no_ack = not e["ack_written"] and e["ack_write_attempts"] == 0
+    if scenario == "nonzero_exit":
+        return (full and response and e["ack_written"] and e["ack_write_attempts"] == 1
+                and no_term and e["exit_code"] == 22)
+    if scenario in ("timeout", "cancel_after_response"):
+        return full and response and no_ack and terminated
+    if scenario == "partial_input":
+        return (not e["input_written"] and e["input_bytes_written"] == 3
+                and e["input_bytes_requested"] == len(FIXED_INPUT)+1
+                and no_response and no_ack and terminated)
+    return (e["input_written"] and e["input_bytes_written"] == e["input_bytes_requested"] == len(b"wp5-wrong-fixture")+1
+            and no_response and no_ack and no_term and e["exit_code"] == 16)
+
+
+def verified_success(report):
+    """Structural synthetic report validation, never actual authority."""
+    return (isinstance(report, dict) and report.get("status") == PASS
+            and report.get("reason") == "FIXED_SYNTHETIC_CHILD_ONLY"
+            and report.get("scenario", "success") == "success"
+            and report.get("synthetic_only") is True
+            and report.get("agy_transport_verified") is False
+            and report.get("live_execution_authorized") is False
+            and type(report.get("model_requests")) is int and report["model_requests"] == 0
+            and valid_evidence(report.get("evidence")) and not evidence_failures(report["evidence"]))
 
 
 def _result(status, reason, evidence=None):
@@ -400,15 +515,20 @@ def _result(status, reason, evidence=None):
             "live_execution_authorized": False, "model_requests": 0}
 
 
-def smoke():
-    """Bounded native probe; unsupported and incomplete evidence stays UNKNOWN."""
+def smoke(scenario="success"):
+    """Bounded native probe; fixed allowlisted scenarios only."""
+    if scenario not in SCENARIOS:
+        raise ValueError("INVALID_NATIVE_FIXTURE_SCENARIO")
     if os.name != "nt":
         return _result(UNKNOWN, "WINDOWS_REQUIRED")
     phase = "WORKER_TEMP_SETUP_FAILED"
     try:
         with tempfile.TemporaryDirectory() as tmp:
             phase = "WORKER_PROCESS_UNAVAILABLE"
-            p = subprocess.run([sys.executable, "-I", "-S", str(Path(__file__).resolve()), "--worker"],
+            command = [sys.executable, "-I", "-S", str(Path(__file__).resolve()), "--worker"]
+            if scenario != "success":
+                command.append(scenario)
+            p = subprocess.run(command,
                                cwd=tmp, capture_output=True, timeout=25, check=False,
                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             if p.returncode:
@@ -436,22 +556,14 @@ def smoke():
                       "CHILD_CREATE", "DRAIN_TIMEOUT", "NATIVE_WORKER_FAILURE"):
             return _result(UNKNOWN, "NATIVE_" + reason)
         return _result(UNKNOWN, "INVALID_WORKER_EVIDENCE")
-    booleans = ("completed", "drained", "truncated", "marker_observed",
-                "ready_observed", "input_written", "ack_written", "input_hash_observed", "pid_observed")
-    integers = ("wait_result", "exit_code", "read_error", "windows_build")
-    if (not isinstance(evidence, dict) or set(evidence) != {*booleans, *integers, "output_bytes", "output_sha256", "std_console_mask"}
-            or (evidence["std_console_mask"] is not None and
-                (type(evidence["std_console_mask"]) is not int or not 0 <= evidence["std_console_mask"] <= 7))
-            or any(type(evidence[k]) is not int or not 0 <= evidence[k] <= 0xffffffff for k in integers)
-            or any(type(evidence[k]) is not bool for k in booleans)
-            or type(evidence["output_bytes"]) is not int
-            or not 0 <= evidence["output_bytes"] <= MAX_BYTES
-            or not isinstance(evidence["output_sha256"], str)
-            or not re.fullmatch(r"[a-f0-9]{64}", evidence["output_sha256"])):
+    if not valid_evidence(evidence):
         return _result(UNKNOWN, "INVALID_WORKER_EVIDENCE")
     failures = evidence_failures(evidence)
-    result = (_result(PASS, "FIXED_SYNTHETIC_CHILD_ONLY", evidence) if not failures
+    result = (_result(PASS, "FIXED_SYNTHETIC_CHILD_ONLY", evidence) if not failures and scenario == "success"
               else _result(UNKNOWN, "INCOMPLETE_SYNTHETIC_EVIDENCE", evidence))
+    result["scenario"] = scenario
+    if scenario != "success":
+        result["fault_verified"] = fault_verified(scenario, evidence)
     result["child_exit_stage"] = CHILD_EXIT_STAGES.get(evidence["exit_code"], "UNCLASSIFIED")
     if failures:
         result["failed_predicates"] = failures
@@ -459,16 +571,18 @@ def smoke():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--fixture-child"] and os.name == "nt":
+    args = sys.argv[1:]
+    if len(args) == 2 and args[0] == "--fixture-child" and args[1] in SCENARIOS and os.name == "nt":
         try:
-            raise SystemExit(_native_child())
+            raise SystemExit(_native_child(args[1]))
         except (OSError, ValueError, AttributeError, TypeError):
             raise SystemExit(21)
-    if sys.argv[1:] != ["--worker"] or os.name != "nt":
+    if os.name != "nt" or not (args == ["--worker"] or
+            (len(args) == 2 and args[0] == "--worker" and args[1] in FAULT_SCENARIOS)):
         raise SystemExit(2)
     try:
         try:
-            evidence = _native_worker()
+            evidence = _native_worker(args[1] if len(args) == 2 else "success")
         except (OSError, ValueError, AttributeError, TypeError) as exc:
             code = str(exc)
             evidence = {"native_error": code if code in (

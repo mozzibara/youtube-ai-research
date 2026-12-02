@@ -32,7 +32,12 @@ class ConptyTests(unittest.TestCase):
                 "marker_observed": True, "output_bytes": 200, "output_sha256": "a"*64,
                 "ready_observed": True, "input_written": True, "ack_written": True,
                 "input_hash_observed": True, "pid_observed": True, "wait_result": 0,
-                "exit_code": 0, "read_error": 109, "windows_build": 26100, "std_console_mask": 0}
+                "exit_code": 0, "read_error": 109, "windows_build": 26100, "std_console_mask": 0,
+                "child_exit_verified": True, "reader_joined": True, "pseudoconsole_close_returned": True,
+                "termination_requested": False, "termination_succeeded": False,
+                "handle_close_failures": 0, "input_write_attempts": 1,
+                "input_bytes_requested": len(c.FIXED_INPUT)+1, "input_bytes_written": len(c.FIXED_INPUT)+1,
+                "ack_write_attempts": 1}
         with patch.object(c, "os", SimpleNamespace(name="nt")), \
                 patch.object(c.subprocess, "run") as run:
             for bad in ({**good, "marker_observed": False}, {**good, "truncated": True},
@@ -43,7 +48,10 @@ class ConptyTests(unittest.TestCase):
                         {**good, "ready_observed": False}, {**good, "wait_result": 258},
                         {**good, "exit_code": 7}, {**good, "read_error": 5},
                         {**good, "std_console_mask": None}, {**good, "std_console_mask": True},
-                        {**good, "std_console_mask": 8}):
+                        {**good, "std_console_mask": 8}, {**good, "child_exit_verified": False},
+                        {**good, "reader_joined": False}, {**good, "pseudoconsole_close_returned": False},
+                        {**good, "handle_close_failures": 1}, {**good, "termination_requested": True},
+                        {**good, "input_write_attempts": 2}, {**good, "input_bytes_written": 3}):
                 run.side_effect = self.worker_result(json.dumps(bad).encode())
                 self.assertEqual(c.smoke()["status"], c.UNKNOWN)
             run.side_effect = self.worker_result(json.dumps(good).encode())
@@ -82,7 +90,12 @@ class ConptyTests(unittest.TestCase):
                     "marker_observed": True, "output_bytes": 500, "output_sha256": "a"*64,
                     "ready_observed": True, "input_written": False, "ack_written": False,
                     "input_hash_observed": False, "pid_observed": True,
-                    "wait_result": 258, "exit_code": 259, "read_error": 109, "windows_build": 26100, "std_console_mask": 7}
+                    "wait_result": 258, "exit_code": 259, "read_error": 109, "windows_build": 26100, "std_console_mask": 7,
+                "child_exit_verified": True, "reader_joined": True, "pseudoconsole_close_returned": True,
+                "termination_requested": False, "termination_succeeded": False,
+                "handle_close_failures": 0, "input_write_attempts": 1,
+                "input_bytes_requested": len(c.FIXED_INPUT)+1, "input_bytes_written": len(c.FIXED_INPUT)+1,
+                "ack_write_attempts": 1}
         with patch.object(c, "os", SimpleNamespace(name="nt")), \
                 patch.object(c.subprocess, "run", side_effect=self.worker_result(json.dumps(evidence).encode())):
             report = c.smoke()
@@ -126,6 +139,40 @@ class ConptyTests(unittest.TestCase):
                 self.assertEqual(read.call_count, read_count)
                 self.assertEqual(write.call_count, write_count)
 
+    def test_native_fault_reducer_rejects_cleanup_or_retry(self):
+        e = {"completed": False, "drained": True, "truncated": False,
+             "marker_observed": False, "output_bytes": 100, "output_sha256": "a"*64,
+             "ready_observed": True, "input_written": False, "ack_written": False,
+             "input_hash_observed": False, "pid_observed": False, "wait_result": 258,
+             "exit_code": 1, "read_error": 109, "windows_build": 26100, "std_console_mask": None,
+             "child_exit_verified": True, "reader_joined": True, "pseudoconsole_close_returned": True,
+             "termination_requested": True, "termination_succeeded": True,
+             "handle_close_failures": 0, "input_write_attempts": 1,
+             "input_bytes_requested": len(c.FIXED_INPUT)+1, "input_bytes_written": 3,
+             "ack_write_attempts": 0}
+        self.assertTrue(c.fault_verified("partial_input", e))
+        self.assertFalse(c.fault_verified("timeout", e))
+        for bad in ({**e, "child_exit_verified": False}, {**e, "reader_joined": False},
+                    {**e, "handle_close_failures": 1}, {**e, "input_write_attempts": 2},
+                    {**e, "termination_succeeded": False}, {**e, "input_bytes_written": 2}):
+            self.assertFalse(c.fault_verified("partial_input", bad))
+        with self.assertRaises(ValueError):
+            c.smoke("arbitrary")
+
+    @unittest.skipUnless(os.name == "nt", "Windows native API only")
+    def test_native_fault_matrix_never_authorizes(self):
+        for scenario in c.FAULT_SCENARIOS:
+            with self.subTest(scenario=scenario):
+                report = c.smoke(scenario)
+                print("WP5_CONPTY_FAULT_EVIDENCE=" + json.dumps(
+                    {"scenario": scenario, "report": report}, sort_keys=True), flush=True)
+                self.assertEqual(report["status"], c.UNKNOWN)
+                self.assertFalse(report["live_execution_authorized"])
+                self.assertEqual(report["model_requests"], 0)
+                # The expected fault and cleanup must be observed on the CI
+                # Windows host. No downgrade to a success if evidence is missing.
+                self.assertTrue(report.get("fault_verified"), scenario)
+
     @unittest.skipUnless(os.name == "nt", "Windows native API only")
     def test_native_smoke_is_bounded_and_does_not_authorize(self):
         # CI hosts may not expose ConPTY; record UNKNOWN rather than asserting
@@ -133,7 +180,7 @@ class ConptyTests(unittest.TestCase):
         report = c.smoke()
         print("WP5_CONPTY_SYNTHETIC_STATUS=" + report["status"] + ":" + report["reason"], flush=True)
         print("WP5_CONPTY_SYNTHETIC_EVIDENCE=" + json.dumps(report, sort_keys=True), flush=True)
-        self.assertIn(report["status"], (c.PASS, c.UNKNOWN))
+        self.assertTrue(c.verified_success(report), report["reason"])
         self.assertTrue(report["synthetic_only"])
         self.assertFalse(report["agy_transport_verified"])
         self.assertFalse(report["live_execution_authorized"])
