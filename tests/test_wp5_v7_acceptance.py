@@ -32,6 +32,61 @@ class StaticTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "NOT_PE"):
                 s._inspect(path)
 
+    def test_identity_mismatch_is_not_ignored(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "agy.exe"
+            raw = bytearray(128)
+            raw[:2] = b"MZ"
+            struct.pack_into("<I", raw, 60, 64)
+            raw[64:68] = b"PE\0\0"
+            struct.pack_into("<H", raw, 68, 0x8664)
+            struct.pack_into("<HHH", raw, 84, 2, 2, 0x20b)
+            path.write_bytes(raw)
+            with patch.object(s, "_identity", side_effect=[(128, "a"), (128, "a"), (128, "b")]):
+                with self.assertRaisesRegex(ValueError, "STATIC_PATH_CHANGED"):
+                    s._inspect(path)
+            with patch.object(s, "_identity", side_effect=[(128, "a"), (128, "b")]):
+                with self.assertRaisesRegex(ValueError, "STATIC_FILE_CHANGED"):
+                    s._inspect(path)
+
+    @unittest.skipUnless(os.name == "nt", "Windows native file handle only")
+    def test_native_identity_and_denied_write_sharing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "agy.exe"
+            raw = bytearray(128)
+            raw[:2] = b"MZ"
+            struct.pack_into("<I", raw, 60, 64)
+            raw[64:68] = b"PE\0\0"
+            struct.pack_into("<H", raw, 68, 0x8664)
+            struct.pack_into("<HHH", raw, 84, 2, 2, 0x20b)
+            path.write_bytes(raw)
+            with s._open_read(path) as first, s._open_read(path) as second:
+                self.assertEqual(s._identity(first), s._identity(second))
+                with self.assertRaises(OSError):
+                    with path.open("r+b"):
+                        pass
+            result = s.inspect_local_executable(str(path))
+            self.assertEqual(result["identity_check"], "WINDOWS_NATIVE_FILE_ID_128")
+            self.assertTrue(result["write_delete_sharing_denied"])
+            self.assertFalse(result["agy_identity_attested"])
+
+    def test_preparation_does_not_authorize_or_attest_historical_hash(self):
+        from unittest.mock import patch
+        with patch.object(s, "inspect_local_executable", return_value={"sha256": s.HISTORICAL_AGY_SHA256}):
+            result = s.prepare("unused")
+        self.assertTrue(result["historical_sha256_match"])
+        self.assertFalse(result["historical_sha256_is_current_trust_anchor"])
+        self.assertFalse(result["live_execution_authorized"])
+        self.assertFalse(result["current_ledger_rechecked"])
+        self.assertFalse(result["release_ready"])
+        self.assertEqual(result["approved_new_model_calls"], 0)
+        self.assertIsNone(result["actual_provider_requests"])
+        with patch.object(s, "inspect_local_executable", side_effect=OSError("private")):
+            blocked = s.prepare("unused")
+        self.assertEqual(blocked["status"], "STATIC_CHECK_BLOCKED")
+        self.assertNotIn("private", str(blocked))
+
     def test_platform_scope(self):
         if os.name != "nt":
             with self.assertRaisesRegex(ValueError, "WINDOWS_REQUIRED"):

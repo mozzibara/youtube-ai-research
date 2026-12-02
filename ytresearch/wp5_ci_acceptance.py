@@ -107,10 +107,16 @@ def reduce_evidence(records, *, windows):
             job_attribute_failure=_safe(denied) and denied.get("scenario") == "injected_job_attribute_failure"
                 and type(denied.get("create_or_resume_calls")) is int and denied["create_or_resume_calls"] == 0,
             bounded_parent_handles=_handles_ok(one("WP5_PARENT_HANDLE_EVIDENCE")))
-    report.update(schema="wp5_v8_ci_acceptance_v1", evidence_origin="CI_JOB_LOG_STRUCTURAL_EVIDENCE",
+    report.update(schema="wp5_v9_ci_acceptance_v1", evidence_origin="CI_JOB_LOG_STRUCTURAL_EVIDENCE",
                   platform="Windows" if windows else "Linux", checks=checks,
                   required_platform_evidence_complete=all(checks.values()),
-                  OFFLINE_IMPLEMENTATION_COMPLETE="PARTIAL",
+                  OFFLINE_IMPLEMENTATION_COMPLETE="REQUIRED_SCOPE_IMPLEMENTED_UNVERIFIED",
+                  offline_scope_exit="PENDING_EXACT_FULL_CI",
+                  bounded_limitations=["OS_GENERATED_SHORT_WRITE", "GLOBAL_KERNEL_CLEANUP",
+                      "LONG_DURATION_NATIVE_STRESS", "EXTERNAL_TAMPER_PROOF_SEAL"],
+                  live_blockers=["CURRENT_EXECUTABLE_AND_LEDGER", "SAME_SESSION_ISOLATION",
+                      "NATIVE_MP4_PROVIDER_DELIVERY", "TRUSTED_MODEL_AND_EFFORT_NO_FALLBACK",
+                      "ACTUAL_DURABLE_DISPATCH_SETTLEMENT", "FIDELITY_EXPORT_REVIEW", "EXPLICIT_APPROVAL"],
                   OS_GENERATED_SHORT_WRITE="UNKNOWN",
                   GLOBAL_KERNEL_CLEANUP="UNKNOWN",
                   EXTERNAL_TAMPER_PROOF_SEAL="UNKNOWN",

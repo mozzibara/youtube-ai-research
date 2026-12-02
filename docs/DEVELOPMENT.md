@@ -2487,3 +2487,52 @@ No claimed full workflow result is manufactured from an in-progress job.
 OFFLINE_IMPLEMENTATION_COMPLETE remains PARTIAL for the explicitly
 unverified OS short-write, global cleanup and external integrity boundaries;
 actual transport, native MP4, model and effort remain UNKNOWN.
+
+
+### WP5-V9: required offline scope exit and static identity regression
+
+CI #300, run 46817542487 at head 9c222d1aafde344f9f3db1b51337709a4ee5f4d7:
+Windows 797 pass, one error; Ubuntu 789 pass, nine skips; public audit
+176 files, zero violations. Both aggregate reports were produced. Windows
+all nine required native evidence predicates true, six native faults true,
+closed-input and anonymous pipe errors 232 with zero bytes and one write,
+four crash checkpoints with zero replay, disposable production ledger
+two consumed and one remaining, eight repeated parent handle samples
+227 with zero delta. Only failure: STATIC_PATH_CHANGED on synthetic PE.
+Python Windows stat/fstat identity fields may differ. This is a supported
+explanation, not a measured per-field diagnosis of the failed runner.
+Do not weaken identity checking: use identical opened-handle observations
+and native 128-bit FileIdInfo with volume ID and size/write metadata;
+deny write/delete sharing during inspection and reopen before closing the
+first handle. The explicit local-file mode rejects reparse points, nonfixed
+drives and mismatched final handle paths. No arbitrary filesystem sandbox
+or vendor signature verification is asserted.
+
+The required bounded offline scope is implemented, but exit requires
+exact-head final Windows and Ubuntu full workflow success, public audit,
+and complete aggregate evidence. No retrospective PASS from old CI.
+OS-generated short-write reproduction, all system/kernel cleanup,
+unbounded duration stress, and externally anchored tamper resistance
+are documented assurance limits, not independent blockers for a bounded
+offline exit. Actual short/error writes must still fail closed; actual
+owned lifecycle cleanup and durable integrity remain live requirements.
+If stronger threat model or long-duration operation is requested, these
+limitations require new acceptance criteria before that operation.
+External trust anchor is not fabricated or claimed.
+
+Standalone read-only preparation, no repo imports or subprocess:
+  python -I -B wp5_static_media.py --prepare --exe <absolute-local-agy.exe>
+
+The same source can be downloaded from the exact reviewed commit after
+CI. Only stdout JSON is emitted. It checks PE identity/hash and fixed
+literals, compares the historical hash without granting trust, and
+enumerates still-required evidence. It does not read configuration,
+credentials, prompts, media, production ledger, prior diagnostic files,
+or AGY sessions. Ledger validation remains a separate later prerequisite
+rather than silently claimed from inherited state. No login, network,
+execution, new approvals, reservations or replay. Static preparation is
+not operational acceptance; release HOLD, actual transport BLOCKED.
+References:
+- https://docs.python.org/3.12/library/os.html
+- https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfileinformationbyhandle
+- https://learn.microsoft.com/en-us/windows/win32/api/fileapi/ns-fileapi-file_id_info
