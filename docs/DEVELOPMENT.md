@@ -2690,3 +2690,198 @@ by this external decision for the frozen SHA); the script does not query
 CI or self-certify it. Actual transport BLOCKED, release HOLD, live
 execution false for either outcome. Local results still need operator
 review and separate live authorization.
+
+
+### WP5-V10 operator static preparation closure
+
+Decision: STATIC_PREPARATION=PASS/CLOSED, for the bounded read-only
+inspection scope only. Frozen executable source baseline remains
+9e289cf08fe0f3dda0beb01c60961d5ff18e5b86 (CI #303). Documentation-only
+commit 62c2a835231e3a2ddf74528caf77349b4bc5a153 also passed all jobs in
+CI #304 (https://github.com/mozzibara/youtube-ai-research/actions/runs/46827295081).
+
+Operator-supplied report: wp5_v9_readonly_operator_preparation_v1,
+2158 bytes, SHA-256
+2b58b5bb75a64c93fb58aad5294feefadc459dec010741e9c02527424c42c73e.
+Independently read and hashed the uploaded bytes; record aggregate
+evidence only, not the original private report or local paths.
+Reported status STATIC_PREPARATION_COMPLETE_LIVE_BLOCKED, Python
+3.12.10, static status STATIC_PE_INSPECTED, machine 0x8664, optional
+header 0x20b, 240597392 bytes, WINDOWS_NATIVE_FILE_ID_128 and
+write_delete_sharing_denied=true. Binary SHA-256:
+eaec8e3fc809df032dd8c496a86f6d53351942ec6c5cb7215d04f2c72a85bff8
+matches the historical digest. All eight fixed literals present:
+video/mp4, audio/mp4, audio/wav, embeddedContext, resource_link,
+session/prompt, videoMetadata, inlineData.
+This is operator-supplied evidence, not signed attestation of execution
+or vendor trust; literal presence is not proof of a reachable code
+path, actual attachment, provider delivery, model or effort.
+The report records zero AGY processes, ACP connections, requests,
+new approvals/reservations; provider usage UNKNOWN; actual provider
+requests null. Current ledger and historical evidence not revalidated.
+Vendor trust, actual transport, MP4 delivery and provider identity remain
+unverified. No repeat static inspection needed unless the binary or
+trust boundary changes. Actual transport BLOCKED; release HOLD.
+Raw report stays private.
+
+### WP5 final live acceptance design — two-slot ceiling, NOT APPROVAL
+
+Status: DESIGN_ONLY / BLOCKED. No new real model calls, AGY execution,
+AGY/ACP connections, production ledger access or modifications, prompt,
+media, approval or reservation authorized by this record. Frozen offline
+implementation remains closed for its bounded scope. A later verified
+production adapter may require a narrowly scoped implementation and new
+exact-head regression; this is not a claim the frozen code can run live.
+
+Existing source contract: wp5_release_acceptance.py uses
+wp5_release_acceptance_contract_v1 with one or two distinct single-300s
+Carbon High plans, efficiency profile, one call per plan, MANUAL, zero
+retry slots, separate approval generations and mandatory prior COMPLETE
+capture, human review and export integrity before the next approval.
+preview and audit take the controller lock; they are not assumed
+strictly read-only filesystem operations. Do not invoke them now.
+The old wp5_release_one_shot_experiment_v1 is single-clone only and
+refuses any subsequent experimental generation after one was used.
+Never reuse, reset, refund or replace the prior stopped consumed slot.
+Historical ledger summary (not refreshed): consumed/reserved two,
+remaining zero, no unresolved reservation, old approval not closed.
+Revalidate before any new generation; any mismatch stops preparation.
+
+Two distinct hard fences remain in the frozen source:
+research_batch.require_live_model_verification rejects every model
+(WP5_LIVE_MODEL_EVIDENCE_REQUIRED, or known Flash fallback risk).
+wp5_observation_contract.require_isolated_preparation unconditionally
+raises WP5_ISOLATED_PREPARATION_TRANSPORT_UNVERIFIED.
+Even wp5_release_acceptance.audit returns provider_model_verified=false,
+native_mp4_delivery_verified=false, release_ready=false and
+main_merge_authorized=false. Do not disable, monkeypatch or bypass.
+A verified bounded adapter and explicit separately reviewed release
+verdict contract are prerequisites, not achievements of this design.
+
+#### Gate 0: offline / read-only prerequisites (0 submissions)
+
+Separate consent for exact local paths and read-only ledger/diagnostic
+inspection is required; no locks or mutating controller operations in
+this read-only phase. Verify current executable identity and vendor
+provenance/signature against a trusted distribution anchor, frozen
+source SHA and CI, existing sealed diagnostic hashes, generation chain,
+policy/history digests, all reservations/settlements/terminal records,
+locks/active sessions, prior consumed failure and zero remaining.
+Avoid credential scans and private uploads. If a current trusted anchor,
+consistent history, inactive session or adequate observability is
+missing, stop. Do not create a closure marker or refund a consumed slot.
+Prepare candidate manifest only; staging of new plans or media is a
+separate approval, no downloading or mutation in this gate.
+
+#### Gate 1: separately authorized no-submit capability check
+
+Proposed ceiling: one owned AGY session for the no-submit check,
+no prompt dispatch, no model calls, no automatic retry or fallback.
+No ACP connection unless independently authorized and required by the
+chosen verified transport; do not run both transports speculatively.
+Prove owned process/session identity, binary digest, isolation,
+reliable exact prompt/media staging readback (no submit), model and
+effort selection, fallback prevention, bounded stop and cleanup.
+If capability discovery itself can cause generation or cannot establish
+the budget boundary, do not start. Same-session readback is a candidate,
+not provider proof. Prior ACP audio=false and UIA limitations are not
+overridden by binary literals or ConPTY fixture PASS. A new session
+requires renewed same-session pre-dispatch verification.
+
+The two-call ceiling refers to possible new dispatches AND a required
+hard bound on actual upstream generation requests. A local one-submit
+counter alone cannot bound agent-internal retries, tool loops, fallback
+or multiple provider calls. Require trustworthy enforcement of at most
+one actual generation request per slot, with no hidden retry/fallback
+and correlated provider evidence. If unavailable, HOLD before submit;
+post-hoc counters cannot prevent excess usage. No speculative probe
+prompt, quota test or separate calibration generation is permitted.
+
+#### Gate 2: freeze proposal and approve slots separately
+
+Candidate model gemini-4-carbon-high / high only, not an availability
+claim. MANUAL only; ASSISTED/AUTO disabled. Two new eligible distinct
+source assets, batches and media digests, each exact 300000 ms window
+0..300000 in the staged clip, one chunk, efficiency profile, max_calls=1.
+No inputs already reserved or reused, no prior plan IDs. Prefer already
+available eligible private assets if separately authorized. Select
+ordinary representative speech for A and harder speech/terminology
+for B, with reference retained outside model scope. No adjacent
+context, overlap, restoration, translation or second pass. CAPTION_PROXY
+is not ground truth. Freeze selection and human quality criteria before
+submission; never swap after a failure. If fewer than two eligible inputs,
+do not improvise a two-slot release claim.
+
+Freeze contract digest from existing canonical serialization after
+authorized staging: schema, exact plans/batch/source/media/prompt hashes,
+window, model/effort, native executable hash, baseline generation count,
+policy and history hashes, baseline cumulative consumption, max_new_submissions
+2, mode MANUAL, retry_slots_authorized 0, live_execution_authorized false.
+Bind additionally the verified adapter SHA, CI evidence, static report
+digest, per-session evidence and provider budget enforcement in a
+separate reviewed acceptance evidence envelope; do not silently add keys
+to the existing strict schema. No approval is created by a preview.
+Each actual slot needs a fresh one-call generation, model cap 1, no retry
+and separate explicit operator dispatch consent; never approve both
+at once. Proposed owned session ceiling: one no-submit session plus
+at most one per slot (three total launches), no relaunch on failure.
+These are proposed limits, not active authorization.
+
+#### Gate 3: slot A, end-to-end pilot (maximum one call)
+
+Verify live prerequisites before reservation. Under controller lock,
+revalidate exact plan, executable, session, prompt/media binding, budget,
+approval and history. Stage only the fixed prompt and MP4 in the owned
+isolated session; read back exact identity and selection before dispatch.
+If verification is incomplete, stop without reserving where possible.
+Durably reserve and record submit intent before a single dispatch.
+Uncertain write, partial write, missing ACK, timeout, cancellation,
+model change, fallback, missing trusted provider trace, or interrupted
+settlement => stop, preserve consumed/unresolved state, no retry, no refund.
+Never issue a second dispatch to recover a response. Collect only
+correlated owned-session response, authoritative effective model/effort
+and native media evidence, actual provider request count, raw response
+hash, receipt and settlement binding; verify owned cleanup.
+The response's self-reported COMPLETE is necessary, not sufficient.
+Human listens to the entire 300s clip and checks critical content,
+names/numbers/negation, no material invention or omissions, correct
+language and order; preserve exact media/response hash in review.
+Verify WP6 export manifest and unmodified original transcript against
+capture and settlement. Reference metrics (raw/normalized CER/WER)
+are diagnostic only if a caption proxy is available; no invented
+numeric acceptance threshold. All predicates must be met.
+
+#### Gate 4: slot B, independent confirmation (maximum one more call)
+
+Only after A is CAPTURED, COMPLETE, trusted delivery/model/effort and
+count verified, settled, cleanup verified, human fidelity and export
+PASS, and fresh approval is granted. Use the precommitted distinct B
+input; recheck exact current binary/session/ledger and budget. Same
+procedure; no switching models, transport, input or prompt. Any stop
+closes the experiment for this contract without consuming B if not
+reserved, or preserves B consumption if reserved. Unused ceiling is
+not authorization and may not be reassigned automatically. Prior
+consumed failures are never refunded or replayed. Report local
+dispatch count, conservative reservations and trusted provider count
+separately. Provider count UNKNOWN is not zero and blocks release.
+
+#### Gate 5: final verdict (no further model calls)
+
+Require both independent slots PASS with at most two trusted upstream
+generation requests in total, full actual transport evidence, native
+MP4 delivery, effective Carbon High without fallback, durable accounting,
+owned resource cleanup, fidelity and export integrity. Validate final
+ledger terminal states, no unresolved/active session, unchanged prior
+history, no live approval leakage, and exact tested implementation.
+If any mandatory evidence is absent or either slot fails: RELEASE HOLD,
+no third call, no automatic recovery submission. If all pass: propose
+bounded MANUAL-only release candidate with 300s one-at-a-time operation;
+release/merge still require explicit operator decision and a verified
+release verdict implementation. No AUTO/ASSISTED, long-run or
+unattended guarantee from two samples. Accepted offline limits remain.
+The frozen source cannot promote release_ready; do not claim the
+candidate is deployable until the verified live adapter and verdict
+contract exist and pass fresh CI. Actual transport BLOCKED now.
+
+Current approved new model calls=0, AGY launches/connections=0,
+ACP connections=0. This proposal neither consumes nor creates a slot.
