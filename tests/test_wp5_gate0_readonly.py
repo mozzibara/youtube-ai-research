@@ -1,0 +1,100 @@
+"""Synthetic tests for the standalone Gate 0 read-only adapter."""
+import os
+import unittest
+
+from ytresearch import wp5_gate0_readonly as g
+
+
+class Gate0Tests(unittest.TestCase):
+    def test_readonly_denial(self):
+        for event, args in (("open", ("fixture", "w", os.O_WRONLY)),
+                            ("open", ("fixture", None, os.O_CREAT)),
+                            ("os.mkdir", ("fixture",)),
+                            ("subprocess.Popen", ()),
+                            ("socket.connect", ()),
+                            ("sqlite3.connect", ())):
+            with self.subTest(event=event), self.assertRaises(g.Blocked):
+                g.audit_guard(event, args)
+        g.audit_guard("open", ("fixture", "rb", os.O_RDONLY))
+
+    def test_exact_report_projection(self):
+        raw = b'    write_once(root, base / "reports" / (digest(raw)[:24] + ".json"), raw)\n'
+        self.assertEqual(g.readonly_report_source(b"start\n" + raw + b"end\n"), b"start\nend\n")
+        for changed in (b"other", raw + raw):
+            with self.assertRaises(g.Blocked):
+                g.readonly_report_source(changed)
+
+    def test_json_and_manifest(self):
+        self.assertEqual(g.canonical({"b": 2, "a": 1}), b'{"a":1,"b":2}')
+        with self.assertRaises(g.Blocked):
+            g.strict_json(b'{"a":1,"a":2}')
+        self.assertEqual(len(g.BLOBS), 69)
+        self.assertEqual(set(g.HISTORICAL), {"r9", "acp", "stopped"})
+        self.assertEqual(g.git_blob(b"hello\n"), "ce013625030ba8dba906f756967f9e9ca394464a")
+
+
+    def test_frozen_import_and_readonly_report_in_isolated_python(self):
+        import subprocess
+        import sys
+        from pathlib import Path
+        repo = Path(__file__).resolve().parents[1]
+        child = r'''
+import importlib.util
+from pathlib import Path
+import sys
+from unittest.mock import patch
+
+repo = Path(sys.argv[1])
+spec = importlib.util.spec_from_file_location(
+    "gate0_fixture", repo / "ytresearch" / "wp5_gate0_readonly.py")
+g = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(g)
+files = {}
+for name, expected in g.BLOBS.items():
+    raw = (repo / "ytresearch" / name).read_bytes()
+    assert g.git_blob(raw) == expected, name
+    files[name] = raw
+sys.addaudithook(g.audit_guard)
+sys.meta_path.insert(0, g.FrozenLoader(files))
+from ytresearch import research_batch as b, production_controller as p
+from ytresearch import wp5_final_preflight as preflight
+from ytresearch import wp5_static_media as static
+from ytresearch import wp5_observation_contract as observation
+assert callable(p.inventory) and callable(preflight.selection_evidence)
+assert callable(static.inspect_local_executable)
+plan = {"reference_sha256": None, "reference_kind": "UNVERIFIED",
+        "jobs": [{"id": "j01", "model": "gemini-4-carbon-high", "effort": "high"}]}
+class Absent:
+    def exists(self):
+        return False
+with patch.object(b, "load_plan", return_value=(None, Path("fixture"), plan)), \
+     patch.object(b, "safe_path", return_value=Absent()), \
+     patch.object(b, "write_once", side_effect=AssertionError("unexpected write")):
+    report = b.report(None, "synthetic")
+    assert report["jobs"][0]["status"] == "PENDING"
+for fn, args, expected in (
+        (b.require_live_model_verification, ("gemini-4-carbon-high", "high"),
+         "WP5_LIVE_MODEL_EVIDENCE_REQUIRED"),
+        (observation.require_isolated_preparation, (),
+         "WP5_ISOLATED_PREPARATION_TRANSPORT_UNVERIFIED")):
+    try:
+        fn(*args)
+    except b.BatchError as exc:
+        assert str(exc) == expected
+    else:
+        raise AssertionError("live fence unexpectedly open")
+try:
+    open(repo / "unwanted-gate0-fixture", "xb")
+except g.Blocked:
+    pass
+else:
+    raise AssertionError("write not denied")
+print("FROZEN_READONLY_IMPORT_PASS")
+'''
+        completed = subprocess.run(
+            [sys.executable, "-I", "-S", "-B", "-c", child, str(repo)],
+            cwd=repo, capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertIn("FROZEN_READONLY_IMPORT_PASS", completed.stdout)
+        self.assertFalse((repo / "unwanted-gate0-fixture").exists())

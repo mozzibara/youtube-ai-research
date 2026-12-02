@@ -2885,3 +2885,101 @@ contract exist and pass fresh CI. Actual transport BLOCKED now.
 
 Current approved new model calls=0, AGY launches/connections=0,
 ACP connections=0. This proposal neither consumes nor creates a slot.
+
+
+### Gate 0 local audit tool and Gate 1 no-submit contract (implementation candidate)
+
+New standalone read-only adapter uses the immutable CI #303 Python blob
+manifest (69 modules) and verifies all bytes before isolated in-memory
+imports. It does NOT run production inspect/preview/audit, which acquire
+a write lock; research_batch.report also writes a derived report. The
+isolated loader removes exactly that one persistence statement from
+the verified source, leaving all validation and live fences intact.
+Python audit guard denies write opens, mutating filesystem calls,
+subprocess, sockets and SQLite connections. This is defense in depth
+for the reviewed Python code, not a hostile native-code sandbox.
+No private report, raw path, prompt, video, transcript or plan ID is
+uploaded. The local inventory hashes existing approved bindings and
+validates saved response evidence in memory only. Explicit operator
+consent and inactive-session declaration are required.
+
+Provide either the exact frozen source ZIP or a directory containing
+the matching blobs (no extraction, checkout, install or network by
+the script); explicit runtime, native executable, static report, ACP
+report, R9 report, and earlier stopped-audit report paths. No credential
+or global session directory discovery. Static report raw SHA is pinned.
+Three historical JSON canonical-content fingerprints are pinned from
+previously supplied full parsed report text; original raw bytes were not
+available in the review environment. The local reader reports raw
+digests separately and does not claim signed attestation.
+Compare the full current ledger summary against R9 ledger_after,
+including per-generation policies, terminal states, and remaining 0.
+Validate the earlier stopped artifact inventory, R9 audit seal, exact
+reservation, run-control hashes, permanent review and absence of
+submission/capture artifacts. Revalidate the ledger and history twice,
+check absence of controller/review locks and named AGY processes before
+and after. This is a cooperative quiet-window check, not atomic snapshot
+or proof no renamed/remote process exists. No lock created or removed.
+Enumerate already-staged eligible unused candidates, report counts only.
+No new plan, approval, reservation, download, media copy or retry.
+
+Vendor provenance is not established by a historical binary hash.
+The tool intentionally reports UNKNOWN and keeps Gate 0 not fully
+cleared until a separately reviewed independent trusted distribution
+anchor or offline verified vendor signature is obtained. No online
+revocation, certificate-store mutation or trust-on-first-use. Current
+binary trust and current service behavior are distinct. Local tool
+exit 0 means local checks complete, NOT Gate 1 authorization.
+New regression tests are synthetic; actual Windows PC audit remains
+operator work. Frozen CI #303 is unchanged.
+
+Gate 1 remains DESIGN_ONLY, current approvals zero. Reuse the historical
+ACP candidate evidence before considering a single separately approved
+owned no-submit session. TUI/ConPTY requires trustworthy exact input
+buffer and attachment bytes readback, not terminal echo or filename.
+ACP requires documented native video content representation and a
+matching session capability; audio=false / embeddedContext=true is
+not video delivery. No session/prompt, generation probe, retry,
+credential discovery, global hook or config change. Use isolated temp
+workspace and synthetic non-private input only if separately approved.
+If launch or staging can initiate generation, do not launch/stage.
+Model selector labels are candidates, not provider model attestations.
+
+A reliable upstream count cap must be preventive: a documented
+provider-enforced one-generation reservation, or a verified supported
+exclusive dispatch path with atomic one-use permit at the actual
+generation boundary, rejection of retries/fallback/tool loops and
+no alternate generation path. A client-side submit counter, ACP
+request ID, terminal ACK, Job Object, timeout, quota percentage or
+post-hoc logs alone cannot bound upstream calls. Validate the enforcement
+contract using synthetic requests without any actual model connection;
+verify duplicate, timeout, concurrent and fallback denial. If AGY
+cannot expose a trustworthy supported cap and effective model/media
+evidence, stop before any real submit. Do not intercept credentials,
+bypass TLS or alter vendor security settings. Provider-side delivery
+and effective model/effort are only confirmable by correlated actual
+evidence during separately authorized pilots. A no-submit check can
+establish preparation capability and a documented cap mechanism, not
+prove actual generation behavior. All existing production hard fences
+remain intact. No new real connection or model call authorized.
+
+
+Gate 1 source review (current public documentation, not execution of the
+pinned binary): Antigravity CLI documents interactive MP4 attachment
+and automatic model API retries (including silent ACP retries).
+The CLI reference reviewed did not document a strict one-provider-call
+limit. ACP v1 content blocks/capabilities do not establish native MP4
+delivery merely by resource embedding. Therefore the strict upstream
+budget remains a P0 blocker, not a no-submit success predicate.
+Sources:
+- https://antigravity.google/docs/cli/prompting
+- https://antigravity.google/docs/cli/reference
+- https://antigravity.google/docs/changelog
+- https://github.com/agentclientprotocol/agent-client-protocol/blob/main/docs/protocol/v1/prompt-turn.mdx
+- https://docs.rs/agent-client-protocol-schema/latest/agent_client_protocol_schema/v1/enum.ContentBlock.html
+
+The new Gate 0 test also verifies the frozen Python blobs against the
+checkout and imports them in isolated Python with the read-only guard.
+It tests the derived-report projection and both existing hard fences
+using only a synthetic pending row. It does not exercise the user's
+runtime, provider, or native vendor-signature infrastructure.
