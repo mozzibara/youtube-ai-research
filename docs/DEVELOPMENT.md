@@ -2222,3 +2222,44 @@ fallback on ACP error. Production approval/reservation/dispatch fences
 from WP5-R remain unchanged until a verified current-session adapter and
 native MP4 contract exist and a separate owner authorization is recorded.
 No real prompt, new approval, reservation or release is enabled by this work.
+
+
+### WP5-U: owned terminal fixture and transport acceptance (offline only)
+
+CI #295 recorded incomplete native synthetic evidence but only printed the
+aggregate status. The failed predicate is not recoverable from that log.
+The original child wrote a marker and exited after 0.2 seconds; terminal
+render timing is a hypothesis, not a confirmed cause. The revised fixed
+Python child announces readiness, receives one fixed input line, emits a
+hash of the received line and its process ID, and waits for a fixed control
+ACK before exiting. The worker makes at most two bounded fixed pipe writes;
+short or failed writes are not replayed. No AGY, real input or ledger is used.
+The native result records independent missing predicates, wait/exit status,
+read error, Windows build and bounded output hash, without raw terminal data.
+Native success requires all old predicates plus readiness, exact input hash,
+ACK and PID evidence. This is a synthetic fixture, not an AGY adapter.
+
+Microsoft documents independent input/output servicing and output drain
+through pseudoconsole closure. Since Windows 11 24H2, ClosePseudoConsole
+can return before disconnection; earlier versions can block indefinitely.
+Keep the bounded parent watchdog and independent reader. References:
+- https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session
+- https://learn.microsoft.com/en-us/windows/console/closepseudoconsole
+
+ACP v1 ContentBlock has no dedicated video type. EmbeddedResource blob
+supports binary Base64 and optional MIME type; embeddedContext is not a
+video capability. Resource links are references, not verified native model
+media ingress. A native extension needs explicit negotiation and vendor
+support. File access, attachment UI and ConPTY terminal bytes are likewise
+not proof of provider video/audio ingestion. ACP remains a research-first
+candidate, ConPTY an owned transport research alternative, UIA observation
+only. No automatic fallback. Provider model/effort are unverified even
+with ACP selector readback, UI footer or a client-side trace alone.
+
+Acceptance remains HOLD: require current executable/session/input identity,
+no-submit isolation, exact model/effort without fallback, verified native
+MP4 ingress, correlated response capture, durable one-slot reservation and
+consumption, and separately authorized single dispatch. A prompt turn can
+include multiple provider exchanges; client count is not provider count.
+No synthetic report opens the existing production fence. Prior stopped
+reservation remains consumed and no new approval is created.

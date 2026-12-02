@@ -1,4 +1,4 @@
-"""WP5 synthetic ConPTY feasibility only. Never starts AGY or sends input.
+"""WP5 synthetic ConPTY feasibility only. Never starts AGY or sends non-fixture input.
 
 The native smoke is isolated in a short-lived worker. It launches only the
 current Python executable with a fixed synthetic payload, drains bounded
@@ -18,7 +18,20 @@ import tempfile
 
 MAX_BYTES = 65536
 MARKER = b"WP5_SYNTHETIC_CONPTY_OK"
-CHILD = "import sys,time;sys.stdout.write('WP5_SYNTHETIC_CONPTY_OK\\n');sys.stdout.flush();time.sleep(0.2)"
+READY = b"WP5_SYNTHETIC_READY"
+FIXED_INPUT = b"wp5-fixed-fixture"
+FIXED_ACK = b"wp5-fixed-ack"
+INPUT_DIGEST = b"WP5_HASH_" + hashlib.sha256(FIXED_INPUT).hexdigest().encode("ascii")
+CHILD = (
+    "import hashlib,os,sys;"
+    "print('WP5_SYNTHETIC_READY',flush=True);"
+    "data=sys.stdin.readline().rstrip('\\r\\n');"
+    "print('WP5_HASH_'+hashlib.sha256(data.encode('ascii')).hexdigest(),flush=True);"
+    "print('WP5_PID_'+str(os.getpid())+'_END',flush=True);"
+    "print('WP5_SYNTHETIC_CONPTY_OK',flush=True);"
+    "ack=sys.stdin.readline().rstrip('\\r\\n');"
+    "sys.exit(0 if data=='wp5-fixed-fixture' and ack=='wp5-fixed-ack' else 7)"
+)
 PASS = "SYNTHETIC_TRANSPORT_PASS"
 UNKNOWN = "SYNTHETIC_TRANSPORT_UNKNOWN"
 
@@ -123,15 +136,27 @@ def _native_worker():
     terminate = api("TerminateProcess", w.BOOL, H, D)
     read = api("ReadFile", w.BOOL, H, P, D, ct.POINTER(D), P)
 
+    write = api("WriteFile", w.BOOL, H, P, D, ct.POINTER(D), P)
+
     rin, win, rout, wout, pc = H(), H(), H(), H(), H()
     info = ProcInfo()
     attrs = None
     initialized = False
     reader = None
     collected = bytearray()
-    state = {"truncated": False, "drained": False}
+    state = {"truncated": False, "drained": False, "read_error": 0}
+    ready, answer = threading.Event(), threading.Event()
     completed = False
     code = D(259)
+    wait_result = None
+    input_written = ack_written = False
+
+    def send_fixed(payload):
+        # One bounded write. Never retry a partial or failed write.
+        wire = payload + b"\r"
+        got = D()
+        buf = ct.create_string_buffer(wire)
+        return bool(write(win, buf, len(wire), ct.byref(got), None)) and got.value == len(wire)
 
     def close_owned(handle):
         if handle.value:
@@ -143,7 +168,8 @@ def _native_worker():
         got = D()
         while True:
             if not read(rout, buf, len(buf), ct.byref(got), None):
-                state["drained"] = ct.get_last_error() in (109, 232)
+                state["read_error"] = ct.get_last_error()
+                state["drained"] = state["read_error"] in (109, 232)
                 break
             if got.value == 0:
                 state["drained"] = True
@@ -152,11 +178,15 @@ def _native_worker():
             collected.extend(buf.raw[:min(remaining, got.value)])
             if got.value > remaining:
                 state["truncated"] = True
+            if READY in collected:
+                ready.set()
+            if MARKER in collected and INPUT_DIGEST in collected:
+                answer.set()
 
     try:
         if not pipe(ct.byref(rin), ct.byref(win), None, 0) or not pipe(ct.byref(rout), ct.byref(wout), None, 0):
             raise OSError("PIPE")
-        if create_pc(Coord(80, 12), rin, wout, 0, ct.byref(pc)) != 0:
+        if create_pc(Coord(120, 12), rin, wout, 0, ct.byref(pc)) != 0:
             raise OSError("CONPTY")
         reader = threading.Thread(target=drain, daemon=True)
         reader.start()
@@ -180,7 +210,14 @@ def _native_worker():
             raise OSError("CHILD_CREATE")
         close_owned(rin)
         close_owned(wout)
-        completed = wait(info.hProcess, 8000) == 0 and bool(exit_code(info.hProcess, ct.byref(code)))
+        # Do not let a short-lived child exit before its output is observed.
+        # The fixed ACK is transport control, not a second submission.
+        if ready.wait(4):
+            input_written = send_fixed(FIXED_INPUT)
+            if input_written and answer.wait(4):
+                ack_written = send_fixed(FIXED_ACK)
+        wait_result = wait(info.hProcess, 5000)
+        completed = wait_result == 0 and bool(exit_code(info.hProcess, ct.byref(code)))
     finally:
         if info.hProcess and not completed:
             terminate(info.hProcess, 1)
@@ -203,9 +240,36 @@ def _native_worker():
     if reader is not None and reader.is_alive():
         raise OSError("DRAIN_TIMEOUT")
     data = bytes(collected)
+    pid_marker = ("WP5_PID_" + str(info.dwProcessId) + "_END").encode("ascii")
     return {"completed": completed and code.value == 0, "drained": state["drained"],
             "truncated": state["truncated"], "marker_observed": MARKER in data,
-            "output_bytes": len(data), "output_sha256": hashlib.sha256(data).hexdigest()}
+            "output_bytes": len(data), "output_sha256": hashlib.sha256(data).hexdigest(),
+            "ready_observed": READY in data, "input_written": input_written,
+            "ack_written": ack_written, "input_hash_observed": INPUT_DIGEST in data,
+            "pid_observed": bool(info.dwProcessId) and pid_marker in data,
+            "wait_result": wait_result, "exit_code": code.value,
+            "read_error": state["read_error"], "windows_build": sys.getwindowsversion().build}
+
+
+def evidence_failures(evidence):
+    """Only bounded, fixed diagnostic codes; no terminal content."""
+    failures = []
+    for key in ("completed", "drained", "marker_observed", "ready_observed",
+                "input_written", "ack_written", "input_hash_observed", "pid_observed"):
+        if evidence.get(key) is not True:
+            failures.append(key.upper() + "_NOT_VERIFIED")
+    if evidence.get("truncated") is not False:
+        failures.append("OUTPUT_TRUNCATED_OR_UNKNOWN")
+    size = evidence.get("output_bytes")
+    if type(size) is not int or size < len(MARKER):
+        failures.append("OUTPUT_TOO_SHORT")
+    if evidence.get("wait_result") != 0:
+        failures.append("CHILD_WAIT_NOT_SIGNALED")
+    if evidence.get("exit_code") != 0:
+        failures.append("CHILD_EXIT_NONZERO_OR_UNKNOWN")
+    if evidence.get("read_error") not in (0, 109, 232):
+        failures.append("UNEXPECTED_READ_ERROR")
+    return failures
 
 
 def _result(status, reason, evidence=None):
@@ -245,25 +309,42 @@ def smoke():
         evidence = json.loads(raw)
     except (ValueError, UnicodeError):
         return _result(UNKNOWN, "WORKER_INVALID_JSON")
-    booleans = ("completed", "drained", "truncated", "marker_observed")
-    if (not isinstance(evidence, dict) or set(evidence) != {*booleans, "output_bytes", "output_sha256"}
+    if isinstance(evidence, dict) and set(evidence) == {"native_error"}:
+        reason = evidence["native_error"]
+        if reason in ("PIPE", "CONPTY", "ATTRIBUTE_SIZE", "ATTRIBUTE_INIT", "ATTRIBUTE_SET",
+                      "CHILD_CREATE", "DRAIN_TIMEOUT", "NATIVE_WORKER_FAILURE"):
+            return _result(UNKNOWN, "NATIVE_" + reason)
+        return _result(UNKNOWN, "INVALID_WORKER_EVIDENCE")
+    booleans = ("completed", "drained", "truncated", "marker_observed",
+                "ready_observed", "input_written", "ack_written", "input_hash_observed", "pid_observed")
+    integers = ("wait_result", "exit_code", "read_error", "windows_build")
+    if (not isinstance(evidence, dict) or set(evidence) != {*booleans, *integers, "output_bytes", "output_sha256"}
+            or any(type(evidence[k]) is not int or not 0 <= evidence[k] <= 0xffffffff for k in integers)
             or any(type(evidence[k]) is not bool for k in booleans)
             or type(evidence["output_bytes"]) is not int
             or not 0 <= evidence["output_bytes"] <= MAX_BYTES
             or not isinstance(evidence["output_sha256"], str)
             or not re.fullmatch(r"[a-f0-9]{64}", evidence["output_sha256"])):
         return _result(UNKNOWN, "INVALID_WORKER_EVIDENCE")
-    if (evidence["completed"] and evidence["drained"] and not evidence["truncated"]
-            and evidence["marker_observed"] and evidence["output_bytes"] >= len(MARKER)):
+    failures = evidence_failures(evidence)
+    if not failures:
         return _result(PASS, "FIXED_SYNTHETIC_CHILD_ONLY", evidence)
-    return _result(UNKNOWN, "INCOMPLETE_SYNTHETIC_EVIDENCE", evidence)
+    result = _result(UNKNOWN, "INCOMPLETE_SYNTHETIC_EVIDENCE", evidence)
+    result["failed_predicates"] = failures
+    return result
 
 
 if __name__ == "__main__":
     if sys.argv[1:] != ["--worker"] or os.name != "nt":
         raise SystemExit(2)
     try:
-        evidence = _native_worker()
+        try:
+            evidence = _native_worker()
+        except (OSError, ValueError, AttributeError, TypeError) as exc:
+            code = str(exc)
+            evidence = {"native_error": code if code in (
+                "PIPE", "CONPTY", "ATTRIBUTE_SIZE", "ATTRIBUTE_INIT", "ATTRIBUTE_SET",
+                "CHILD_CREATE", "DRAIN_TIMEOUT") else "NATIVE_WORKER_FAILURE"}
         # Fixed filename in the isolated parent-created worker directory.
         # ConPTY setup may alter stdout behavior; never depend on it for result IPC.
         with Path("result.json").open("xb") as f:

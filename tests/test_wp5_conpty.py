@@ -29,12 +29,19 @@ class ConptyTests(unittest.TestCase):
 
     def test_worker_evidence_never_grants_live(self):
         good = {"completed": True, "drained": True, "truncated": False,
-                "marker_observed": True, "output_bytes": 200, "output_sha256": "a"*64}
+                "marker_observed": True, "output_bytes": 200, "output_sha256": "a"*64,
+                "ready_observed": True, "input_written": True, "ack_written": True,
+                "input_hash_observed": True, "pid_observed": True, "wait_result": 0,
+                "exit_code": 0, "read_error": 109, "windows_build": 26100}
         with patch.object(c, "os", SimpleNamespace(name="nt")), \
                 patch.object(c.subprocess, "run") as run:
             for bad in ({**good, "marker_observed": False}, {**good, "truncated": True},
                         {**good, "drained": False}, {**good, "output_bytes": 0},
-                        {**good, "raw": "private"}, {**good, "completed": 1}):
+                        {**good, "raw": "private"}, {**good, "completed": 1},
+                        {**good, "input_written": False}, {**good, "ack_written": False},
+                        {**good, "input_hash_observed": False}, {**good, "pid_observed": False},
+                        {**good, "ready_observed": False}, {**good, "wait_result": 258},
+                        {**good, "exit_code": 7}, {**good, "read_error": 5}):
                 run.side_effect = self.worker_result(json.dumps(bad).encode())
                 self.assertEqual(c.smoke()["status"], c.UNKNOWN)
             run.side_effect = self.worker_result(json.dumps(good).encode())
@@ -68,12 +75,33 @@ class ConptyTests(unittest.TestCase):
                 self.assertFalse(report["live_execution_authorized"])
                 self.assertNotIn("private", json.dumps(report))
 
+    def test_failed_predicates_are_independent_and_redacted(self):
+        evidence = {"completed": False, "drained": True, "truncated": False,
+                    "marker_observed": True, "output_bytes": 500, "output_sha256": "a"*64,
+                    "ready_observed": True, "input_written": False, "ack_written": False,
+                    "input_hash_observed": False, "pid_observed": True,
+                    "wait_result": 258, "exit_code": 259, "read_error": 109, "windows_build": 26100}
+        with patch.object(c, "os", SimpleNamespace(name="nt")), \
+                patch.object(c.subprocess, "run", side_effect=self.worker_result(json.dumps(evidence).encode())):
+            report = c.smoke()
+        self.assertEqual(report["status"], c.UNKNOWN)
+        self.assertEqual(set(report["failed_predicates"]), {
+            "COMPLETED_NOT_VERIFIED", "INPUT_WRITTEN_NOT_VERIFIED", "ACK_WRITTEN_NOT_VERIFIED",
+            "INPUT_HASH_OBSERVED_NOT_VERIFIED", "CHILD_WAIT_NOT_SIGNALED", "CHILD_EXIT_NONZERO_OR_UNKNOWN"})
+        self.assertFalse(report["live_execution_authorized"])
+
+    def test_native_error_is_classified(self):
+        with patch.object(c, "os", SimpleNamespace(name="nt")), \
+                patch.object(c.subprocess, "run", side_effect=self.worker_result(b'{"native_error":"DRAIN_TIMEOUT"}')):
+            self.assertEqual(c.smoke()["reason"], "NATIVE_DRAIN_TIMEOUT")
+
     @unittest.skipUnless(os.name == "nt", "Windows native API only")
     def test_native_smoke_is_bounded_and_does_not_authorize(self):
         # CI hosts may not expose ConPTY; record UNKNOWN rather than asserting
         # provider/UI capability from a synthetic transport.
         report = c.smoke()
         print("WP5_CONPTY_SYNTHETIC_STATUS=" + report["status"] + ":" + report["reason"], flush=True)
+        print("WP5_CONPTY_SYNTHETIC_EVIDENCE=" + json.dumps(report, sort_keys=True), flush=True)
         self.assertIn(report["status"], (c.PASS, c.UNKNOWN))
         self.assertTrue(report["synthetic_only"])
         self.assertFalse(report["agy_transport_verified"])
