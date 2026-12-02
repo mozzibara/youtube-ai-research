@@ -3281,3 +3281,214 @@ generic offline diagnostic expansion. Two-slot pilot proposal is bounded
 single-window acceptance, not full-length multi-chunk product acceptance.
 No new live call, connection, acquisition, staging, main merge or release
 authorized by this record.
+
+
+## Product-first full audiovisual extraction roadmap (2026-12-02)
+
+ACTIVE PRODUCT ROADMAP. Supersedes earlier work sequencing and the
+transcript-only product scope, not historical research, frozen baselines,
+immutable artifacts, safety constraints or the separately approved pilot
+contract. Goal: one valid authorized YouTube URL (or an authorized local
+source) to a source-faithful, chronological, reviewable full-video
+knowledge bundle: all audible speech plus visible slides, screen text,
+code and commands, formulas, tables, charts/diagrams and meaningful
+on-screen actions. Preserve original evidence and every physical interval.
+"Full" denotes full-duration processing with explicit unreadable/missing
+coverage, not a guarantee of recognizing every pixel, concealed text or
+every spoken word. No invented content or unlabelled estimates.
+
+### Existing components and product gaps
+
+Reuse WP4 physical windows, WP5 ledger/reservations/recovery and WP6
+workspace/acquisition/export. Existing transcript prompt is deliberately
+speech-only; do not weaken or silently replace its frozen semantics.
+Current transcription encoding H264_640x360_1FPS_AAC_16000_MONO_64K_V1
+is unsuitable as the only evidence for small code, formulas and transient
+screen content. Acquisition currently fixes combined MP4 <=720p, 250 MiB,
+600 seconds; these are conservative initial constraints, not adequate
+general high-resolution long-video coverage. Existing planner duration
+ceiling 24 hours and 720 chunks are structural limits, not live proof.
+Existing default Flash Medium remains historically named and live blocked.
+
+Reuse multimodal.py local media cache, JSON3 parser, media probing, scene
+transitions, high-res frames, ROI crops, boards, alignment and deterministic
+Markdown assembly; multimodal_quality.py classification, frame dedup and
+provenance. The older scene detector samples at 2 seconds with 4-second
+minimum scene; this can miss brief or localized changes. Old resumable
+pipeline requires JSON3 and includes adaptive Flash/Argon escalation.
+Do not call its live orchestration or legacy video URI routes; port only
+reviewed local utilities behind current fences. Captions optional proxy,
+not required input or ground truth; never feed reference captions or
+human gold to blinded primary extraction. WP6 export is speech-focused,
+review-required and source-faithfulness=false. Extend via versioned new
+schemas without altering old hashes, source or captures.
+
+### Active priorities, dependencies and exit criteria
+
+P0-A (parallel offline): unified versioned product job and source manifest;
+URL normalization/cache lookup; authorized acquisition plan, explicit
+download consent, no arbitrary URL/flags/credential scans; local media
+alternative; validate source ID, actual A/V streams, PTS, duration,
+resolution, hash, rights and size/disk/time estimates. Preserve original
+highest available permitted resolution and native frame timing; split
+download/merge if supported, explicit quality loss/unsupported format;
+bounded resources and fail closed, no automatic network retries. Never
+bypass restrictions. Silent/no-audio video and VFR handled explicitly,
+not falsely failed or marked speech COMPLETE; existing WP4 contracts
+remain unchanged and new path versioned. Actual download still requires
+separate consent.
+
+P0-B (parallel offline): local visual evidence index before any new model
+dispatch. Stream-decode original once with monotonic normalized source PTS
+and frame identifiers; low-res change detection plus tile/ROI changes,
+text-region change and bounded periodic samples (initial candidate:
+1s baseline, adaptive densification around cuts, edits, scrolls and
+animations; decode all frames for cheap change analysis where feasible).
+Retain first/last, before/after and representative sharp original frames;
+compare local region changes before near-duplicate removal, retain
+state versions and first/last seen times; record sampling/decode gaps,
+resource caps, occlusion and unreadable regions. Full-frame reference
+plus original-resolution crops, hash, transform/bbox, source timing,
+no super-resolution claims. Do not promise exhaustive event recall.
+
+P0-C (parallel offline): typed visual extractors with local OCR first,
+optional preinstalled/pinned offline layout/table/formula recognition.
+Benchmark candidate Tesseract and PaddleOCR PP-StructureV3 on project
+fixtures before dependency selection. No implicit model/weight downloads
+or cloud OCR. Local inference is separately distinguished from remote
+provider calls. Preserve raw OCR text, boxes, reading order, uncertainty.
+Slides: slide/state revisions, hierarchy, text, diagrams and crops.
+Code/terminal: exact visible characters, whitespace/indentation, file
+labels, line numbers, scroll overlap, edit revisions, commands/results;
+never execute extracted code or reconstruct hidden lines. Formulas:
+visible source plus proposed LaTeX, symbol ambiguity, parse checks only,
+no inferred terms. Tables: cells, spans, row/column headers, units,
+missing cells, CSV/JSON plus image. Charts: type, axes/scale, labels,
+legend, visible numeric labels, separate approximate digitization only
+with explicit calibration/uncertainty; never fabricate raw data. Diagrams
+and actions: visible objects/relations, UI changes, time-linked screenshots;
+unobserved/uncertain separate. Human review of ambiguous evidence.
+No automatic model escalation, retry or rewriting original evidence.
+
+P0-D (critical live dependency, design/offline only now): select smallest
+verifiable actual transport/provider preserving subscription preference
+if feasible. Existing AGY route first candidate, not assumption. Direct
+API or local speech engine are alternatives requiring separate decision
+on costs, credentials, quality and scope. Same exact input/session/model/
+effort and native media ingress, independent vendor trust or explicitly
+approved revised trust boundary, exclusive upstream generation cap for
+all foreground/background requests, durable one-use permit before
+forward, no hidden retry/fallback, no bypass of hard fences. Keep two
+independent 300s pilot slots as existing design, zero approved now.
+Gate 0 local CLOSED; vendor trust UNKNOWN; 0 eligible staged candidates,
+ledger remaining 0. Need separately authorized offline candidate staging
+and then separate no-submit/live approvals. Synthetic permit not a
+provider-cap proof. If AGY cannot meet required boundary, stop and
+present alternatives; do not expand terminal diagnostics indefinitely.
+
+P1-E: integrate unchanged speech response contract with separate visual
+evidence sidecar, local speech optional candidate (benchmark first),
+physical 300s efficiency / 120s quality profiles preserved for speech.
+If later a verified multimodal provider can jointly produce speech and
+visual data under one request, treat it as a new versioned experiment,
+not current capability or automatic extra calls; pin complete input
+and schema. No extra visual requests by default. Per job estimate
+ceil(duration/profile) base speech slots minus valid reuse, optional
+visual provider slots separately approved. Missing budget => stop before
+dispatch; prior consumed slots never refunded. Provider payload limits
+and model token/output truncation explicit. Original response immutable.
+No model-generated timestamps treated as measured PTS.
+
+P1-F: canonical chronological evidence graph and deterministic bundle.
+Versioned records source/job/physical window, speech span, frame/state,
+visual item, content revision, evidence refs, quality/coverage and
+export manifest. Stable IDs from content and scope; source hash, observed
+PTS/span, bbox, frame/crop hash, extractor/version, raw/canonical text,
+origin (observed/OCR/model/human/derived), uncertainty, relationships.
+Separate speech from screen content and inference; same evidence can
+link multiple spans without duplicate data. Match via time interval
+intersection and explicit evidence links; preserve disagreements;
+dedup only with provenance and revision separation. Report physical
+coverage, speech capture coverage and visual inspection/sampling
+coverage separately, plus unknown/unreadable spans. No missing intervals
+silently dropped. Output chronological report.md, full transcript TXT,
+structured timeline JSON, slide/code/formula/table/chart inventories,
+CSV for tables and calibrated series where present, relative evidence
+image links, review queue, quality summary, hash manifest. Atomic
+immutable no-clobber export, path safety, escaped untrusted content.
+Raw assets and output stay private.
+
+P1-G: unified product CLI proposal (not yet implemented):
+  ytresearch extract-video <YOUTUBE_URL> [profile/authorized source]
+  ytresearch extract-status <JOB_ID>
+  ytresearch extract-resume <JOB_ID>
+  ytresearch extract-export <JOB_ID>
+One visible source/quality/storage/call-budget preview, explicit network
+consent when needed and separate model approval, no repeated manual
+file paths, per-chunk progress with reason, stop/pause and verified
+resume/reuse. Default plan/offline until live gates accepted. Existing
+low-level commands kept for maintenance. Separate acquisition, speech
+and visual checkpoints; no success on missing output. Offline/local
+test with approved or synthetic media before live use.
+
+P2-H: evidence-based product acceptance. Fixtures with known speech and
+screen states (static slide, slide reveal, scrolling/editing code,
+terminal, formulas, merged tables, linear/log charts, brief overlays,
+no audio, VFR, corrupted/truncated inputs, boundary crossing, prompt
+injection as data). Three authorized representative videos (lecture,
+coding, math/data) across Korean/English and mixed text, independent
+human-reviewed sample gold; hold out reference from primary input.
+Proposed targets to confirm after baseline (not achieved):
+100% exact physical partition coverage; zero unmarked decode/missing
+intervals, zero fabricated critical content in reviewed sample, 100%
+evidence links/hash validity, zero unauthorized dispatch/replay.
+Speech normalized CER <=10% on reviewed sample with per-video scores
+and raw CER/WER; visual text CER <=5% on legible gold regions; visual
+state recall >=95% for predefined salient events visible >=1s with
+shorter events separately evaluated; visible code exact line >=95%;
+formula symbol/token exact >=95%, table cell exact >=95% on legible
+gold; chart axis/legend/visible labels exact >=95%, numeric digitization
+separate tolerance when calibrated. Report precision, recall, denominators,
+per-class results, unknowns and abstentions, not pooled score masking
+failure. Targets are provisional and never certify universal completeness.
+Test one actual 300s slot then independent second only if first fully
+settles, under existing proposed two-slot contract. These are not
+multi-chunk acceptance. A real contiguous >=2-chunk full-video run
+and subsequent representative longer URL-to-export run require a
+separate approved budget/contract; no extra calls implied. If only two
+calls ever allowed, restrict release to validated scope, not claim
+long-video automation. Final manual/automatic release scope only
+after actual evidence and explicit owner approval.
+
+### Work excluded from active product path
+
+CLOSED/maintenance only: repeat Gate 0, static executable audit,
+additional native synthetic stress, generic ledger/lock/CI expansion
+without reproducible product defect. Retain all existing regression
+tests, frozen #303/#308 and original evidence; run affected tests and
+standard CI for code changes. Do not reopen WP1-WP3 model/chunk/overlap/
+context sweeps, automatic correction or fixed-bin splice. Defer alternate
+TUI/ACP/UIA/ConPTY/Statusline transport experiments once one verified
+route is selected; no simultaneous speculative routes. Defer GUI/web
+dashboard, cloud/multi-account/distributed scheduling, autonomous retry,
+automatic fallback, multi-video live queue, translation, summaries,
+advanced search and document beautification until core single-video
+source extraction accepted. No demand for full semantic understanding
+of arbitrary animations or reconstructing unseen data. No deletion of
+legacy code/evidence. Prioritize actual user-visible deliverables,
+not counts of tests or diagnostic tools.
+
+Dependency order: P0-A/B/C and schema/export foundations can proceed
+offline in parallel with P0-D design; P1-E/F/G integrate on fixtures
+without live routes; actual acquisition, candidate staging, approval
+generation, no-submit session and real pilots are separate authorized
+operations. Gate 1 remains BLOCKED; approved new model requests,
+AGY executions/connections and ACP connections zero. No new downloads,
+private runtime mutation, approval/reservation, provider fallback,
+main merge or release authorized by this planning record. RELEASE HOLD.
+
+Candidate external technical references (selection not yet validated):
+https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/PP-StructureV3.html
+https://tesseract-ocr.github.io/tessdoc/ImproveQuality.html
+https://ffmpeg.org/ffmpeg-filters.html
+https://www.youtube.com/t/terms

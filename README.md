@@ -1,6 +1,6 @@
 # YouTube AI Research
 
-**Current goal: source-faithful full-video transcription, with preserved original responses, physical-window provenance, explicit missing spans and minimal operator interaction.** Phase 2 WP1–WP4 research and structural results are preserved; WP5 builds bounded sequential automation and WP6 integrates the final user-facing CLI. Historical Flash/Argon model selections are not current availability claims. All new live dispatch is quarantined until verified model/input/transport evidence and separate approval exist. See [the integrated WP5–WP6 roadmap](docs/DEVELOPMENT.md#integrated-wp5wp6-roadmap).
+**Current goal: source-faithful full audiovisual extraction from one authorized YouTube URL (or local media), including speech, slides, screen text, code, formulas, tables, charts and visual evidence in a chronological reviewable bundle.** The [active product-first roadmap](docs/DEVELOPMENT.md#product-first-full-audiovisual-extraction-roadmap-2026-12-02) supersedes earlier work sequencing, not frozen evidence or safety constraints. Speech-only WP4/WP5/WP6 contracts remain preserved; multimodal product integration is planned, not accepted. All new live dispatch remains quarantined until a verified model/input/transport and provider budget boundary plus separate approval exist. RELEASE HOLD.
 
 An offline-testable Python toolkit for structured YouTube source processing, multimodal evidence, research verification, and controlled batch-worker orchestration.
 
