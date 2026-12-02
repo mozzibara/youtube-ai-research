@@ -3101,3 +3101,109 @@ Windows/Python 3.12 CI evidence. CI #307 is for the previous Gate 0
 corrective commit; new exact-head CI must be independently checked.
 No actual AGY/ACP connection authorized; actual provider request cap
 NOT_VERIFIED, all operating fences preserved, RELEASE HOLD.
+
+
+### Gate 0 offline adapter baseline freeze and CI #308 final review (2026-12-02)
+
+External exact-head review completed. CI run 46835397999, attempt 1,
+workflow #308, head bf2334630f7b391f827878d8c477d4e9e3ff782c,
+checkout 9e2d95a0ad0545e6479640dc1422af6193f64d64: SUCCESS.
+PR #31 remains open/draft. Main and the CI #303 production-code
+baseline 9e289cf08fe0f3dda0beb01c60961d5ff18e5b86 are unchanged.
+CI #306 failed the frozen import test; #307 was cancelled; #308
+supersedes both for the new adapter and test-only permit scope.
+
+Windows job 143302599542: 814 tests, 814 passed, 0 failures/errors/skips,
+872.032 seconds. Ubuntu job 143302599699: 814 tests, 804 passed,
+0 failures/errors, 10 platform skips, 139.192 seconds.
+All five Gate 0 tests and seven Gate 1 synthetic permit tests passed
+on each OS. The frozen projection defect is closed within this scope.
+Public source audit job 143302532359: 179 tracked files, 0 violations.
+All five subsequent WP4/WP5/Phase 5E/5F/5D preflight steps and final
+summary passed on both OSes. No new regression defect found.
+
+The Windows nine native structural predicates are all true:
+native_success, native_faults, job_lifecycle, anonymous_pipe,
+native_journal, journal_process_kill, disposable_production_ledger,
+job_attribute_failure, bounded_parent_handles. Native success:
+18/18 input bytes, one input/ACK attempt each, child exit 0, read
+error 109, zero handle close failures. All six fault scenarios
+verified; closed pipe error 232, zero bytes written. Process kill
+recovery Windows 4/4, Linux applicable case 1/1, no replay.
+Six-chunk native journal: 5 reserved, 4 settled, 1 remaining,
+0 native attempts after reopen. Parent handles 227 before and after
+eight samples. All native evidence is synthetic, not AGY transport.
+
+Both exact compact JSON strings in the job logs, schema
+wp5_v9_ci_acceptance_v1, were independently SHA-256 recalculated:
+Windows 21118 bytes,
+617b630e6dbdb1a1b49129515af14732e52634a652fb6116f788cac09d4d9180;
+Ubuntu 2470 bytes,
+670acb922f6e46d841359bc4ff4689c0afd094b909f5db69342b34f28e0c4e84.
+Both match emitted digest and CI context. No uploaded artifact was
+available. UNIT_SUITE_PASS_ONLY and PENDING_EXACT_FULL_CI are expected
+internal report fields, not failed external workflow review.
+
+Freeze the Gate 0 adapter offline baseline at exact CI #308 head
+bf2334630f7b391f827878d8c477d4e9e3ff782c. This is a separate
+immutable reference from the CI #303 frozen runtime reader modules.
+Adapter ytresearch/wp5_gate0_readonly.py, last code change
+0c24a17dee7b449d808996e3ddfafab61cd1f318, 24259 bytes, Git blob
+9c285145d571ecac32a1134975aea87ed9768421, SHA-256
+95c20539da76cc3bfd69a7ad48b54daaa9aabe832e7a09cb0c2eea3c6647ed78.
+Do not replace that baseline with a later documentation-only head.
+No repeat of the offline suite is a new operator requirement.
+
+Final bounded Gate 0 local read-only contract:
+- trusted Windows Python 3.12, isolated/no-site/no-bytecode;
+  check exact adapter bytes before execution, use explicit local paths.
+- use existing frozen source directory or archive; the adapter
+  checks all 69 CI #303 Python blob identities, including raw line
+  endings. A checkout with converted line endings can fail closed;
+  use the exact frozen source archive instead, without checkout changes.
+- use the previous static report (raw SHA-256) and three previous
+  ACP, R9 and stopped-attempt reports (canonical content fingerprints,
+  not signatures); no regenerated or fabricated reports.
+- operator must confirm original AGY session and other writers are
+  inactive; check absence of named processes/controller locks.
+- current executable identity and fixed-literal recheck only as
+  needed to bind this audit to the earlier static evidence; no
+  executable launch, config or credential discovery.
+- revalidate the complete reviewed ledger summary, generation and
+  history records, bound media and claims, preserved failed attempt
+  and run-control, and count eligible already staged unused candidates.
+  Repeat ledger/history and candidate aggregate checks. No candidate
+  selection freeze, new plan or media staging.
+- stdout-only aggregate JSON wp5_gate0_readonly_v1. Operator may save
+  stdout to a new report outside runtime; never overwrite evidence.
+  A failure report is valid evidence to return, not a reason to replay.
+- exact success status LOCAL_CHECKS_COMPLETE_VENDOR_TRUST_UNVERIFIED,
+  exit 0, means bounded local checks completed only. If no distinct
+  candidate pair exists, Gate 2 is still not ready. If any mismatch or
+  nonzero exit, stop for review; no automatic retry or repair.
+- independent vendor trust remains UNKNOWN; no unreviewed native
+  trust API or online revocation lookup inside this audit. No OS-level
+  sandbox or atomic snapshot claim; read-only defense applies to
+  reviewed frozen code in a cooperative quiet window.
+
+Operator invocation (explicit previously known local paths, no AGY
+execution or network activity during the audit):
+```powershell
+& $Python -I -S -B $Script --source $Source --runtime $Runtime --exe $AgyExe --static-report $StaticReport --acp-report $AcpReport --r9-report $R9Report --stopped-report $StoppedReport --confirmed-inactive
+```
+The final flag is permitted only after explicit operator confirmation.
+Check the script length and SHA-256 before invoking it. The static
+report and binary must match their historical evidence. The frozen
+archive is https://github.com/mozzibara/youtube-ai-research/archive/9e289cf08fe0f3dda0beb01c60961d5ff18e5b86.zip
+and the exact adapter is https://raw.githubusercontent.com/mozzibara/youtube-ai-research/bf2334630f7b391f827878d8c477d4e9e3ff782c/ytresearch/wp5_gate0_readonly.py .
+Any transfer of those public files is a separate preparation step,
+not part of the read-only offline audit.
+
+Gate 0 local execution remains NOT_PERFORMED until the actual operator
+report is reviewed. Vendor trust, provider request cap, actual
+transport, native MP4 delivery, provider model, effective effort and
+provider usage remain UNKNOWN or NOT_VERIFIED. Gate 1 is not
+authorized. No actual model calls, AGY/ACP execution/connections,
+approval, reservation, replay, refund, fallback or production ledger
+mutation authorized. RELEASE HOLD. This documentation-only record
+does not authorize main merge, release or another live experiment.
