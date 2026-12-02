@@ -2115,3 +2115,55 @@ contract digest; audit still requires fidelity review and sealed export and
 never grants release readiness, AUTO/ASSISTED or main merge. No current local
 approval, reservation, model call, or provider evidence is implied by implementing
 this contract.
+
+
+### WP5-R: stopped experiment and observation boundary
+
+A stopped pre-invitation attempt remains consumed; no reservation refund, second
+experiment, or replay is granted. The original observation hash cannot recover
+the missing predicate values. New TUI reductions retain bounded typed
+MATCH/MISMATCH/UNKNOWN predicates and reasons without raw window text or process
+command lines. Missing or incomplete scope stays UNKNOWN; a visible conflicting
+label or warning vetoes. The legacy positive gate remains strict.
+
+The three observation channels have different trust boundaries:
+
+* ACP same-session config readback: historical selection candidate, not a
+  current TUI session, effective provider identity, or native MP4 capability.
+* ConPTY: only the existing fixed synthetic child feasibility result is
+  supported. No actual AGY terminal transport or generation lock is verified.
+* UIA: current-window visible labels, prompt candidates, and process census;
+  not provider ingress, complete input bytes, or safe submission control.
+
+The offline release-observation-preflight command validates the existing
+historical local input binding and reduces supplied evidence from these
+channels separately. It cannot join unrelated session identifiers or turn
+candidate consensus into provider proof. The state sequence is local input
+verified, candidates reviewed, isolated transport unverified, blocked. There
+is no verified pre-submit transport capable of preventing generation during
+preparation. Until there is one, experimental approval commit and every
+experimental production reservation and lower-level dispatch are blocked by
+WP5_ISOLATED_PREPARATION_TRANSPORT_UNVERIFIED. The former experiment can be
+audited without opening the gate. Ordinary historical/recovery routes and
+generic model quarantine are unchanged. No UIA relaxation, new hook
+installation, real ACP session, or AGY launch is part of this revision.
+
+A future isolated adapter must prove controlled input and absence of
+submission authority during preparation, stable executable/session identity,
+and exact input binding before a separate approval and single reservation.
+A prepared session must not survive an ambiguous close, mismatch, timeout,
+or lock loss. Any such event stops without replay; provider identity and
+media ingress require independent evidence. This is a design constraint,
+not an implemented live adapter.
+
+release-stopped-audit reads the exact experimental contract, run start/end,
+reservation checkpoint, claim and launch evidence under the controller lock.
+It compares the private baseline with current session directory names and
+checks the absence of manual intent and captured artifacts. The redacted
+audit digest binds release-stopped-review to that exact stopped attempt.
+Explicit inactive confirmation and a fresh identical audit are mandatory;
+review appends the existing REVIEWED_FAILURE ledger record, never refunds
+or creates a generation. If new/missing session directories or capture
+artifacts appear, this specialized review is blocked. No absence of provider
+calls is inferred. Already reviewed attempts remain auditable. Existing
+private production records are not changed by code development.

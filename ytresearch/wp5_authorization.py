@@ -112,6 +112,9 @@ def commit(root, plans, total, models, proposal_sha256, *, actor, reason,
             proposal = release.bind_approval_proposal(proposal, release_scope)
         if proposal_sha256 != proposal["proposal_sha256"]:
             raise b.BatchError("WP5_GENERATION_PROPOSAL_CHANGED")
+        if experimental:
+            from . import wp5_observation_contract as observation
+            observation.require_isolated_preparation()
         old, previous = p.load_policy(root)
         data = proposal["proposal"]
         chain = p.generation_chain(root)

@@ -31,6 +31,8 @@ from . import wp5_acp_transport as acp_transport
 from . import wp5_final_preflight as final_preflight
 from . import wp5_release_acceptance as release
 from . import wp5_preinvoke_guard as preinvoke
+from . import wp5_observation_contract as observation_contract
+from . import wp5_stopped_attempt as stopped_attempt
 
 
 def add_parser(commands):
@@ -92,6 +94,24 @@ def add_parser(commands):
     final.add_argument("--chunk", type=int, required=True)
     final.add_argument("--model", choices=tuple(offline_review.NAMES), required=True)
     final.add_argument("--selection-report", required=True)
+    preparation = sub.add_parser("release-observation-preflight", help="offline candidate fusion; no launch or authority")
+    preparation.add_argument("--root", dest="wp5_root", required=True)
+    preparation.add_argument("--plan", required=True)
+    preparation.add_argument("--chunk", type=int, default=1)
+    preparation.add_argument("--acp-report")
+    preparation.add_argument("--conpty-report")
+    preparation.add_argument("--uia-observation")
+    for name in ("release-stopped-audit", "release-stopped-review"):
+        op = sub.add_parser(name, help="preserve stopped experiment; no replay or refund")
+        op.add_argument("--root", dest="wp5_root", required=True)
+        op.add_argument("--contract", required=True)
+        op.add_argument("--contract-sha256", required=True)
+        op.add_argument("--run-id", required=True)
+        if name == "release-stopped-review":
+            op.add_argument("--audit-sha256", required=True)
+            op.add_argument("--actor", required=True)
+            op.add_argument("--reason", required=True)
+            op.add_argument("--confirm-inactive", action="store_true", required=True)
     clone = sub.add_parser("release-stage-exact", help="reuse exact historical 300s media in NEW Carbon plan")
     clone.add_argument("--root", dest="wp5_root", required=True)
     clone.add_argument("--historical-plan", required=True)
@@ -366,6 +386,21 @@ def dispatch(args):
         elif args.wp5_operation == "final-no-submit-preflight":
             result = final_preflight.assess(args.wp5_root, args.plan, args.chunk, args.model,
                                             offline_review.strict_json(offline_review.read_artifact(args.selection_report)))
+        elif args.wp5_operation == "release-observation-preflight":
+            def candidate_file(path):
+                return offline_review.strict_json(offline_review.read_artifact(path)) if path else None
+            result = observation_contract.prepare(args.wp5_root, args.plan, args.chunk,
+                                                  acp_report=candidate_file(args.acp_report),
+                                                  conpty_report=candidate_file(args.conpty_report),
+                                                  uia_observation=candidate_file(args.uia_observation))
+        elif args.wp5_operation in ("release-stopped-audit", "release-stopped-review"):
+            contract = offline_review.strict_json(offline_review.read_artifact(args.contract))
+            if args.wp5_operation == "release-stopped-audit":
+                result = stopped_attempt.audit(args.wp5_root, contract, args.contract_sha256, args.run_id)
+            else:
+                result = stopped_attempt.review(args.wp5_root, contract, args.contract_sha256, args.run_id,
+                                                args.audit_sha256, actor=args.actor, reason=args.reason,
+                                                confirmed_inactive=args.confirm_inactive)
         elif args.wp5_operation == "release-stage-exact":
             result = release.clone_300s(args.wp5_root, args.historical_plan, args.expected_media_sha256)
         elif args.wp5_operation == "release-preview":

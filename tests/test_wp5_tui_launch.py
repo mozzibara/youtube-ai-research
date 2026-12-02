@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from ytresearch import research_batch as b
 from ytresearch import wp5_tui_launch as t
+from ytresearch import wp5_observation_contract as o
 
 
 class TuiLaunchTests(unittest.TestCase):
@@ -46,8 +47,39 @@ class TuiLaunchTests(unittest.TestCase):
         out=t.staged_candidate(obs)
         self.assertEqual(out["status"],"TUI_STAGED_LABELS_CANDIDATE_ONLY")
         self.assertEqual(out["actual_media_identity"],"UNKNOWN")
+        self.assertTrue(out["individual_predicates_saved"])
+        self.assertEqual(out["observation_state"],"MATCH")
+        self.assertTrue(all(x["state"]=="MATCH" for x in out["predicates"].values()))
         self.assertFalse(out["live_execution_authorized"])
         for changed in ({**obs,"uia":None},{**obs,"foreground_stable_during_probe":False},
                         {**obs,"uia":{**obs["uia"],"visible_fallback_warning_nodes":1}},
                         {**obs,"process_candidates":{**obs["process_candidates"],"named_agy_processes":2}}):
             self.assertEqual(t.staged_candidate(changed)["status"],"TUI_STAGED_UNKNOWN_OR_MISMATCH")
+
+
+    def test_missing_and_conflicting_observations_are_distinct_and_redacted(self):
+        unknown=t.staged_candidate({"uia":None,"process_candidates":None,"private_text":"never export this"})
+        self.assertEqual(unknown["observation_state"],"UNKNOWN")
+        self.assertEqual(unknown["predicates"]["exact_prompt"]["state"],"UNKNOWN")
+        self.assertNotIn("never export this",str(unknown))
+        mismatch=t.staged_candidate({"uia":{"visible_neon_high_footer_nodes":1}})
+        self.assertEqual(mismatch["observation_state"],"MISMATCH")
+        self.assertEqual(mismatch["predicates"]["neon_high_footer"]["state"],"MISMATCH")
+        ambiguous=t.staged_candidate({"uia":{"visible_carbon_high_footer_nodes":0,
+                                             "visible_incomplete_nodes":False}})
+        self.assertEqual(ambiguous["predicates"]["carbon_high_footer"]["state"],"UNKNOWN")
+        self.assertEqual(ambiguous["predicates"]["visible_incomplete_nodes"]["state"],"UNKNOWN")
+        self.assertFalse(ambiguous["live_execution_authorized"])
+
+    def test_synthetic_conpty_does_not_supply_agy_readiness(self):
+        report={"synthetic_only":True,"status":"SYNTHETIC_TRANSPORT_PASS","reason":"FIXED_SYNTHETIC_CHILD_ONLY",
+                "agy_transport_verified":False,"live_execution_authorized":False,"model_requests":0,
+                "evidence":{"completed":True,"drained":True,"marker_observed":True,"truncated":False,
+                            "output_sha256":"a"*64,"output_bytes":32}}
+        fused=o.fuse(conpty_report=report)
+        self.assertTrue(fused["conpty"]["synthetic_transport_pass"])
+        self.assertEqual(fused["conpty"]["state"],"UNKNOWN")
+        self.assertFalse(fused["isolated_no_submit_transport_verified"])
+        self.assertFalse(fused["live_execution_authorized"])
+        with self.assertRaisesRegex(b.BatchError,"ISOLATED_PREPARATION_TRANSPORT_UNVERIFIED"):
+            o.require_isolated_preparation()

@@ -16,6 +16,8 @@ from ytresearch import transcript_workflow as w
 from ytresearch import wp5_authorization as auth
 from ytresearch import wp5_release_acceptance as r
 from ytresearch import wp5_tui_launch as tui
+from ytresearch import wp5_observation_contract as observation
+from ytresearch import wp5_stopped_attempt as stopped
 from ytresearch import wp6_workspace as x
 from ytresearch.batch_worker_contract import offline_external_call_guard
 
@@ -233,14 +235,17 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(b.BatchError,"LIVE_MODEL_KNOWN_FALLBACK_RISK"):
             b.require_live_model_verification("gemini-3.8-flash-medium","medium")
 
-    def experimental_fixture(self, stack, observation):
+    def experimental_fixture(self, stack, observed):
         stack.enter_context(offline_external_call_guard())
+        # Rehearse only the sealed historical execution path; no production
+        # preparation adapter exists. The real new fence is tested separately.
+        stack.enter_context(patch.object(observation,"require_isolated_preparation"))
         for module,name,value in (
             (tui,"resolve",Path("fixture")),(b,"is_windows",True),(b,"validate_live_proofs",{}),
             (b,"context_cli_preflight",("fixture",{})),(b,"gui_context",(object(),object())),
             (b,"persist_session_baseline",(Path("fixture"),set())),
             (b,"stage_window",(1,"synthetic")),
-            (tui,"observe_staged_candidate",observation),(b,"close_pilot_window","CLOSED")):
+            (tui,"observe_staged_candidate",observed),(b,"close_pilot_window","CLOSED")):
             stack.enter_context(patch.object(module,name,return_value=value))
 
     def approve_experiment(self,pid,scope):
@@ -308,5 +313,83 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(audit["remaining_ceiling_not_authorization"],0)
             with self.assertRaisesRegex(b.BatchError,"STEP_BLOCKED"):
                 p.run(self.root,pid,policy,1,authorized=True,release_scope=scope,experiment_acknowledged=True)
+            with self.assertRaisesRegex(b.BatchError,"EXPERIMENT_ALREADY_USED"):
+                r.preview(self.root,[pid],"f"*64,experimental_one_shot=True)
+
+
+    def test_experiment_preparation_blocks_approval_and_reservation_before_side_effects(self):
+        pid,scope=self.experiment()
+        before=p.inspect(self.root)
+        with ExitStack() as stack:
+            stack.enter_context(offline_external_call_guard())
+            stack.enter_context(patch.object(tui,"resolve",return_value=Path("fixture")))
+            launch=stack.enter_context(patch.object(b,"live_job",side_effect=AssertionError("launch forbidden")))
+            gui=stack.enter_context(patch.object(b,"gui_context",side_effect=AssertionError("GUI forbidden")))
+            with self.assertRaisesRegex(b.BatchError,"ISOLATED_PREPARATION_TRANSPORT_UNVERIFIED"):
+                self.approve_experiment(pid,scope)
+            self.assertEqual(before,p.inspect(self.root))
+            # An old sealed approval is still fenced before any new reservation.
+            with patch.object(observation,"require_isolated_preparation"):
+                policy=self.approve_experiment(pid,scope)
+            approved=p.inspect(self.root)
+            with self.assertRaisesRegex(b.BatchError,"ISOLATED_PREPARATION_TRANSPORT_UNVERIFIED"):
+                p.run(self.root,pid,policy,1,authorized=True,release_scope=scope,experiment_acknowledged=True)
+            self.assertEqual(approved,p.inspect(self.root))
+            self.assertFalse((self.root/p.RUN_CONTROL).exists())
+            launch.assert_not_called()
+            gui.assert_not_called()
+
+    def test_stopped_release_audit_and_permanent_review_no_refund(self):
+        pid,scope=self.experiment()
+        def baseline(root,folder):
+            b.write_once(root,folder/"session-baseline.json",b.json_bytes({
+                "schema":"wp1_session_baseline_v1","directory_names":["fixture-old"]}))
+            return Path("fixture"),{"fixture-old"}
+        def stage(root,base,job,plan,*args,**kw):
+            folder=base/job["id"]
+            claim=b.read_bytes(b.safe_path(root,folder/"claim.json"))
+            b.write_once(root,folder/"wp5-release-experiment-launch.json",b.json_bytes({
+                "contract_sha256":scope["contract_sha256"],"permit":kw["wp4_permit"],
+                "claim_sha256":b.digest(claim)}))
+            b.write_once(root,folder/"tui-launch-candidate.json",b.json_bytes({
+                "requested_model":r.MODEL,"requested_effort":"high",
+                "native_executable_sha256":"f"*64,"selection_candidate_only":True,
+                "live_execution_authorized":False}))
+            return 1,"synthetic"
+        with ExitStack() as stack:
+            self.experimental_fixture(stack,{"status":"TUI_STAGED_UNKNOWN_OR_MISMATCH"})
+            stack.enter_context(patch.object(b,"persist_session_baseline",side_effect=baseline))
+            stack.enter_context(patch.object(b,"stage_window",side_effect=stage))
+            brain=stack.enter_context(patch.object(b,"fresh_brain_dirs",return_value=(Path("fixture"),{"fixture-old"})))
+            policy=self.approve_experiment(pid,scope)
+            with self.assertRaisesRegex(b.BatchError,"TUI_OBSERVATION_UNKNOWN_OR_MISMATCH"):
+                p.run(self.root,pid,policy,1,authorized=True,release_scope=scope,experiment_acknowledged=True)
+            run_id=next((self.root/p.RUN_CONTROL).iterdir()).name
+            args=(self.root,scope["contract"],scope["contract_sha256"],run_id)
+            before=p.inspect(self.root)
+            result=stopped.audit(*args)
+            self.assertEqual(before,p.inspect(self.root))
+            self.assertEqual(result["status"],"PRE_SUBMIT_FAILURE_REVIEW_CANDIDATE")
+            self.assertEqual(result["new_consumed_or_reserved"],1)
+            self.assertFalse(result["provider_usage_verified"])
+            self.assertIsNone(result["actual_provider_requests"])
+            with self.assertRaisesRegex(b.BatchError,"STOPPED_RELEASE_BOUND_REVIEW_REQUIRED"):
+                p.review(self.root,pid,1,actor="fixture",reason="Synthetic generic review",confirmed_inactive=True)
+            with self.assertRaisesRegex(b.BatchError,"INACTIVE_CONFIRMATION_REQUIRED"):
+                stopped.review(*args,result["audit_sha256"],actor="fixture",reason="Synthetic stopped review")
+            with self.assertRaisesRegex(b.BatchError,"STOPPED_RELEASE_REVIEW_BLOCKED"):
+                stopped.review(*args,"0"*64,actor="fixture",reason="Synthetic stopped review",confirmed_inactive=True)
+            brain.return_value=(Path("fixture"),{"fixture-old","unrelated-new"})
+            self.assertEqual(stopped.audit(*args)["status"],"STOP_EVIDENCE_INCOMPLETE_NO_REPLAY")
+            with self.assertRaisesRegex(b.BatchError,"STOPPED_RELEASE_REVIEW_BLOCKED"):
+                stopped.review(*args,result["audit_sha256"],actor="fixture",reason="Synthetic stopped review",confirmed_inactive=True)
+            brain.return_value=(Path("fixture"),{"fixture-old"})
+            self.assertEqual(before,p.inspect(self.root))
+            closed=stopped.review(*args,result["audit_sha256"],actor="fixture",
+                                  reason="Synthetic stopped review",confirmed_inactive=True)
+            self.assertEqual(closed["status"],"REVIEWED_FAILURE_CONSUMED_NO_REPLAY")
+            self.assertEqual(closed["ledger"]["consumed_or_reserved"],1)
+            self.assertEqual(closed["ledger"]["remaining_calls"],0)
+            self.assertEqual(stopped.audit(*args)["status"],"REVIEWED_FAILURE_PRESERVED")
             with self.assertRaisesRegex(b.BatchError,"EXPERIMENT_ALREADY_USED"):
                 r.preview(self.root,[pid],"f"*64,experimental_one_shot=True)

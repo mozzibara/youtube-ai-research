@@ -8,6 +8,7 @@ from unittest.mock import patch
 from ytresearch import research_batch as b
 from ytresearch import transcript_workflow as w
 from ytresearch import wp5_final_preflight as f
+from ytresearch import wp5_observation_contract as o
 
 MODEL = "gemini-4-carbon-high"
 SID = "a"*64
@@ -94,3 +95,21 @@ class FinalPreflightTests(unittest.TestCase):
         with self.assertRaisesRegex(b.BatchError,"SCOPE_MISMATCH"):
             f.tui_candidates(status,{**hook,"session_candidate_sha256":"d"*64},MODEL,SID)
         self.assertEqual(f.tui_candidates(status,None,MODEL,SID)["status"],"TUI_EVIDENCE_MISSING")
+
+
+    def test_fusion_keeps_acp_historical_and_preparation_read_only(self):
+        evidence={**report(),"synthetic_only":False}
+        before={p.relative_to(self.root):b.sha(p) for p in self.root.rglob("*") if p.is_file()}
+        with patch("subprocess.Popen",side_effect=AssertionError("external process")):
+            result=o.prepare(self.root,self.pid,1,acp_report=evidence)
+        self.assertEqual(before,{p.relative_to(self.root):b.sha(p) for p in self.root.rglob("*") if p.is_file()})
+        self.assertEqual(result["state"],"BLOCKED_BEFORE_APPROVAL_OR_RESERVATION")
+        fusion=result["observation"]
+        self.assertEqual(fusion["acp"]["state"],"MATCH")
+        self.assertEqual(fusion["acp"]["reason"],"HISTORICAL_CONFIG_CANDIDATE_ONLY")
+        self.assertFalse(fusion["acp"]["prompt_capabilities"]["audio"])
+        for key in ("cross_transport_same_session_verified","provider_model_verified",
+                    "current_prompt_verified","native_mp4_delivery_verified","live_execution_authorized"):
+            self.assertFalse(fusion[key])
+        self.assertEqual(o.fuse(acp_report={**evidence,"synthetic_only":True})["acp"]["state"],"UNKNOWN")
+        self.assertEqual(o.fuse(acp_report={**evidence,"generation_prompt_sent":True})["acp"]["state"],"UNKNOWN")

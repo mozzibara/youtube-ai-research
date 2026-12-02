@@ -42,6 +42,7 @@ def bind_approval_proposal(proposal, scope):
              "experimental_one_shot": True}
     return {**proposal, "proposal_sha256": b.digest(b.json_bytes(bound)),
             "experimental_approval_binding": bound,
+            "preparation_status": "BLOCKED_NO_VERIFIED_ISOLATED_TRANSPORT",
             "provider_model_verified": False, "native_mp4_delivery_verified": False}
 
 
@@ -427,6 +428,8 @@ def require_reserved_experiment(root, base, plan, job, permit, contract, native_
     """
     if not is_experiment(contract) or permit is None:
         raise b.BatchError("WP5_RELEASE_EXPERIMENT_SCOPE_REQUIRED")
+    from . import wp5_observation_contract as observation
+    observation.require_isolated_preparation()
     p.verify_dispatch(root, base, plan, job, permit)
     expected_sha = b.digest(b.json_bytes(contract))
     _, rows, consumed = _validate(root, contract, expected_sha)

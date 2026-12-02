@@ -942,6 +942,9 @@ def run(root, pid, expected_sha, count, *, authorized=False, release_scope=None,
                 b.require_live_model_verification(row["model"], row["job"]["effort"])
         elif len(candidates) != 1 or candidates[0]["model"] != "gemini-4-carbon-high":
             raise b.BatchError("WP5_RELEASE_EXPERIMENT_SCOPE_REQUIRED")
+        else:
+            from . import wp5_observation_contract as observation
+            observation.require_isolated_preparation()
         release_native_sha256 = None
         if release_scope is not None:
             from . import wp5_tui_launch as tui
@@ -981,6 +984,7 @@ def run(root, pid, expected_sha, count, *, authorized=False, release_scope=None,
                     release.verify_step_locked(root, experimental_contract, release_scope["contract_sha256"],
                                                pid, sha, 1, release_scope["reviews"], release_scope["bundles"])
                     tui.resolve(release_native_sha256)
+                    observation.require_isolated_preparation()
                 b.write_once(root, file_for(row, "reservations"), b.json_bytes(reservation(row, sha)))
                 reserved += 1
                 progress_checkpoint(root, start, row, reserved, settled, "RESERVED")
@@ -1151,7 +1155,8 @@ def recover(root, pid, index, *, operator_closed=False, same_session_confirmed=F
         return summary(p, sha, inventory(root, p, sha))
 
 
-def review(root, pid, index, *, actor, reason, confirmed_inactive=False, rate_after=None):
+def review(root, pid, index, *, actor, reason, confirmed_inactive=False, rate_after=None,
+           stopped_release=None):
     """Permanently consume a failed slot; never retry. Rate pause is explicit."""
     if confirmed_inactive is not True:
         raise b.BatchError("WP4_PRODUCTION_INACTIVE_CONFIRMATION_REQUIRED")
@@ -1180,6 +1185,16 @@ def review(root, pid, index, *, actor, reason, confirmed_inactive=False, rate_af
                     and (optional(root, folder / "live-pilot.json") is not None
                          or saved_pair_proof(root, folder, full, alias) is not None)):
                 raise b.BatchError("WP4_PRODUCTION_REVIEW_TRACE_RECOVERY_FIRST")
+        current = generation_chain(root)[-1][2]
+        if (current and current.get("release_experimental_one_shot") is True
+                and not b.safe_path(root, manual_intent_path(row)).exists()):
+            obs = optional(root, folder / "wp5-release-tui-observation.json")
+            if (isinstance(obs, dict) and obs.get("status") == "TUI_STAGED_UNKNOWN_OR_MISMATCH"
+                    and stopped_release is None):
+                raise b.BatchError("WP5_STOPPED_RELEASE_BOUND_REVIEW_REQUIRED")
+        if stopped_release is not None:
+            from . import wp5_stopped_attempt as stopped
+            proof = stopped.review_binding_locked(root, row, stopped_release, proof)
         res_sha = b.digest(b.json_bytes(reservation(row, sha)))
         if rate_after is not None:
             b.write_once(root, file_for(row, "rate-pauses"), b.json_bytes({
