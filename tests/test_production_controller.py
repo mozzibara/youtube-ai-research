@@ -708,6 +708,35 @@ class ProductionControllerTests(unittest.TestCase):
         with self.assertRaisesRegex(b.BatchError, "APPROVED_BINDINGS_CHANGED"):
             p.inspect(self.root)
 
+    def test_owned_terminal_fixture_with_real_disposable_ledger(self):
+        # Existing production controller is exercised with its ordinary test
+        # transport guard. No production adapter or gate is changed.
+        from ytresearch import wp5_terminal_rehearsal as terminal
+        pid = self.plan(n=3)
+        sha = self.configure([pid], cap=3)
+        original_stage = self.stage
+        seen = []
+        def fixed_stage(*args, **kwargs):
+            result = original_stage(*args, **kwargs)
+            idx = len(seen)+1
+            evidence = terminal.rehearse("success" if idx == 1 else "partial_write")
+            seen.append(evidence)
+            if evidence["state"] != "SYNTHETIC_SETTLED":
+                raise b.BatchError("WP5_FIXTURE_TERMINAL_FAILED_NO_REPLAY")
+            return result
+        with patch.object(self, "stage", side_effect=fixed_stage):
+            with self.assertRaisesRegex(b.BatchError, "WP5_FIXTURE_TERMINAL_FAILED_NO_REPLAY"):
+                self.execute(pid, sha, count=3)
+        status = p.inspect(self.root)
+        self.assertEqual(len(seen), 2)
+        self.assertEqual(status["cumulative_consumed_or_reserved"], 2)
+        self.assertEqual(status["remaining_calls"], 1)
+        self.assertEqual(seen[1]["synthetic_writes"], 1)
+        with patch.object(self, "stage", side_effect=AssertionError("replay forbidden")):
+            with self.assertRaises(b.BatchError):
+                self.execute(pid, sha, count=1)
+        self.assertEqual(p.inspect(self.root)["cumulative_consumed_or_reserved"], 2)
+
     def test_hour_long_planning_without_provider(self):
         for profile, count in (("efficiency", 12), ("quality", 30)):
             plan = w.make_plan("a"*64, 3600000, 3600000, profile, MODEL, count)

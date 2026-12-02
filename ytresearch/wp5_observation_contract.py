@@ -10,6 +10,7 @@ import re
 
 from . import research_batch as b
 from . import wp5_final_preflight as final
+from . import wp5_conpty as native
 
 MATCH, MISMATCH, UNKNOWN = "MATCH", "MISMATCH", "UNKNOWN"
 SHA = re.compile(r"[a-f0-9]{64}")
@@ -132,7 +133,8 @@ def fuse(*, acp_report=None, conpty_report=None, uia_observation=None):
             acp = {"state": UNKNOWN, "reason": "ACP_REPORT_INVALID_OR_UNCORRELATED"}
     # A synthetic terminal transport result is not an AGY transport adapter.
     conpty = {"state": UNKNOWN, "reason": "CONPTY_AGY_TRANSPORT_UNVERIFIED",
-              "synthetic_transport_pass": False}
+              "synthetic_transport_pass": False,
+              "current_native_handshake_schema_verified": False}
     cp = _dict(conpty_report)
     evidence = _dict(cp.get("evidence"))
     if (cp.get("synthetic_only") is True and cp.get("status") == "SYNTHETIC_TRANSPORT_PASS"
@@ -144,6 +146,9 @@ def fuse(*, acp_report=None, conpty_report=None, uia_observation=None):
             and evidence.get("truncated") is False and _sha(evidence.get("output_sha256"))
             and type(evidence.get("output_bytes")) is int and 23 <= evidence["output_bytes"] <= 65536):
         conpty["synthetic_transport_pass"] = True
+    # Legacy reports remain historical candidate evidence only. The new
+    # strict schema includes owned cleanup and single-write counts.
+    conpty["current_native_handshake_schema_verified"] = native.verified_success(cp)
     ui = uia_predicates(uia_observation)
     return {"schema": "wp5_observation_fusion_v1",
             "acp": acp, "conpty": conpty,

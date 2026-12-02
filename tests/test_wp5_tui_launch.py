@@ -78,6 +78,7 @@ class TuiLaunchTests(unittest.TestCase):
                             "output_sha256":"a"*64,"output_bytes":32}}
         fused=o.fuse(conpty_report=report)
         self.assertTrue(fused["conpty"]["synthetic_transport_pass"])
+        self.assertFalse(fused["conpty"]["current_native_handshake_schema_verified"])
         self.assertEqual(fused["conpty"]["state"],"UNKNOWN")
         self.assertFalse(fused["isolated_no_submit_transport_verified"])
         self.assertFalse(fused["live_execution_authorized"])

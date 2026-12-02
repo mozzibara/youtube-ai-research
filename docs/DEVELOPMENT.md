@@ -2312,3 +2312,60 @@ References:
 - https://learn.microsoft.com/en-us/windows/console/console-handles
 - https://learn.microsoft.com/en-us/windows/console/getstdhandle
 - https://learn.microsoft.com/en-us/windows/console/readconsole
+
+
+### WP5-V: remaining offline transport integration (after CI #297)
+
+CI #297: Windows 772 pass; Ubuntu 771 pass and one Windows-only skip;
+public snapshot 166 files, zero violations. The native fixed child passed
+all handshake predicates on build 26100. std_console_mask=0 supports the
+stdio-binding hypothesis, but the executable and console modes changed
+too, so this is not an isolated causal experiment.
+
+Remaining offline work is split into native lifecycle evidence, disposable
+durable journal integration, production-ledger contract regression, and
+the operational acceptance boundary. Do not duplicate existing WP4/WP5
+ledger, 12-chunk pause/resume, and synthetic MP4 export tests.
+
+Native fixed-child fault cases: explicit nonzero exit after ACK, timeout
+with ACK withheld, cancellation after response, deliberately incomplete
+input prefix, and wrong input. The parent records write counts, process
+exit verification, termination outcome, handle close failures, reader
+join and pseudoconsole-close return. A fault's observed expected behavior
+is not a successful transport. A prefix write is a controlled partial
+delivery, not evidence of an OS-generated short WriteFile result. Native
+tests require all expected fault predicates; unsupported/incomplete
+native evidence cannot be called PASS. A hard watchdog timeout still
+cannot prove complete cleanup of every descendant/console server.
+
+native-rehearsal is a fixed, temporary-root-only command:
+  python -m ytresearch transcribe native-rehearsal --chunks 3
+  python -m ytresearch transcribe native-rehearsal --chunks 3 --fault nonzero_exit --fault-chunk 3
+
+It uses the existing append-only FixtureJournal, rereads durable
+SUBMIT_INTENT before each fixed native smoke, and stores a canonical
+receipt bound to the intent, fixed input hash and report hash before
+settlement. Missing/tampered settled receipts block continuation.
+Interrupted or failed reservations cannot replay; pause/resume can
+continue only untouched chunks. The native worker is not a prepared
+same-session AGY adapter. The public CLI accepts no caller root or
+payload. Separately, a production-controller test exercises the existing
+real ledger in a disposable test root with the in-memory terminal peer
+under the external-call guard; no actual native media or production
+dispatch path is added. The historic ConPTY summary remains a candidate
+only; a new strict schema flag distinguishes current fixture evidence.
+
+Release remains HOLD. The offline acceptance contract has non-compensatory
+requirements: validated current executable and session, verified
+pre-submission isolation, exact current prompt and native MP4 identity,
+effective model/effort without fallback, durable approval and reservation
+before any possible submit byte, one dispatch and correlated response,
+verified settlement, explicit human fidelity/export review. Current
+evidence does not satisfy these requirements. No new AGY connection,
+provider call, approval, real reservation, or fallback is enabled.
+
+Remaining after these fixtures: Windows full regression and actual native
+fault evidence; hard-watchdog child/descendant cleanup verification;
+true OS-level short-write or failure observations; actual AGY isolated
+staging and native MP4 ingress, current provider model/effort, production
+adapter integration and explicit owner-authorized live acceptance.

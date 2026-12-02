@@ -35,6 +35,7 @@ from . import wp5_observation_contract as observation_contract
 from . import wp5_stopped_attempt as stopped_attempt
 from . import wp5_transport_contract as transport_contract
 from . import wp5_transport_rehearsal as transport_rehearsal
+from . import wp5_native_rehearsal as native_rehearsal
 
 
 def add_parser(commands):
@@ -113,6 +114,10 @@ def add_parser(commands):
     transport.add_argument("--uia-observation")
     rehearsal = sub.add_parser("transport-rehearsal", help="fixed in-memory synthetic peer only")
     rehearsal.add_argument("--scenario", choices=transport_rehearsal.SCENARIOS, default="success")
+    native = sub.add_parser("native-rehearsal", help="fixed Python child and disposable synthetic journal only")
+    native.add_argument("--chunks", type=int, default=3)
+    native.add_argument("--fault", choices=conpty.FAULT_SCENARIOS)
+    native.add_argument("--fault-chunk", type=int)
     for name in ("release-stopped-audit", "release-stopped-review"):
         op = sub.add_parser(name, help="preserve stopped experiment; no replay or refund")
         op.add_argument("--root", dest="wp5_root", required=True)
@@ -417,6 +422,8 @@ def dispatch(args):
                                                   uia_observation=candidate(args.uia_observation))
         elif args.wp5_operation == "transport-rehearsal":
             result = transport_rehearsal.rehearse(args.scenario)
+        elif args.wp5_operation == "native-rehearsal":
+            result = native_rehearsal.rehearse(args.chunks, fault=args.fault, fault_chunk=args.fault_chunk)
         elif args.wp5_operation in ("release-stopped-audit", "release-stopped-review"):
             contract = offline_review.strict_json(offline_review.read_artifact(args.contract))
             if args.wp5_operation == "release-stopped-audit":
