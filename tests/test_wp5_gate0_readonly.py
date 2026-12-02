@@ -19,10 +19,39 @@ class Gate0Tests(unittest.TestCase):
 
     def test_exact_report_projection(self):
         raw = b'    write_once(root, base / "reports" / (digest(raw)[:24] + ".json"), raw)\n'
-        self.assertEqual(g.readonly_report_source(b"start\n" + raw + b"end\n"), b"start\nend\n")
-        for changed in (b"other", raw + raw):
+        start = b"\ndef report(root, bid):\n"
+        end = b"\ndef claim(root, base, job):\n"
+        # The frozen source contains the same persistence statement in
+        # a second function. That statement must remain intact.
+        other = b"\ndef another_report(root, bid):\n" + raw
+        source = b"prefix\n" + start + raw + b"    return result\n" + end + b"    pass\n" + other
+        expected = b"prefix\n" + start + b"    return result\n" + end + b"    pass\n" + other
+        self.assertEqual(g.readonly_report_source(source), expected)
+        for changed in (b"other", start + raw + raw + end, start + end + other,
+                        end + start + raw, source + start):
             with self.assertRaises(g.Blocked):
                 g.readonly_report_source(changed)
+
+    def test_candidate_state_excludes_reused_capture(self):
+        from unittest.mock import Mock
+        def row(pid, source):
+            return {"plan_id": pid, "index": 1, "source_key": source,
+                    "media_key": source, "batch_id": source,
+                    "batch_plan": {"media_sha256": source}}
+        a, b, c = row("a", "a"), row("b", "b"), row("c", "c")
+        inv = {"rows": [a, b, c], "sources": set(), "media": set(),
+               "states": [{"plan_id": "a", "chunk_index": 1, "state": "PENDING"},
+                          {"plan_id": "b", "chunk_index": 1, "state": "REUSED_CAPTURE"},
+                          {"plan_id": "c", "chunk_index": 1, "state": "PENDING"}]}
+        def load(root, pid):
+            return None, None, {"source_assets_sha256": pid, "model": "gemini-4-carbon-high",
+                               "effort": "high", "profile": "efficiency", "duration_ms": 300000,
+                               "max_calls": 1, "chunks": [{}]}
+        workflow = Mock(load=load)
+        self.assertEqual(g.candidate_counts(None, inv, set(), workflow),
+                         {"eligible_already_staged": 2, "distinct_pair_exists": True,
+                          "new_plans_created": 0, "selection_frozen": False})
+        self.assertFalse(g.candidate_counts(None, inv, {"c"}, workflow)["distinct_pair_exists"])
 
     def test_json_and_manifest(self):
         self.assertEqual(g.canonical({"b": 2, "a": 1}), b'{"a":1,"b":2}')

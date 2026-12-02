@@ -2983,3 +2983,65 @@ checkout and imports them in isolated Python with the read-only guard.
 It tests the derived-report projection and both existing hard fences
 using only a synthetic pending row. It does not exercise the user's
 runtime, provider, or native vendor-signature infrastructure.
+
+
+### Gate 0 CI #306 failure review and corrective changes (2026-12-02)
+
+Exact head 9caad32cbdef81ce93f2a96b4e1e322c80f73727,
+run 46832471297: public source audit passed; Windows and Ubuntu failed
+the same isolated frozen import test. Windows 805/806 passed;
+Ubuntu 795/806 passed, 10 skipped. Both had one failure, no errors.
+Post-suite preflights were skipped; no uploaded artifacts. The job logs
+contain structural acceptance JSON with unit_suite=null and
+OFFLINE_REGRESSION_VERIFIED=FAILED_OR_UNKNOWN. Windows nine native
+structural predicates remain true, not a successful full CI verdict.
+The frozen research_batch.py contains the exact persistence statement
+at lines 418 and 3004. The original global uniqueness check failed
+closed. Scope the projection to the exact report/claim boundaries,
+require one matching statement within report, preserve the other
+function, and test both duplication and boundary drift. The frozen
+CI #303 code and live fences remain unchanged. Candidate selection
+must explicitly require PENDING (exclude reused capture), and recheck
+candidate counts after the second ledger read. The reads remain
+cooperative checks, not an atomic snapshot; no new local execution yet.
+
+Gate 0 vendor trust: Microsoft documents WTD_CACHE_ONLY_URL_RETRIEVAL
+for WinVerifyTrust code-signature retrieval and WINTRUST_FILE_INFO
+handle binding. A cache-only policy result is not fresh revocation,
+publisher pinning or proof of an independently trusted AGY release.
+Native trust providers may have side effects outside Python audit
+hooks. Do not invoke them in the strictly read-only operator audit
+without validated side-effect boundaries and independent trust anchor.
+No exact official signed manifest/hash for this pinned executable has
+been established. Vendor trust remains UNKNOWN; do not infer it from
+the historical hash.
+Sources:
+- https://learn.microsoft.com/en-us/windows/win32/api/wintrust/ns-wintrust-wintrust_data
+- https://learn.microsoft.com/windows/win32/api/wintrust/ns-wintrust-wintrust_file_info
+
+Gate 1 public source review: CLI changelog v1.1.13 (2026-08-14)
+introduces Gemini API key mode and custom Gemini-compatible endpoint;
+this predates 1.5.16. Official authentication docs require separate
+Gemini API credentials and modelProvider=gemini for this route.
+This is not evidence that the existing signed-in account's Carbon
+entitlement, effective model/effort or cost conditions carry over.
+Enterprise gateway changelog evidence is in the IDE/ACP extension
+release stream (v1.3.0, 2026-09-29); do not equate that version with
+the standalone CLI. No demonstrated exclusive generation routing,
+no documented preventive provider request count cap for the existing
+account-based CLI mode. Public changelog describes automatic in-process
+retries and silent ACP retries, so local submit counts are insufficient.
+A custom endpoint is a conditional architecture candidate, not a verified
+live adapter. Defer implementing a real gateway or installing any
+configuration until exclusive routing, model mapping, cost/auth changes,
+and native video forwarding are verified and explicitly authorized.
+No retry, fallback, connection or actual provider generation authorized.
+Sources:
+- https://antigravity.google/docs/install
+- https://antigravity.google/docs/changelog
+- https://antigravity.google/docs/cli/reference
+- https://antigravity.google/docs/enterprise
+
+Corrective changes are awaiting exact-head Windows/Ubuntu CI; do not
+run the operator script until CI success and its new exact hash have
+been independently verified. RELEASE HOLD, all live approvals zero.

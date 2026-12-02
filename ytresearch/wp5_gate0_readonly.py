@@ -209,8 +209,15 @@ def readonly_report_source(raw):
     # Remove precisely the persistence statement in this private in-memory
     # reader; all verification predicates and live fences remain unchanged.
     marker = b'    write_once(root, base / "reports" / (digest(raw)[:24] + ".json"), raw)\n'
-    need(raw.count(marker) == 1, "FROZEN_REPORT_PERSISTENCE_SITE_CHANGED")
-    return raw.replace(marker, b"", 1)
+    start = b"\ndef report(root, bid):\n"
+    end = b"\ndef claim(root, base, job):\n"
+    need(raw.count(start) == raw.count(end) == 1,
+         "FROZEN_REPORT_FUNCTION_BOUNDARY_CHANGED")
+    before, tail = raw.split(start, 1)
+    need(end in tail, "FROZEN_REPORT_FUNCTION_BOUNDARY_CHANGED")
+    body, after = tail.split(end, 1)
+    need(body.count(marker) == 1, "FROZEN_REPORT_PERSISTENCE_SITE_CHANGED")
+    return before + start + body.replace(marker, b"", 1) + end + after
 
 
 class FrozenLoader(importlib.abc.MetaPathFinder, importlib.abc.Loader):
@@ -349,8 +356,10 @@ def stopped_check(root, p, b, inv, r9, old):
 
 def candidate_counts(root, inv, plans, workflow):
     candidates = []
+    states = {(s["plan_id"], s["chunk_index"]): s["state"] for s in inv["states"]}
     for row in inv["rows"]:
-        if (row["plan_id"] in plans or row["source_key"] in inv["sources"]
+        if (states.get((row["plan_id"], row["index"])) != "PENDING"
+                or row["plan_id"] in plans or row["source_key"] in inv["sources"]
                 or row["media_key"] in inv["media"] or row["index"] != 1):
             continue
         _, _, plan = workflow.load(root, row["plan_id"])
@@ -439,9 +448,13 @@ def main(argv=None):
         stage = "CANDIDATE_INVENTORY"
         checks["candidates"] = candidate_counts(root, inv, plans, workflow)
         stage = "LEDGER_RECHECK"
-        _, final_history, _ = snapshot(root, p, b, expected)
-        need(history == final_history, "LEDGER_CHANGED_DURING_READ")
-        stopped_check(root, p, b, inv, reports["r9"], reports["stopped"])
+        final_inv, final_history, final_plans = snapshot(root, p, b, expected)
+        need(history == final_history and plans == final_plans,
+             "LEDGER_CHANGED_DURING_READ")
+        need(checks["candidates"] == candidate_counts(root, final_inv, final_plans, workflow),
+             "CANDIDATE_INVENTORY_CHANGED")
+        stopped_check(root, p, b, final_inv, reports["r9"], reports["stopped"])
+        observe_idle(root, b)
         checks["ledger"] = {"state": "TWO_MATCHING_READONLY_VALIDATIONS",
              "history_sha256": history, "generation_count": expected["generation_count"],
              "active_consumed_or_reserved": expected["consumed_or_reserved"],
