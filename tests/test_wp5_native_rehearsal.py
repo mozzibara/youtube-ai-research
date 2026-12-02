@@ -81,6 +81,39 @@ class NativeJournalTests(unittest.TestCase):
                 n._run(j)
             self.assertEqual(run.call_count, 1)
 
+    def test_interruptions_after_worker_receipt_and_seal(self):
+        for stage, count, phase in (("after_worker", 0, "SUBMIT_INTENT"),
+                                    ("after_receipt", 1, "SUBMIT_INTENT"),
+                                    ("after_seal", 1, "CAPTURED")):
+            with self.subTest(stage=stage):
+                j = self.fixture(2)
+                with offline_external_call_guard(), patch.object(c, "smoke", return_value=report()) as run:
+                    first = n._run(j, interrupt_chunk=1, interrupt_stage=stage)
+                    self.assertEqual((first["reserved"], first["settled"], first["receipt_count"]), (1, 0, count))
+                    self.assertEqual(first["blocking_phase"], phase)
+                    self.assertEqual(n._run(j)["native_attempts_this_run"], 0)
+                    self.assertEqual(run.call_count, 1)
+
+    def test_receipt_rehash_without_seal_rewrite_is_rejected(self):
+        j = self.fixture(2)
+        with offline_external_call_guard(), patch.object(c, "smoke", return_value=report()) as run:
+            n._run(j, pause_after=1)
+            path = j.root / n._receipt_path(j, 1)
+            value = b.parse_json(path.read_bytes())
+            value["report"]["evidence"]["output_sha256"] = "b"*64
+            value["report_sha256"] = b.digest(b.json_bytes(value["report"]))
+            path.write_bytes(b.json_bytes(value))
+            with self.assertRaisesRegex(b.BatchError, "SETTLEMENT_SEAL_MISMATCH"):
+                n._run(j)
+            self.assertEqual(run.call_count, 1)
+
+    def test_concurrent_run_is_blocked_before_dispatch(self):
+        j = self.fixture(2)
+        with n._exclusive_run(j), patch.object(c, "smoke") as run:
+            with self.assertRaisesRegex(b.BatchError, "JOURNAL_BUSY"):
+                n._run(j)
+            run.assert_not_called()
+
     def test_existing_production_directory_is_refused(self):
         j = self.fixture(1)
         (j.root / "wp4-production").mkdir()
@@ -92,13 +125,14 @@ class NativeJournalTests(unittest.TestCase):
     @unittest.skipUnless(os.name == "nt", "Windows native API only")
     def test_native_sequential_settlement_and_failure_no_replay(self):
         import json
-        j = self.fixture(3)
-        first = n._run(j, pause_after=1)
+        j = self.fixture(6)
+        first = n._run(j, pause_after=2)
         print("WP5_NATIVE_JOURNAL_FIRST=" + json.dumps(first, sort_keys=True), flush=True)
-        self.assertEqual((first["reserved"], first["settled"]), (1, 1))
-        second = n._run(a.FixtureJournal(j.root, 3), fault="nonzero_exit", fault_chunk=3)
+        self.assertEqual((first["reserved"], first["settled"]), (2, 2))
+        second = n._run(a.FixtureJournal(j.root, 6), fault="nonzero_exit", fault_chunk=5)
         print("WP5_NATIVE_JOURNAL_FINAL=" + json.dumps(second, sort_keys=True), flush=True)
-        self.assertEqual((second["reserved"], second["settled"], second["receipt_count"]), (3, 2, 3))
+        self.assertEqual((second["reserved"], second["settled"], second["receipt_count"]), (5, 4, 5))
+        self.assertEqual(second["remaining"], 1)
         self.assertEqual(second["status"], "STOPPED_CONSUMED_NO_REPLAY")
         self.assertTrue(second["last_report"]["fault_verified"])
         self.assertEqual(n._run(j)["native_attempts_this_run"], 0)

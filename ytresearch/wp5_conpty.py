@@ -347,12 +347,20 @@ def _native_worker(scenario="success"):
         # second process and invalidate the CreateProcess/PID binding.
         executable = sys._base_executable
         command = ct.create_unicode_buffer(subprocess.list2cmdline(
-            [executable, "-I", "-S", str(Path(__file__).resolve()), "--fixture-child", scenario]))
+            [executable, "-I", "-S", str(Path(__file__).resolve()), "--fixture-child",
+             "success" if scenario == "job_watchdog" else scenario]))
         if not create(executable, command, None, None, False, 0x00080000,
                       None, None, ct.byref(si), ct.byref(info)):
             raise OSError("CHILD_CREATE")
         close_owned(rin)
         close_owned(wout)
+        if scenario == "job_watchdog":
+            # Fixed lifecycle fixture only; parent holds the containing Job.
+            with Path("child.pid").open("xb") as f:
+                f.write(str(info.dwProcessId).encode("ascii"))
+                f.flush()
+                os.fsync(f.fileno())
+            threading.Event().wait(60)
         # Do not let a short-lived child exit before its output is observed.
         # The fixed ACK is transport control, not a second submission.
         if ready.wait(4):
@@ -521,16 +529,12 @@ def smoke(scenario="success"):
         raise ValueError("INVALID_NATIVE_FIXTURE_SCENARIO")
     if os.name != "nt":
         return _result(UNKNOWN, "WINDOWS_REQUIRED")
+    from .wp5_owned_job import run_worker
     phase = "WORKER_TEMP_SETUP_FAILED"
     try:
         with tempfile.TemporaryDirectory() as tmp:
             phase = "WORKER_PROCESS_UNAVAILABLE"
-            command = [sys.executable, "-I", "-S", str(Path(__file__).resolve()), "--worker"]
-            if scenario != "success":
-                command.append(scenario)
-            p = subprocess.run(command,
-                               cwd=tmp, capture_output=True, timeout=25, check=False,
-                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            p = run_worker(cwd=tmp, scenario=scenario)
             if p.returncode:
                 return _result(UNKNOWN, "WORKER_NONZERO_EXIT")
             phase = "WORKER_RESULT_READ_FAILED"
@@ -578,7 +582,7 @@ if __name__ == "__main__":
         except (OSError, ValueError, AttributeError, TypeError):
             raise SystemExit(21)
     if os.name != "nt" or not (args == ["--worker"] or
-            (len(args) == 2 and args[0] == "--worker" and args[1] in FAULT_SCENARIOS)):
+            (len(args) == 2 and args[0] == "--worker" and args[1] in (*FAULT_SCENARIOS, "job_watchdog"))):
         raise SystemExit(2)
     try:
         try:

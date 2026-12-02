@@ -8,6 +8,7 @@ pre-reservation session. This module must never be used as a live adapter.
 from __future__ import annotations
 
 import os
+from contextlib import contextmanager
 from pathlib import Path
 import tempfile
 
@@ -37,6 +38,65 @@ def _receipt(journal, index, scenario, report):
             "report": report, "synthetic_only": True, "live_execution_authorized": False}
 
 
+def _seal_path(journal, index):
+    return journal.base / "native-seals" / f"{index:06d}.json"
+
+
+def _seal(journal, index, event_sha):
+    receipt = b.read_bytes(b.safe_path(journal.root, _receipt_path(journal, index)))
+    return {"schema": "wp5_native_settlement_seal_v1", "chunk_index": index,
+            "receipt_sha256": b.digest(receipt), "settlement_sha256": event_sha,
+            "synthetic_only": True, "live_execution_authorized": False}
+
+
+def _review_seals(journal, state):
+    folder = b.safe_path(journal.root, journal.base / "native-seals")
+    paths = sorted(folder.iterdir()) if folder.exists() else []
+    count = state["settled"]
+    allowed = {count, count+1} if state["phase"] == "CAPTURED" else {count}
+    if len(paths) not in allowed:
+        raise b.BatchError("WP5_NATIVE_SEAL_COUNT_MISMATCH")
+    for index, path in enumerate(paths, 1):
+        if path.name != f"{index:06d}.json":
+            raise b.BatchError("WP5_NATIVE_SEAL_SEQUENCE_MISMATCH")
+        if index <= count:
+            seq = index * len(a.STEPS)
+            raw = b.read_bytes(b.safe_path(journal.root, journal.base / "events" / f"{seq:06d}.json"))
+        else:
+            evidence = {"fixture": True, "mode": "AUTO", "identity": a.fixture_identity(index)}
+            raw = b.json_bytes(a.event_body(index, "SETTLED", state["previous_sha256"], evidence))
+        expected = b.json_bytes(_seal(journal, index, b.digest(raw)))
+        if b.read_bytes(b.safe_path(journal.root, _seal_path(journal, index))) != expected:
+            raise b.BatchError("WP5_NATIVE_SETTLEMENT_SEAL_MISMATCH")
+
+
+@contextmanager
+def _exclusive_run(journal):
+    # OS-held advisory lock. A crashed process releases it; the durable
+    # journal still blocks any ambiguous/consumed attempt. Never unlink the
+    # lock path while another process might have its handle open.
+    path = b.safe_path(journal.root, journal.base / "native-run.lock")
+    with path.open("a+b") as f:
+        f.seek(0)
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise b.BatchError("WP5_NATIVE_JOURNAL_BUSY") from None
+        try:
+            yield
+        finally:
+            f.seek(0)
+            if os.name == "nt":
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+
+
 def _review_receipts(journal, state):
     folder = b.safe_path(journal.root, journal.base / "native-receipts")
     paths = sorted(folder.iterdir()) if folder.exists() else []
@@ -56,15 +116,27 @@ def _review_receipts(journal, state):
             raise b.BatchError("WP5_NATIVE_RECEIPT_BINDING_MISMATCH")
         if index <= count and (value["scenario"] != "success" or not c.verified_success(report)):
             raise b.BatchError("WP5_NATIVE_SETTLEMENT_EVIDENCE_REQUIRED")
+    if state["phase"] in ("SUBMISSION_OBSERVED", "CAPTURED") and len(paths) != count+1:
+        raise b.BatchError("WP5_NATIVE_RECEIPT_COUNT_MISMATCH")
+    _review_seals(journal, state)
     return len(paths)
 
 
-def _run(journal, *, pause_after=None, fault_chunk=None, fault=None, interrupt_chunk=None):
+def _run(journal, *, pause_after=None, fault_chunk=None, fault=None, interrupt_chunk=None, interrupt_stage=None):
     """Internal fixed rehearsal. Public entrypoint always uses a fresh temp root."""
     if type(journal) is not a.FixtureJournal or not 1 <= journal.count <= MAX_NATIVE_CHUNKS:
         raise b.BatchError("WP5_NATIVE_FIXTURE_SCOPE")
     # Revalidate the isolation fence even if the object predates a root change.
     journal = a.FixtureJournal(journal.root, journal.count)
+    with _exclusive_run(journal):
+        return _run_locked(journal, pause_after=pause_after, fault_chunk=fault_chunk,
+                           fault=fault, interrupt_chunk=interrupt_chunk, interrupt_stage=interrupt_stage)
+
+
+def _run_locked(journal, *, pause_after, fault_chunk, fault, interrupt_chunk, interrupt_stage):
+    if interrupt_stage not in (None, "after_worker", "after_receipt", "after_seal") or (
+            interrupt_stage is not None and interrupt_chunk is None):
+        raise b.BatchError("WP5_NATIVE_INTERRUPT_SCOPE")
     if pause_after is not None and (type(pause_after) is not int or not 0 <= pause_after <= journal.count):
         raise b.BatchError("WP5_NATIVE_PAUSE_SCOPE")
     if (fault is None) != (fault_chunk is None) or (fault is not None and (
@@ -98,15 +170,28 @@ def _run(journal, *, pause_after=None, fault_chunk=None, fault=None, interrupt_c
                     # Only one fixed native attempt, after rereading durable intent.
                     if journal.scan() != state or state["phase"] != "SUBMIT_INTENT":
                         raise b.BatchError("WP5_NATIVE_INTENT_CHANGED")
-                    if interrupt_chunk == index:
+                    if interrupt_chunk == index and interrupt_stage is None:
                         status = "STOPPED_CONSUMED_NO_REPLAY"
                         break
                     scenario = fault if index == fault_chunk else "success"
                     attempts += 1
                     last = c.smoke(scenario)
+                    if interrupt_chunk == index and interrupt_stage == "after_worker":
+                        status = "STOPPED_CONSUMED_NO_REPLAY"
+                        break
                     b.write_once(journal.root, _receipt_path(journal, index),
                                  b.json_bytes(_receipt(journal, index, scenario, last)))
+                    if interrupt_chunk == index and interrupt_stage == "after_receipt":
+                        status = "STOPPED_CONSUMED_NO_REPLAY"
+                        break
                     if scenario != "success" or not c.verified_success(last):
+                        status = "STOPPED_CONSUMED_NO_REPLAY"
+                        break
+                if phase == "SETTLED":
+                    raw = b.json_bytes(a.event_body(index, phase, state["previous_sha256"], evidence))
+                    b.write_once(journal.root, _seal_path(journal, index),
+                                 b.json_bytes(_seal(journal, index, b.digest(raw))))
+                    if interrupt_chunk == index and interrupt_stage == "after_seal":
                         status = "STOPPED_CONSUMED_NO_REPLAY"
                         break
                 state = journal.append(state, phase, evidence)

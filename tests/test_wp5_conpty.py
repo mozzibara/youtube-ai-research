@@ -39,7 +39,7 @@ class ConptyTests(unittest.TestCase):
                 "input_bytes_requested": len(c.FIXED_INPUT)+1, "input_bytes_written": len(c.FIXED_INPUT)+1,
                 "ack_write_attempts": 1}
         with patch.object(c, "os", SimpleNamespace(name="nt")), \
-                patch.object(c.subprocess, "run") as run:
+                patch("ytresearch.wp5_owned_job.run_worker") as run:
             for bad in ({**good, "marker_observed": False}, {**good, "truncated": True},
                         {**good, "drained": False}, {**good, "output_bytes": 0},
                         {**good, "raw": "private"}, {**good, "completed": 1},
@@ -61,13 +61,12 @@ class ConptyTests(unittest.TestCase):
             self.assertFalse(result["agy_transport_verified"])
             self.assertFalse(result["live_execution_authorized"])
             self.assertEqual(result["model_requests"], 0)
-            self.assertEqual(run.call_args.args[0][-1], "--worker")
-            self.assertEqual(run.call_args.kwargs["timeout"], 25)
+            self.assertEqual(run.call_args.kwargs["scenario"], "success")
 
     def test_worker_errors_are_classified_without_raw_content(self):
         import subprocess
         with patch.object(c, "os", SimpleNamespace(name="nt")), \
-                patch.object(c.subprocess, "run") as run:
+                patch("ytresearch.wp5_owned_job.run_worker") as run:
             for err, reason in ((OSError("private"), "WORKER_PROCESS_UNAVAILABLE"),
                                 (subprocess.TimeoutExpired("private", 25), "WORKER_TIMEOUT")):
                 run.side_effect = err
@@ -97,7 +96,7 @@ class ConptyTests(unittest.TestCase):
                 "input_bytes_requested": len(c.FIXED_INPUT)+1, "input_bytes_written": len(c.FIXED_INPUT)+1,
                 "ack_write_attempts": 1}
         with patch.object(c, "os", SimpleNamespace(name="nt")), \
-                patch.object(c.subprocess, "run", side_effect=self.worker_result(json.dumps(evidence).encode())):
+                patch("ytresearch.wp5_owned_job.run_worker", side_effect=self.worker_result(json.dumps(evidence).encode())):
             report = c.smoke()
         self.assertEqual(report["status"], c.UNKNOWN)
         self.assertEqual(set(report["failed_predicates"]), {
@@ -107,7 +106,7 @@ class ConptyTests(unittest.TestCase):
 
     def test_native_error_is_classified(self):
         with patch.object(c, "os", SimpleNamespace(name="nt")), \
-                patch.object(c.subprocess, "run", side_effect=self.worker_result(b'{"native_error":"DRAIN_TIMEOUT"}')):
+                patch("ytresearch.wp5_owned_job.run_worker", side_effect=self.worker_result(b'{"native_error":"DRAIN_TIMEOUT"}')):
             self.assertEqual(c.smoke()["reason"], "NATIVE_DRAIN_TIMEOUT")
 
     def test_fixed_child_protocol_and_hash(self):

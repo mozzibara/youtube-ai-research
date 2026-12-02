@@ -2369,3 +2369,73 @@ fault evidence; hard-watchdog child/descendant cleanup verification;
 true OS-level short-write or failure observations; actual AGY isolated
 staging and native MP4 ingress, current provider model/effort, production
 adapter integration and explicit owner-authorized live acceptance.
+
+
+### WP5-V7: owned native lifecycle and settlement integrity
+
+Baseline CI #298: Windows 781 passed; Ubuntu 778 passed and three
+Windows-only skips; public audit 168 files, zero violations. New evidence
+must be collected at the new commit, not inferred from this baseline.
+
+The fixed ConPTY worker now starts with an unnamed, non-inheritable Job
+Object, KILL_ON_JOB_CLOSE readback, creation-time JOB_LIST and suspended
+startup. Membership is verified before resume. No breakaway or unowned
+fallback is allowed. The Windows-only lifecycle tests hold independent
+worker and fixed ConPTY child handles and exercise forced worker exit and
+watchdog expiration, then close the Job and wait on both process handles.
+These checks do not prove console-server or every kernel resource cleanup.
+The separate broken anonymous-pipe test closes the read endpoint and
+records a single real WriteFile failure, not a ConPTY endpoint short write.
+The existing intentional prefix-write fixture remains distinct.
+
+The native disposable journal uses an OS-held nonblocking run lock and
+a separate canonical settlement seal binding the receipt to the settlement
+event. Interruptions after worker return, receipt write and pre-settlement
+seal are blocked on replay. Local hashes and file locks are not an external
+trust anchor; wholesale coherent rewriting/deletion of the journal, lock
+and seals is outside this integrity guarantee. No production ledger is
+modified and no external-call guard is disabled.
+
+References:
+- https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects
+- https://learn.microsoft.com/en-us/windows/win32/procthread/nested-jobs
+- https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute
+- https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-writefile
+
+All new Windows results are pending CI. Actual AGY staging, provider
+identity/effort, native MP4 delivery, live authorization and release
+remain unverified or blocked. No actual connection or model call.
+
+
+V7 extends the existing native sequential regression to six planned
+chunks, pause after two, fixed failure on the fifth, and zero attempts on
+reopen (one untouched slot remains). This is a bounded stability check,
+not proof for 720 native chunks or long-term resource leak absence.
+
+Read-only local PE inspection (optional, explicit fixed-drive agy.exe):
+  python -m ytresearch.wp5_static_media --exe <absolute-local-agy.exe>
+
+No execution, network, config/credential discovery, raw strings or path
+emission. Only PE metadata, SHA-256 and fixed literal presence; these do
+not attest AGY identity, attachment handling or actual provider delivery.
+The documented interactive CLI supports MP4 attachments, whereas ACP v1
+has no dedicated video block; embedded resource support is not proof of
+video/audio delivery. The executable was not available in the development
+environment. The historical ACP report is not current authorization.
+
+Optional combined fixed-fixture collector:
+  python -m ytresearch.wp5_v7_acceptance
+  python -m ytresearch.wp5_v7_acceptance --static-exe <absolute-local-agy.exe>
+
+The aggregate distinguishes structural synthetic checks from authenticated
+CI and operational proof. It cannot establish current CI success or grant
+live authority. OFFLINE_IMPLEMENTATION_COMPLETE and
+OFFLINE_REGRESSION_VERIFIED remain UNKNOWN in this local collector.
+Actual transport/model/media/effort remain UNKNOWN, release HOLD, and
+live execution false. This is not a substitute for reviewing the exact
+new commit's Windows/Ubuntu and public audit logs.
+
+References:
+- https://agentclientprotocol.com/protocol/v1/content
+- https://antigravity.google/docs/cli/acp/
+- https://antigravity.google/docs/cli/prompting
