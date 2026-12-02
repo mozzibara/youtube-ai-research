@@ -1,5 +1,6 @@
 """WP4 production contract tests with mocked TUI and synthetic local bytes only."""
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -736,6 +737,41 @@ class ProductionControllerTests(unittest.TestCase):
             with self.assertRaises(b.BatchError):
                 self.execute(pid, sha, count=1)
         self.assertEqual(p.inspect(self.root)["cumulative_consumed_or_reserved"], 2)
+
+    @unittest.skipUnless(os.name == "nt", "Windows native API only")
+    def test_owned_native_fixture_with_real_disposable_ledger(self):
+        # The existing test transport and external-call guard stay in place.
+        # Only c.smoke's fixed, job-contained Python fixture is executed.
+        from ytresearch import wp5_conpty as native
+        pid = self.plan(n=3)
+        sha = self.configure([pid], cap=3)
+        original_stage = self.stage
+        seen = []
+        def fixed_stage(*args, **kwargs):
+            result = original_stage(*args, **kwargs)
+            idx = len(seen)+1
+            evidence = native.smoke("success" if idx == 1 else "nonzero_exit")
+            seen.append(evidence)
+            if not native.verified_success(evidence):
+                raise b.BatchError("WP5_FIXED_NATIVE_LEDGER_FAILURE")
+            return result
+        with patch.object(self, "stage", side_effect=fixed_stage):
+            with self.assertRaisesRegex(b.BatchError, "WP5_FIXED_NATIVE_LEDGER_FAILURE"):
+                self.execute(pid, sha, count=3)
+        status = p.inspect(self.root)
+        self.assertEqual(len(seen), 2)
+        self.assertTrue(native.verified_success(seen[0]))
+        self.assertTrue(seen[1].get("fault_verified"))
+        self.assertEqual(status["cumulative_consumed_or_reserved"], 2)
+        self.assertEqual(status["remaining_calls"], 1)
+        with patch.object(self, "stage", side_effect=AssertionError("replay forbidden")):
+            with self.assertRaises(b.BatchError):
+                self.execute(pid, sha, count=1)
+        self.assertEqual(p.inspect(self.root)["cumulative_consumed_or_reserved"], 2)
+        print("WP5_NATIVE_LEDGER_EVIDENCE=" + json.dumps({"native_attempts": len(seen),
+              "consumed_or_reserved": 2, "remaining": 1, "reopen_native_attempts": 0,
+              "first": seen[0], "second": seen[1], "synthetic_only": True,
+              "live_execution_authorized": False, "model_requests": 0}, sort_keys=True), flush=True)
 
     def test_hour_long_planning_without_provider(self):
         for profile, count in (("efficiency", 12), ("quality", 30)):

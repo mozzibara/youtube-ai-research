@@ -80,7 +80,9 @@ jobs:
       - name: Compile source and tests
         run: python -m compileall -q ytresearch tests tools
       - name: Run full isolated unit suite
-        run: python -m unittest discover -s tests -v
+        env:
+          WP5_CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python -m ytresearch.wp5_ci_acceptance
       - name: WP4 shared ledger standalone synthetic preflight
         run: python -m ytresearch.transcript_controller validate
       - name: WP5 offline sequential submission contract preflight

@@ -59,10 +59,15 @@ class AcceptanceTests(unittest.TestCase):
 
     def test_pipe_strict_predicate(self):
         good = {"schema": "wp5_broken_pipe_fixture_v1", "synthetic_only": True,
-                "write_ok": False, "write_error": 109, "requested": len(b"wp5-fixed-pipe"),
+                "write_ok": False, "write_error": 109, "write_error_name": "ERROR_BROKEN_PIPE",
+                "requested": len(b"wp5-fixed-pipe"),
                 "written": 0, "attempts": 1, "model_requests": 0,
                 "handle_cleanup_verified": True, "live_execution_authorized": False}
         self.assertTrue(a._pipe_ok(good))
+        self.assertTrue(a._pipe_ok({**good, "write_error": 232, "write_error_name": "ERROR_NO_DATA"}))
+        self.assertFalse(a._pipe_ok({**good, "write_error": 232}))
+        for error in (0, 5, 6, 995, True):
+            self.assertFalse(a._pipe_ok({**good, "write_error": error, "write_error_name": "UNCLASSIFIED"}))
         self.assertFalse(a._pipe_ok({**good, "attempts": True}))
         self.assertFalse(a._pipe_ok({**good, "written": 1}))
         self.assertEqual(a.summarize(pipe=good)["OS_BROKEN_PIPE_VERIFIED"], "STRUCTURAL_PASS_ONLY")

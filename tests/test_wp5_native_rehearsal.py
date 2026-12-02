@@ -135,4 +135,6 @@ class NativeJournalTests(unittest.TestCase):
         self.assertEqual(second["remaining"], 1)
         self.assertEqual(second["status"], "STOPPED_CONSUMED_NO_REPLAY")
         self.assertTrue(second["last_report"]["fault_verified"])
-        self.assertEqual(n._run(j)["native_attempts_this_run"], 0)
+        reopen = n._run(j)
+        print("WP5_NATIVE_JOURNAL_REOPEN=" + json.dumps(reopen, sort_keys=True), flush=True)
+        self.assertEqual(reopen["native_attempts_this_run"], 0)

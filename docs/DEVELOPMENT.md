@@ -2439,3 +2439,51 @@ References:
 - https://agentclientprotocol.com/protocol/v1/content
 - https://antigravity.google/docs/cli/acp/
 - https://antigravity.google/docs/cli/prompting
+
+
+### WP5-V8: CI #299 adjudication and final offline evidence
+
+CI #299 (46815047719, head 720d3fe3585247e1ad249b197281217084f74812):
+Windows 789 pass, one failure; Ubuntu 785 pass, five Windows-only skips;
+public snapshot 173 files, zero violations. Normal ConPTY passed, all
+five original native fault predicates passed, nested Job membership and
+both forced-worker and watchdog lifecycle probes passed. Six planned
+chunks produced four settled, five consumed and one untouched slot.
+The only failed assertion was actual anonymous Pipe WriteFile error
+232 (ERROR_NO_DATA) versus expected 109 (ERROR_BROKEN_PIPE).
+The raw error is retained; these two closure codes alone are accepted
+with FALSE, zero bytes, one attempt and verified handle cleanup.
+This observed alternative is not a claim that Microsoft guarantees 232
+for every anonymous pipe; see the official system error codes.
+New closed-input ConPTY fixture writes once to the original input writer
+after owned child exit, pseudoconsole closure and output drain. It is
+distinct from the independent pipe fixture and intentional prefix write.
+Actual OS-generated short write remains unverified.
+
+Added an injected Job attribute failure fence (no create or resume),
+eight sequential parent-handle count samples after warmup (bounded
+current-process evidence only), real subprocess kill/reopen at durable
+journal boundaries, and a fixed native smoke integrated into the
+existing disposable production ledger test transport without changing
+the external-call guard or any real production adapter. All new native
+evidence is pending new CI. No actual AGY, provider, approval or reservation.
+No external tamper-proof journal seal or long-term global handle audit
+is asserted. No static executable inspection was performed here.
+
+References:
+- https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--0-499-
+- https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-writefile
+
+
+The CI unit-suite command now runs through a fixed evidence collector.
+It streams the original test output, requires exactly the expected
+Windows scenario markers and verifies their structural predicates.
+Ubuntu requires the portable crash/lock/no-replay evidence only.
+WP5_OFFLINE_ACCEPTANCE and its SHA-256 bind the report to the PR head,
+actual checked-out SHA, run ID and attempt. The report cannot authenticate
+itself; review the exact GitHub job result and original logs separately.
+The subsequent preflights and separate public audit remain mandatory.
+No claimed full workflow result is manufactured from an in-progress job.
+OFFLINE_IMPLEMENTATION_COMPLETE remains PARTIAL for the explicitly
+unverified OS short-write, global cleanup and external integrity boundaries;
+actual transport, native MP4, model and effort remain UNKNOWN.

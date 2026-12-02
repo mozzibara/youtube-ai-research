@@ -155,6 +155,11 @@ class ConptyTests(unittest.TestCase):
                     {**e, "handle_close_failures": 1}, {**e, "input_write_attempts": 2},
                     {**e, "termination_succeeded": False}, {**e, "input_bytes_written": 2}):
             self.assertFalse(c.fault_verified("partial_input", bad))
+        closed = {**e, "input_bytes_written": 0, "wait_result": 0, "closed_input_write_error": 232}
+        self.assertTrue(c.fault_verified("closed_input", closed))
+        for error in (0, 5, 6, 995, True):
+            self.assertFalse(c.fault_verified("closed_input", {**closed, "closed_input_write_error": error}))
+        self.assertFalse(c.fault_verified("partial_input", closed))
         with self.assertRaises(ValueError):
             c.smoke("arbitrary")
 

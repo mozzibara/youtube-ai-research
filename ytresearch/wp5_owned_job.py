@@ -18,6 +18,7 @@ SUSPENDED = 4
 EXTENDED = 0x00080000
 NO_WINDOW = 0x08000000
 WAIT_TIMEOUT = 258
+PIPE_CLOSURE_ERRORS = {109: "ERROR_BROKEN_PIPE", 232: "ERROR_NO_DATA"}
 
 
 class Basic(ct.Structure):
@@ -253,6 +254,20 @@ def broken_pipe_probe():
         if not all(results):
             raise OSError("FIXTURE_PIPE_CLEANUP")
     return {"schema": "wp5_broken_pipe_fixture_v1", "synthetic_only": True,
-            "write_ok": ok, "write_error": error, "requested": len(payload),
+            "write_ok": ok, "write_error": error, "write_error_name": PIPE_CLOSURE_ERRORS.get(error, "UNCLASSIFIED"),
+            "requested": len(payload),
             "written": got.value, "attempts": 1, "handle_cleanup_verified": True,
             "live_execution_authorized": False, "model_requests": 0}
+
+
+def current_handle_count():
+    """Count only the current parent process handles, not global kernel resources."""
+    if os.name != "nt":
+        raise OSError("WINDOWS_REQUIRED")
+    api = _apis()
+    current = api("GetCurrentProcess", H)
+    count = api("GetProcessHandleCount", w.BOOL, H, ct.POINTER(D))
+    value = D()
+    if not count(current(), ct.byref(value)):
+        raise OSError("PARENT_HANDLE_COUNT")
+    return value.value
