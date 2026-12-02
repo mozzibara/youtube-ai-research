@@ -2573,3 +2573,120 @@ CI #302 (46823754358) stopped at the public source audit because the
 portable negative test included an example profile absolute path. Replace
 it with an invented fixture-only directory. The audit rule and native
 identity/path checks are unchanged; platform suites did not run in #302.
+
+
+### WP5-V10 final bounded offline acceptance and baseline freeze
+
+Decision: **PASS / CLOSED for the defined bounded offline scope only**.
+Effective evidence: CI #303, attempt 1, completed 2026-12-02 15:36:16 KST
+(06:36:16 UTC). Frozen tested source commit:
+`9e289cf08fe0f3dda0beb01c60961d5ff18e5b86`.
+PR merge checkout: `5e7bfa44850f031ad015da6d4fde08c6f2680292`.
+PR #31 remains open/draft; main remains
+`0b56dbec10c55c310e4e29cd357645af899c05ea`.
+No merge, release, tag-triggered deployment, or live authorization.
+This is a documentation-only decision record; its descendant commit is
+not the commit tested in CI #303. Use the immutable tested SHA, not
+the moving branch tip, for the operator script and evidence.
+
+#### Final evidence
+
+- Workflow: https://github.com/mozzibara/youtube-ai-research/actions/runs/46823858924
+- Windows: https://github.com/mozzibara/youtube-ai-research/actions/runs/46823858924/job/143264021024
+  802 tests, 802 pass, 0 failure/error/skip, 849.200 s.
+- Ubuntu: https://github.com/mozzibara/youtube-ai-research/actions/runs/46823858924/job/143264021060
+  802 tests, 792 pass, 10 expected Windows-only skips, 0 failure/error, 175.088 s.
+- Public audit: https://github.com/mozzibara/youtube-ai-research/actions/runs/46823858924/job/143263966183
+  176 files, zero violations.
+- Both jobs completed all five subsequent offline preflights: WP4 shared
+  ledger, WP5 sequential submission contract, 5E worker, 5F recovery/receipt/
+  no-clobber, and 5D 12x3 contention/budget stress.
+- Windows static PE, native handle identity and denied sharing, normalized
+  path negative tests all passed. CI #299 through #302 regressions are closed.
+- Schema wp5_v9_ci_acceptance_v1; original compact JSON hashes independently
+  recomputed and matched the emitted hashes:
+  Windows `2bd946d6a541eb747e46e66549bd4afd8230f285743d381663fc8e4c9bf215a8`;
+  Ubuntu `40fc2518dea9d9b0a12f935b754c7024bc63b355c4bc1c6d8cb7e7141164bcb4`.
+  Both report bindings match the frozen HEAD, checkout, run ID and attempt.
+- Windows required_platform_evidence_complete=true; nine checks true:
+  native_success, native_faults, job_lifecycle, anonymous_pipe,
+  native_journal, journal_process_kill, disposable_production_ledger,
+  job_attribute_failure, bounded_parent_handles. Ubuntu portable
+  process-kill evidence also complete.
+- Native normal 18/18 bytes, one input and ACK attempt, exit 0, read
+  error 109, all owned cleanup predicates true; six fault scenarios pass.
+  Closed-input and independent anonymous pipe error 232, zero bytes,
+  one write attempt. Intentional partial prefix 3/18 is not an OS-generated
+  short write. Worker force-kill and watchdog verify owned child exit;
+  injected attribute failure creates/resumes zero workers.
+- Native journal six chunks: pause after two settlements, fifth fails,
+  four settled, five reserved, one remaining; reopen zero attempts.
+  Four real process-kill boundaries block contention and replay.
+  Disposable production ledger two consumed/reserved, one remaining,
+  reopen zero attempts. These are synthetic fixture budgets, not the
+  user's production ledger. Parent handles 227 before and all eight
+  samples 227, delta zero; current parent only.
+
+The emitted report deliberately says UNIT_SUITE_PASS_ONLY,
+PENDING_EXACT_FULL_CI, and VERIFY_EXTERNALLY. The external review above
+establishes full workflow success; do not rewrite or forge the original
+JSON. The independent exit decision is OFFLINE_SCOPE_EXIT=PASS,
+OFFLINE_IMPLEMENTATION_COMPLETE=TRUE (bounded scope), and
+OFFLINE_REGRESSION_VERIFIED=TRUE for the exact frozen SHA.
+
+#### Scope freeze and remaining live gates
+
+No further synthetic expansion is required absent a discovered defect
+or changed acceptance scope. OS-generated short write, global kernel/
+console-server cleanup, long-duration/720-native-chunk stress, and
+externally anchored tamper resistance remain unverified limitations,
+not independent bounded offline blockers. Reassess if the threat model
+or duration changes. Fail closed on actual uncertain writes and cleanup.
+
+Actual AGY transport remains BLOCKED, release HOLD. Current executable
+trust and ledger state, same-session isolation, native MP4 provider
+delivery, trusted effective model/effort and no substitution, actual
+durable dispatch/settlement, owned cleanup, fidelity/export, and separate
+explicit approvals remain live prerequisites. No production transport
+fence is relaxed. Approved new real model calls, AGY launches/connections,
+and ACP connections are each zero. No actual prompt, media, login,
+approval, reservation, retry, fallback, refund, replay, or production
+ledger access/mutation. Prior provider usage remains UNKNOWN.
+Previous stopped/consumed reservation is not re-authorized.
+
+#### Frozen read-only operator preparation
+
+Use only the exact tested file:
+https://raw.githubusercontent.com/mozzibara/youtube-ai-research/9e289cf08fe0f3dda0beb01c60961d5ff18e5b86/ytresearch/wp5_static_media.py
+
+Git blob `8834593b774163d78687678a56c2dbcd27a3cd09`, 13434 bytes,
+SHA-256 `1ef4b6fc75da2df68ca173bc645f26fcc1ec5d765777f9056115599962dd22a3`.
+Verify raw bytes before execution; do not normalize line endings,
+copy from rendered source, use the earlier V9 hash, or auto-update.
+Run the trusted existing Python 3.12 interpreter in isolated mode:
+
+```text
+python -I -B wp5_static_media.py --prepare --exe <absolute-local-agy.exe>
+```
+
+Supply only the explicit native executable on a fixed local drive.
+Do not execute AGY even for version/help, discover credentials, follow
+reparse paths, read production records, or retry automatically.
+The script uses standard library only, emits stdout JSON, and has no
+subprocess, network, credential, prompt, media, or ledger access.
+Download of the public source is a separate user action, not an AGY
+connection. Redirect the single JSON to a fresh operator-chosen file
+outside repository and runtime if needed; return only that report.
+On failure preserve the BLOCKED report, do not bypass checks.
+
+Schema wp5_v9_readonly_operator_preparation_v1 is retained unchanged
+from the tested script despite the WP5-V10 baseline. Exit 0 means
+STATIC_PREPARATION_COMPLETE_LIVE_BLOCKED; exit 1 means STATIC_CHECK_BLOCKED.
+Hash matching the historical binary does not attest current vendor trust
+or provider behavior; literal presence/absence does not prove MP4 support.
+No current ledger or historical diagnostic evidence is revalidated by
+this script. The checklist still includes exact-head full CI (satisfied
+by this external decision for the frozen SHA); the script does not query
+CI or self-certify it. Actual transport BLOCKED, release HOLD, live
+execution false for either outcome. Local results still need operator
+review and separate live authorization.
