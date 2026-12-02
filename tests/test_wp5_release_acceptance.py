@@ -374,19 +374,19 @@ class ReleaseTests(unittest.TestCase):
             self.assertFalse(result["provider_usage_verified"])
             self.assertIsNone(result["actual_provider_requests"])
             with self.assertRaisesRegex(b.BatchError,"STOPPED_RELEASE_BOUND_REVIEW_REQUIRED"):
-                p.review(self.root,pid,1,actor="fixture",reason="Synthetic generic review",confirmed_inactive=True)
+                p.review(self.root,pid,1,actor="fixture",reason="Synthetic generic review must not bypass audit",confirmed_inactive=True)
             with self.assertRaisesRegex(b.BatchError,"INACTIVE_CONFIRMATION_REQUIRED"):
-                stopped.review(*args,result["audit_sha256"],actor="fixture",reason="Synthetic stopped review")
+                stopped.review(*args,result["audit_sha256"],actor="fixture",reason="Synthetic stopped attempt permanent review")
             with self.assertRaisesRegex(b.BatchError,"STOPPED_RELEASE_REVIEW_BLOCKED"):
-                stopped.review(*args,"0"*64,actor="fixture",reason="Synthetic stopped review",confirmed_inactive=True)
+                stopped.review(*args,"0"*64,actor="fixture",reason="Synthetic stopped attempt permanent review",confirmed_inactive=True)
             brain.return_value=(Path("fixture"),{"fixture-old","unrelated-new"})
             self.assertEqual(stopped.audit(*args)["status"],"STOP_EVIDENCE_INCOMPLETE_NO_REPLAY")
             with self.assertRaisesRegex(b.BatchError,"STOPPED_RELEASE_REVIEW_BLOCKED"):
-                stopped.review(*args,result["audit_sha256"],actor="fixture",reason="Synthetic stopped review",confirmed_inactive=True)
+                stopped.review(*args,result["audit_sha256"],actor="fixture",reason="Synthetic stopped attempt permanent review",confirmed_inactive=True)
             brain.return_value=(Path("fixture"),{"fixture-old"})
             self.assertEqual(before,p.inspect(self.root))
             closed=stopped.review(*args,result["audit_sha256"],actor="fixture",
-                                  reason="Synthetic stopped review",confirmed_inactive=True)
+                                  reason="Synthetic stopped attempt permanent review",confirmed_inactive=True)
             self.assertEqual(closed["status"],"REVIEWED_FAILURE_CONSUMED_NO_REPLAY")
             self.assertEqual(closed["ledger"]["consumed_or_reserved"],1)
             self.assertEqual(closed["ledger"]["remaining_calls"],0)
