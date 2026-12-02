@@ -143,6 +143,37 @@ def _receive(stream, rid, notifications, *, selector_session=None, config_update
         return obj
 
 
+def _send_metadata(proc, methods, rid, method, params, *, cwd=None, session_id=None,
+                   selector=None):
+    """One bounded metadata-only send; never send prompt, auth, tool or arbitrary RPC.
+
+    Selectors must already have been validated against the same-session option
+    snapshot by the caller. A short write burns the attempt and is not retried.
+    """
+    if type(rid) is not int or rid != len(methods) or not isinstance(params, dict):
+        raise b.BatchError("WP5_ACP_METHOD_FORBIDDEN")
+    valid = False
+    if rid == 0 and method == "initialize":
+        valid = methods == [] and params == {"protocolVersion": 1, "clientCapabilities": {}}
+    elif rid == 1 and method == "session/new":
+        valid = (methods == ["initialize"] and cwd is not None
+                 and params == {"cwd": str(cwd), "mcpServers": []})
+    elif rid in (2, 3) and method == "session/set_config_option":
+        valid = (methods == ["initialize", "session/new"] + ["session/set_config_option"]*(rid-2)
+                 and isinstance(session_id, str) and 0 < len(session_id) <= 256
+                 and isinstance(selector, tuple) and len(selector) == 2
+                 and all(isinstance(x, str) and 0 < len(x) <= 128 for x in selector)
+                 and params == {"sessionId": session_id, "configId": selector[0], "value": selector[1]})
+    if not valid:
+        raise b.BatchError("WP5_ACP_METHOD_FORBIDDEN")
+    frame = s.rpc_frame({"jsonrpc": "2.0", "id": rid, "method": method, "params": params})
+    methods.append(method)
+    written = proc.stdin.write(frame)
+    if type(written) is not int or written != len(frame):
+        raise b.BatchError("WP5_ACP_METADATA_SHORT_WRITE_NO_REPLAY")
+    proc.stdin.flush()
+
+
 def _exchange(proc, cwd, model, create_session, methods, *, configure=False):
     """All sends are constructed internally; caller cannot supply RPC content."""
     responses = []
@@ -152,10 +183,7 @@ def _exchange(proc, cwd, model, create_session, methods, *, configure=False):
         expected = ("initialize", "session/new")
         if rid != len(methods) or method != expected[rid]:
             raise b.BatchError("WP5_ACP_METHOD_FORBIDDEN")
-        frame = s.rpc_frame({"jsonrpc": "2.0", "id": rid, "method": method, "params": params})
-        methods.append(method)  # attempted, not proof of complete write
-        proc.stdin.write(frame)
-        proc.stdin.flush()
+        _send_metadata(proc, methods, rid, method, params, cwd=cwd)
         responses.append(_receive(proc.stdout, rid, notifications,
                                   config_updates=config_updates if configure else None))
         return s.acp_review(b.json_bytes(responses), model)

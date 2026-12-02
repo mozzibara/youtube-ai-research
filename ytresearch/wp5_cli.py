@@ -33,6 +33,8 @@ from . import wp5_release_acceptance as release
 from . import wp5_preinvoke_guard as preinvoke
 from . import wp5_observation_contract as observation_contract
 from . import wp5_stopped_attempt as stopped_attempt
+from . import wp5_transport_contract as transport_contract
+from . import wp5_transport_rehearsal as transport_rehearsal
 
 
 def add_parser(commands):
@@ -101,6 +103,16 @@ def add_parser(commands):
     preparation.add_argument("--acp-report")
     preparation.add_argument("--conpty-report")
     preparation.add_argument("--uia-observation")
+    transport = sub.add_parser("transport-preflight", help="read-only exact input and historical ACP evidence review")
+    transport.add_argument("--root", dest="wp5_root", required=True)
+    transport.add_argument("--plan", required=True)
+    transport.add_argument("--expected-executable-sha256", required=True)
+    transport.add_argument("--selection-report")
+    transport.add_argument("--selection-report-sha256")
+    transport.add_argument("--conpty-report")
+    transport.add_argument("--uia-observation")
+    rehearsal = sub.add_parser("transport-rehearsal", help="fixed in-memory synthetic peer only")
+    rehearsal.add_argument("--scenario", choices=transport_rehearsal.SCENARIOS, default="success")
     for name in ("release-stopped-audit", "release-stopped-review"):
         op = sub.add_parser(name, help="preserve stopped experiment; no replay or refund")
         op.add_argument("--root", dest="wp5_root", required=True)
@@ -393,6 +405,18 @@ def dispatch(args):
                                                   acp_report=candidate_file(args.acp_report),
                                                   conpty_report=candidate_file(args.conpty_report),
                                                   uia_observation=candidate_file(args.uia_observation))
+        elif args.wp5_operation == "transport-preflight":
+            def artifact(path):
+                return offline_review.read_artifact(path) if path else None
+            def candidate(path):
+                return offline_review.strict_json(artifact(path)) if path else None
+            result = transport_contract.preflight(args.wp5_root, args.plan, args.expected_executable_sha256,
+                                                  selection_raw=artifact(args.selection_report),
+                                                  selection_sha=args.selection_report_sha256,
+                                                  conpty_report=candidate(args.conpty_report),
+                                                  uia_observation=candidate(args.uia_observation))
+        elif args.wp5_operation == "transport-rehearsal":
+            result = transport_rehearsal.rehearse(args.scenario)
         elif args.wp5_operation in ("release-stopped-audit", "release-stopped-review"):
             contract = offline_review.strict_json(offline_review.read_artifact(args.contract))
             if args.wp5_operation == "release-stopped-audit":

@@ -18,6 +18,8 @@ from ytresearch import wp5_release_acceptance as r
 from ytresearch import wp5_tui_launch as tui
 from ytresearch import wp5_observation_contract as observation
 from ytresearch import wp5_stopped_attempt as stopped
+from ytresearch import wp5_transport_contract as transport
+from ytresearch import wp5_final_preflight as final_preflight
 from ytresearch import wp6_workspace as x
 from ytresearch.batch_worker_contract import offline_external_call_guard
 
@@ -393,3 +395,54 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(stopped.audit(*args)["status"],"REVIEWED_FAILURE_PRESERVED")
             with self.assertRaisesRegex(b.BatchError,"EXPERIMENT_ALREADY_USED"):
                 r.preview(self.root,[pid],"f"*64,experimental_one_shot=True)
+
+
+    def test_transport_preflight_binds_exact_clone_and_ledger_without_mutation(self):
+        pid,scope=self.experiment()
+        before=p.inspect(self.root)
+        historical=final_preflight.historical_input(self.root,self.old,1)
+        opts={"model_label_state":"LABEL_MATCH_CANDIDATE","effort_label_state":"LABEL_MATCH_CANDIDATE",
+              "current_known_model_candidate":"gemini-4-carbon","current_known_effort_candidate":"high",
+              "effective_model":"UNKNOWN","effective_effort":"UNKNOWN"}
+        selection={"schema":"wp5_acp_probe_report_v1","status":"EXCHANGE_COMPLETE","selection_requested":True,
+                   "requested_model":r.MODEL,"owned_child_stopped":True,"reader_finished":True,
+                   "generation_prompt_sent":False,"live_execution_authorized":False,"provider_usage_verified":False,
+                   "script_submitted_model_requests":0,"synthetic_only":False,"descendant_cleanup_verified":False,
+                   "attempted_methods":["initialize","session/new","session/set_config_option"],
+                   "exchange":{"protocol":{"phase":"SESSION_CANDIDATE","session_candidate_sha256":"a"*64,
+                       "prompt_capabilities":{"image":True,"audio":False,"embeddedContext":True}},
+                       "selection":{"status":"SAME_SESSION_CONFIG_READBACK_MATCH_CANDIDATE",
+                           "session_candidate_sha256":"a"*64,"changed_categories":["model"],
+                           "config_snapshot_sha256":["b"*64,"c"*64],"final_candidates":opts},
+                       "session_options":opts}}
+        wrapper={"schema":"wp56_final_no_submit_acceptance_v1",
+                 "status":"FINAL_NO_SUBMIT_CHECKS_COMPLETE_LIVE_BLOCKED",
+                 "production_history_unchanged":True,"baseline_and_intent_preserved":True,
+                 "prior_connection_replayed":False,"prior_diagnostic_replayed":False,
+                 "global_settings_changed_by_script":False,"live_execution_authorized":False,
+                 "provider_usage_verified":False,"script_submitted_model_requests":0,
+                 "checks":{"executable":{"sha256":"f"*64,"status":"SAME_NATIVE_EXECUTABLE_AS_BASELINE"},
+                           "acp_selection":selection,"historical_input":historical,
+                           "preflight":{"selection_evidence":final_preflight.selection_evidence(selection,r.MODEL),
+                                        "historical_input":historical,"live_execution_authorized":False}}}
+        raw=b.json_bytes(wrapper)
+        with offline_external_call_guard(), patch.object(tui,"resolve",return_value=Path("fixture")):
+            files_before={f.relative_to(self.root):b.sha(f) for f in self.root.rglob("*") if f.is_file()}
+            report=transport.preflight(self.root,pid,"f"*64,selection_raw=raw,selection_sha=b.digest(raw))
+            self.assertEqual(report["status"],"BLOCKED_BEFORE_APPROVAL_OR_RESERVATION")
+            self.assertEqual(report["binding"]["slot"],scope["contract"]["slots"][0])
+            self.assertEqual(report["binding_sha256"],b.digest(b.json_bytes(report["binding"])))
+            self.assertTrue(report["media_contract"]["embedded_resource_blob_candidate"])
+            self.assertFalse(report["media_contract"]["native_mp4_delivery_verified"])
+            self.assertEqual(report["ledger"]["state"],"PENDING")
+            self.assertFalse(report["current_session_verified"])
+            self.assertFalse(report["reservation_created"])
+            self.assertEqual(before,p.inspect(self.root))
+            self.assertEqual(files_before,{f.relative_to(self.root):b.sha(f) for f in self.root.rglob("*") if f.is_file()})
+            for kwargs in ({"selection_raw":raw,"selection_sha":"0"*64},{"selection_raw":raw}):
+                with self.assertRaises(b.BatchError):
+                    transport.preflight(self.root,pid,"f"*64,**kwargs)
+            with self.assertRaises(b.BatchError):
+                transport.preflight(self.root,self.plans[0],"f"*64)
+            with self.assertRaisesRegex(b.BatchError,"ISOLATED_PREPARATION_TRANSPORT_UNVERIFIED"):
+                observation.require_isolated_preparation()

@@ -92,11 +92,9 @@ def select(proc, session, model, methods, notifications, initial_updates):
         rid = len(methods)
         if rid not in (2, 3):
             raise b.BatchError("WP5_ACP_CONFIG_CHANGE_FORBIDDEN")
-        frame = s.rpc_frame({"jsonrpc": "2.0", "id": rid, "method": "session/set_config_option",
-                            "params": {"sessionId": sid, "configId": key, "value": value}})
-        methods.append("session/set_config_option")
-        proc.stdin.write(frame)
-        proc.stdin.flush()
+        t._send_metadata(proc, methods, rid, "session/set_config_option",
+                         {"sessionId": sid, "configId": key, "value": value},
+                         session_id=sid, selector=(key, value))
         updates = []
         response = t._receive(proc.stdout, rid, notifications,
                               selector_session=sid, config_updates=updates)

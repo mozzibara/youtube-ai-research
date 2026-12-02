@@ -2167,3 +2167,58 @@ or creates a generation. If new/missing session directories or capture
 artifacts appear, this specialized review is blocked. No absence of provider
 calls is inferred. Already reviewed attempts remain auditable. Existing
 private production records are not changed by code development.
+
+
+### WP5-T: ACP-first transport feasibility (offline only)
+
+Protocol references reviewed for this design:
+- https://agentclientprotocol.com/protocol/v1/initialization
+- https://agentclientprotocol.com/protocol/v1/content
+- https://agentclientprotocol.com/protocol/v1/prompt-turn
+- https://antigravity.google/docs/cli/acp/
+- https://antigravity.google/docs/cli/prompting
+- https://antigravity.google/docs/ide/extensions/acp/
+- https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session
+
+ACP v1 has no dedicated video content block. Embedded resource blobs can
+encode binary bytes, but the advertised embeddedContext capability and the
+TUI video attachment documentation do not establish native video/audio
+model ingress via ACP. Resource links or file-reading tools are not
+equivalent; do not disguise video as image/audio. A single prompt turn may
+involve multiple internal model exchanges. Provider-internal count cannot
+be established by counting client RPCs.
+
+transport-preflight binds the exact previously staged 300s Carbon clone,
+lineage, both local byte identities, native executable hash and current
+ledger summary under the controller lock. Optionally reuse the pinned
+final no-submit wrapper: verify its SHA, executable pin, selector readback,
+historical input and the original local source again. The old ACP session
+hash is historical only; it cannot identify any new session. The media
+descriptor calculates Base64 overhead without constructing a real prompt.
+There is no automatic fallback, reservation, approval, or AGY connection.
+
+The actual existing metadata connection code now uses one metadata-only
+writer: initialize, session/new, at most two same-session advertised
+selector changes. A short write stops without replay. No prompt writer,
+auth request, permission response, or arbitrary RPC is added. Previously
+approved metadata diagnostics are still opt-in; this revision runs none.
+
+transport-rehearsal exercises a fixed in-memory synthetic peer with the
+existing ACP metadata exchange, same-session configuration readback, a
+sealed synthetic input binding, explicit synthetic approval, one synthetic
+reservation, and one in-memory prompt/capture. The resource blob contains
+only a fixed non-video fixture; no real media or caller-defined endpoint
+can be sent. Concurrent submit attempts, mutation, cancellation and
+response faults preserve consumption and prevent retry. The in-memory
+reservation is not a persistent production ledger. Existing production
+tests independently cover durable reservation and failure review.
+
+ConPTY remains an alternative research path: future implementation needs
+a uniquely owned process, bounded output, exclusive input writer (no
+interactive keyboard/clipboard injection), verified media handoff and
+cleanup. The current fixed synthetic-child smoke is not sufficient. UIA
+is observation/veto only, not submission authority. Do not select a
+fallback on ACP error. Production approval/reservation/dispatch fences
+from WP5-R remain unchanged until a verified current-session adapter and
+native MP4 contract exist and a separate owner authorization is recorded.
+No real prompt, new approval, reservation or release is enabled by this work.
