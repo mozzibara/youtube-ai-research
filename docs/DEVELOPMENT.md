@@ -3207,3 +3207,77 @@ authorized. No actual model calls, AGY/ACP execution/connections,
 approval, reservation, replay, refund, fallback or production ledger
 mutation authorized. RELEASE HOLD. This documentation-only record
 does not authorize main merge, release or another live experiment.
+
+
+### Gate 0 operator read-only acceptance closure (2026-12-02)
+
+Decision: GATE0_LOCAL_ACCEPTANCE=PASS/CLOSED for the bounded local
+read-only scope. No repeat local inspection required absent changed
+inputs, new generation, or a specific defect. Gate 0 vendor trust
+remains unresolved; Gate 1 is not authorized. Both frozen baselines
+remain unchanged: CI #303 runtime reader and CI #308 adapter.
+Documentation-only head 7e3c45920db67fd13c2dfc7ac5f75f0c10ea8cbb
+also passed workflow #309 (run 46839132778).
+
+Operator first report: 763 bytes, SHA-256
+6c6ac5de2063a66f476ecdd9b62ace184509cfcbf68e0de39d6b0709be1c59e8.
+FROZEN_SOURCE_BLOB_MISMATCH, no completed checks. Exact mismatch
+cause/file not identified. Corrected input to exact CI #303 commit
+archive (no working-tree fallback); no code, prior reservation,
+runtime or ledger repair. Subsequent successful report:
+schema wp5_gate0_readonly_v1, 2496 bytes, SHA-256
+d182282a55fb3ea7bd62a1d64752a4fd3e9cb198b3e44bd509bdab21d5c34f8a,
+independently recomputed from uploaded bytes and matched operator
+console. Exit 0; LOCAL_CHECKS_COMPLETE_VENDOR_TRUST_UNVERIFIED.
+Preserve both original reports privately; do not commit raw reports,
+local paths, source/media identifiers or private history digests.
+
+Reported 69/69 frozen blobs verified; four historical input reports
+validated (static exact raw hash, three canonical content matches).
+Executable historical identity matches previously recorded binary
+digest; not independent vendor provenance. Historical ACP readback
+candidate only: image=true, embeddedContext=true, audio=false,
+current session unverified, actual effective model and MP4 delivery
+UNKNOWN. Named processes and controller/review locks observed zero,
+operator confirmed inactive, provider inactivity unverified.
+
+Reported ledger state TWO_MATCHING_READONLY_VALIDATIONS, two
+generations, active consumed/reserved 1, cumulative 2, remaining 0,
+unresolved 0, approval_closed=false. History matched across the two
+observations; atomic snapshot not verified. Prior stopped attempt
+REVIEWED_FAILURE_PRESERVED, no replay. Do not close the exhausted
+generation, reset, refund, or authorize a new generation here.
+Report is aggregate operator-supplied evidence, not a signed
+attestation or independent inspection of the entire private ledger.
+
+Eligible already-staged candidates: 0, distinct pair=false, new plans
+created=0, selection_frozen=false. Gate 2 needs separately approved
+offline preparation of two distinct eligible single-300s inputs.
+Do not infer absence of all cached source assets from this count.
+Gate 0 local closure does not certify Gate 2 readiness.
+
+Reported model requests, AGY process starts, ACP connections, new
+approvals and reservations all zero; production ledger modified=false.
+Actual provider requests null, provider usage UNKNOWN. Independent
+vendor trust UNKNOWN_NO_INDEPENDENT_TRUST_ANCHOR. Gate 1 actual provider
+request ceiling NOT_VERIFIED; synthetic permit PASS is not actual
+gateway evidence. Live execution false, transport BLOCKED, RELEASE
+HOLD. New actual call/AGY/ACP approval ceilings remain zero.
+
+Product completion boundary: the original goal remains a URL-to-full-
+video source-faithful transcript with original responses, physical
+window coverage, explicit missing spans and minimal operator interaction.
+WP6 cached URL/ID and local media input, explicit acquisition plan and
+download interface, physical planning/staging, progress/queue status,
+recovery and review-required export are implemented offline; new URL
+network acquisition has fixture evidence, not actual end-to-end acceptance
+of this interface. WP1-WP3 sampled research and WP4-J single 300s
+integration are historical evidence only. Real provider model, native
+MP4 ingress, safe dispatch and multi-chunk live completion are not
+accepted. No claim of unattended full-video transcription, complete
+visual/OCR extraction, long-video accuracy, or production readiness.
+Prioritize verified usable end-to-end product behavior over further
+generic offline diagnostic expansion. Two-slot pilot proposal is bounded
+single-window acceptance, not full-length multi-chunk product acceptance.
+No new live call, connection, acquisition, staging, main merge or release
+authorized by this record.
