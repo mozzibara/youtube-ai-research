@@ -100,6 +100,8 @@ def add_parser(commands):
     release_preview.add_argument("--root", dest="wp5_root", required=True)
     release_preview.add_argument("--plan", action="append", required=True)
     release_preview.add_argument("--expected-executable-sha256", required=True)
+    release_preview.add_argument("--experimental-one-shot", action="store_true",
+                                 help="one exact historical clone; unverified provider/media experiment only")
     release_audit = sub.add_parser("release-audit", help="read-only bounded release verdict")
     release_audit.add_argument("--root", dest="wp5_root", required=True)
     release_audit.add_argument("--contract", required=True)
@@ -114,6 +116,9 @@ def add_parser(commands):
         step.add_argument("--contract-sha256", required=True)
         step.add_argument("--reviews")
         step.add_argument("--bundles")
+        if name in ("release-approve", "release-run-step"):
+            step.add_argument("--acknowledge-unverified-provider-media", action="store_true",
+                              help="explicit one-shot experimental risk consent; not provider proof")
         if name == "release-approve":
             step.add_argument("--proposal-sha256", required=True)
             step.add_argument("--actor", required=True)
@@ -364,7 +369,8 @@ def dispatch(args):
         elif args.wp5_operation == "release-stage-exact":
             result = release.clone_300s(args.wp5_root, args.historical_plan, args.expected_media_sha256)
         elif args.wp5_operation == "release-preview":
-            result = release.preview(args.wp5_root, args.plan, args.expected_executable_sha256)
+            result = release.preview(args.wp5_root, args.plan, args.expected_executable_sha256,
+                                     experimental_one_shot=args.experimental_one_shot)
         elif args.wp5_operation == "release-audit":
             def supplied(path):
                 return offline_review.strict_json(offline_review.read_artifact(path)) if path else None
@@ -381,10 +387,12 @@ def dispatch(args):
             elif args.wp5_operation == "release-approve":
                 result = g.commit(args.wp5_root, [args.plan], 1, {release.MODEL: 1}, args.proposal_sha256,
                                   actor=args.actor, reason=args.reason, confirmed=args.confirm_approval,
-                                  release_scope=scope)
+                                  release_scope=scope,
+                                  experiment_acknowledged=args.acknowledge_unverified_provider_media)
             else:
                 result = p.run(args.wp5_root, args.plan, args.policy_sha256, 1,
-                               authorized=args.authorize_live, release_scope=scope)
+                               authorized=args.authorize_live, release_scope=scope,
+                               experiment_acknowledged=args.acknowledge_unverified_provider_media)
         elif args.wp5_operation == "acp-correlate":
             result = acp_transport.correlate(args.diagnostic_root, args.slot)
         elif args.wp5_operation == "acp-turn-review":

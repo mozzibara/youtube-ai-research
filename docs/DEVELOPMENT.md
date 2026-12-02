@@ -2090,3 +2090,28 @@ Release pre-invitation failures close only the owned staged TUI window when
 possible, retaining the reservation and any intent. Unknown close requires
 operator recovery; no replay or provider non-use inference. Synthetic trace
 fixtures serialize each JSONL row on exactly one physical line.
+
+
+### Owner-authorized development: single release experiment (provider evidence pending)
+
+The ordinary model fence is unchanged. A distinct experimental contract schema
+is available only via release-preview --experimental-one-shot for exactly one
+byte-identical historical 300s Carbon High clone with verified lineage. The
+preview is not an approval. Its approval proposal digest binds the release
+contract digest. Separate release-approve and release-run-step require the
+explicit --acknowledge-unverified-provider-media flag in addition to their
+existing approval/authorization confirmations. The sealed generation records
+the experimental scope; at most one experimental generation per runtime
+history is allowed, even if closed without use. No automatic retry/refund.
+Under the controller lock the run rechecks the contract, approval, executable,
+budget and exact reservation; the stage path also checks the reservation and
+creates an exclusive launch marker before launching. The model/effort/prompt/
+attachment candidate veto still applies; mismatch closes the owned window when
+possible and retains the reservation. The operator alone submits once, after
+the manual intent, never via script Enter. This limits local reservations and
+submission invitations, not provider-internal calls; invisible provider fallback
+and media ingress are not proven. A captured response must carry the experiment
+contract digest; audit still requires fidelity review and sealed export and
+never grants release readiness, AUTO/ASSISTED or main merge. No current local
+approval, reservation, model call, or provider evidence is implied by implementing
+this contract.

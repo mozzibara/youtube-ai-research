@@ -1,8 +1,9 @@
 """Bounded two-step acceptance contract over the existing WP4/WP5 ledger.
 
 Preview and audit never submit or create approvals. The optional production
-step fence is evaluated under the existing controller lock. It cannot
-relax the model quarantine. Exactly one separate approval generation and
+step fence is evaluated under the existing controller lock. The default
+model quarantine remains; an explicit one-shot experiment has its own schema.
+Exactly one separate approval generation and
 one possible submission per slot; no replay, fallback, or budget refund.
 """
 from __future__ import annotations
@@ -18,6 +19,30 @@ from . import wp6_workspace as x
 MODEL = "gemini-4-carbon-high"
 SHA = re.compile(r"[a-f0-9]{64}")
 SCHEMA = "wp5_release_acceptance_contract_v1"
+EXPERIMENT_SCHEMA = "wp5_release_one_shot_experiment_v1"
+EXPERIMENT_FIELD = "release_experimental_one_shot"
+
+
+def is_experiment(contract):
+    return isinstance(contract, dict) and contract.get("schema") == EXPERIMENT_SCHEMA
+
+
+def _experiment_scope(slots, chain):
+    if len(slots) != 1 or not _hash(slots[0].get("lineage_sha256")):
+        raise b.BatchError("WP5_RELEASE_EXPERIMENT_EXACT_SINGLE_CLONE_REQUIRED")
+    if any(record and record.get(EXPERIMENT_FIELD) is True for _, _, record in chain):
+        raise b.BatchError("WP5_RELEASE_EXPERIMENT_ALREADY_USED")
+
+
+def bind_approval_proposal(proposal, scope):
+    if not is_experiment(scope["contract"]):
+        return proposal
+    bound = {"generation_proposal_sha256": proposal["proposal_sha256"],
+             "release_contract_sha256": scope["contract_sha256"],
+             "experimental_one_shot": True}
+    return {**proposal, "proposal_sha256": b.digest(b.json_bytes(bound)),
+            "experimental_approval_binding": bound,
+            "provider_model_verified": False, "native_mp4_delivery_verified": False}
 
 
 def _hash(value):
@@ -148,7 +173,7 @@ def _scope(root, plans):
     return slots
 
 
-def preview(root, plans, expected_executable_sha256):
+def preview(root, plans, expected_executable_sha256, *, experimental_one_shot=False):
     """Freeze a read-only proposed acceptance contract; no approval is made."""
     if not _hash(expected_executable_sha256):
         raise b.BatchError("WP5_RELEASE_NATIVE_SHA_REQUIRED")
@@ -161,6 +186,10 @@ def preview(root, plans, expected_executable_sha256):
         if not inv["closed"] and policy["total_calls"] != inv["used"]:
             raise b.BatchError("WP5_RELEASE_PRIOR_UNUSED_APPROVAL_MUST_CLOSE")
         slots = _scope(root, plans)
+        if type(experimental_one_shot) is not bool:
+            raise b.BatchError("WP5_RELEASE_EXPERIMENT_FLAG_INVALID")
+        if experimental_one_shot:
+            _experiment_scope(slots, chain)
         prior_plans = {pid for pol, _, _ in chain for pid in pol["plans"]}
         if set(plans) & prior_plans:
             raise b.BatchError("WP5_RELEASE_NEW_PLANS_REQUIRED")
@@ -170,7 +199,7 @@ def preview(root, plans, expected_executable_sha256):
                 raise b.BatchError("WP5_RELEASE_INPUT_ALREADY_RESERVED")
             if any(row["batch_id"] == slot["batch_id"] for row in inv["reused"]):
                 raise b.BatchError("WP5_RELEASE_REUSED_CAPTURE_NOT_NEW_PILOT")
-        payload = {"schema": SCHEMA, "slots": slots, "max_new_submissions": len(slots),
+        payload = {"schema": EXPERIMENT_SCHEMA if experimental_one_shot else SCHEMA, "slots": slots, "max_new_submissions": len(slots),
                    "native_executable_sha256": expected_executable_sha256,
                    "baseline_generation_count": len(chain), "baseline_policy_sha256": sha,
                    "baseline_history_sha256": p.history_digest(root, inv["rows"], prior_plans),
@@ -184,7 +213,7 @@ def _validate(root, contract, expected_sha):
     if (not isinstance(contract, dict) or set(contract) != {"schema", "slots", "max_new_submissions",
             "baseline_generation_count", "baseline_policy_sha256", "baseline_history_sha256",
             "baseline_consumed_or_reserved", "native_executable_sha256", "mode", "retry_slots_authorized", "live_execution_authorized"}
-            or contract.get("schema") != SCHEMA or not _hash(expected_sha)
+            or contract.get("schema") not in (SCHEMA, EXPERIMENT_SCHEMA) or not _hash(expected_sha)
             or b.digest(b.json_bytes(contract)) != expected_sha
             or type(contract.get("max_new_submissions")) is not int
             or not 1 <= contract["max_new_submissions"] <= 2
@@ -206,6 +235,9 @@ def _validate(root, contract, expected_sha):
     inv = p.inventory(root, policy, sha)
     chain = p.generation_chain(root)
     n = contract["baseline_generation_count"]
+    experimental = is_experiment(contract)
+    if experimental:
+        _experiment_scope(slots, chain[:n])
     if len(chain) < n or len(chain) > n+len(slots) or chain[n-1][1] != contract["baseline_policy_sha256"]:
         raise b.BatchError("WP5_RELEASE_GENERATION_SCOPE_CHANGED")
     prior = {pid for pol, _, _ in chain[:n] for pid in pol["plans"]}
@@ -223,6 +255,7 @@ def _validate(root, contract, expected_sha):
             pol, owner_sha, record = chain[n+i]
             if (record is None or record.get("mode") != "MANUAL"
                     or record.get("release_contract_sha256") != expected_sha or record.get("release_slot") != i+1
+                    or (record.get(EXPERIMENT_FIELD) is True) != experimental
                     or pol["plans"] != [slot["plan_id"]] or pol["total_calls"] != 1
                     or pol["model_caps"] != {MODEL: 1} or pol["retry_slots_authorized"] != 0):
                 raise b.BatchError("WP5_RELEASE_GENERATION_SCOPE_CHANGED")
@@ -243,6 +276,8 @@ def _validate(root, contract, expected_sha):
             if (evidence.get("release_native_executable_sha256") != contract["native_executable_sha256"]
                     or not _hash(evidence.get("release_tui_observation_sha256"))):
                 raise b.BatchError("WP5_RELEASE_TUI_EVIDENCE_MISSING_OR_MISMATCH")
+            if experimental and evidence.get("release_experiment_contract_sha256") != expected_sha:
+                raise b.BatchError("WP5_RELEASE_EXPERIMENT_CAPTURE_EVIDENCE_MISSING")
         rows.append({**slot, "state": state["state"], "policy_sha256": owner_sha,
                      "response_sha256": response_sha, "response_self_report": self_report})
     # Never permit an early second approval or submission, even if the ledger
@@ -339,7 +374,8 @@ def audit(root, contract, expected_sha, *, reviews=None, bundles=None):
         return {"status": state, "contract_sha256": expected_sha, "slots": rows,
                 "next_plan_id": next_plan, "new_consumed_or_reserved": consumed,
                 "max_new_submissions": len(rows), "remaining_ceiling_not_authorization": len(rows)-consumed,
-                "verified_exports": checked, "provider_model_verified": False,
+                "verified_exports": checked, **({"experimental_one_shot": True} if is_experiment(contract) else {}),
+                "provider_model_verified": False,
                 "native_mp4_delivery_verified": False, "auto_capability_verified": False,
                 "release_ready": False, "main_merge_authorized": False, "live_execution_authorized": False,
                 "model_requests": 0}
@@ -354,7 +390,7 @@ def verify_step_locked(root, contract, expected_sha, pid, policy_sha, count, rev
     if (state != "SLOT_APPROVED_LIVE_FENCE_REQUIRED" or next_plan != pid
             or consumed >= len(rows) or next(r["policy_sha256"] for r in rows if r["plan_id"] == pid) != policy_sha):
         raise b.BatchError("WP5_RELEASE_STEP_BLOCKED")
-    # The live model fence in production.run is still mandatory.
+    # Only the explicit experiment schema can select the separate dispatch path.
     return True
 
 
@@ -366,8 +402,10 @@ def verify_approval_locked(root, scope, plans, total, models, mode):
     state, next_plan, _ = _decision_with_exports(root, inv, rows, scope["reviews"], scope["bundles"])
     if state != "NEED_SEPARATE_SLOT_APPROVAL" or plans != [next_plan] or consumed >= len(rows):
         raise b.BatchError("WP5_RELEASE_APPROVAL_BLOCKED")
-    # Do not create a stranded approval while the actual model fence is closed.
-    b.require_live_model_verification(MODEL, b.MODELS[MODEL])
+    # Ordinary contracts still require provider proof. Experimental contracts
+    # may only prepare a one-shot approval; actual run requires separate consent.
+    if not is_experiment(scope["contract"]):
+        b.require_live_model_verification(MODEL, b.MODELS[MODEL])
     from . import wp5_tui_launch as tui
     tui.resolve(scope["contract"]["native_executable_sha256"])
     return True
@@ -377,4 +415,30 @@ def approval_preview(root, scope, pid):
     from . import wp5_authorization as auth
     with c.controller_lock(root) as root:
         verify_approval_locked(root, scope, [pid], 1, {MODEL: 1}, "MANUAL")
-        return auth._preview_locked(root, [pid], 1, {MODEL: 1}, "MANUAL")
+        proposal = auth._preview_locked(root, [pid], 1, {MODEL: 1}, "MANUAL")
+        return bind_approval_proposal(proposal, scope)
+
+
+def require_reserved_experiment(root, base, plan, job, permit, contract, native_sha256):
+    """Revalidate the sealed one-shot approval and exact outstanding reservation.
+
+    Called only under the production controller lock. This is not provider
+    verification and grants nothing outside the reserved MANUAL experiment.
+    """
+    if not is_experiment(contract) or permit is None:
+        raise b.BatchError("WP5_RELEASE_EXPERIMENT_SCOPE_REQUIRED")
+    p.verify_dispatch(root, base, plan, job, permit)
+    expected_sha = b.digest(b.json_bytes(contract))
+    _, rows, consumed = _validate(root, contract, expected_sha)
+    row = rows[0]
+    if (consumed != 1 or row["state"] != "RESERVED_UNRESOLVED"
+            or row["policy_sha256"] != permit["policy_sha256"]
+            or row["plan_id"] != permit["plan_id"] or permit["index"] != 1
+            or row["batch_id"] != base.name or row["media_sha256"] != plan["media_sha256"]
+            or row["prompt_sha256"] != plan["prompt_sha256"]
+            or job != {"id": "j01", "model": MODEL, "effort": "high"}
+            or native_sha256 != contract["native_executable_sha256"]):
+        raise b.BatchError("WP5_RELEASE_EXPERIMENT_RESERVATION_MISMATCH")
+    from . import wp5_tui_launch as tui
+    tui.resolve(native_sha256)
+    return expected_sha

@@ -86,7 +86,7 @@ def _preview_locked(root, plans, total, models, mode):
 
 
 def commit(root, plans, total, models, proposal_sha256, *, actor, reason,
-           confirmed=False, mode="MANUAL", release_scope=None):
+           confirmed=False, mode="MANUAL", release_scope=None, experiment_acknowledged=False):
     """Append a separately approved, exact manual execution scope.
 
     AUTO/ASSISTED approval remains unavailable. This operation never launches
@@ -98,10 +98,18 @@ def commit(root, plans, total, models, proposal_sha256, *, actor, reason,
         raise b.BatchError("WP5_AUTOMATION_CAPABILITY_UNVERIFIED")
     approval = c.review_digest(actor, reason)
     with c.controller_lock(root) as root:
+        experimental = False
         if release_scope is not None:
             from . import wp5_release_acceptance as release
             release.verify_approval_locked(root, release_scope, plans, total, models, mode)
+            experimental = release.is_experiment(release_scope["contract"])
+        if experimental and experiment_acknowledged is not True:
+            raise b.BatchError("WP5_RELEASE_EXPERIMENT_EXPLICIT_ACK_REQUIRED")
+        if not experimental and experiment_acknowledged is not False:
+            raise b.BatchError("WP5_RELEASE_EXPERIMENT_SCOPE_REQUIRED")
         proposal = _preview_locked(root, plans, total, models, mode)
+        if experimental:
+            proposal = release.bind_approval_proposal(proposal, release_scope)
         if proposal_sha256 != proposal["proposal_sha256"]:
             raise b.BatchError("WP5_GENERATION_PROPOSAL_CHANGED")
         old, previous = p.load_policy(root)
@@ -121,6 +129,8 @@ def commit(root, plans, total, models, proposal_sha256, *, actor, reason,
             record["release_contract_sha256"] = release_scope["contract_sha256"]
             record["release_slot"] = next(i for i, slot in enumerate(release_scope["contract"]["slots"], 1)
                                           if slot["plan_id"] == plans[0])
+            if experimental:
+                record[release.EXPERIMENT_FIELD] = True
         raw = b.json_bytes(record)
         path = b.safe_path(root, p.GENERATION_DIR / f"{len(chain):06d}.json")
         if path.exists():

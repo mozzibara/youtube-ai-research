@@ -94,6 +94,12 @@ def generation_chain(root):
                     or type(rec["release_slot"]) is not int or rec["release_slot"] not in (1, 2)):
                 raise b.BatchError("WP5_RELEASE_GENERATION_RECORD_INVALID")
             allowed_fields -= release_fields
+        if "release_experimental_one_shot" in allowed_fields:
+            if (rec["release_experimental_one_shot"] is not True or not release_fields <= set(rec)
+                    or rec["release_slot"] != 1 or any(old and old.get("release_experimental_one_shot") is True
+                                                       for _, _, old in chain)):
+                raise b.BatchError("WP5_RELEASE_EXPERIMENT_GENERATION_INVALID")
+            allowed_fields.remove("release_experimental_one_shot")
         if (not isinstance(rec, dict) or allowed_fields not in ({
                 "schema", "generation", "previous_policy_sha256", "previous_history_sha256",
                 "policy", "mode", "approval_sha256", "proposal_sha256"}, {
@@ -900,7 +906,8 @@ def progress_checkpoint(root, start, row, reserved, settled, phase):
                  b.json_bytes(body))
 
 
-def run(root, pid, expected_sha, count, *, authorized=False, release_scope=None):
+def run(root, pid, expected_sha, count, *, authorized=False, release_scope=None,
+        experiment_acknowledged=False):
     """Live entrypoint; only call after separate explicit owner authorization."""
     if authorized is not True:
         raise b.BatchError("WP4_PRODUCTION_EXPLICIT_AUTHORIZATION_REQUIRED")
@@ -913,18 +920,28 @@ def run(root, pid, expected_sha, count, *, authorized=False, release_scope=None)
             if (not isinstance(release_scope, dict)
                     or release_scope.get("contract_sha256") != current_record["release_contract_sha256"]):
                 raise b.BatchError("WP5_RELEASE_CONTRACT_REQUIRED")
+        experimental_contract = None
         if release_scope is not None:
             if not isinstance(release_scope, dict) or set(release_scope) != {"contract", "contract_sha256", "reviews", "bundles"}:
                 raise b.BatchError("WP5_RELEASE_SCOPE_INVALID")
             from . import wp5_release_acceptance as release
             release.verify_step_locked(root, release_scope["contract"], release_scope["contract_sha256"],
                                        pid, sha, count, release_scope["reviews"], release_scope["bundles"])
+            if release.is_experiment(release_scope["contract"]):
+                if experiment_acknowledged is not True:
+                    raise b.BatchError("WP5_RELEASE_EXPERIMENT_EXPLICIT_ACK_REQUIRED")
+                experimental_contract = release_scope["contract"]
+        if experiment_acknowledged is not False and experimental_contract is None:
+            raise b.BatchError("WP5_RELEASE_EXPERIMENT_SCOPE_REQUIRED")
         candidates = select(root, p, sha, pid, count)
         if not candidates:
             return {"status": "NO_PENDING", **summary(p, sha, inventory(root, p, sha))}
-        # No reservation, GUI launch or submit permission without a trusted model adapter.
-        for row in candidates:
-            b.require_live_model_verification(row["model"], row["job"]["effort"])
+        # The generic fence remains mandatory except for the sealed experiment.
+        if experimental_contract is None:
+            for row in candidates:
+                b.require_live_model_verification(row["model"], row["job"]["effort"])
+        elif len(candidates) != 1 or candidates[0]["model"] != "gemini-4-carbon-high":
+            raise b.BatchError("WP5_RELEASE_EXPERIMENT_SCOPE_REQUIRED")
         release_native_sha256 = None
         if release_scope is not None:
             from . import wp5_tui_launch as tui
@@ -958,7 +975,12 @@ def run(root, pid, expected_sha, count, *, authorized=False, release_scope=None)
                     status = "PAUSED_AT_SETTLEMENT_BOUNDARY"
                     break
                 check_emergency(root, start)
-                b.require_live_model_verification(row["model"], row["job"]["effort"])
+                if experimental_contract is None:
+                    b.require_live_model_verification(row["model"], row["job"]["effort"])
+                else:
+                    release.verify_step_locked(root, experimental_contract, release_scope["contract_sha256"],
+                                               pid, sha, 1, release_scope["reviews"], release_scope["bundles"])
+                    tui.resolve(release_native_sha256)
                 b.write_once(root, file_for(row, "reservations"), b.json_bytes(reservation(row, sha)))
                 reserved += 1
                 progress_checkpoint(root, start, row, reserved, settled, "RESERVED")
@@ -966,6 +988,8 @@ def run(root, pid, expected_sha, count, *, authorized=False, release_scope=None)
                 # A pause arriving after this reservation takes effect after
                 # this attempt settles. Exceptions retain the reservation.
                 launch = {"release_native_sha256": release_native_sha256} if release_native_sha256 is not None else {}
+                if experimental_contract is not None:
+                    launch["experimental_contract"] = experimental_contract
                 b.live_job(root, row["base"], row["batch_plan"], row["job"], pg, clipboard,
                            allow_full_primary=p["allow_full_primary"], wp4_permit=permit, **launch,
                            stop_check=lambda: check_emergency(root, start))

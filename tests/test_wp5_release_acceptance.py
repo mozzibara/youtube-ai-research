@@ -199,3 +199,114 @@ class ReleaseTests(unittest.TestCase):
             r.approval_preview(self.root,scope,second)
         with self.assertRaisesRegex(b.BatchError,"STEP_BLOCKED"):
             p.run(self.root,second,policy,1,authorized=True,release_scope=scope)
+
+
+    def experiment(self):
+        old = w.load(self.root,self.old)[2]
+        win = old["chunks"][0]
+        prior = w.read_binding(self.root,w.base_for(self.old),self.old,old,win)[0]
+        with patch.object(b,"check_media",return_value={"duration_seconds":300.0,
+                    "bytes":(self.root/w.chunk_folder(w.base_for(self.old),win)/"sample.mp4").stat().st_size}):
+            pid = r.clone_300s(self.root,self.old,prior["media_sha256"])["slot"]["plan_id"]
+        value = r.preview(self.root,[pid],"f"*64,experimental_one_shot=True)
+        return pid, {"contract":value["contract"],"contract_sha256":value["contract_sha256"],"reviews":[],"bundles":{}}
+
+    def test_experimental_contract_is_one_exact_clone_and_requires_separate_ack(self):
+        for plans in (self.plans,[self.plans[0]]):
+            with self.assertRaisesRegex(b.BatchError,"EXPERIMENT_EXACT_SINGLE_CLONE_REQUIRED"):
+                r.preview(self.root,plans,"f"*64,experimental_one_shot=True)
+        pid,scope = self.experiment()
+        before = p.inspect(self.root)
+        with patch.object(tui,"resolve",return_value=Path("fixture")):
+            preview = r.approval_preview(self.root,scope,pid)
+            self.assertIn("experimental_approval_binding",preview)
+            with self.assertRaisesRegex(b.BatchError,"EXPERIMENT_EXPLICIT_ACK_REQUIRED"):
+                auth.commit(self.root,[pid],1,{r.MODEL:1},preview["proposal_sha256"],actor="fixture",
+                            reason="Synthetic risk acknowledgement",confirmed=True,release_scope=scope)
+            with self.assertRaisesRegex(b.BatchError,"PROPOSAL_CHANGED"):
+                auth.commit(self.root,[pid],1,{r.MODEL:1},preview["experimental_approval_binding"]["generation_proposal_sha256"],
+                            actor="fixture",reason="Synthetic risk acknowledgement",confirmed=True,
+                            release_scope=scope,experiment_acknowledged=True)
+        self.assertEqual(before,p.inspect(self.root))
+        with self.assertRaisesRegex(b.BatchError,"LIVE_MODEL_EVIDENCE_REQUIRED"):
+            b.require_live_model_verification(r.MODEL,"high")
+        with self.assertRaisesRegex(b.BatchError,"LIVE_MODEL_KNOWN_FALLBACK_RISK"):
+            b.require_live_model_verification("gemini-3.8-flash-medium","medium")
+
+    def experimental_fixture(self, stack, observation):
+        stack.enter_context(offline_external_call_guard())
+        for module,name,value in (
+            (tui,"resolve",Path("fixture")),(b,"is_windows",True),(b,"validate_live_proofs",{}),
+            (b,"context_cli_preflight",("fixture",{})),(b,"gui_context",(object(),object())),
+            (b,"persist_session_baseline",(Path("fixture"),set())),
+            (b,"stage_window",(1,"synthetic")),
+            (tui,"observe_staged_candidate",observation),(b,"close_pilot_window","CLOSED")):
+            stack.enter_context(patch.object(module,name,return_value=value))
+
+    def approve_experiment(self,pid,scope):
+        proposal = r.approval_preview(self.root,scope,pid)
+        return auth.commit(self.root,[pid],1,{r.MODEL:1},proposal["proposal_sha256"],actor="fixture",
+                           reason="Synthetic risk acknowledgement",confirmed=True,release_scope=scope,
+                           experiment_acknowledged=True)["policy"]["policy_sha256"]
+
+    def test_experimental_one_shot_real_ledger_failure_preserves_reservation(self):
+        pid,scope = self.experiment()
+        with ExitStack() as stack:
+            self.experimental_fixture(stack,{"status":"TUI_STAGED_UNKNOWN_OR_MISMATCH"})
+            never = stack.enter_context(patch.object(b,"wait_live_pair",side_effect=AssertionError("submission invitation forbidden")))
+            policy = self.approve_experiment(pid,scope)
+            before = p.inspect(self.root)
+            with self.assertRaisesRegex(b.BatchError,"EXPERIMENT_EXPLICIT_ACK_REQUIRED"):
+                p.run(self.root,pid,policy,1,authorized=True,release_scope=scope)
+            with self.assertRaisesRegex(b.BatchError,"CONTRACT_REQUIRED"):
+                p.run(self.root,pid,policy,1,authorized=True)
+            self.assertEqual(before,p.inspect(self.root))
+            with self.assertRaisesRegex(b.BatchError,"TUI_OBSERVATION_UNKNOWN_OR_MISMATCH"):
+                p.run(self.root,pid,policy,1,authorized=True,release_scope=scope,experiment_acknowledged=True)
+            never.assert_not_called()
+            audit = r.audit(self.root,scope["contract"],scope["contract_sha256"])
+            self.assertEqual(audit["new_consumed_or_reserved"],1)
+            self.assertEqual(audit["remaining_ceiling_not_authorization"],0)
+            self.assertEqual(audit["status"],"STOP_RECOVERY_OR_REVIEW_NO_REPLAY")
+            self.assertFalse(audit["release_ready"])
+            self.assertFalse(audit["provider_model_verified"])
+            self.assertFalse(audit["native_mp4_delivery_verified"])
+            with self.assertRaisesRegex(b.BatchError,"STEP_BLOCKED"):
+                p.run(self.root,pid,policy,1,authorized=True,release_scope=scope,experiment_acknowledged=True)
+
+    def test_experimental_success_is_structural_only_and_cannot_repeat(self):
+        pid,scope = self.experiment()
+        raw = b.json_bytes({"transcript":"synthetic experiment only","uncertainties":[],"status":"COMPLETE"})
+        trace = b"\n".join(json.dumps(row,ensure_ascii=False).encode("utf-8") for row in (
+            {"type":"USER_INPUT","source":"USER_EXPLICIT","status":"DONE","content":b.PROMPT,"media":[{}]},
+            {"type":"PLANNER_RESPONSE","source":"MODEL","status":"DONE","content":raw.decode()}))
+        observation = {"status":"TUI_STAGED_LABELS_CANDIDATE_ONLY","live_execution_authorized":False,
+                       "actual_model":"UNKNOWN","actual_media_identity":"UNKNOWN"}
+        with ExitStack() as stack:
+            self.experimental_fixture(stack,observation)
+            stack.enter_context(patch.object(b,"wait_live_pair",return_value=(trace,raw,trace)))
+            policy = self.approve_experiment(pid,scope)
+            # The actual default fence is not patched for this experiment.
+            with self.assertRaisesRegex(b.BatchError,"LIVE_MODEL_EVIDENCE_REQUIRED"):
+                b.require_live_model_verification(r.MODEL,"high")
+            out = p.run(self.root,pid,policy,1,authorized=True,release_scope=scope,experiment_acknowledged=True)
+            self.assertEqual(out["new_reserved_attempts"],1)
+            self.assertEqual(out["script_submitted_model_requests"],0)
+            audit = r.audit(self.root,scope["contract"],scope["contract_sha256"])
+            self.assertEqual(audit["status"],"STOP_HUMAN_FIDELITY_REVIEW_REQUIRED")
+            slot = audit["slots"][0]
+            scope["reviews"].append({"plan_id":pid,"response_sha256":slot["response_sha256"],
+                "media_sha256":slot["media_sha256"],"listened_full_window":True,
+                "critical_content_preserved":True,"no_material_invention":True})
+            scope["bundles"][pid] = x.export(self.root,pid)["bundle_sha256"]
+            audit = r.audit(self.root,scope["contract"],scope["contract_sha256"],
+                            reviews=scope["reviews"],bundles=scope["bundles"])
+            self.assertEqual(audit["status"],"STRUCTURAL_ACCEPTANCE_COMPLETE_RELEASE_BLOCKED")
+            for key in ("provider_model_verified","native_mp4_delivery_verified","auto_capability_verified",
+                        "release_ready","main_merge_authorized","live_execution_authorized"):
+                self.assertFalse(audit[key])
+            self.assertEqual(audit["remaining_ceiling_not_authorization"],0)
+            with self.assertRaisesRegex(b.BatchError,"STEP_BLOCKED"):
+                p.run(self.root,pid,policy,1,authorized=True,release_scope=scope,experiment_acknowledged=True)
+            with self.assertRaisesRegex(b.BatchError,"EXPERIMENT_ALREADY_USED"):
+                r.preview(self.root,[pid],"f"*64,experimental_one_shot=True)

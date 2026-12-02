@@ -511,7 +511,18 @@ def require_wp4_dispatch(root, base, plan, job=None, permit=None):
         raise BatchError("WP4_PRODUCTION_ROOT_LEGACY_DISPATCH_FORBIDDEN")
 
 
-def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_identity=False, prompt=PROMPT, wp4_permit=None, stop_check=None, diagnostic_only=False, diagnostic_ready_observer=None, diagnostic_native_sha256=None, release_native_sha256=None):
+def _require_dispatch_model(root, base, plan, job, permit, experimental_contract, native_sha256):
+    if experimental_contract is None:
+        require_live_model_verification(job["model"], job["effort"])
+        return None
+    from . import wp5_release_acceptance as release
+    return release.require_reserved_experiment(root, base, plan, job, permit, experimental_contract, native_sha256)
+
+
+def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_identity=False, prompt=PROMPT, wp4_permit=None, stop_check=None, diagnostic_only=False, diagnostic_ready_observer=None, diagnostic_native_sha256=None, release_native_sha256=None, experimental_contract=None):
+    if experimental_contract is not None and (diagnostic_only or not return_identity or log_path is not None
+            or wp4_permit is None or release_native_sha256 is None or diagnostic_native_sha256 is not None):
+        raise BatchError("WP5_RELEASE_EXPERIMENT_SCOPE_REQUIRED")
     if release_native_sha256 is not None and (diagnostic_only or wp4_permit is None or diagnostic_native_sha256 is not None):
         raise BatchError("WP5_TUI_RELEASE_SCOPE_REQUIRED")
     if diagnostic_native_sha256 is not None and diagnostic_only is not True:
@@ -525,7 +536,7 @@ def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_
         verify_scope(root, base, job, plan)
     else:
         require_wp4_dispatch(root, base, plan, job, wp4_permit)
-        require_live_model_verification(job["model"], job["effort"])
+        _require_dispatch_model(root, base, plan, job, wp4_permit, experimental_contract, release_native_sha256)
     if wp4_permit is not None and prompt != PROMPT:
         raise BatchError("WP4_PRODUCTION_PROMPT_OVERRIDE_FORBIDDEN")
     if stop_check is not None:
@@ -541,6 +552,21 @@ def stage_window(root, base, job, plan, pg, pyperclip, log_path=None, *, return_
         from . import wp5_tui_launch as tui_launch
         native, launch_args, candidate = tui_launch.candidate(job, native_pin)
         exe = str(native)
+        if experimental_contract is not None:
+            # Exclusive marker even if the prior launch failed before provider use.
+            folder = base / job["id"]
+            claim_raw = read_bytes(safe_path(root, folder / "claim.json"))
+            if parse_json(claim_raw) != {"job": job, "reservation": "POSSIBLE_SUBMISSION"}:
+                raise BatchError("WP4_PRODUCTION_CLAIM_INVALID")
+            marker = safe_path(root, folder / "wp5-release-experiment-launch.json")
+            try:
+                with marker.open("xb") as handle:
+                    handle.write(json_bytes({"contract_sha256": digest(json_bytes(experimental_contract)),
+                                             "permit": wp4_permit, "claim_sha256": digest(claim_raw)}))
+                    handle.flush()
+                    os.fsync(handle.fileno())
+            except FileExistsError as exc:
+                raise BatchError("WP5_RELEASE_EXPERIMENT_LAUNCH_ALREADY_ATTEMPTED") from exc
         write_once(root, base / job["id"] / "tui-launch-candidate.json", json_bytes(candidate))
     log_arg = ""
     if log_path is not None:
@@ -2033,13 +2059,16 @@ def authorize_clipboard_recovery(root, base, plan, job, pg, *, reason="FILE_DROP
 
 def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
              recovery_reason="FILE_DROP_FAILED", allow_full_primary=False, wp4_permit=None, stop_check=None,
-             release_native_sha256=None):
+             release_native_sha256=None, experimental_contract=None):
+    if experimental_contract is not None and (wp4_permit is None or release_native_sha256 is None or recover_clipboard):
+        raise BatchError("WP5_RELEASE_EXPERIMENT_SCOPE_REQUIRED")
     if release_native_sha256 is not None and wp4_permit is None:
         raise BatchError("WP5_TUI_RELEASE_SCOPE_REQUIRED")
     require_wp4_dispatch(root, base, plan, job, wp4_permit)
     if wp4_permit is not None and recover_clipboard:
         raise BatchError("WP4_NO_AUTOMATIC_RESUBMISSION")
-    require_live_model_verification(job["model"], job["effort"])
+    experiment_sha = _require_dispatch_model(root, base, plan, job, wp4_permit,
+                                              experimental_contract, release_native_sha256)
     if stop_check is not None:
         stop_check()
     folder = base / job["id"]
@@ -2055,6 +2084,8 @@ def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
         options["stop_check"] = stop_check
     if release_native_sha256 is not None:
         options["release_native_sha256"] = release_native_sha256
+    if experimental_contract is not None:
+        options["experimental_contract"] = experimental_contract
     hwnd, title = stage_window(root, base, job, plan, pg, pyperclip, return_identity=True, **options)
     try:
         if stop_check is not None:
@@ -2069,7 +2100,7 @@ def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
             workspace(root, base, job, plan)
             if stop_check is not None:
                 stop_check()
-            require_live_model_verification(job["model"], job["effort"])
+            _require_dispatch_model(root, base, plan, job, wp4_permit, experimental_contract, release_native_sha256)
         release_observation_sha = None
         if release_native_sha256 is not None:
             release_observation_sha = digest(read_bytes(safe_path(root, folder / "wp5-release-tui-observation.json")))
@@ -2085,6 +2116,9 @@ def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
         if release_native_sha256 is not None and close_pilot_window(pg, hwnd, title) not in ("CLOSED", "ALREADY_CLOSED"):
             raise BatchError("WP5_RELEASE_MANUAL_CLOSE_REQUIRED") from exc
         raise
+    if experiment_sha is not None:
+        print("ONE-SHOT EXPERIMENT ONLY: actual provider model, effort and media ingress are UNVERIFIED.", flush=True)
+        print("Do not submit if model/effort, prompt or attachment differs; no retry or fallback.", flush=True)
     print("Verify the MP4 chip and prompt. Press Enter ONCE in AGY. No copy or close needed.", flush=True)
     print("Do not start other AGY sessions. On timeout do not resubmit.", flush=True)
     started = time.monotonic()
@@ -2127,6 +2161,8 @@ def live_job(root, base, plan, job, pg, pyperclip, *, recover_clipboard=False,
     if release_observation_sha is not None:
         evidence["release_tui_observation_sha256"] = release_observation_sha
         evidence["release_native_executable_sha256"] = release_native_sha256
+    if experiment_sha is not None:
+        evidence["release_experiment_contract_sha256"] = experiment_sha
     if pair_proof is not None:
         evidence["trace_pair_evidence_sha256"] = digest(json_bytes(pair_proof))
     if intent_sha is not None:
