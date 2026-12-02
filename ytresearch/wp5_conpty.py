@@ -22,16 +22,15 @@ READY = b"WP5_SYNTHETIC_READY"
 FIXED_INPUT = b"wp5-fixed-fixture"
 FIXED_ACK = b"wp5-fixed-ack"
 INPUT_DIGEST = b"WP5_HASH_" + hashlib.sha256(FIXED_INPUT).hexdigest().encode("ascii")
-CHILD = (
-    "import hashlib,os,sys;"
-    "print('WP5_SYNTHETIC_READY',flush=True);"
-    "data=sys.stdin.readline().rstrip('\\r\\n');"
-    "print('WP5_HASH_'+hashlib.sha256(data.encode('ascii')).hexdigest(),flush=True);"
-    "print('WP5_PID_'+str(os.getpid())+'_END',flush=True);"
-    "print('WP5_SYNTHETIC_CONPTY_OK',flush=True);"
-    "ack=sys.stdin.readline().rstrip('\\r\\n');"
-    "sys.exit(0 if data=='wp5-fixed-fixture' and ack=='wp5-fixed-ack' else 7)"
-)
+# Stable, stage-specific exit codes from the fixed child only.
+CHILD_EXIT_STAGES = {
+    0: "COMPLETE",
+    10: "OPEN_CONIN_FAILED", 11: "OPEN_CONOUT_FAILED",
+    12: "INPUT_CONSOLE_MODE_FAILED", 13: "OUTPUT_CONSOLE_MODE_FAILED",
+    14: "READY_WRITE_FAILED", 15: "INPUT_READ_FAILED", 16: "INPUT_MISMATCH",
+    17: "RESPONSE_WRITE_FAILED", 18: "ACK_READ_FAILED", 19: "ACK_MISMATCH",
+    20: "CONSOLE_HANDLE_CLOSE_FAILED", 21: "CHILD_API_UNAVAILABLE",
+}
 PASS = "SYNTHETIC_TRANSPORT_PASS"
 UNKNOWN = "SYNTHETIC_TRANSPORT_UNKNOWN"
 
@@ -90,6 +89,118 @@ def render_fixture(raw, *, width=80, height=12):
         else:
             return None
     return tuple("".join(row).rstrip() for row in rows)
+
+
+def _fixture_exchange(read_line, write_line, pid, std_console_mask):
+    """Fixed child protocol: no caller payload, no standard-stream dependency."""
+    ready = READY.decode("ascii")
+    if not write_line(ready + "\r\n"):
+        return 14
+    data = read_line()
+    if data is None:
+        return 15
+    if data != FIXED_INPUT.decode("ascii"):
+        return 16
+    # Report the actual received bytes; no input echo counts as proof.
+    digest = hashlib.sha256(data.encode("ascii")).hexdigest()
+    response = ("WP5_HASH_" + digest + "\r\n"
+                + "WP5_PID_" + str(pid) + "_END\r\n"
+                + "WP5_STD_CONSOLE_" + str(std_console_mask) + "_END\r\n"
+                + MARKER.decode("ascii") + "\r\n")
+    if not write_line(response):
+        return 17
+    ack = read_line()
+    if ack is None:
+        return 18
+    return 0 if ack == FIXED_ACK.decode("ascii") else 19
+
+
+def _native_child():
+    """Open the attached console devices explicitly, not redirected stdio.
+
+    Only the worker's fixed Python child uses this function. No file path,
+    endpoint, external command, model, or input can be selected by the caller.
+    """
+    import ctypes as ct
+    from ctypes import wintypes as w
+
+    k = ct.WinDLL("kernel32", use_last_error=True)
+    H, D, P = w.HANDLE, w.DWORD, ct.c_void_p
+
+    def api(name, result, *args):
+        f = getattr(k, name)
+        f.restype, f.argtypes = result, args
+        return f
+
+    open_console = api("CreateFileW", H, w.LPCWSTR, D, D, P, D, D, H)
+    close = api("CloseHandle", w.BOOL, H)
+    get_mode = api("GetConsoleMode", w.BOOL, H, ct.POINTER(D))
+    set_mode = api("SetConsoleMode", w.BOOL, H, D)
+    get_std = api("GetStdHandle", H, D)
+    read_console = api("ReadConsoleW", w.BOOL, H, P, D, ct.POINTER(D), P)
+    write_console = api("WriteConsoleW", w.BOOL, H, w.LPCWSTR, D, ct.POINTER(D), P)
+    invalid = ct.c_void_p(-1).value
+    handles = []
+
+    def device(name):
+        # GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+        # OPEN_EXISTING; no inheritable security attributes.
+        handle = open_console(name, 0xc0000000, 3, None, 3, 0, None)
+        if handle in (None, 0, invalid):
+            return None
+        handles.append(handle)
+        return handle
+
+    def exchange():
+        rin = device("CONIN$")
+        if rin is None:
+            return 10
+        wout = device("CONOUT$")
+        if wout is None:
+            return 11
+        mode = D()
+        # Processed, line input; no echo or VT input. Explicitly verify mode.
+        if not get_mode(rin, ct.byref(mode)) or not set_mode(rin, 3):
+            return 12
+        if not get_mode(rin, ct.byref(mode)) or mode.value != 3:
+            return 12
+        # Processed, wrap-at-EOL output; standard console screen semantics.
+        if not get_mode(wout, ct.byref(mode)) or not set_mode(wout, 3):
+            return 13
+        if not get_mode(wout, ct.byref(mode)) or mode.value != 3:
+            return 13
+        # Diagnostic only: which of the original std handles were consoles?
+        mask = 0
+        for i, kind in enumerate((-10, -11, -12)):
+            handle = get_std(kind & 0xffffffff)
+            if handle not in (None, 0, invalid) and get_mode(handle, ct.byref(mode)):
+                mask |= 1 << i
+
+        def read_line():
+            buf = ct.create_unicode_buffer(128)
+            got = D()
+            if not read_console(rin, buf, len(buf), ct.byref(got), None):
+                return None
+            if not 0 < got.value <= len(buf):
+                return None
+            text = buf[:got.value]
+            # Require one complete ASCII line, no partial read or retry.
+            if not text.endswith("\n") or not text.isascii():
+                return None
+            return text.rstrip("\r\n")
+
+        def write_line(text):
+            got = D()
+            return bool(write_console(wout, text, len(text), ct.byref(got), None)) and got.value == len(text)
+
+        return _fixture_exchange(read_line, write_line, os.getpid(), mask)
+
+    try:
+        code = exchange()
+    finally:
+        # Release both owned handles even if the first close fails.
+        closed = [bool(close(handle)) for handle in reversed(handles)]
+    return 20 if not all(closed) and code == 0 else code
 
 
 def _native_worker():
@@ -204,8 +315,12 @@ def _native_worker():
         si = StartupEx()
         si.StartupInfo.cb = ct.sizeof(StartupEx)
         si.lpAttributeList = ptr
-        command = ct.create_unicode_buffer(subprocess.list2cmdline([sys.executable, "-I", "-S", "-c", CHILD]))
-        if not create(sys.executable, command, None, None, False, 0x00080000,
+        # Use the real interpreter, not a venv redirector that could spawn a
+        # second process and invalidate the CreateProcess/PID binding.
+        executable = sys._base_executable
+        command = ct.create_unicode_buffer(subprocess.list2cmdline(
+            [executable, "-I", "-S", str(Path(__file__).resolve()), "--fixture-child"]))
+        if not create(executable, command, None, None, False, 0x00080000,
                       None, None, ct.byref(si), ct.byref(info)):
             raise OSError("CHILD_CREATE")
         close_owned(rin)
@@ -241,6 +356,8 @@ def _native_worker():
         raise OSError("DRAIN_TIMEOUT")
     data = bytes(collected)
     pid_marker = ("WP5_PID_" + str(info.dwProcessId) + "_END").encode("ascii")
+    masks = set(re.findall(rb"WP5_STD_CONSOLE_([0-7])_END", data))
+    std_console_mask = int(next(iter(masks))) if len(masks) == 1 else None
     return {"completed": completed and code.value == 0, "drained": state["drained"],
             "truncated": state["truncated"], "marker_observed": MARKER in data,
             "output_bytes": len(data), "output_sha256": hashlib.sha256(data).hexdigest(),
@@ -248,7 +365,8 @@ def _native_worker():
             "ack_written": ack_written, "input_hash_observed": INPUT_DIGEST in data,
             "pid_observed": bool(info.dwProcessId) and pid_marker in data,
             "wait_result": wait_result, "exit_code": code.value,
-            "read_error": state["read_error"], "windows_build": sys.getwindowsversion().build}
+            "read_error": state["read_error"], "windows_build": sys.getwindowsversion().build,
+            "std_console_mask": std_console_mask}
 
 
 def evidence_failures(evidence):
@@ -267,6 +385,9 @@ def evidence_failures(evidence):
         failures.append("CHILD_WAIT_NOT_SIGNALED")
     if evidence.get("exit_code") != 0:
         failures.append("CHILD_EXIT_NONZERO_OR_UNKNOWN")
+    mask = evidence.get("std_console_mask")
+    if type(mask) is not int or not 0 <= mask <= 7:
+        failures.append("STD_CONSOLE_DIAGNOSTIC_NOT_OBSERVED")
     if evidence.get("read_error") not in (0, 109, 232):
         failures.append("UNEXPECTED_READ_ERROR")
     return failures
@@ -318,7 +439,9 @@ def smoke():
     booleans = ("completed", "drained", "truncated", "marker_observed",
                 "ready_observed", "input_written", "ack_written", "input_hash_observed", "pid_observed")
     integers = ("wait_result", "exit_code", "read_error", "windows_build")
-    if (not isinstance(evidence, dict) or set(evidence) != {*booleans, *integers, "output_bytes", "output_sha256"}
+    if (not isinstance(evidence, dict) or set(evidence) != {*booleans, *integers, "output_bytes", "output_sha256", "std_console_mask"}
+            or (evidence["std_console_mask"] is not None and
+                (type(evidence["std_console_mask"]) is not int or not 0 <= evidence["std_console_mask"] <= 7))
             or any(type(evidence[k]) is not int or not 0 <= evidence[k] <= 0xffffffff for k in integers)
             or any(type(evidence[k]) is not bool for k in booleans)
             or type(evidence["output_bytes"]) is not int
@@ -327,14 +450,20 @@ def smoke():
             or not re.fullmatch(r"[a-f0-9]{64}", evidence["output_sha256"])):
         return _result(UNKNOWN, "INVALID_WORKER_EVIDENCE")
     failures = evidence_failures(evidence)
-    if not failures:
-        return _result(PASS, "FIXED_SYNTHETIC_CHILD_ONLY", evidence)
-    result = _result(UNKNOWN, "INCOMPLETE_SYNTHETIC_EVIDENCE", evidence)
-    result["failed_predicates"] = failures
+    result = (_result(PASS, "FIXED_SYNTHETIC_CHILD_ONLY", evidence) if not failures
+              else _result(UNKNOWN, "INCOMPLETE_SYNTHETIC_EVIDENCE", evidence))
+    result["child_exit_stage"] = CHILD_EXIT_STAGES.get(evidence["exit_code"], "UNCLASSIFIED")
+    if failures:
+        result["failed_predicates"] = failures
     return result
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--fixture-child"] and os.name == "nt":
+        try:
+            raise SystemExit(_native_child())
+        except (OSError, ValueError, AttributeError, TypeError):
+            raise SystemExit(21)
     if sys.argv[1:] != ["--worker"] or os.name != "nt":
         raise SystemExit(2)
     try:

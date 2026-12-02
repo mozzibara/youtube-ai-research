@@ -32,7 +32,7 @@ class ConptyTests(unittest.TestCase):
                 "marker_observed": True, "output_bytes": 200, "output_sha256": "a"*64,
                 "ready_observed": True, "input_written": True, "ack_written": True,
                 "input_hash_observed": True, "pid_observed": True, "wait_result": 0,
-                "exit_code": 0, "read_error": 109, "windows_build": 26100}
+                "exit_code": 0, "read_error": 109, "windows_build": 26100, "std_console_mask": 0}
         with patch.object(c, "os", SimpleNamespace(name="nt")), \
                 patch.object(c.subprocess, "run") as run:
             for bad in ({**good, "marker_observed": False}, {**good, "truncated": True},
@@ -41,7 +41,9 @@ class ConptyTests(unittest.TestCase):
                         {**good, "input_written": False}, {**good, "ack_written": False},
                         {**good, "input_hash_observed": False}, {**good, "pid_observed": False},
                         {**good, "ready_observed": False}, {**good, "wait_result": 258},
-                        {**good, "exit_code": 7}, {**good, "read_error": 5}):
+                        {**good, "exit_code": 7}, {**good, "read_error": 5},
+                        {**good, "std_console_mask": None}, {**good, "std_console_mask": True},
+                        {**good, "std_console_mask": 8}):
                 run.side_effect = self.worker_result(json.dumps(bad).encode())
                 self.assertEqual(c.smoke()["status"], c.UNKNOWN)
             run.side_effect = self.worker_result(json.dumps(good).encode())
@@ -80,7 +82,7 @@ class ConptyTests(unittest.TestCase):
                     "marker_observed": True, "output_bytes": 500, "output_sha256": "a"*64,
                     "ready_observed": True, "input_written": False, "ack_written": False,
                     "input_hash_observed": False, "pid_observed": True,
-                    "wait_result": 258, "exit_code": 259, "read_error": 109, "windows_build": 26100}
+                    "wait_result": 258, "exit_code": 259, "read_error": 109, "windows_build": 26100, "std_console_mask": 7}
         with patch.object(c, "os", SimpleNamespace(name="nt")), \
                 patch.object(c.subprocess, "run", side_effect=self.worker_result(json.dumps(evidence).encode())):
             report = c.smoke()
@@ -94,6 +96,35 @@ class ConptyTests(unittest.TestCase):
         with patch.object(c, "os", SimpleNamespace(name="nt")), \
                 patch.object(c.subprocess, "run", side_effect=self.worker_result(b'{"native_error":"DRAIN_TIMEOUT"}')):
             self.assertEqual(c.smoke()["reason"], "NATIVE_DRAIN_TIMEOUT")
+
+    def test_fixed_child_protocol_and_hash(self):
+        inputs = iter([c.FIXED_INPUT.decode("ascii"), c.FIXED_ACK.decode("ascii")])
+        output = []
+        code = c._fixture_exchange(lambda: next(inputs), lambda text: not output.append(text), 123, 0)
+        self.assertEqual(code, 0)
+        self.assertEqual(output[0], c.READY.decode("ascii") + "\r\n")
+        self.assertIn(c.INPUT_DIGEST.decode("ascii"), output[1])
+        self.assertIn("WP5_PID_123_END", output[1])
+        self.assertIn("WP5_STD_CONSOLE_0_END", output[1])
+        self.assertIn(c.MARKER.decode("ascii"), output[1])
+
+    def test_fixed_child_stage_failures_do_not_retry(self):
+        from unittest.mock import Mock
+        good_input, good_ack = c.FIXED_INPUT.decode("ascii"), c.FIXED_ACK.decode("ascii")
+        for reads, writes, code, read_count, write_count in (
+            ([], [False], 14, 0, 1),
+            ([None], [True], 15, 1, 1),
+            (["wrong"], [True], 16, 1, 1),
+            ([good_input], [True, False], 17, 1, 2),
+            ([good_input, None], [True, True], 18, 2, 2),
+            ([good_input, "wrong"], [True, True], 19, 2, 2),
+            ([good_input, good_ack], [True, True], 0, 2, 2),
+        ):
+            with self.subTest(code=code):
+                read, write = Mock(side_effect=reads), Mock(side_effect=writes)
+                self.assertEqual(c._fixture_exchange(read, write, 123, 7), code)
+                self.assertEqual(read.call_count, read_count)
+                self.assertEqual(write.call_count, write_count)
 
     @unittest.skipUnless(os.name == "nt", "Windows native API only")
     def test_native_smoke_is_bounded_and_does_not_authorize(self):

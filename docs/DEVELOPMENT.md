@@ -2285,3 +2285,30 @@ readback; ConPTY offers owned character streams but no structured media
 transport; UIA can corroborate or veto visible candidates but cannot
 authorize submission. All three lack verified provider routing. No actual
 transport implementation or native attachment mechanism is enabled.
+
+
+#### WP5-U follow-up: CI #296 native child stdio isolation
+
+CI #296 completed successfully: Windows 770 pass, Ubuntu 769 pass and one
+Windows-only skip; public snapshot 166 files and zero violations. Native
+ConPTY remained UNKNOWN on build 26100: process exit 7, wait 0, drain true,
+read error 109, 115 output bytes, no truncation, but READY, input write,
+input hash, PID, response marker and ACK were all absent. The old child
+returned 7 on input/ACK mismatch. This is consistent with an unexpected
+standard-stream binding, not definitive proof of redirected handles.
+
+The fixed native child now explicitly opens CONIN$ and CONOUT$ with
+CreateFileW, verifies console modes, and uses ReadConsoleW/WriteConsoleW
+with exact lengths and stage-specific exit codes. It reports a bounded
+three-bit mask of the original standard handles that are consoles, via
+its actual terminal output. All prior handshake predicates remain required;
+missing/invalid mask also prevents PASS. The current interpreter's base
+executable is used for the child to avoid a venv launcher PID mismatch.
+No real AGY, prompt, external endpoint or production ledger is introduced.
+The fixture protocol is independently unit tested, including early failure
+and no retry. Actual Windows success remains pending the next CI.
+
+References:
+- https://learn.microsoft.com/en-us/windows/console/console-handles
+- https://learn.microsoft.com/en-us/windows/console/getstdhandle
+- https://learn.microsoft.com/en-us/windows/console/readconsole
