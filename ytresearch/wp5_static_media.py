@@ -6,6 +6,7 @@ import ctypes
 from contextlib import contextmanager
 import hashlib
 import json
+import ntpath
 import os
 from pathlib import Path
 import stat
@@ -109,6 +110,40 @@ def _validate_local_path(path):
             raise ValueError("STATIC_REPARSE_POINT")
 
 
+def _long_local_path(path):
+    # Resolve only Windows name spelling (including existing 8.3 aliases),
+    # not symlink targets. Both original and expanded paths are validated.
+    from ctypes import wintypes as w
+    _validate_local_path(path)
+    fn = ctypes.WinDLL("kernel32", use_last_error=True).GetLongPathNameW
+    fn.argtypes = [w.LPCWSTR, w.LPWSTR, w.DWORD]
+    fn.restype = w.DWORD
+    buf = ctypes.create_unicode_buffer(32768)
+    size = fn(str(path), buf, len(buf))
+    if not 0 < size < len(buf):
+        raise ValueError("STATIC_LONG_PATH_UNAVAILABLE")
+    long_path = Path(buf.value)
+    _validate_local_path(long_path)
+    if ntpath.normcase(long_path.drive) != ntpath.normcase(path.drive):
+        raise ValueError("STATIC_LONG_PATH_DRIVE_CHANGED")
+    return long_path
+
+
+def _require_normalized_path_match(final, expected):
+    # Handle result must be a local DOS path with the documented extended
+    # prefix. Never accept UNC, device paths or an unrelated final target.
+    if not final.startswith("\\\\?\\"):
+        raise ValueError("STATIC_RESOLVED_PATH_PREFIX")
+    actual = final[4:]
+    drive, rest = ntpath.splitdrive(actual)
+    if (len(drive) != 2 or drive[1] != ":" or not drive[0].isascii()
+            or not drive[0].isalpha() or not rest.startswith("\\")
+            or ":" in rest or ntpath.basename(actual).lower() != "agy.exe"):
+        raise ValueError("STATIC_RESOLVED_PATH_NOT_LOCAL_AGY")
+    if ntpath.normcase(actual) != ntpath.normcase(str(expected)):
+        raise ValueError("STATIC_RESOLVED_PATH_MISMATCH")
+
+
 def _check_resolved_handle_path(f, path):
     # Reject a changed ancestor resolving to a different path or network
     # target. This is a bounded local check, not an adversarial filesystem sandbox.
@@ -121,9 +156,11 @@ def _check_resolved_handle_path(f, path):
     size = fn(msvcrt.get_osfhandle(f.fileno()), buf, len(buf), 0)
     if not 0 < size < len(buf):
         raise ValueError("STATIC_RESOLVED_PATH_UNAVAILABLE")
-    final = buf.value
-    if not final.startswith("\\\\?\\") or os.path.normcase(final[4:]) != os.path.normcase(str(path)):
-        raise ValueError("STATIC_RESOLVED_PATH_MISMATCH")
+    # Compare the handle's normalized name to the independently expanded
+    # requested name, not to the potentially abbreviated input spelling.
+    expected = _long_local_path(path)
+    _require_normalized_path_match(buf.value, expected)
+    _validate_local_path(Path(buf.value[4:]))
 
 
 def _inspect(path, *, strict_local=False):

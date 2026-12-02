@@ -2536,3 +2536,35 @@ References:
 - https://docs.python.org/3.12/library/os.html
 - https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfileinformationbyhandle
 - https://learn.microsoft.com/en-us/windows/win32/api/fileapi/ns-fileapi-file_id_info
+
+
+### WP5-V10: CI #301 exit review and Windows path normalization
+
+CI #301 (46821737673, head ae23f2290a65c0a60377f5ec576b3e12a68c1f7c):
+Windows 800 pass, one error; Ubuntu 791 pass, ten skips, all subsequent
+preflights passed; public audit 176 files, zero violations. Both aggregate
+JSON hashes independently matched. Windows all nine native predicates
+and six fault scenarios passed again; eight parent handle samples 227.
+The prior STATIC_PATH_CHANGED test now passed. The new Windows native
+strict-path test reached STATIC_RESOLVED_PATH_MISMATCH after successful
+direct handle identity and write-sharing checks. Windows later preflights
+were skipped, so offline exit is NOT_MET; no release promotion.
+
+The normalized final handle name can differ from the original spelling
+(e.g. a temp directory with a DOS 8.3 alias). This is a plausible cause,
+not an assertion of the actual undisclosed failing path. Expand the
+requested name independently with GetLongPathNameW, validate both
+original and expanded fixed-drive non-reparse paths, then compare to
+the normalized handle result. Reject unexpected prefix, UNC/device path,
+different drive or target, alternate stream, and reparse points. Keep the
+existing native file ID, write/delete sharing restriction and re-open
+identity checks. The new portable negative test rejects unrelated targets;
+the Windows fixture additionally exercises an existing short alias if
+available. New CI must prove the correction; no safety bypass or AGY call.
+Supersedes the V9 operator script hash: do not execute the older script
+as final preparation. Exact-head full CI and aggregate evidence are still
+required before bounded offline exit. Actual transport BLOCKED; release HOLD.
+
+References:
+- https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfinalpathnamebyhandlew
+- https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getlongpathnamew

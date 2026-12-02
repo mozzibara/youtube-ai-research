@@ -50,6 +50,20 @@ class StaticTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "STATIC_FILE_CHANGED"):
                     s._inspect(path)
 
+    def test_normalized_path_comparison_remains_fail_closed(self):
+        expected = r"C:\Users\RunnerAdmin\AppData\Local\Temp\fixture\agy.exe"
+        s._require_normalized_path_match(
+            r"\\?\C:\USERS\RunnerAdmin\AppData\Local\Temp\fixture\agy.exe", expected)
+        for invalid in (r"C:\Users\RunnerAdmin\AppData\Local\Temp\fixture\agy.exe",
+                        r"\\?\UNC\server\share\agy.exe",
+                        r"\\?\GLOBALROOT\Device\HarddiskVolume1\agy.exe",
+                        r"\\?\D:\Users\RunnerAdmin\AppData\Local\Temp\fixture\agy.exe",
+                        r"\\?\C:\Users\RunnerAdmin\AppData\Local\Temp\other\agy.exe",
+                        r"\\?\C:\Users\RunnerAdmin\AppData\Local\Temp\fixture\agy.exe:stream",
+                        r"\\?\C:\Users\RUNNER~1\AppData\Local\Temp\fixture\agy.exe"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                s._require_normalized_path_match(invalid, expected)
+
     @unittest.skipUnless(os.name == "nt", "Windows native file handle only")
     def test_native_identity_and_denied_write_sharing(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -70,6 +84,17 @@ class StaticTests(unittest.TestCase):
             self.assertEqual(result["identity_check"], "WINDOWS_NATIVE_FILE_ID_128")
             self.assertTrue(result["write_delete_sharing_denied"])
             self.assertFalse(result["agy_identity_attested"])
+            # Exercise the same real fixture through a short alias if this
+            # volume exposes one; the canonical input is always tested.
+            import ctypes
+            from ctypes import wintypes as w
+            short = ctypes.WinDLL("kernel32", use_last_error=True).GetShortPathNameW
+            short.argtypes = [w.LPCWSTR, w.LPWSTR, w.DWORD]
+            short.restype = w.DWORD
+            buf = ctypes.create_unicode_buffer(32768)
+            size = short(str(path), buf, len(buf))
+            if 0 < size < len(buf) and buf.value.casefold() != str(path).casefold():
+                self.assertEqual(s.inspect_local_executable(buf.value)["sha256"], result["sha256"])
 
     def test_preparation_does_not_authorize_or_attest_historical_hash(self):
         from unittest.mock import patch
