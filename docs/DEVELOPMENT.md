@@ -3045,3 +3045,59 @@ Sources:
 Corrective changes are awaiting exact-head Windows/Ubuntu CI; do not
 run the operator script until CI success and its new exact hash have
 been independently verified. RELEASE HOLD, all live approvals zero.
+
+### Gate 1 bounded synthetic permit feasibility (2026-12-02)
+
+Further version-specific CLI changelog review, distinct from the
+extension release streams: v1.5.5 documents Carbon via ADC and HTTPS
+requirements for remote enterprise gateways. v1.5.7 fixes Carbon
+thinking-level mapping through an enterprise gateway; v1.5.8 adds
+Carbon Low/Medium/High via Gemini API key mode. Thus standalone CLI
+1.5.16 has documented candidate support for these modes, not merely
+current feature documentation. v1.2.1 describes in-process API retries;
+later 1.5-series release notes describe silent ACP retries, background
+title generation and saved-login fallback on absent credentials.
+These facts make exclusive provider ingress, auth isolation, and
+pre-generation enforcement mandatory, including non-user/background
+generation. The existing consumer account mode has no verified strict
+cap; do not assume enterprise or direct API access shares its quota.
+
+The official Carbon API model page documents stable gemini-4-carbon,
+video/audio inputs and high thinking. Standard paid-tier published
+pricing: input USD 4 per million tokens, output USD 20 per million
+tokens including thinking; no free tier. Cost and authentication
+changes require operator approval. A common model code is not proof
+of identical model revision, agent prompt, or effective effort across
+the CLI, gateway and direct API. Native MP4 forwarding by this CLI,
+exclusive routing, current provider identity and cost remain unverified.
+Sources:
+- https://antigravity.google/docs/changelog
+- https://antigravity.google/docs/install
+- https://antigravity.google/docs/enterprise
+- https://aistudio.google.com/docs/models/gemini-4-carbon
+- https://ai.google.dev/gemini-api/docs/video-understanding
+
+A bounded, test-only one-use permit rehearsal is added at
+tests/test_wp5_gate1_permit.py, without any callable production adapter,
+network listener, HTTP client, credential access, user data, or operating
+ledger integration. It uses disposable SQLite, two fixed synthetic slots,
+exact synthetic contract/generation/model/effort/prompt/media/session/
+permit/route identity and expiry, BEGIN IMMEDIATE plus conditional UPDATE,
+FULL synchronous commit before a fake forward, and a separate fake
+forward counter with no uniqueness constraint masking duplicates.
+No refund or reset, no real provider requests. The proof is conditional
+on an exclusive enforcement boundary and intact local database; it does
+not test provider-side internal processing, filesystem durability under
+power loss, authenticated live permits, real request serialization,
+out-of-band bypass or gateway exclusivity.
+
+Local isolated Linux Python 3.13.5 run: 7/7 tests passed in 0.203 s.
+Test file SHA-256 d6bae98863d1d5adfc0830bf9dc895e1340e97b7bedadc2578d661bbb31d32c2.
+Tests cover two slots, duplicate and reinitialization refusal, invalid
+identity/expiry/route, ten concurrent requests, timeout/disconnect,
+consume before fake forward, actual child process exit before/after
+fake forwarding and reopen, missing DB fail-closed. This is not exact
+Windows/Python 3.12 CI evidence. CI #307 is for the previous Gate 0
+corrective commit; new exact-head CI must be independently checked.
+No actual AGY/ACP connection authorized; actual provider request cap
+NOT_VERIFIED, all operating fences preserved, RELEASE HOLD.
