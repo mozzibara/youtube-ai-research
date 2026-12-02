@@ -2263,3 +2263,25 @@ consumption, and separately authorized single dispatch. A prompt turn can
 include multiple provider exchanges; client count is not provider count.
 No synthetic report opens the existing production fence. Prior stopped
 reservation remains consumed and no new approval is created.
+
+The separate wp5_terminal_rehearsal.rehearse module has a fixed in-memory
+terminal peer and 21 scenarios. It binds synthetic input, process and
+session identities, refuses early submission, records synthetic approval
+and reservation hashes, consumes before a single write, and permanently
+stops on partial write, response mismatch or teardown fault. This is not
+the native handshake: faults are injected in memory and no OS child,
+real ledger or provider is touched. Concurrent submission is serialized.
+The new module can be exercised by the ordinary offline unit suite.
+
+References for ACP extension negotiation and vendor TUI behavior:
+- https://agentclientprotocol.com/protocol/v1/extensibility
+- https://antigravity.google/docs/cli/acp/
+- https://antigravity.google/docs/cli/prompting
+
+Architecture criteria are deliberately non-compensatory: absent current
+native media proof or no-submit isolation is a release veto regardless of
+other strengths. ACP offers structured session updates and configuration
+readback; ConPTY offers owned character streams but no structured media
+transport; UIA can corroborate or veto visible candidates but cannot
+authorize submission. All three lack verified provider routing. No actual
+transport implementation or native attachment mechanism is enabled.
