@@ -3492,3 +3492,45 @@ https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/PP-StructureV3.html
 https://tesseract-ocr.github.io/tessdoc/ImproveQuality.html
 https://ffmpeg.org/ffmpeg-filters.html
 https://www.youtube.com/t/terms
+
+
+### Product offline vertical slice P0-A/B/C and P1-F (2026-12-03)
+
+New versioned modules av_source, av_visual, av_extract, av_bundle and
+av_product are additive; frozen WP4/WP5 files and existing gates unchanged.
+P0-A: existing strict video ID parser, read-only local/cache MP4 resolver,
+prefer manifest-pinned highres rendition, source SHA-256/size and PyAV
+stream timing/resolution verification, no embedded audio and separate
+rendition status, offline high-resolution acquisition proposal with explicit
+resource bounds. Actual new downloader/merge and separate sidecar audio
+alignment not implemented. No source acquisition or private runtime use.
+P0-B: decode local MP4 frames with actual PTS, tile change and periodic
+sampling, before-change and final frames, native-resolution PNG with hash,
+bounded count/bytes/time checks and explicit coarse timing gaps. No claim
+of exhaustive salient-event recall; soft per-frame deadline, not hard
+process/disk quota. Unknown visual completeness remains explicit.
+P0-C: explicit installed Tesseract command only (no installation/weights
+download), strict TSV word/box/confidence validation, raw OCR evidence,
+conservative screen/slide/code/terminal/formula/table/chart candidates.
+No exact whitespace reconstruction, formula-to-LaTeX, table span recovery,
+chart digitization, semantic diagram/action recognition or PP-StructureV3
+adapter yet. OCR accuracy and actual installed engine acceptance pending;
+typed heuristic candidates are not verified content. No OCR by default.
+P1-F: chronological frame observations and speech windows, optional exact
+single-video archived WP6 export source/hash binding (no inference across
+renditions), missing/unrecognized spans, typed JSON, safe table CSV,
+literal Markdown and TXT, original frame/TSV references, no-clobber sealed
+manifest and verification. Local unsealed job blocks instead of replay;
+short output path required; review-required only. No provider route.
+Offline entrypoint (examples only):
+    python -m ytresearch.av_product acquisition-plan Tst00000001
+    python -m ytresearch.av_product run --root PRIVATE_OUTPUT --source-root PRIVATE_SOURCE --local-media fixture.mp4
+    python -m ytresearch.av_product run --root PRIVATE_OUTPUT --source-root PRIVATE_SOURCE --video Tst00000001 --ocr --language eng
+Optional archive input requires all of --speech-plan, --speech-bundle,
+--speech-manifest; exact existing WP6 verified export and matching
+single primary MP4 manifest, never create a new model request.
+Tests use synthetic FFmpeg media, actual decoder, deterministic TSV
+fixture and no actual OCR invocation; targeted real OCR benchmarking
+and high-res acquisition implementation remain. CI must establish exact
+head success; no claim of full product acceptance. All actual AGY/ACP
+connections, new model calls and approvals remain zero; RELEASE HOLD.

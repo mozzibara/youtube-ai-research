@@ -1,0 +1,173 @@
+"""Deterministic audiovisual integration with explicit missing coverage."""
+from __future__ import annotations
+
+import csv
+from io import StringIO
+from pathlib import Path
+
+from . import av_source as s, av_visual as v, av_extract as e
+from . import research_batch as b
+from . import wp6_workspace as w6, transcript_workflow as w
+
+MAX_JSON = 64 * 1024**2
+
+
+def archived_speech(root, source_root, doc, pid, key, source_manifest):
+    """Use an existing sealed WP6 export only with exact old source identity."""
+    s.need(doc["audio_status"] == "EMBEDDED_AUDIO", "AV_SPEECH_ALIGNMENT_UNVERIFIED")
+    w6.verify_export(root,pid,key)
+    _, _, plan = w.load(root,pid)
+    ctx = b.lecture_source_context(source_root,source_manifest)
+    s.need(b.digest(b.json_bytes(ctx.validated_assets)) == plan["source_assets_sha256"],
+           "AV_SPEECH_SOURCE_MISMATCH")
+    s.need(set(ctx.validated_assets) == {"primary_video"} and
+           b.sha(ctx.found["primary_video"]) == doc["visual"]["sha256"] and
+           plan["duration_ms"] == doc["duration_ms"], "AV_SPEECH_SOURCE_MISMATCH")
+    folder = w.base_for(pid)/"wp6-exports"/key
+    raw = b.read_bytes(b.safe_path(root,folder/"transcript.json"),limit=MAX_JSON)
+    obj = b.parse_json(raw)
+    s.need(obj["schema"] == "wp6_transcript_v1" and obj["plan_id"] == pid and
+           len(obj["segments"]) == len(plan["chunks"]), "AV_SPEECH_EXPORT_INVALID")
+    segments = []
+    for row, window in zip(obj["segments"],plan["chunks"],strict=True):
+        s.need(all(row[k] == window[k] for k in ("index","start_ms","end_ms")),
+               "AV_SPEECH_WINDOW_MISMATCH")
+        text = row["original_transcript"]
+        s.need(text is None or isinstance(text,str), "AV_SPEECH_TEXT_INVALID")
+        segments.append({"start_ms":row["start_ms"],"end_ms":row["end_ms"],
+                         "text":text,"state":row["state"],
+                         "response_sha256":row["response_sha256"]})
+    w6.verify_export(root,pid,key)
+    return {"origin":"VERIFIED_ARCHIVED_WP6_EXPORT","bundle_sha256":key,
+            "plan_id":pid,"segments":segments}
+
+
+def speech_track(doc, speech):
+    duration = doc["duration_ms"]
+    if speech is None:
+        state = "NO_AUDIO_STREAM" if doc["audio_status"] == "NO_AUDIO_STREAM" else "NOT_EXTRACTED"
+        return [{"start_ms":0,"end_ms":duration,"text":None,"state":state,
+                 "response_sha256":None}]
+    rows = speech["segments"]
+    end = 0
+    for row in rows:
+        s.need(type(row["start_ms"]) is int and type(row["end_ms"]) is int and
+               row["start_ms"] == end and end < row["end_ms"] <= duration,
+               "AV_SPEECH_COVERAGE_INVALID")
+        end = row["end_ms"]
+    s.need(end == duration,"AV_SPEECH_COVERAGE_INVALID")
+    return rows
+
+
+def literal(text):
+    return "\n".join("    "+line for line in text.replace("\r\n","\n").replace("\r","\n").split("\n"))
+
+
+def table_csv(rows):
+    out = StringIO(newline="")
+    writer = csv.writer(out)
+    # Spreadsheet consumers must not execute text extracted from a video.
+    def safe(value):
+        if value is None:
+            return ""
+        value = str(value)
+        return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t","\r","\n")) else value
+    writer.writerows([safe(cell) for cell in row] for row in rows)
+    return out.getvalue().encode("utf-8")
+
+
+def build(root, base, doc, index, visual, *, speech=None):
+    v.verify(root,base,index,doc)
+    frames = {f["id"]:f for f in index["frames"]}
+    events = []
+    seen = set()
+    raw_artifacts = {}
+    for record in visual["records"]:
+        fid = record["frame_id"]
+        s.need(fid in frames and fid not in seen and record["raw_path"] == "ocr/"+fid+".tsv",
+               "AV_OCR_EVIDENCE_INVALID")
+        seen.add(fid)
+        raw = b.read_bytes(b.safe_path(root,base/record["raw_path"]),limit=e.MAX_TSV)
+        s.need(b.digest(raw) == record["raw_sha256"],"AV_OCR_EVIDENCE_CHANGED")
+        frame = frames[fid]
+        expected = e.candidates(frame,e.parse_tsv(raw,frame["width"],frame["height"]))
+        s.need(expected == record["items"],"AV_OCR_CANDIDATES_CHANGED")
+        raw_artifacts[record["raw_path"]] = raw
+        events.extend(expected)
+    missing_ids = [x["frame_id"] for x in visual["missing"]]
+    s.need(set(missing_ids) <= set(frames) and set(frames) == seen | set(missing_ids),
+           "AV_VISUAL_COVERAGE_INVALID")
+    rows = speech_track(doc,speech)
+    timeline = []
+    for row in rows:
+        timeline.append({"type":"SPEECH","time_ms":row["start_ms"],**row})
+    for frame in index["frames"]:
+        timeline.append({"type":"FRAME","time_ms":frame["time_ms"],
+                         "frame_id":frame["id"],"frame_sha256":frame["sha256"]})
+    timeline.extend(events)
+    timeline.sort(key=lambda x:(x["time_ms"],x["type"],x.get("item_id","")))
+    coverage = {"duration_ms":doc["duration_ms"],
+                "physical_speech_partition_ms":sum(r["end_ms"]-r["start_ms"] for r in rows),
+                "speech_capture_ms":sum(r["end_ms"]-r["start_ms"] for r in rows
+                                        if isinstance(r["text"],str) and r["text"].strip()),
+                "speech_missing_or_noncomplete_spans":[[r["start_ms"],r["end_ms"]]
+                    for r in rows if r["state"] not in w6.COMPLETE and r["state"] != "NO_AUDIO_STREAM"],
+                "decoded_frames":index["decoded_frames"],"retained_frames":len(frames),
+                "ocr_processed_frames":len(seen),"visual_unrecognized":visual["missing"],
+                "timing_gaps_over_policy":index["timing_gaps_over_policy"],
+                "visual_completeness_verified":False,"source_faithfulness_verified":False,
+                "review_required":True,"model_requests":0,"live_execution_authorized":False}
+    report = ["# REVIEW_REQUIRED - audiovisual evidence", "No completeness or accuracy attestation.",
+              "Speech and visual observations are separate. Times for visual items are observation points."]
+    for event in timeline:
+        report.append("## %d ms - %s" % (event["time_ms"],event["type"]))
+        if event["type"] == "SPEECH":
+            report.append(literal(event["text"] or "["+event["state"]+"]"))
+        elif event["type"] == "FRAME":
+            report.append("![Original frame](frames/"+event["frame_id"]+".png)")
+        else:
+            report.append(literal(event["raw_content"]))
+            report.append("[Evidence](frames/"+event["frame_id"]+".png)")
+    artifacts = {"source.json":b.json_bytes(doc),"visual-index.json":b.json_bytes(index),
+                 "visual-candidates.json":b.json_bytes(visual),
+                 "timeline.json":b.json_bytes({"schema":"av_timeline_v1","events":timeline}),
+                 "quality.json":b.json_bytes(coverage),
+                 "report.md":("\n\n".join(report)+"\n").encode("utf-8"),
+                 "transcript.txt":("\n\n".join(
+                     "[%d-%d] %s"%(r["start_ms"],r["end_ms"],r["text"] or "["+r["state"]+"]")
+                     for r in rows)+"\n").encode("utf-8")}
+    for kind in sorted(e.KINDS):
+        artifacts[kind.lower()+".json"] = b.json_bytes([x for x in events if x["type"]==kind])
+    for i,event in enumerate((x for x in events if x["type"]=="TABLE"),1):
+        artifacts["tables/t%06d.csv"%i] = table_csv(event["structured_content"]["rows"])
+    s.need(all(len(raw)<=MAX_JSON for raw in artifacts.values()),"AV_EXPORT_ARTIFACT_LIMIT")
+    all_hashes = {name:{"sha256":b.digest(raw),"size_bytes":len(raw)}
+                  for name,raw in {**artifacts,**raw_artifacts}.items()}
+    for frame in index["frames"]:
+        all_hashes[frame["path"]] = {"sha256":frame["sha256"],"size_bytes":frame["size_bytes"]}
+    seal = {"schema":"av_bundle_v1","artifacts":all_hashes,"speech":None if speech is None else
+            {"plan_id":speech["plan_id"],"bundle_sha256":speech["bundle_sha256"]},
+            "review_required":True,"release_ready":False,"model_requests":0}
+    # Sealed damage must never be automatically repaired.
+    if b.safe_path(root,base/"manifest.json").exists():
+        old = verify(root,base)
+        s.need(old == seal,"AV_SEALED_BUNDLE_CONFLICT")
+        return seal
+    for name,raw in artifacts.items():
+        b.write_once(root,base/name,raw)
+    b.write_once(root,base/"manifest.json",b.json_bytes(seal))
+    return verify(root,base)
+
+
+def verify(root, base):
+    doc = b.parse_json(b.read_bytes(b.safe_path(root,base/"manifest.json"),limit=MAX_JSON))
+    s.need(doc["schema"]=="av_bundle_v1" and doc["review_required"] is True
+           and doc["release_ready"] is False and doc["model_requests"] == 0,
+           "AV_BUNDLE_SCHEMA")
+    s.need({"report.md","source.json","timeline.json","quality.json","visual-index.json",
+            "visual-candidates.json","transcript.txt"} <= set(doc["artifacts"]), "AV_BUNDLE_MISSING")
+    for name,info in doc["artifacts"].items():
+        path = b.safe_path(root,base/name)
+        s.need(path.is_file() and path.stat().st_size==info["size_bytes"]
+               and b.sha(path)==info["sha256"],"AV_BUNDLE_ARTIFACT_CHANGED")
+    return doc
