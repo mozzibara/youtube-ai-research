@@ -4041,3 +4041,64 @@ model table, official PyPI pages for paddlepaddle 3.2.0, paddleocr 3.3.2
 and paddlex 3.3.12. No actual package/weight/media acquisition,
 inference, AGY/ACP connection or production-runtime mutation. R01
 comparison BLOCKED_PENDING_APPROVED_ENVIRONMENT, RELEASE HOLD.
+
+
+## R01 one-invocation operator comparison handoff (2026-12-03)
+
+Primary ID R01 only; exact previously locked CPU installation contract
+unchanged. CI #322 (run 47049505000, head
+5a0c353b1e0d26e6ebebdd0aecf3261f1ebbddc4) workflow SUCCESS verified;
+no additional repeated job-log review for this documentation-only point.
+
+Prepared a private user-downloadable single PowerShell operator artifact
+r01-install-compare.ps1 (not a new tracked repo file; scope fence does
+not permit a new script path). Artifact SHA256:
+f683a4bb9f0d880c986fc43402e9dde16539b2d3a83343a16b913d4200bd35a5
+embedded Python SHA256:
+fec2a5fc8b4fb9f1ac40b931ef7aaa89a598d60fa00d41fd783cf3abaf45c843
+No actual user-PC execution, package or model asset acquisition.
+Operator runs once, explicitly types INSTALL R01, then disconnects
+all network adapters after asset preparation and types OFFLINE; no
+administrator rights, automatic adapter setting changes or global
+package changes. Existing Python 3.12.10 x64, Git and installed
+Tesseract eng+kor are prerequisites; missing prerequisite blocks
+before model/wheel downloads, not silent global installation.
+One new private run directory. Resolve exact CPU pins from PyPI,
+lock wheel metadata and SHA256; install from local wheelhouse.
+Fetch exact product source commit into independent directory, not
+existing checkout. Read exact installed PP-StructureV3 config and
+assert enabled model inventory (11, including table orientation and
+both table auxiliary paths); explicit official BOS inference archive
+downloads only, safe file extraction, local file manifest and paths,
+no chart model. Model-specific licensing not independently verified;
+no redistribution. Vendor origin is not a signed immutable release
+attestation; record actual acquired hashes. No model initialization
+during online stage. Offline operator isolation plus sampled adapter/IP
+status checks (not a continuous OS security guarantee); terminate
+owned process tree on observed reconnect. No automatic reconnection.
+Existing production guard and ledger never entered.
+
+Bounded comparison: 12 new native stills (4 lecture Korean/English,
+4 code/terminal, 4 math/data including fraction/script/matrix, merged
+table, linear/log charts and diagram), independent generated reference,
+same input hashes, separate candidate processes and warmup, reuse
+existing av_extract/av_structure/av_specialist/av_quality metrics.
+Actual Tesseract and PPStructureV3 raw outputs, per-group CER/WER,
+primary and all-frame typed candidate metrics, formula tokens, merged
+cell coordinates/spans, unsupported chart series/diagram links counted
+as missing, timing and sampled working set. Preliminary deterministic
+candidate ordering; final selection requires raw-output review including
+critical fabricated content, not an automatic PASS. Static Python
+syntax, twelve-frame generation/hash binding, HTML colspan parsing
+and formula tokenizer smoke tests passed on Linux with substitute
+installed local fonts. Windows launcher and actual pinned PaddleOCR
+installation/inference not tested here; may block on compatibility,
+resources, archive availability, network isolation or missing Tesseract.
+Only return R01-return.zip (status, evidence, bounded logs, manifests,
+gold and synthetic images/outputs); no model files or wheelhouse.
+If preflight/installation fails, report blocker, no fallback/retry.
+One operator invocation and one evidence upload if prerequisites present,
+not unattended execution across physical disconnect. This is R01
+selection evidence only, not R02 actual representative-video acceptance.
+Scope pin, existing source, production runtime, AGY/ACP/provider budget,
+Gate 0 and release unchanged. R01 OPEN, RELEASE HOLD.
