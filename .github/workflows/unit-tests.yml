@@ -23,12 +23,19 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Set up Python 3.12
         uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Verify public tracked-file allowlist and literals
         run: python -m tools.check_public_snapshot
+      - name: Enforce locked final product scope (PR 31)
+        if: (github.event_name == 'pull_request' && github.event.pull_request.number == 31) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/wp1-research-batch')
+        shell: bash
+        run: |
+          set -o pipefail
+          git show ccb2c2b5871706d53470b8998d077bc4bbe75ac5:tools/check_final_scope.py | python - ccb2c2b5871706d53470b8998d077bc4bbe75ac5
 
   offline-tests:
     needs: public-source-audit
