@@ -92,7 +92,7 @@ def build(root, base, doc, index, visual, *, speech=None):
         frame = frames[fid]
         expected = e.candidates(frame,e.parse_tsv(raw,frame["width"],frame["height"]))
         s.need(expected == record["items"],"AV_OCR_CANDIDATES_CHANGED")
-        raw_artifacts[record["raw_path"]] = raw
+        raw_artifacts[record["raw_path"]] = {"sha256":b.digest(raw),"size_bytes":len(raw)}
         events.extend(expected)
     missing_ids = [x["frame_id"] for x in visual["missing"]]
     s.need(set(missing_ids) <= set(frames) and set(frames) == seen | set(missing_ids),
@@ -115,6 +115,10 @@ def build(root, base, doc, index, visual, *, speech=None):
                 "decoded_frames":index["decoded_frames"],"retained_frames":len(frames),
                 "ocr_processed_frames":len(seen),"visual_unrecognized":visual["missing"],
                 "timing_gaps_over_policy":index["timing_gaps_over_policy"],
+                "sampling_policy":index["policy"],
+                "suppressed_change_candidates":index.get("suppressed_change_candidates"),
+                "max_retained_gap_ms":index.get("max_retained_gap_ms"),
+                "unique_pngs":index.get("unique_pngs"),
                 "visual_completeness_verified":False,"source_faithfulness_verified":False,
                 "review_required":True,"model_requests":0,"live_execution_authorized":False}
     report = ["# REVIEW_REQUIRED - audiovisual evidence", "No completeness or accuracy attestation.",
@@ -124,10 +128,10 @@ def build(root, base, doc, index, visual, *, speech=None):
         if event["type"] == "SPEECH":
             report.append(literal(event["text"] or "["+event["state"]+"]"))
         elif event["type"] == "FRAME":
-            report.append("![Original frame](frames/"+event["frame_id"]+".png)")
+            report.append("![Original frame]("+frames[event["frame_id"]]["path"]+")")
         else:
             report.append(literal(event["raw_content"]))
-            report.append("[Evidence](frames/"+event["frame_id"]+".png)")
+            report.append("[Evidence]("+frames[event["frame_id"]]["path"]+")")
     artifacts = {"source.json":b.json_bytes(doc),"visual-index.json":b.json_bytes(index),
                  "visual-candidates.json":b.json_bytes(visual),
                  "timeline.json":b.json_bytes({"schema":"av_timeline_v1","events":timeline}),
@@ -142,7 +146,8 @@ def build(root, base, doc, index, visual, *, speech=None):
         artifacts["tables/t%06d.csv"%i] = table_csv(event["structured_content"]["rows"])
     s.need(all(len(raw)<=MAX_JSON for raw in artifacts.values()),"AV_EXPORT_ARTIFACT_LIMIT")
     all_hashes = {name:{"sha256":b.digest(raw),"size_bytes":len(raw)}
-                  for name,raw in {**artifacts,**raw_artifacts}.items()}
+                  for name,raw in artifacts.items()}
+    all_hashes.update(raw_artifacts)
     for frame in index["frames"]:
         all_hashes[frame["path"]] = {"sha256":frame["sha256"],"size_bytes":frame["size_bytes"]}
     seal = {"schema":"av_bundle_v1","artifacts":all_hashes,"speech":None if speech is None else

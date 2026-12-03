@@ -3534,3 +3534,55 @@ fixture and no actual OCR invocation; targeted real OCR benchmarking
 and high-res acquisition implementation remain. CI must establish exact
 head success; no claim of full product acceptance. All actual AGY/ACP
 connections, new model calls and approvals remain zero; RELEASE HOLD.
+
+
+### CI #312 final review and high-resolution / long-video increment (2026-12-03)
+
+Exact head 9b9bb28a497d7f6bcab1efa9823d8d7aba54ca38, run 47001548836,
+attempt 1, checkout f336f9b1dee7cf9192c4a449d312f5559b04ab17: SUCCESS.
+Windows 827/827 PASS (997.045s), Ubuntu 817 PASS + 10 expected platform
+skips (176.947s), zero failure/error. All 13 audiovisual tests passed
+on each OS; audit 185 files, zero violations; all five subsequent
+preflights and final summary passed. Pillow getdata deprecation observed
+on both OSes; replace with tobytes. No failing regression discovered.
+No actual model call, acquisition or AGY/ACP connection authorized.
+
+Add av_acquire: immutable explicit plan, separate consent, exact one
+download attempt via installed yt-dlp with fixed video ID, MP4/M4A
+native format choice, FFmpeg merge, no re-encoding flag, zero configured
+retries, abort missing fragments, no config/plugins/exec, size/resolution/
+duration/stream checks, headroom estimate, immutable intent and receipt,
+no replay of unsealed attempt, verified reuse without network.
+Native progressive MP4 alternative is format selection, not retry.
+Actual codec preservation and site stream completeness are not attested;
+yt-dlp max-filesize and free-space checks are not hard disk quotas,
+subprocess timeout is not full descendant cleanup. No cookies or
+restricted-access bypass. Download remains unexecuted and requires
+separate explicit consent. See https://github.com/yt-dlp/yt-dlp .
+Acquired source resolves by receipt and exact video ID, no overwrite of
+legacy cache. Product run accepts --video and --acquisition-key.
+Example only:
+    python -m ytresearch.av_product acquisition-plan Tst00000002 --root PRIVATE_SOURCE --max-height 2160 --min-height 1080
+    python -m ytresearch.av_product acquire --root PRIVATE_SOURCE --key EXACT_KEY --confirm-download
+    python -m ytresearch.av_product run --root PRIVATE_OUTPUT --source-root PRIVATE_SOURCE --video Tst00000002 --acquisition-key EXACT_KEY
+Second command is NOT authorized by this record.
+
+Version av_visual_index_v2 and av_job_v2: adaptive per-duration bucket
+interval and retention allocation with final-frame reservation; retain
+first/periodic and before/after changes within allocation; explicit
+suppressed change candidate counts and observed retained gaps. Low-res
+PyAV scaling before Pillow conversion; full-res PNG only on retention;
+identical PNG hashes reuse exact original evidence path, repeated OCR
+hash reuses exact local TSV bytes with per-frame record. Bound total OCR
+raw/record size; bundle no longer retains all raw TSV bytes in memory.
+Expose scan frame/decode/byte/time budgets in product CLI; no universal
+24-hour speed, disk, memory or semantic completeness guarantee. High
+motion can coalesce observations, reported explicitly; byte/time limits
+still fail closed; no automatic rerun. Existing v1 bundle files untouched.
+Synthetic tests include actual local FFmpeg stream-copy merge with mocked
+network downloader, wrong ID, no replay, verified acquired product,
+long-duration arithmetic and short static/motion fixtures. No real
+YouTube download or installed OCR run. Specialized recognition, real
+long-duration benchmark and actual speech provider remain open.
+Frozen WP4/WP5/CI #303/#308 unchanged; zero new model/AGY/ACP approval.
+RELEASE HOLD pending exact new CI and actual acceptance.

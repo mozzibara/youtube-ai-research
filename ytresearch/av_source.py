@@ -118,7 +118,10 @@ def resolve(root, *, local_media=None, video=None, max_bytes=MAX_BYTES):
 
 def recheck(root, doc):
     need(isinstance(doc, dict) and doc.get("schema") == SCHEMA, "AV_SOURCE_SCHEMA")
-    if doc["kind"] == "LOCAL_MP4":
+    if doc["kind"] == "ACQUIRED_YOUTUBE":
+        from . import av_acquire
+        actual = av_acquire.resolve(root, doc["acquisition_key"], video=doc["video_id"])
+    elif doc["kind"] == "LOCAL_MP4":
         actual = resolve(root, local_media=doc["visual"]["path"], max_bytes=doc["max_bytes"])
     else:
         actual = resolve(root, video=doc["video_id"], max_bytes=doc["max_bytes"])
