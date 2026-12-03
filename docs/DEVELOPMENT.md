@@ -3821,3 +3821,32 @@ penalized. Actual OCR, specialist engines, real long video, representative
 human gold and actual speech/provider boundary remain unaccepted.
 Offline product exit BLOCKED, RELEASE HOLD. Zero newly approved or
 actual model calls, AGY/ACP connections or actual media downloads.
+
+
+## CI #319 final evidence and locked remaining product scope (2026-12-03)
+
+CI #319, exact head c67cde7105b057371a443cd70202feba10f3a10a,
+run 47035884605, attempt 1, checkout f3194681d7a0b6f3100b1fdb7634b5f78053f75b:
+all jobs SUCCESS. Windows 860/860 (694.423s), Ubuntu 850 PASS +
+10 expected platform skips (113.368s). 46 AV and 12 quality tests,
+including both table-coordinate and incomplete-speech fixes, PASS on
+each OS. Public audit 194 files, zero violations; all preflights PASS.
+No logged warnings; Native required evidence complete. Independent
+SHA-256 recomputation matched Windows 21118-byte report
+6ced25455b3c198c9faf63f52af86de945ed8a5595c937cdad081f94f890a1dd
+and Ubuntu 2470-byte report
+e5520a249e60730dadca3614d2677174367946c85a1cee89d9cc83700adcf982.
+No additional regression fix needed. CI #319 is the verified reference
+for quality evaluator v2; earlier frozen #303/#308/#316 preserved.
+
+Owner direction: prevent over-development. The canonical
+[locked final product scope](FINAL_SCOPE.md) supersedes prior remaining
+work sequencing; only R01-R06 allowed. Existing foundation maintenance
+only; no extra goals, repeated experiments or generic diagnostics.
+AGENTS.md instructs contributors; a minimal exact-path fence runs in
+existing PR #31 public-source-audit using the immutable scope policy
+commit. No semantic automation or branch protection is claimed.
+This record is not permission for actual download/model/AGY/ACP
+connections, private runtime or ledger change, release or main merge.
+Product exit BLOCKED, RELEASE HOLD. Further progress must append facts,
+specific R-ID, remaining criterion and evidence without changing scope.
