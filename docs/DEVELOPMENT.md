@@ -4102,3 +4102,30 @@ not unattended execution across physical disconnect. This is R01
 selection evidence only, not R02 actual representative-video acceptance.
 Scope pin, existing source, production runtime, AGY/ACP/provider budget,
 Gate 0 and release unchanged. R01 OPEN, RELEASE HOLD.
+
+
+### R01 operator launcher preflight correction (2026-12-03)
+
+Operator console reported PREFLIGHT SyntaxError in the native py.exe
+-c argument: embedded Python double quotes were stripped under Windows
+PowerShell, followed by the misleading PYTHON_3_12_10_X64_REQUIRED
+failure. The supplied console log indicates failure before VENV/SETUP;
+no actual package/model acquisition or inference observed. Original
+return ZIP not inspected. Preserve the failed run; no deletion or reuse.
+Provide replacement private artifact r01-install-compare-v2.ps1,
+SHA256 737c08eeb43468fb007a6ee050c27880b10429d58413a8da7639e207250b4137
+(43554 bytes). Replace inline -c with a local UTF-8 python-preflight.py
+file, separate execution/output errors from version failure, check
+pointer width and print detected Python version/architecture. Preserve
+the exact existing 3.12.10 x64 requirement and all original install,
+isolation, comparison and result contracts. Embedded worker bytes
+unchanged, SHA256 fec2a5fc8b4fb9f1ac40b931ef7aaa89a598d60fa00d41fd783cf3abaf45c843.
+Local actual file-based probe execution (Linux Python 3.13.5 x86_64
+64-bit), five positive/negative version string cases, embedded Python
+syntax and byte identity verified. Windows PowerShell execution and
+actual PaddleOCR install/inference still unverified. One corrected
+operator invocation may start a fresh isolated run with existing
+explicit consent prompts; this is not a repeat of completed inference.
+No new tracked script, no policy/CI/product code changes, no live
+provider requests, AGY/ACP, production runtime or ledger activity.
+R01 OPEN; RELEASE HOLD.
