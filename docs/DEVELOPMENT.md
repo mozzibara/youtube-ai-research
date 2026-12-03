@@ -4242,3 +4242,40 @@ May still block if miniport has active route, connected IP or missing
 non-hardware classification. No new downloads/install, provider
 requests, AGY/ACP, product changes or scope expansion. R01 OPEN,
 RELEASE HOLD.
+
+
+### R01 verification-only stop: process exit-code capture correction (2026-12-03)
+
+Primary R01 only. Returned offline V2 ZIP SHA256
+369bf50e89cdf95c6835196cd4603c79ee7d29255a176a0a30325bf17b333c6a
+(133388 bytes). Script digest matches. OFFLINE_GATE passed, verify
+stdout contains pip check success and final VERIFIED message for
+92 wheels, installed versions, 11 extracted models, 12 frames,
+exact source and prior report. Verify stderr empty. Stage stats
+verify only, 11.5354949 seconds, 5 polls, exit_code null;
+STAGE_FAILED_verify. No inference directories or comparison evidence
+in returned ZIP. The launcher failed to obtain a numeric exit code;
+do not infer zero from printed text. Exact internal cause of null
+not independently reproduced on Windows.
+
+Private r01-resume-offline-v3.ps1 SHA256
+a58ba1d5416601a3a65d3a314ae54a4171c1205ecad203861cc686ef1576d056
+(23305 bytes); embedded helper SHA256
+d819535c8e7ca4132053da08307030096b4df5f87a8e4945ca023db8390f1db7.
+Correct only observed launcher defect: directly own .NET Process
+and handle, use asynchronous stdout/stderr streams and signaled
+WaitForExit, require integer exit code zero, fail closed on missing
+code/output drain failure. Same isolation predicate and monitoring.
+Bind exact failed verification-only report, status, network evidence,
+logs and previous helper hashes; require previous marker and absence
+of all inference outputs. New exclusive marker and distinct report/
+logs, preserve old evidence. Rerun exact asset verification before
+first inference; no inference replay or setup/download. Original
+inference worker unchanged. Embedded helper compiled; local package
+test verified both old/new status, logs, retained previous ZIP and
+no-clobber output. Static process contract and unchanged isolation
+predicate checked; actual Windows process exit capture and Paddle
+inference remain unverified. No new tracked scripts, code changes,
+dependency changes or Scope Lock changes. No AGY/ACP/provider
+requests, private production changes or new model downloads.
+R01 OPEN, RELEASE HOLD.
