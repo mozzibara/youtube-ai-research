@@ -4279,3 +4279,65 @@ inference remain unverified. No new tracked scripts, code changes,
 dependency changes or Scope Lock changes. No AGY/ACP/provider
 requests, private production changes or new model downloads.
 R01 OPEN, RELEASE HOLD.
+
+
+### R01 local PaddleX initialization correction; reuse completed Tesseract (2026-12-03)
+
+Primary R01 only. Returned V3 ZIP SHA256
+a067273e88d9c6917bcfed959acecf94754bfff8f244a2b38b651046a5f4bad3
+(161773 bytes). Exact prior launcher digest; verify exit 0 (5.129s),
+Tesseract exit 0 (5.856s), Paddle exit 1 (52.584s). Tesseract 25
+returned files (engine identity, 12 TSV and 12 JSON); all 12 original
+input PNG hashes and frame/source bindings independently matched.
+Normalized screen CER independently computed from returned SCREEN_TEXT
+and independent synthetic gold: 135/430 = 31.3953%, lecture 51/137,
+coding 1/170, math/data 83/123. Not comparable as same corpus with
+historical 8-screen 16.67%; not actual representative video accuracy.
+Preserve Tesseract result, no repeat. No Paddle frame or warmup output,
+no comparison result. Sampled physical isolation checks passed, not
+continuous OS enforcement. Paddle log records attempted external
+model-host lookups/downloads (DNS resolution failed; no successful
+download observed), not successful provider inference requests.
+
+Exact vendor source PaddleX tag v3.3.12, layout_parsing/pipeline_v2.py:
+inintial_predictor ORs use_doc_preprocessor, use_doc_orientation_classify,
+use_doc_unwarping, all default True if absent. Existing pinned YAML
+sets use_doc_preprocessor=False but omits latter two root keys; caused
+PP-LCNet_x1_0_doc_ori with null model_dir in inactive DocPreprocessor
+despite separately pinned table orientation model. No missing asset
+in the eleven-model manifest established. Same source unconditionally
+creates ChartRecognition even with use_chart_recognition=False;
+predict calls it only under true chart setting, close checks truthiness.
+This is an additional directly relevant initialization defect, not a new
+model or task. Sources: vendor exact tag layout_parsing/pipeline_v2.py,
+pipelines/base.py, models/__init__.py and official_models.py.
+
+Private r01-resume-offline-v4.ps1 SHA256
+b551038449cd9db02043c60f033a99e2bde171793a345c3f3e63449fa51f2df6
+(36299 bytes), helper SHA256
+17eac8c1454c71e990f98da8a0a02cf32ad32daf00b58cc7a1e297bd39616d14.
+Bind previous V3 report, status, network evidence, helper, all 25
+Tesseract files. Preserve original worker/YAML/manifest/weights and
+previous locks/reports; new exclusive V4 lock, distinct report. Reverify
+existing assets and reuse Tesseract; no install or new downloads.
+One corrected local Paddle initialization: explicit two root false
+flags and explicit disabled predict flags; process-local guarded
+BasePipeline.create_model skips only exact disabled PP-Chart2Table
+constructor on _LayoutParsingPipelineV2 (returns None, not synthetic
+prediction); all enabled constructors require exact manifest model name
+and local directory, remote genai config forbidden, official-model
+fallback lookup raises immediately. Restore guards at process end.
+No modifications to installed vendor files or repo. Effective config
+and actual loaded/skipped model record returned. Existing evaluation
+unchanged; chart series unsupported/missing as before. Same physical
+isolation gate and monitor. No remote provider call approval.
+
+Embedded helper compiled. Exact two-flag diff, old/new helper hashes,
+unchanged isolation predicate, absence of Tesseract rerun, and 25-file
+reuse/tamper rejection tested. Mock pipeline with all eleven approved
+paths, disabled chart constructor, unbound and fallback rejection,
+12 result pairs and guard restoration passed. No actual Windows or
+Paddle initialization after correction tested in this environment.
+If actual new failure, preserve evidence; no automatic retry or model
+download, no added diagnostic scope. R01 remains OPEN and engine
+selection pending both results/review. RELEASE HOLD.
