@@ -4168,3 +4168,42 @@ unverified. Preserve prior failed run, no deletion. One fresh operator
 invocation with existing explicit install and physical offline prompts.
 No new goals, no production source/dependency or scope changes, no
 AGY/ACP, provider requests, or video downloads. R01 OPEN, RELEASE HOLD.
+
+
+### R01 prepared environment and first offline comparison continuation (2026-12-03)
+
+Primary ID R01 only. Returned V3 report SHA256
+07087982d13136ba940e0402708b0271677e6d0fa83c1aa779b4658fcca2fa84
+(131958 bytes), script digest matched, status BLOCKED/OFFLINE_GATE/
+NETWORK_NOT_ISOLATED, no stage_stats or inference output. Setup log
+records reuse of 92 wheels (275794723 bytes), exact pinned packages
+installed, pip check no broken requirements, exact source fetch and
+11 inference archives (1741209600 bytes). Asset manifest recorded,
+pipeline hash and all 12 PNG hashes independently matched returned
+bytes, gold/input binding matched. Actual archives and installed
+files not returned; no inference or quality/selection claim.
+No specific connected adapter identity recorded; virtual/VPN
+interface possible but not proven.
+
+Private continuation artifact r01-resume-offline.ps1 SHA256
+ef5b88a9d302bfc8cd5520027e5a528a2350fd7cfc3c57033f805fc1211e5671
+(16654 bytes), embedded verification/report helper SHA256
+ce038021ceb890a4bc7a631a3bd17e631abbe0f6b15990f3b24b0644de1d5e9b.
+Use only the exact prepared run; original worker byte hash unchanged.
+No setup, pip installation, source fetch, package/model downloads,
+AGY/ACP or provider activity. Reuse local venv, model directories,
+fixed inputs, original worker and comparison contract. Pin old report,
+manifest, pipeline, gold, input and worker hashes; check wheel hashes,
+installed versions and pip check, extracted model file hashes, input
+hashes and exact clean source checkout before inference. No claim of
+independent installed binary/weight vendor attestation. Display
+connected adapter/interface names locally; operator manually isolates,
+types OFFLINE; original zero-connected gate and sampled monitoring
+unchanged. No automatic network setting changes or bypass. A
+pre-dispatch gate rejection can be checked again before any inference.
+Exclusive continuation marker prevents repeat after start; preserve
+original report and status. Return R01-resume-return.zip with prior
+status and new evidence. Embedded Python compiled, report/hash binding
+and worker identity statically verified; Windows launcher and actual
+Paddle inference still untested. No new tracked code or dependencies,
+Scope Lock unchanged, R01 OPEN, RELEASE HOLD.
