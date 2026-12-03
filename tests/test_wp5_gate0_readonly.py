@@ -65,6 +65,7 @@ class Gate0Tests(unittest.TestCase):
     def test_frozen_import_and_readonly_report_in_isolated_python(self):
         import subprocess
         import sys
+        import tempfile
         from pathlib import Path
         repo = Path(__file__).resolve().parents[1]
         child = r'''
@@ -78,11 +79,8 @@ spec = importlib.util.spec_from_file_location(
     "gate0_fixture", repo / "ytresearch" / "wp5_gate0_readonly.py")
 g = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(g)
-files = {}
-for name, expected in g.BLOBS.items():
-    raw = (repo / "ytresearch" / name).read_bytes()
-    assert g.git_blob(raw) == expected, name
-    files[name] = raw
+files = g.source_bytes(Path(sys.argv[2]))
+assert len(files) == 69
 sys.addaudithook(g.audit_guard)
 sys.meta_path.insert(0, g.FrozenLoader(files))
 from ytresearch import research_batch as b, production_controller as p
@@ -120,10 +118,22 @@ else:
     raise AssertionError("write not denied")
 print("FROZEN_READONLY_IMPORT_PASS")
 '''
-        completed = subprocess.run(
-            [sys.executable, "-I", "-S", "-B", "-c", child, str(repo)],
-            cwd=repo, capture_output=True, text=True, timeout=60,
-        )
+        # Read exact pinned Git objects, not a mutable checkout or CRLF files.
+        # CI fetches history at checkout; this test itself is network-free.
+        with tempfile.TemporaryDirectory() as tmp:
+            frozen = Path(tmp).resolve()
+            (frozen / "ytresearch").mkdir()
+            for name, expected in g.BLOBS.items():
+                raw = subprocess.run(
+                    ["git", "show", g.FROZEN + ":ytresearch/" + name],
+                    cwd=repo, capture_output=True, check=True, timeout=15,
+                ).stdout
+                self.assertEqual(g.git_blob(raw), expected, name)
+                (frozen / "ytresearch" / name).write_bytes(raw)
+            completed = subprocess.run(
+                [sys.executable, "-I", "-S", "-B", "-c", child, str(repo), str(frozen)],
+                cwd=repo, capture_output=True, text=True, timeout=60,
+            )
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertIn("FROZEN_READONLY_IMPORT_PASS", completed.stdout)
         self.assertFalse((repo / "unwanted-gate0-fixture").exists())

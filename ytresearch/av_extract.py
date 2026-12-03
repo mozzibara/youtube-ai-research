@@ -132,7 +132,7 @@ def tesseract(frame_path, *, language="eng"):
     return raw
 
 
-def extract(root, base, index, *, ocr=False, language="eng"):
+def extract(root, base, index, *, ocr=False, language="eng", checkpoint=None):
     s.need(type(ocr) is bool, "AV_OCR_CONSENT")
     records, missing = [], []
     cached = {}
@@ -142,7 +142,9 @@ def extract(root, base, index, *, ocr=False, language="eng"):
             missing.append({"frame_id":frame["id"],"reason":"OCR_NOT_REQUESTED"})
             continue
         cached_path = cached.get(frame["sha256"])
-        raw = (b.read_bytes(b.safe_path(root,base/cached_path),limit=MAX_TSV)
+        saved = checkpoint.read_ocr(frame) if checkpoint is not None else None
+        raw = (saved if saved is not None else
+               b.read_bytes(b.safe_path(root,base/cached_path),limit=MAX_TSV)
                if cached_path else tesseract(b.safe_path(root,base/frame["path"]),language=language))
         raw_total += len(raw)
         s.need(raw_total <= 64*1024**2,"AV_OCR_TOTAL_BYTES_LIMIT")
@@ -154,6 +156,8 @@ def extract(root, base, index, *, ocr=False, language="eng"):
         cached[frame["sha256"]] = rec["raw_path"]
         record_total += len(b.json_bytes(rec))
         s.need(record_total <= 16*1024**2,"AV_OCR_RECORD_TOTAL_LIMIT")
+        if checkpoint is not None:
+            checkpoint.seal_ocr(frame,rec)
         records.append(rec)
         if not words:
             missing.append({"frame_id":frame["id"],"reason":"NO_OCR_TEXT_RECOGNIZED"})

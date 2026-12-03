@@ -48,7 +48,8 @@ def policy_for(duration, sample_ms, max_frames, max_decoded, max_bytes, timeout_
 
 
 def scan(root,source_root,doc,base,*,sample_ms=1000,max_frames=3000,
-         max_decoded=MAX_DECODED,max_bytes=512*1024**2,timeout_seconds=3600):
+         max_decoded=MAX_DECODED,max_bytes=512*1024**2,timeout_seconds=3600,
+         checkpoint=None):
     import av
     s.recheck(source_root,doc)
     asset = doc["visual"]
@@ -62,6 +63,7 @@ def scan(root,source_root,doc,base,*,sample_ms=1000,max_frames=3000,
     prior,retained_sig,last_time = None,None,None
     max_gap = 0
     bucket = None
+    checkpoint_start = 0
     deadline = time.monotonic()+timeout_seconds
 
     def retain(state,reason):
@@ -114,6 +116,9 @@ def scan(root,source_root,doc,base,*,sample_ms=1000,max_frames=3000,
             state=(ts,frame.pts,frame,sig)
             n=ts//stride
             if bucket is None or bucket["index"]!=n:
+                if bucket is not None and checkpoint is not None:
+                    checkpoint(bucket,frames[checkpoint_start:])
+                    checkpoint_start=len(frames)
                 bucket={"index":n,"start_ms":n*stride,"end_ms":min((n+1)*stride,duration),
                         "decoded":0,"retained":0,"suppressed_change_candidates":0}
                 buckets.append(bucket)
@@ -133,6 +138,8 @@ def scan(root,source_root,doc,base,*,sample_ms=1000,max_frames=3000,
     s.need(prior is not None,"AV_NO_DECODED_FRAMES")
     if retain(prior,"LAST"):
         bucket["retained"]+=1
+    if checkpoint is not None:
+        checkpoint(bucket,frames[checkpoint_start:])
     if duration-last_time>sample_ms:
         gaps.append([last_time,duration])
     s.recheck(source_root,doc)

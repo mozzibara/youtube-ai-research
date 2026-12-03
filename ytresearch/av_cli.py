@@ -1,0 +1,119 @@
+"""User-facing offline extraction CLI; no implicit network or model dispatch."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from . import research_batch as b, av_source as s, av_acquire as a
+from . import av_checkpoint as c, av_bundle as f, transcript_workflow as w
+
+
+def start(args):
+    root,source=b.safe_root(args.root),b.safe_root(args.source_root)
+    if args.local_media:
+        s.need(args.url is None and not args.acquisition_key and not args.confirm_download,
+               "AV_INPUT_SCOPE")
+        doc=s.resolve(source,local_media=args.local_media)
+    else:
+        vid=s.video_id(args.url)
+        cache=b.safe_path(source,Path("data/videos")/vid/"media_cache.json")
+        if args.acquisition_key:
+            _,_,contract=a.load(source,args.acquisition_key)
+            s.need(contract["video_id"]==vid,"AV_ACQUISITION_VIDEO_MISMATCH")
+            if args.confirm_download:
+                a.acquire(source,args.acquisition_key,confirmed=True)
+            doc=a.resolve(source,args.acquisition_key,video=vid)
+        elif cache.exists():
+            s.need(not args.confirm_download,"AV_UNEXPECTED_DOWNLOAD_CONSENT")
+            doc=s.resolve(source,video=vid)
+        else:
+            s.need(not args.confirm_download,"AV_EXACT_ACQUISITION_KEY_REQUIRED")
+            plan=a.plan(source,vid,max_height=args.max_height,min_height=args.min_height,
+                        max_bytes=args.max_bytes)
+            return {**plan,"next_action":"EXPLICIT_ACQUISITION_KEY_AND_DOWNLOAD_CONSENT",
+                    "release":"HOLD"}
+    speech=None
+    refs=(args.speech_plan,args.speech_bundle,args.speech_manifest)
+    s.need(all(x is None for x in refs) or all(x is not None for x in refs),
+           "AV_SPEECH_INPUT_SCOPE")
+    if args.speech_plan:
+        speech=f.archived_speech(root,source,doc,*refs)
+    key=c.prepare(root,source,doc,ocr=args.ocr,language=args.language,speech=speech,
+                  sample_ms=args.sample_ms,max_frames=args.max_frames,
+                  max_evidence_bytes=args.max_evidence_bytes,scan_timeout=args.scan_timeout)
+    preview={"job_id":key,"duration_ms":doc["duration_ms"],
+             "resolution":[doc["visual"]["metadata"]["width"],doc["visual"]["metadata"]["height"]],
+             "speech_status":"ARCHIVED" if speech else doc["audio_status"],
+             "unapproved_primary_speech_slots":0 if speech or doc["audio_status"]=="NO_AUDIO_STREAM"
+                      else len(w.windows(doc["duration_ms"],"efficiency")),
+             "model_requests":0,"live_execution_authorized":False,"release":"HOLD"}
+    if not args.run_local:
+        return {**preview,"status":"LOCAL_PLAN_PREPARED","next_action":"EXTRACT_RESUME"}
+    try:
+        return {**preview,**c.execute(root,source,key)}
+    except (Exception,KeyboardInterrupt) as exc:
+        return {**preview,"status":"LOCAL_STOPPED_OR_BLOCKED","failure_code":b.public_error_code(exc)}
+
+
+def add_parsers(sub):
+    start=sub.add_parser("extract-video",help="Plan or run local audiovisual extraction")
+    start.add_argument("url",nargs="?")
+    start.add_argument("--local-media")
+    start.add_argument("--root",required=True)
+    start.add_argument("--source-root",required=True)
+    start.add_argument("--acquisition-key")
+    start.add_argument("--confirm-download",action="store_true")
+    start.add_argument("--run-local",action="store_true")
+    start.add_argument("--ocr",action="store_true")
+    start.add_argument("--language",default="eng")
+    start.add_argument("--sample-ms",type=int,default=1000)
+    start.add_argument("--max-frames",type=int,default=3000)
+    start.add_argument("--max-evidence-bytes",type=int,default=512*1024**2)
+    start.add_argument("--scan-timeout",type=int,default=3600)
+    start.add_argument("--max-height",type=int,default=2160)
+    start.add_argument("--min-height",type=int,default=1)
+    start.add_argument("--max-bytes",type=int,default=s.MAX_BYTES)
+    for flag in ("speech-plan","speech-bundle","speech-manifest"):
+        start.add_argument("--"+flag)
+    for name in ("extract-status","extract-pause","extract-resume","extract-export"):
+        cmd=sub.add_parser(name)
+        cmd.add_argument("job_id")
+        cmd.add_argument("--root",required=True)
+        if name=="extract-resume":
+            cmd.add_argument("--source-root",required=True)
+
+
+COMMANDS={"extract-video","extract-status","extract-pause","extract-resume","extract-export"}
+
+
+def dispatch(args):
+    try:
+        if args.command=="extract-video":
+            result=start(args)
+        elif args.command=="extract-status":
+            result=c.progress(args.root,args.job_id)
+        elif args.command=="extract-pause":
+            result=c.pause(args.root,args.job_id)
+        elif args.command=="extract-resume":
+            result=c.execute(args.root,args.source_root,args.job_id,resume=True)
+        else:
+            c.verify(args.root,args.job_id)
+            result={"status":"REVIEW_REQUIRED_EXPORT_VERIFIED","job_id":args.job_id,
+                    "report_relative_path":(Path("av-jobs")/args.job_id/"report.md").as_posix(),
+                    "model_requests":0,"release":"HOLD"}
+    except (Exception,KeyboardInterrupt) as exc:
+        result={"status":"BLOCKED","failure_code":b.public_error_code(exc),
+                "model_requests":0,"live_execution_authorized":False,"release":"HOLD"}
+    print(json.dumps(result,ensure_ascii=True,sort_keys=True))
+    return 1 if result["status"] in ("BLOCKED","LOCAL_STOPPED_OR_BLOCKED") else 0
+
+
+def main(argv=None):
+    parser=argparse.ArgumentParser(description=__doc__)
+    add_parsers(parser.add_subparsers(dest="command",required=True))
+    return dispatch(parser.parse_args(argv))
+
+
+if __name__=="__main__":
+    raise SystemExit(main())

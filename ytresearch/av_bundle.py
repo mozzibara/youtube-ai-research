@@ -140,6 +140,8 @@ def build(root, base, doc, index, visual, *, speech=None):
                  "transcript.txt":("\n\n".join(
                      "[%d-%d] %s"%(r["start_ms"],r["end_ms"],r["text"] or "["+r["state"]+"]")
                      for r in rows)+"\n").encode("utf-8")}
+    from .av_structure import structures
+    artifacts["structure.json"] = b.json_bytes(structures(index,events))
     for kind in sorted(e.KINDS):
         artifacts[kind.lower()+".json"] = b.json_bytes([x for x in events if x["type"]==kind])
     for i,event in enumerate((x for x in events if x["type"]=="TABLE"),1):

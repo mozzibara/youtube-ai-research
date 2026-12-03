@@ -3622,3 +3622,66 @@ real OCR quality or provider transport attestation. All live safety
 limits unchanged: zero approved model calls, AGY/ACP connections,
 no new approvals or reservations; provider usage UNKNOWN, actual
 transport BLOCKED, release HOLD. Gate 0 local acceptance remains CLOSED.
+
+
+### CI #314 regression repair and product checkpoint/CLI increment (2026-12-03)
+
+CI #314 exact head a05c1fe682cc5cf1fd0c2ea5b49ab65652c9e691 run
+47018787229: audit PASS; Ubuntu 835 tests, one failure, 10 platform
+skips, new Pillow test PASS. Failure in frozen import fixture:
+AssertionError multimodal_quality.py. The fixture incorrectly read
+current checkout bytes against CI #303 manifest. Fix fixture to read
+all 69 exact pinned Git objects from FROZEN via git show, verify each
+blob, stage disposable directory and use the unchanged g.source_bytes
+in isolated child; fetch history in CI checkout. No runtime changes,
+no weakened digest check, no network in the test itself. Windows was
+still in progress at initial inspection; new CI supersedes it.
+
+Add av_job_v3 private job contract, OS cooperative process lock,
+immutable bucket/scan/visual/OCR checkpoints, pause at checkpoint,
+explicit local-only resume, verified sealed bundle and status. During
+interrupted scan, re-decode from source start and compare immutable
+bucket records/PNG; no unverified keyframe seek. A completed scan is
+reused; per-frame sealed OCR raw hash and derived items verified and
+reused. Unsealed local OCR may be recomputed on explicit resume;
+never applies to acquisition, model calls or production reservations.
+No automatic resume. Soft limits remain; large scan prefix may be
+redecoded, no guaranteed hard real-time pause or full crash atomicity.
+Status checkpoint counts are observed, not independently certified.
+V2 legacy command behavior unchanged. Add conservative code view
+geometry/unique exact scroll overlap candidates and screen-state
+sidecar, no hidden lines, semantic actions or exact indentation claim.
+
+Product CLI (offline plan default):
+  python -m ytresearch extract-video Tst00000002 --root PRIVATE_OUTPUT --source-root PRIVATE_SOURCE
+  python -m ytresearch extract-video --local-media fixture.mp4 --root PRIVATE_OUTPUT --source-root PRIVATE_SOURCE --run-local
+  python -m ytresearch extract-status JOB_ID --root PRIVATE_OUTPUT
+  python -m ytresearch extract-pause JOB_ID --root PRIVATE_OUTPUT
+  python -m ytresearch extract-resume JOB_ID --root PRIVATE_OUTPUT --source-root PRIVATE_SOURCE
+  python -m ytresearch extract-export JOB_ID --root PRIVATE_OUTPUT
+Missing cache yields a persisted acquisition proposal only. Exact key
+and explicit --confirm-download required for separate actual acquisition,
+not authorized now; URL identity checked before acquisition. --ocr
+explicit installed local engine; archived speech requires all exact
+references; missing speech remains visible. No live provider path.
+Add 9 synthetic regressions for interruption, OCR reuse, pause,
+contention, source change, corrupt checkpoint, CLI, acquisition proposal
+and scroll overlap. Exact CI must pass before offline acceptance.
+
+Remaining product audit: P0-A offline acquisition implemented, actual
+site download/4K/native codec preservation and alignment unverified.
+P0-B bounded adaptive scan and cooperative resume implemented, long
+video throughput and brief event recall unverified. P0-C OCR and
+typed candidates only; real installed OCR/weights, specialist formula
+LaTeX, table spans, calibrated chart series, diagram relations, exact
+code indentation/revision quality need additional development/evidence.
+P0-D vendor trust and provider request boundary BLOCKED. P1-E archived
+speech integration only, actual new speech remains BLOCKED. P1-F
+review-required bundle and conservative screen/code sidecar implemented,
+quality evaluation and comprehensive provenance remain incomplete.
+P1-G basic offline CLI implemented, user PC path/UX acceptance pending.
+P2-H real full-length multimodal acceptance not authorized. Do not
+declare offline full product complete while specialized extractors
+remain missing. Defer generic diagnostics, GUI, distributed queue,
+translation/summary. Zero new model/AGY/ACP approvals, no actual media
+download or private runtime mutation in this development. RELEASE HOLD.

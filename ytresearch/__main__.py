@@ -45,6 +45,11 @@ def check_prerequisites(root: Path, video_id: str, command: str) -> None:
 
 
 def main():
+    # Product commands use their own explicit private roots and never enter
+    # the legacy research registry or provider pipeline.
+    from . import av_cli
+    if len(sys.argv)>1 and sys.argv[1] in av_cli.COMMANDS:
+        return av_cli.main(sys.argv[1:])
     parser = argparse.ArgumentParser(description="YouTube 타임라인 연구: 77개 활성 영상 + 이전 레지스트리 보존")
     parser.add_argument("--root", default=".", help="프로젝트 폴더 (기본값: 현재 디렉터리)")
     command = parser.add_subparsers(dest="command", required=True)
