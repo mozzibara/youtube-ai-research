@@ -4207,3 +4207,38 @@ status and new evidence. Embedded Python compiled, report/hash binding
 and worker identity statically verified; Windows launcher and actual
 Paddle inference still untested. No new tracked code or dependencies,
 Scope Lock unchanged, R01 OPEN, RELEASE HOLD.
+
+
+### R01 offline launcher: idle WAN Miniport false-positive correction (2026-12-03)
+
+Primary R01 only. Operator console shows physical Wi-Fi/Ethernet and
+Tailscale links disconnected, no connected non-loopback IP interface
+in the final displayed snapshot, but three hidden UP adapters remain.
+Read-only Get-NetAdapter description identified WAN Miniport (Network
+Monitor), WAN Miniport (IP), WAN Miniport (IPv6), not Wi-Fi Direct.
+Original gate checks all UP adapters regardless of active IP/route;
+operator remains at pre-dispatch prompt. Do not disable/uninstall
+these Windows built-in drivers or alter the network stack.
+
+Private r01-resume-offline-v2.ps1 SHA256
+b40de58fe47c5d7e6eac9a8c1da6ea8cf022a8da7827cb88c14cf8a3bc8f0505
+(18274 bytes). Correct only the sampled local network predicate:
+exact case-sensitive three descriptions, non-hardware property,
+no connected IP interface and no active route on that index; otherwise
+block. All other non-loopback UP adapters and connected IP interfaces
+remain blockers. Also block active IPv4/IPv6 default routes; IP/route
+queries cover all compartments. Query failure remains fail-closed.
+Physical isolation, operator prompt, two-second monitoring and
+process-tree termination on observed reconnect remain. Same predicate
+in display, before dispatch, monitoring and exit. Not a continuous
+OS-level network guarantee. No automatic adapter changes. Cancel
+original pre-dispatch prompt before starting correction, no inference
+replay; original exclusive marker/outputs must be absent. Exact prepared
+assets, worker and embedded helper unchanged (helper SHA256
+ce038021ceb890a4bc7a631a3bd17e631abbe0f6b15990f3b24b0644de1d5e9b).
+Static replacement and embedded helper identity verified; Windows
+PowerShell execution and route predicate on actual PC not tested.
+May still block if miniport has active route, connected IP or missing
+non-hardware classification. No new downloads/install, provider
+requests, AGY/ACP, product changes or scope expansion. R01 OPEN,
+RELEASE HOLD.
