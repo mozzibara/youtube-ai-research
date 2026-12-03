@@ -3850,3 +3850,77 @@ This record is not permission for actual download/model/AGY/ACP
 connections, private runtime or ledger change, release or main merge.
 Product exit BLOCKED, RELEASE HOLD. Further progress must append facts,
 specific R-ID, remaining criterion and evidence without changing scope.
+
+
+## R01 initial native region recognition and CI #320 verification (2026-12-03)
+
+Primary work ID R01 only. Unmet criterion: actual local recognition
+and native evidence for visible formula and table regions, not
+generic diagnostic work. Exact FINAL_SCOPE.md and AGENTS.md read;
+only av_specialist.py, av_extract.py, test_av_specialist.py and
+append-only DEVELOPMENT.md changed. No policy or workflow change.
+
+CI #320 exact head bfa2a7e16ea078ba6c94d02d01dd80e703ae6c2f,
+run 47039486323, attempt 1, checkout
+59e7d29e15117a2cfe3f6a6e6dc6442113fbda93: all jobs SUCCESS.
+Windows 860/860 (851.577s), Ubuntu 850 PASS + 10 expected platform
+skips (183.962s), 46 AV and 12 quality tests pass on both, no logged
+warning, native evidence and five preflights pass. Public audit 197
+files, 0 violations; FINAL_SCOPE_PASS changed=1, pin
+ccb2c2b5871706d53470b8998d077bc4bbe75ac5. Report hashes as logged:
+Windows f98915137a72989f3b836e82a47f13b41123bb2379b61e45c68215a88a1e9b8f
+Ubuntu e4776688b5daa2fe70116d7044a843736cb63939fa0fd62b2272fc97f5e29b9e
+
+Bounded actual local Tesseract baseline: disposable development
+container Python 3.13.5, Pillow 12.3.0, Tesseract 5.5.0, eng and kor
+data already installed; no package or weights downloaded. Recreated
+the exact eight existing av_fixture.draw_case visual compositions as
+individual native 640x360 PNGs (not MP4 decoded frames; no PyAV
+installed). Same default PSM TSV engine invocation and geometric
+reading-order grouping as av_extract; compare separately authored
+fixture text with whitespace normalization. No new corpus.
+Per-screen normalized edits/reference chars: slide 1/32, reveal 1/43,
+code 1/19, linear formula 4/5, fraction 3/3, table 0/25,
+chart 17/22, diagram 0/13; aggregate 27/162 = 16.67% CER.
+This is an eight-screen English synthetic baseline, not actual video
+or Korean performance. Tesseract executable SHA256
+74b76a5b994adcc18be362bf64ed5118082b2401d5d9a35242e92fc4c62e2b4b
+eng.traineddata SHA256
+7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2
+kor.traineddata SHA256
+6b85e11d9bbf07863b97b3523b1b112844c43e713df8b66418a081fd1060b3b2
+PaddleOCR and Paddle absent; no local weight assets verified.
+Do not claim comparative selection or final pinned engine stack.
+One candidate benchmark still BLOCKED on a separately approved
+environment with installed pinned layout weights. No alternative
+engine search or automatic installation.
+
+Implement engine-independent native pixel line detection for a simple
+complete ruled table and an isolated horizontal fraction bar. Use
+explicit existing local Tesseract single-line PSM 7 for region crops
+via inspect_frame; no change to default PSM behavior or historical
+job/bundle schemas. Preserve row/column position, missing-cell text,
+native crop coordinates/RGB hash, raw TSV and its hash; record OCR-only
+12px padding for source transform. All outputs review-required, no
+inferred merged spans, arbitrary LaTeX or unsupported geometry. The
+local geometry implementation was tested on all eight reproduced
+screens; only fraction and table yielded region candidates. With
+actual installed Tesseract and the same crop/padding/PSM 7 invocation,
+fraction returned 1 and 2 (candidate LaTeX fraction 1 over 2), and
+six ruled-table cells returned Name, Count, Alpha, 2, Beta, 3 exactly.
+The code-level local test used analyze with a real TSV reader, not
+a complete product job or installed-repo adapter test. The final
+stroke-limit guard fails closed. Five standard CI tests use actual
+rendered fixture geometry and mocked OCR for deterministic adapter
+and evidence assertions. New full CI pending. No product CLI or
+old immutable bundle changes; R03 integration remains required.
+
+R01 remains OPEN with engine comparison BLOCKED. Remaining within
+R01 only: approved pinned PaddleOCR PP-StructureV3 comparison, actual
+Korean/English OCR/layout, code/terminal reconstruction, complex
+formula/script/matrix, merged cells, chart calibration/labels,
+diagram links and source-bound product integration under R03.
+These are existing FINAL_SCOPE criteria, not new goals. Do not repeat
+the eight-screen baseline or add unrelated diagnostics. No real video
+download, user PC modification, AGY/ACP connection, provider request,
+production approval or ledger action. RELEASE HOLD.

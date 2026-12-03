@@ -116,13 +116,18 @@ def candidates(frame, words):
     return out
 
 
-def tesseract(frame_path, *, language="eng"):
+def tesseract(frame_path, *, language="eng", psm=None):
     """Explicitly requested installed local engine only; never installs weights."""
     s.need(re.fullmatch(r"[a-z]{3}(?:\+[a-z]{3}){0,3}",language) is not None, "AV_OCR_LANGUAGE")
     exe = shutil.which("tesseract")
     s.need(exe is not None, "AV_TESSERACT_NOT_INSTALLED")
+    s.need(psm is None or (type(psm) is int and psm==7), "AV_OCR_PSM")
+    cmd=[exe,str(frame_path),"stdout","-l",language]
+    if psm is not None:
+        cmd.extend(["--psm",str(psm)])
+    cmd.append("tsv")
     with tempfile.TemporaryFile() as stdout:
-        proc = subprocess.run([exe,str(frame_path),"stdout","-l",language,"tsv"],
+        proc = subprocess.run(cmd,
                               stdin=subprocess.DEVNULL,stdout=stdout,stderr=subprocess.DEVNULL,
                               timeout=60,check=False)
         s.need(proc.returncode == 0, "AV_OCR_FAILED")
