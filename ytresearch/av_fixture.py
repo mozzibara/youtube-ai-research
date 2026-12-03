@@ -32,8 +32,8 @@ CASES=[
      "expected":{"formula":[r"\frac{1}{2}"]}},
     {"id":"table","lines":["Name      Count","Alpha      2","Beta      3"],
      "expected":{"table":[["Name","Count"],["Alpha","2"],["Beta","3"]]}},
-    {"id":"chart","lines":["Epoch","Loss","0","1","2"],
-     "expected":{"chart_labels":["Epoch","Loss","0","1","2"],
+    {"id":"chart","lines":["Loss","2","1","0","0 1 2","Epoch"],
+     "expected":{"chart_labels":["Loss","2","1","0","0 1 2","Epoch"],
                  "chart_series":[[0,2],[1,1],[2,0]]}},
     {"id":"diagram","lines":["Client","Server"],
      "expected":{"diagram":[["Client","→","Server"]]}},
@@ -67,12 +67,16 @@ def draw_case(i):
         for x in (35,330,600):
             draw.line((x,50,x,275),fill="black",width=2)
     elif case["id"]=="chart":
-        draw.line((95,60,95,270,520,270),fill="black",width=3)
-        draw.line((95,70,300,170,510,265),fill="blue",width=4)
-        text(300,280,"Epoch")
-        text(110,20,"Loss")
-        for x,label in ((95,"0"),(300,"1"),(510,"2")):
-            text(x,235,label)
+        draw.line((120,60,120,270,520,270),fill="black",width=3)
+        draw.line((120,70,310,170,500,270),fill="blue",width=4)
+        text(110,15,"Loss")
+        for y,label in ((70,"2"),(170,"1"),(270,"0")):
+            text(65,y-25,label)
+            draw.line((110,y,120,y),fill="black",width=2)
+        for x,label in ((120,"0"),(310,"1"),(500,"2")):
+            draw.line((x,270,x,280),fill="black",width=2)
+            text(x-12,282,label)
+        text(285,318,"Epoch")
     elif case["id"]=="diagram":
         draw.rectangle((35,100,240,220),outline="black",width=3)
         draw.rectangle((395,100,600,220),outline="black",width=3)

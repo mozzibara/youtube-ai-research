@@ -65,6 +65,12 @@ def exact_stats(pairs):
             "precision":correct/predicted if predicted else None}
 
 
+def table_units(rows):
+    s.need(all(isinstance(row,list) and len(row)<=10000 for row in rows),
+           "AV_QUALITY_TABLE_SCHEMA")
+    return [(i,j,cell) for i,row in enumerate(rows) for j,cell in enumerate(row)]
+
+
 def validate_gold(gold,source):
     s.need(gold["schema"]=="av_gold_v1" and
            gold["source_sha256"]==source["visual"]["sha256"] and
@@ -195,6 +201,8 @@ def evaluate(root,key,gold):
                         "typed_predicted_counts":{k:len(observed[k]) for k in KINDS}})
     screen=text_stats(pairs)
     types={k:exact_stats(z) for k,z in typed.items()}
+    table_rows=types["table"]
+    types["table"]=exact_stats([(table_units(a),table_units(z)) for a,z in typed["table"]])
     speech=speech_score(gold,timeline)
     state_recall=state_hit/state_total if state_total else None
     # Strict proposed targets; cannot pass by omitting a class or abstaining.
@@ -210,6 +218,11 @@ def evaluate(root,key,gold):
     for k,value in types.items():
         checks[k+"_exact"]=ratio_ok(value["recall"],0.95,True) and ratio_ok(value["precision"],0.95,True)
     failures=[k for k,value in checks.items() if not value]
+    not_applicable=["speech_cer"] if speech["applicability"]=="NO_AUDIO_STREAM" else []
+    if not_applicable:
+        checks["silent_source_consistency"]=speech["correct_silence"]
+        failures=[k for k,value in checks.items() if not value]
+    fixture_failures=[k for k in failures if k not in not_applicable]
     # Even a perfect fixture score is insufficient: gold provenance is not
     # independently attested, real representative sources and specialist
     # engines are missing, and actual speech/transport remains outside scope.
@@ -220,11 +233,12 @@ def evaluate(root,key,gold):
             "gold_sha256":b.digest(b.json_bytes(gold)),
             "bundle_manifest_sha256":b.digest(b.json_bytes(sealed)),
             "corpus":gold["corpus"],"evaluation_scope":"FIRST_RETAINED_FRAME_PER_GOLD_WINDOW",
-            "screen_text":screen,"typed":types,"speech":speech,
+            "screen_text":screen,"typed":types,"table_exact_rows":table_rows,"speech":speech,
             "fixture_marker":{"expected":state_total,"matched":state_hit,"recall":state_recall,
                               "semantic_recall_verified":False},
             "windows":details,"threshold_checks":checks,"failed_thresholds":failures,
-            "fixture_thresholds_met":not failures,"offline_exit_blockers":blockers,
+            "fixture_not_applicable":not_applicable,"fixture_failed_thresholds":fixture_failures,
+            "fixture_thresholds_met":not fixture_failures,"offline_exit_blockers":blockers,
             "offline_product_exit":"BLOCKED","release":"HOLD","release_ready":False,
             "model_requests":0,"provider_usage":"UNKNOWN","live_execution_authorized":False}
 

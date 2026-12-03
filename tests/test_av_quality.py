@@ -26,6 +26,12 @@ class MetricTests(unittest.TestCase):
         self.assertEqual(x["recall"],1/3)
         self.assertIsNone(q.exact_stats([([],[])])["recall"])
 
+    def test_table_cell_units_and_row_shape(self):
+        a=[["name","count"],["Alpha","2"]]
+        z=[["name","count"],["Alpha","3"]]
+        self.assertEqual(q.exact_stats([(q.table_units(a),q.table_units(z))])["recall"],0.75)
+        self.assertEqual(q.exact_stats([(a,z)])["recall"],0.5)
+
     def test_speech_exact_windows_and_abstention(self):
         gold={"duration_ms":2000,"speech_applicability":"REFERENCE_REQUIRED",
               "speech":[{"start_ms":0,"end_ms":1000,"text":"hello"},
@@ -72,6 +78,8 @@ class RenderedFixtureTests(unittest.TestCase):
         self.assertEqual(report["screen_text"]["normalized_cer"],1)
         self.assertEqual(report["typed"]["chart_series"]["recall"],0)
         self.assertTrue(report["speech"]["correct_silence"])
+        self.assertIn("speech_cer",report["fixture_not_applicable"])
+        self.assertEqual(report["typed"]["table"]["expected"],6)
         self.assertFalse(report["fixture_thresholds_met"])
         self.assertEqual(report["offline_product_exit"],"BLOCKED")
         self.assertEqual(report["model_requests"],0)
@@ -91,6 +99,20 @@ class RenderedFixtureTests(unittest.TestCase):
         report=q.evaluate(self.out,self.key,bad)
         self.assertEqual(report["fixture_marker"]["matched"],7)
         self.assertFalse(report["threshold_checks"]["fixture_marker_recall"])
+
+    def test_nonempty_ocr_prediction_is_scored_not_gold_injected(self):
+        key=c.prepare(self.out,self.src,self.doc,ocr=True)
+        raw=("level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
+             "5\t1\t1\t1\t1\t1\t40\t55\t80\t20\t95\tUnrelated\n"
+             "5\t1\t1\t1\t2\t1\t40\t120\t80\t20\t95\tPrediction\n").encode()
+        with patch.object(e,"tesseract",return_value=raw):
+            c.execute(self.out,self.src,key)
+        report=q.evaluate(self.out,key,self.gold)
+        self.assertGreater(report["screen_text"]["raw_edits"],0)
+        self.assertGreater(report["typed"]["slide"]["predicted"],0)
+        self.assertGreater(report["typed"]["slide"]["extra_or_wrong"],0)
+        self.assertFalse(report["fixture_thresholds_met"])
+        self.assertEqual(report["offline_product_exit"],"BLOCKED")
 
     def test_candidate_projection_preserves_abstentions(self):
         side={k:[] for k in ("slide_views","code_views","formula_candidates",

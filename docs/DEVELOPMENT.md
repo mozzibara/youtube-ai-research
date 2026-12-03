@@ -3773,3 +3773,14 @@ marker, missing OCR, source/window binding and abstention. Actual OCR
 not invoked in these tests. Full CI pending; no user PC action, actual
 download, model call, AGY/ACP connection, production ledger write, approval
 or reservation. RELEASE HOLD.
+
+Quality fixture follow-up (same date): draw calibrated linear chart axes
+and labels consistent with authored points, score table cells with explicit
+row/column positions as well as whole rows, and distinguish a silent
+fixture's inapplicable speech CER from failure of the full product speech
+requirement. Add two tests for table cell accounting and nonempty unrelated
+mock OCR output scored against independent gold (never passed to the
+extractor). Synthetic silent consistency is checked; all actual offline
+exit blockers remain. Ten new quality tests total, CI #317 superseded
+if cancelled by this follow-up. No actual provider, OCR installation,
+private runtime or media acquisition.
