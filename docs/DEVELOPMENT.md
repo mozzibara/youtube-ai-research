@@ -3784,3 +3784,40 @@ extractor). Synthetic silent consistency is checked; all actual offline
 exit blockers remain. Ten new quality tests total, CI #317 superseded
 if cancelled by this follow-up. No actual provider, OCR installation,
 private runtime or media acquisition.
+
+
+### CI #318 final review and targeted quality-metric corrections (2026-12-03)
+
+Exact head 3e72fcdf5154d5596ba562ce292d0cb5d0fa689d, run 47033382562,
+attempt 1, checkout a7b60570ccb2e37603e9e0894562a2fd8e40d4a0: SUCCESS.
+Windows 858/858 PASS (473.536s), Ubuntu 848 PASS + 10 expected
+Windows-specific skips (140.831s), zero failures/errors. All 10 new
+quality tests and all 44 AV tests passed on both platforms; public audit
+194 files, zero violations; compile, five preflights and final summary
+PASS; required native evidence complete. No warnings observed in the
+examined logs. Independent SHA-256 recomputation of exact report bytes
+matched both logged values:
+Windows 21118 bytes:
+7b69e156188186e5d92697ef2f6914b8b14ffc174cc76c96c5725f0417739074
+Ubuntu 2470 bytes:
+ff3b503b3b6af60a7e77fadc2ff19dc69e789722ff994ad0629f0c2ffb0e3e82
+
+Existing tests pass, but targeted source review found two uncovered
+quality scoring defects. Flattened table cell lists compared by zip
+shifted otherwise correct later coordinates after a short/extra row;
+compare exact row/column keys instead. Exact speech text could meet
+CER threshold even for a CAPTURED_REQUESTED_SCOPE (noncomplete) row;
+require existing WP6 COMPLETE states in addition to CER and no missing
+or unmatched windows. Blank prediction for nonempty gold counts
+as missing. Keep measured text CER separate from completion gate.
+Add two targeted regressions covering both cases; report schema v2.
+No change to extraction, archived speech, production ledger, live
+guards or prior immutable reports. New CI pending. CI #316 product
+foundation baseline and CI #303/#308 frozen references unchanged.
+Quality test success is not specialist recognition acceptance:
+rendered fixture retained all 8 markers, OCR-disabled CER 1, chart
+series recall 0, silence consistency true; mocked unrelated OCR
+penalized. Actual OCR, specialist engines, real long video, representative
+human gold and actual speech/provider boundary remain unaccepted.
+Offline product exit BLOCKED, RELEASE HOLD. Zero newly approved or
+actual model calls, AGY/ACP connections or actual media downloads.

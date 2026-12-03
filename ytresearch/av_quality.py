@@ -7,13 +7,11 @@ not specialist recognition or independently authenticated human gold.
 from __future__ import annotations
 
 import argparse
-from collections import Counter
 import json
-from pathlib import Path
-import re
 import unicodedata
 
 from . import research_batch as b, av_source as s, av_checkpoint as c
+from .wp6_workspace import COMPLETE
 
 KINDS=("slide","code","formula","table","chart_labels","chart_series","diagram")
 LIMIT=64*1024**2
@@ -71,6 +69,21 @@ def table_units(rows):
     return [(i,j,cell) for i,row in enumerate(rows) for j,cell in enumerate(row)]
 
 
+def table_stats(pairs):
+    # Compare by explicit row/column key, not flattened list position.
+    # Short rows must not shift every later row's otherwise correct cells.
+    expected=predicted=correct=0
+    for a,z in pairs:
+        gold={(i,j):cell for i,j,cell in table_units(a)}
+        actual={(i,j):cell for i,j,cell in table_units(z)}
+        expected+=len(gold);predicted+=len(actual)
+        correct+=sum(gold[key]==actual[key] for key in gold.keys() & actual.keys())
+    return {"expected":expected,"predicted":predicted,"correct":correct,
+            "missing_or_wrong":expected-correct,"extra_or_wrong":predicted-correct,
+            "recall":correct/expected if expected else None,
+            "precision":correct/predicted if predicted else None}
+
+
 def validate_gold(gold,source):
     s.need(gold["schema"]=="av_gold_v1" and
            gold["source_sha256"]==source["visual"]["sha256"] and
@@ -119,20 +132,33 @@ def speech_score(gold,events):
                 "metrics":None,"missing_windows":0 if ok else len(rows)}
     # Only exact temporal partitions are scored. No invented word times.
     actual={(r["start_ms"],r["end_ms"]):r for r in rows}
-    pairs=[];missing=0;matched=set()
+    pairs=[];missing=0;noncomplete=0;matched=set()
     for g in gold["speech"]:
         key=(g["start_ms"],g["end_ms"])
         row=actual.get(key)
         text=row.get("text") if row else None
-        if not isinstance(text,str):
+        if not isinstance(text,str) or (norm(g["text"]) and not norm(text)):
             missing+=1;text=""
         if row:
             matched.add(key)
+            if row.get("state") not in COMPLETE:
+                noncomplete+=1
         pairs.append((g["text"],text))
     unmatched=[r for k,r in actual.items() if k not in matched]
     pairs.extend(("",r["text"] or "") for r in unmatched)
     return {"applicability":"REFERENCE_REQUIRED","metrics":text_stats(pairs),
-            "missing_windows":missing,"unmatched_prediction_windows":len(unmatched)}
+            "missing_windows":missing,"noncomplete_windows":noncomplete,
+            "unmatched_prediction_windows":len(unmatched)}
+
+
+def speech_threshold(speech):
+    # Text fidelity and completion are distinct. A partial result may
+    # have a low CER, but it is not a completed transcription.
+    metrics=speech["metrics"]
+    return (metrics is not None and metrics["normalized_cer"] is not None and
+            metrics["normalized_cer"]<=0.10 and speech["missing_windows"]==0 and
+            speech.get("noncomplete_windows",0)==0 and
+            speech.get("unmatched_prediction_windows",0)==0)
 
 
 def projection(side, fid):
@@ -202,7 +228,7 @@ def evaluate(root,key,gold):
     screen=text_stats(pairs)
     types={k:exact_stats(z) for k,z in typed.items()}
     table_rows=types["table"]
-    types["table"]=exact_stats([(table_units(a),table_units(z)) for a,z in typed["table"]])
+    types["table"]=table_stats(typed["table"])
     speech=speech_score(gold,timeline)
     state_recall=state_hit/state_total if state_total else None
     # Strict proposed targets; cannot pass by omitting a class or abstaining.
@@ -212,8 +238,7 @@ def evaluate(root,key,gold):
             "evidence_integrity":True,
             "screen_text_cer":ratio_ok(screen["normalized_cer"],0.05),
             "fixture_marker_recall":ratio_ok(state_recall,0.95,True),
-            "speech_cer":speech["metrics"] is not None and
-                         ratio_ok(speech["metrics"]["normalized_cer"],0.10) and speech["missing_windows"]==0,
+            "speech_cer":speech_threshold(speech),
             "no_reported_timing_gap":not quality["timing_gaps_over_policy"]}
     for k,value in types.items():
         checks[k+"_exact"]=ratio_ok(value["recall"],0.95,True) and ratio_ok(value["precision"],0.95,True)
@@ -229,7 +254,7 @@ def evaluate(root,key,gold):
     blockers=["REPRESENTATIVE_HUMAN_GOLD_NOT_ATTESTED",
               "SPECIALIST_RECOGNITION_NOT_ACCEPTED","LONG_VIDEO_BENCHMARK_NOT_ACCEPTED",
               "ACTUAL_SPEECH_AND_PROVIDER_BOUNDARY_NOT_ACCEPTED"]
-    return {"schema":"av_quality_report_v1","job_id":key,
+    return {"schema":"av_quality_report_v2","job_id":key,
             "gold_sha256":b.digest(b.json_bytes(gold)),
             "bundle_manifest_sha256":b.digest(b.json_bytes(sealed)),
             "corpus":gold["corpus"],"evaluation_scope":"FIRST_RETAINED_FRAME_PER_GOLD_WINDOW",

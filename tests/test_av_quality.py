@@ -29,8 +29,35 @@ class MetricTests(unittest.TestCase):
     def test_table_cell_units_and_row_shape(self):
         a=[["name","count"],["Alpha","2"]]
         z=[["name","count"],["Alpha","3"]]
-        self.assertEqual(q.exact_stats([(q.table_units(a),q.table_units(z))])["recall"],0.75)
+        self.assertEqual(q.table_stats([(a,z)])["recall"],0.75)
         self.assertEqual(q.exact_stats([(a,z)])["recall"],0.5)
+
+    def test_short_table_row_does_not_shift_later_coordinates(self):
+        a=[["A","B"],["C","D"]]
+        z=[["A"],["C","D"]]
+        result=q.table_stats([(a,z)])
+        self.assertEqual(result["correct"],3)
+        self.assertEqual(result["recall"],0.75)
+        self.assertEqual(result["precision"],1)
+        result=q.table_stats([(a,[["A","B","extra"],["C","D"]])])
+        self.assertEqual(result["correct"],4)
+        self.assertEqual(result["extra_or_wrong"],1)
+
+    def test_matching_text_cannot_accept_incomplete_speech(self):
+        gold={"duration_ms":1000,"speech_applicability":"REFERENCE_REQUIRED",
+              "speech":[{"start_ms":0,"end_ms":1000,"text":"hello"}]}
+        row={"type":"SPEECH","start_ms":0,"end_ms":1000,"text":"hello",
+             "state":"CAPTURED_REQUESTED_SCOPE"}
+        result=q.speech_score(gold,[row])
+        self.assertEqual(result["metrics"]["normalized_cer"],0)
+        self.assertEqual(result["noncomplete_windows"],1)
+        self.assertFalse(q.speech_threshold(result))
+        row["state"]="CAPTURED_COMPLETE_SELF_REPORT"
+        self.assertTrue(q.speech_threshold(q.speech_score(gold,[row])))
+        row["text"]=" "
+        result=q.speech_score(gold,[row])
+        self.assertEqual(result["missing_windows"],1)
+        self.assertFalse(q.speech_threshold(result))
 
     def test_speech_exact_windows_and_abstention(self):
         gold={"duration_ms":2000,"speech_applicability":"REFERENCE_REQUIRED",
