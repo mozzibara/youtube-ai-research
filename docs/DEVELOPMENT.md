@@ -3586,3 +3586,39 @@ YouTube download or installed OCR run. Specialized recognition, real
 long-duration benchmark and actual speech provider remain open.
 Frozen WP4/WP5/CI #303/#308 unchanged; zero new model/AGY/ACP approval.
 RELEASE HOLD pending exact new CI and actual acceptance.
+
+
+### CI #313 final review and Pillow compatibility correction (2026-12-03)
+
+Exact head c6b7532274aefbd07e9945dfd4e3b35fd88b58a8, run 47016007154,
+attempt 1, checkout 678b513830781c9aee5426a7fad6b96ee064e576: SUCCESS.
+Windows 834/834 PASS (945.767s), Ubuntu 824 PASS + 10 expected native
+Windows-only skips (164.547s), zero failure/error. All seven acquisition/
+long-video tests and all thirteen prior AV tests passed on both platforms.
+Public audit 187 files, zero violations; compile, all subsequent five
+preflights and final summary passed. Native required platform evidence
+complete. Both exact JSON payload SHA-256 digests independently
+recomputed and matched log values:
+Windows (21118 bytes):
+16ad124896e5b9d5cc85765419749e7ce1e37b048da12b2100831f2a5ced4414
+Ubuntu (2470 bytes):
+85b2c694d6c6aab48a7f1e7df6fb135b801af2176b1533f373e7d7b4e77d73b3
+No failing regression. Previous av_visual getdata warning absent; remaining
+Pillow getdata deprecation in multimodal_quality.deduplicate_visual_frames
+observed on both OSes. Change L-mode grayscale signature from list of
+getdata values to tobytes with identical row-major unsigned pixel
+comparison, preserving thresholds and temporal dedup policy. Add
+regression for identical, distinct and distant frames with DeprecationWarning
+as error. This is a targeted compatibility correction, not new diagnostics.
+CI #303 immutable source archive and #308 Gate 0 manifest unchanged:
+the old archive still contains the original multimodal_quality blob.
+Do not use updated working-tree files as the frozen archive.
+New regression CI pending at time of commit.
+
+Acquisition/long-video slice verified on local synthetic MP4 streams,
+mocked download and OCR, short frame fixtures, and long-duration budget
+arithmetic only. No actual YouTube access, 4K long-video throughput,
+real OCR quality or provider transport attestation. All live safety
+limits unchanged: zero approved model calls, AGY/ACP connections,
+no new approvals or reservations; provider usage UNKNOWN, actual
+transport BLOCKED, release HOLD. Gate 0 local acceptance remains CLOSED.

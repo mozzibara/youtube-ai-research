@@ -6,10 +6,13 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import warnings
 from unittest.mock import patch
 
 from ytresearch import av_acquire as a, av_source as s, av_visual as v
 from ytresearch import av_product as p, av_bundle as f, av_extract as e, research_batch as b
+from ytresearch.multimodal_quality import deduplicate_visual_frames
+from PIL import Image
 
 VID = "Tst00000002"
 
@@ -142,6 +145,21 @@ class AcquisitionAndLongVideo(unittest.TestCase):
         self.assertFalse(index["visual_completeness_verified"])
         self.assertGreaterEqual(index["suppressed_change_candidates"],0)
         v.verify(self.out,Path("motion"),index,doc)
+
+    def test_legacy_grayscale_dedup_without_deprecated_api(self):
+        black = self.src/"black.png"
+        white = self.src/"white.png"
+        Image.new("RGB",(96,54),(0,0,0)).save(black)
+        Image.new("RGB",(96,54),(255,255,255)).save(white)
+        frames = [{"frame_id":name,"path":str(path),"actual_sec":ts}
+                  for name,path,ts in (("a",black,0),("b",black,1),
+                                       ("c",white,2),("d",black,121))]
+        with warnings.catch_warnings():
+            warnings.simplefilter("error",DeprecationWarning)
+            kept,rejected=deduplicate_visual_frames(frames)
+        self.assertEqual([row["frame_id"] for row in kept],["a","c","d"])
+        self.assertEqual(rejected,[{"frame_id":"b","duplicate_of":"a",
+                                    "timestamp_sec":1.0,"reason":"NEAR_IDENTICAL_PIXELS"}])
 
 
 if __name__=="__main__":
