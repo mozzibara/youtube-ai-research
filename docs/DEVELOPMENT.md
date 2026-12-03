@@ -3714,3 +3714,62 @@ transport/budget remain open. Some offline engineering remains;
 do not claim full offline product or release acceptance. Keep manual
 only live policy, zero new approved model/AGY/ACP calls, no download
 or private-runtime actions now, RELEASE HOLD.
+
+
+### CI #316 product foundation baseline and quality evaluation (2026-12-03)
+
+Freeze verified product foundation by immutable Git commit
+b21ab6c5acf6078039d56b388aa1837fb724d575 (CI #316, run 47020496541,
+attempt 1, checkout c1d5f53a683621d718f824ea08f7dd9a80393837).
+All jobs SUCCESS. Windows 848/848 PASS (894.162s), Ubuntu 838 PASS
++ 10 expected Windows-only skips (149.250s). All 13 new checkpoint/
+CLI/structure tests and all 34 AV tests passed on both. Public audit
+191 files, zero violations; all five preflights and final summary PASS.
+No warnings in examined logs. CI #314 frozen fixture regression and
+Pillow compatibility test resolved on both platforms. Exact 69 frozen
+Git blob ZIP fixture passed. Required native evidence complete.
+Prior independent SHA-256 recomputation of exact CI log payloads:
+Windows 21118 bytes:
+00205a2479434b71e4b330517df1c0a11e699d850a14b5bd18d349ec7d62044a
+Ubuntu 2469 bytes:
+28071b32a51c2a191ee67a994933a926f18629894574f4109a3a2bdfa5403704
+This baseline is a documented immutable reference, not a new tag,
+branch protection, release or merge. CI #303/#308 and Gate 0 local
+CLOSED unchanged. Product foundation only: acquisition mock, synthetic
+scan, checkpoint/resume, CLI internal dispatch, structure candidates
+and sealed bundle. Real site/installed OCR/long video/provider not
+accepted. Do not confuse passing all existing tests with full product.
+
+Add av_fixture and av_quality: locally generate eight 2-second
+synthetic visual states (slide/reveal, code, linear equation, fraction,
+table, chart, diagram), 640x360 2fps silent MP4 and separately authored
+source-hash-bound gold JSON. No real media or credentials in Git.
+Synthetic RGB marker validates retained visual state only, not semantic
+recognition. Evaluator verifies sealed job/bundle, chooses first retained
+frame within each gold window (no best-of), raw and normalized CER/WER,
+position-sensitive exact per-class precision/recall, missing and extra
+counts, speech exact window partition with missing/unmatched penalties,
+explicit silent applicability, evidence integrity and threshold failures.
+No reference enters actual extraction. Quality gold is not a signed
+human attestation. No automatic quality approval. Proposed CER thresholds
+5% screen/10% speech; candidate class exact precision and recall 95%;
+marker recall 95%; physical partition and evidence required. No denominator
+means NOT PASS, including silent fixture speech. Table unit is exact row
+(not yet cell metric); chart series/diagram are exact observed candidates
+(not calibrated tolerance/semantic graph evaluation). First-frame scoring
+does not establish event-wide completeness. No specialist or representative
+human gold acceptance. Offline exit stays BLOCKED, even if fixture metrics
+pass; required actual human-reviewed corpus, specialist recognition,
+long-video performance and actual speech/provider boundary remain open.
+
+Example in disposable existing empty roots only:
+    python -m ytresearch.av_fixture --root PRIVATE_FIXTURE
+    python -m ytresearch extract-video --local-media fixture.mp4 --source-root PRIVATE_FIXTURE --root PRIVATE_OUTPUT --run-local
+    python -m ytresearch.av_quality --root PRIVATE_OUTPUT --job-id JOB_ID --gold-root PRIVATE_FIXTURE
+Evaluation is read-only; exit 2 when thresholds unmet, 1 on invalid evidence,
+0 only when fixture thresholds met (not release). Eight regressions for
+edit metrics, missing/duplicate units, speech windows, rendered visual
+marker, missing OCR, source/window binding and abstention. Actual OCR
+not invoked in these tests. Full CI pending; no user PC action, actual
+download, model call, AGY/ACP connection, production ledger write, approval
+or reservation. RELEASE HOLD.
