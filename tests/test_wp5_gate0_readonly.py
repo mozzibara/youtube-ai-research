@@ -66,6 +66,7 @@ class Gate0Tests(unittest.TestCase):
         import subprocess
         import sys
         import tempfile
+        import zipfile
         from pathlib import Path
         repo = Path(__file__).resolve().parents[1]
         child = r'''
@@ -121,15 +122,17 @@ print("FROZEN_READONLY_IMPORT_PASS")
         # Read exact pinned Git objects, not a mutable checkout or CRLF files.
         # CI fetches history at checkout; this test itself is network-free.
         with tempfile.TemporaryDirectory() as tmp:
-            frozen = Path(tmp).resolve()
-            (frozen / "ytresearch").mkdir()
-            for name, expected in g.BLOBS.items():
-                raw = subprocess.run(
-                    ["git", "show", g.FROZEN + ":ytresearch/" + name],
-                    cwd=repo, capture_output=True, check=True, timeout=15,
-                ).stdout
-                self.assertEqual(g.git_blob(raw), expected, name)
-                (frozen / "ytresearch" / name).write_bytes(raw)
+            frozen = Path(tmp).resolve() / "frozen.zip"
+            # ZIP branch is portable; the directory branch intentionally
+            # requires a local Windows fixed drive in the operator adapter.
+            with zipfile.ZipFile(frozen, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                for name, expected in g.BLOBS.items():
+                    raw = subprocess.run(
+                        ["git", "show", g.FROZEN + ":ytresearch/" + name],
+                        cwd=repo, capture_output=True, check=True, timeout=15,
+                    ).stdout
+                    self.assertEqual(g.git_blob(raw), expected, name)
+                    archive.writestr("youtube-ai-research-" + g.FROZEN + "/ytresearch/" + name, raw)
             completed = subprocess.run(
                 [sys.executable, "-I", "-S", "-B", "-c", child, str(repo), str(frozen)],
                 cwd=repo, capture_output=True, text=True, timeout=60,

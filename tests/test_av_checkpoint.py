@@ -134,6 +134,46 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual(st.overlap(["a","a","a"],["a","a","a"]),0)
         self.assertEqual(st.overlap(["a","b"],["b","c"]),0)
 
+    def test_linear_formula_candidate_abstains_on_layout(self):
+        self.assertEqual(st.formula_candidate("x ≤ 2"),r"x \le  2")
+        self.assertIsNone(st.formula_candidate("x^2 = 1"))
+        self.assertIsNone(st.formula_candidate("x = (1+2"))
+        self.assertIsNone(st.formula_candidate("√x = 2"))
+
+    def test_geometry_table_and_chart_numeric_labels(self):
+        def row(y,shift=0):
+            return {"text":"1 2","bbox":[0,y,90,10],"words":[
+                {"text":"1","bbox":[0+shift,y,10,10]},
+                {"text":"2","bbox":[80+shift,y,10,10]}]}
+        lines=[row(0),row(20),row(40)]
+        table=st.table_candidate(lines)
+        self.assertEqual(table["column_count"],2)
+        self.assertIsNone(table["row_spans"])
+        self.assertIsNone(st.table_candidate([row(0),row(20),row(40,30)]))
+        self.assertEqual(len(st.chart_ticks(lines)),6)
+
+    def test_explicit_diagram_arrow_only(self):
+        lines=[{"text":"Client → Server","bbox":[0,0,100,10]},
+               {"text":"Unconnected text","bbox":[0,20,100,10]}]
+        candidates=st.diagram_arrows(lines)
+        self.assertEqual(len(candidates),1)
+        self.assertEqual(candidates[0]["left_label"],"Client")
+        self.assertFalse(candidates[0]["connection_verified"])
+
+    def test_download_identity_and_refs_before_network(self):
+        from ytresearch import av_acquire as a
+        key=a.plan(self.src,"Tst00000002")["acquisition_key"]
+        with patch.object(a,"acquire",side_effect=AssertionError("unexpected download")) as acquire:
+            code,result=self.call("extract-video","Tst00000003","--root",str(self.out),
+                "--source-root",str(self.src),"--acquisition-key",key,"--confirm-download")
+            self.assertEqual(code,1)
+            self.assertEqual(result["failure_code"],"AV_ACQUISITION_VIDEO_MISMATCH")
+            code,result=self.call("extract-video","Tst00000002","--root",str(self.out),
+                "--source-root",str(self.src),"--acquisition-key",key,"--confirm-download",
+                "--speech-plan","fixture")
+            self.assertEqual(code,1)
+            acquire.assert_not_called()
+
 
 if __name__=="__main__":
     unittest.main()

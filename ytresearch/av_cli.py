@@ -11,6 +11,11 @@ from . import av_checkpoint as c, av_bundle as f, transcript_workflow as w
 
 def start(args):
     root,source=b.safe_root(args.root),b.safe_root(args.source_root)
+    refs=(args.speech_plan,args.speech_bundle,args.speech_manifest)
+    s.need(all(x is None for x in refs) or all(x is not None for x in refs),
+           "AV_SPEECH_INPUT_SCOPE")
+    s.need(not args.confirm_download or (args.acquisition_key and not any(refs)),
+           "AV_DOWNLOAD_CONSENT_SCOPE")
     if args.local_media:
         s.need(args.url is None and not args.acquisition_key and not args.confirm_download,
                "AV_INPUT_SCOPE")
@@ -34,9 +39,6 @@ def start(args):
             return {**plan,"next_action":"EXPLICIT_ACQUISITION_KEY_AND_DOWNLOAD_CONSENT",
                     "release":"HOLD"}
     speech=None
-    refs=(args.speech_plan,args.speech_bundle,args.speech_manifest)
-    s.need(all(x is None for x in refs) or all(x is not None for x in refs),
-           "AV_SPEECH_INPUT_SCOPE")
     if args.speech_plan:
         speech=f.archived_speech(root,source,doc,*refs)
     key=c.prepare(root,source,doc,ocr=args.ocr,language=args.language,speech=speech,

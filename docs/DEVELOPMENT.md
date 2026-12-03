@@ -3685,3 +3685,32 @@ declare offline full product complete while specialized extractors
 remain missing. Defer generic diagnostics, GUI, distributed queue,
 translation/summary. Zero new model/AGY/ACP approvals, no actual media
 download or private runtime mutation in this development. RELEASE HOLD.
+
+
+### Product offline scope review and conservative typed structure increment (2026-12-03)
+
+Static follow-up: Gate 0 directory-input path validator is Windows-only.
+Use a disposable ZIP with the exact frozen archive prefix and 69 verified
+git-show bytes, rather than directory input, for portable isolated CI.
+Frozen adapter and its operator path guards remain unchanged.
+CI #315 still running when this follow-up was prepared; not accepted.
+av_job_v4 binds the new structure sidecar version before any real local
+job acceptance. Add conservative slide change candidates (same title),
+visible code geometry and unique exact overlap, literal linear LaTeX
+candidates (abstain on ambiguous scope/layout), aligned OCR cell boxes,
+numeric chart label candidates without axis assignment, and explicitly
+observed inline diagram arrows without inferred graph edges. No claim of
+specialist recognition, verified merged cells, exact code whitespace,
+calibrated chart series or full UI semantics. Add four tests for formula
+abstention, table alignment/chart labels, arrow observations and
+download preflight identity/ref rejection. No actual acquisition or
+local OCR invocation in development. New CI supersedes pending #315.
+
+Exit audit: offline product foundation and single CLI implemented;
+remaining specialist OCR/layout recognition engines and actual accuracy
+benchmarks, long-video resource/seek performance, source timing and
+native mux proof, whole-video source fidelity, plus actual provider
+transport/budget remain open. Some offline engineering remains;
+do not claim full offline product or release acceptance. Keep manual
+only live policy, zero new approved model/AGY/ACP calls, no download
+or private-runtime actions now, RELEASE HOLD.

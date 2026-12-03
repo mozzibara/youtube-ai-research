@@ -104,7 +104,8 @@ def load(root,key):
     base=Path("av-jobs")/key
     raw=b.read_bytes(b.safe_path(root,base/"job.json"),limit=LIMIT)
     obj=b.parse_json(raw)
-    s.need(b.digest(raw)==key and obj["schema"]=="av_job_v3","AV_JOB_CHANGED")
+    s.need(b.digest(raw)==key and obj["schema"]=="av_job_v4" and
+           obj.get("structure_schema")=="av_structure_candidates_v2","AV_JOB_CHANGED")
     return root,base,obj
 
 
@@ -152,7 +153,8 @@ def prepare(root,source_root,doc,*,ocr=False,language="eng",speech=None,
            "AV_OCR_CONTRACT")
     policy=v.policy_for(doc["duration_ms"],sample_ms,max_frames,max_decoded,
                         max_evidence_bytes,scan_timeout)
-    obj={"schema":"av_job_v3","source":doc,"ocr":ocr,"language":language,
+    obj={"schema":"av_job_v4","source":doc,"ocr":ocr,"language":language,
+         "structure_schema":"av_structure_candidates_v2",
          "speech":speech,"policy":policy}
     raw=b.json_bytes(obj)
     key=b.digest(raw)
