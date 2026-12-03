@@ -3924,3 +3924,120 @@ These are existing FINAL_SCOPE criteria, not new goals. Do not repeat
 the eight-screen baseline or add unrelated diagnostics. No real video
 download, user PC modification, AGY/ACP connection, provider request,
 production approval or ledger action. RELEASE HOLD.
+
+
+## R01 bounded CPU engine comparison installation contract (2026-12-03)
+
+Primary ID R01; unmet criterion is the one required Tesseract versus
+PP-StructureV3 comparison. This is a planning decision only, not package,
+weight, user-PC or network authorization. FINAL_SCOPE.md, AGENTS.md,
+scope checker, CI wiring and production code/dependencies unchanged.
+
+CI #321 exact head fabf8e3fd1465881c10b6541771a26648aed3eac,
+run 47045894665 attempt 1, checkout a762148dabe86f4cdb738a640c6cf69f48e0fd7e:
+all jobs SUCCESS, Windows 865/865 (835.358s), Ubuntu 855 PASS plus
+10 expected platform skips (145.136s), 51 AV and 12 quality tests,
+all five new specialist tests PASS both OSes; public audit 199 files,
+zero violations; FINAL_SCOPE_PASS changed=5, policy pin
+ccb2c2b5871706d53470b8998d077bc4bbe75ac5. Existing preflights and
+required native evidence complete. No logged warning. CI logged hashes
+Windows 313fa72118e2348f7483a8e9c542449f1fb025b51062e3b61fb62c8423062de0
+Ubuntu 7ba99956d1ac0e700ddeac6e10dbb9f858aebdac0c8feeab636742090ba021e7
+(not independently recomputed in this review).
+
+Candidate environment lock for the single comparison:
+Windows x86-64, existing CPython 3.12.10 x64 if available, CPU only,
+separate disposable venv and local asset/output root outside checkout
+and production runtime. No global PATH, system package, production
+venv, AGY, ACP, CUDA, GPU runtime, server, cloud OCR, OCR-VL,
+training, HPI, translation or all-extras install. Planning resource
+headroom: 4 CPU threads, 16 GiB available RAM recommended, 10 GiB free
+disk recommended, not vendor minimums or measured resource guarantees.
+Run serially, record actual peak resources when available; if insufficient,
+stop and report, not install another backend.
+
+Direct dependency pins for this comparison only (not latest-version
+claims): paddlepaddle==3.2.0 (CPU), paddleocr[doc-parser]==3.3.2,
+paddlex==3.3.12. Use official PyPI wheels, CPython 3.12 Windows AMD64;
+official Paddle CPU index only if an exact required CPU wheel is absent
+from PyPI, separately recorded. Official 3.3.x compatibility range
+PaddleX >=3.3.0,<3.4.0 and PaddlePaddle >=3.0.0. Validate exact wheel
+metadata/dependency resolution and pip check before acceptance; pins
+are a documented candidate, not an installed or tested environment.
+Only after explicit install/download approval, resolve wheels once
+(no source builds, no upgrades in existing environment), preserve
+filenames, origin, SHA-256 and full transitive versions, then install
+from private wheelhouse with --no-index --find-links and hash-locked
+requirements. Never use an unpinned package in subsequent runs.
+A failed resolution is BLOCKED; no silent version substitution.
+
+Model preparation: derive PP-StructureV3 required model inventory
+from the exact installed PaddleX 3.3.12 pipeline configuration and
+version-matched PP-StructureV3 documentation before initialization.
+Use its default layout, text detection, table and formula models,
+explicitly set general text recognition to korean_PP-OCRv5_mobile_rec
+(Korean/English/digits), including shared OCR subpipeline bindings;
+verify actual configuration uses that model, not default Chinese
+recognizer. Keep region detection enabled as default, table/formula
+enabled, doc orientation/unwarping/textline orientation/seal disabled,
+chart parsing disabled for the minimum comparison (chart text/labels
+and missing numeric series scored; do not download PP-Chart2Table
+unless selected-stack evidence shows the required chart feature cannot
+be met by local geometry, and separately authorize its assets).
+CPU, FP32 standard mode, cpu_threads=4, enable_hpi=False,
+enable_mkldnn=False; no threshold tuning per frame. Validate exact
+constructor/config fields for installed version. No arbitrary model
+sweep. Table auxiliary models and every enabled nested model must be
+included, not just top-level OCR. Obtain only explicit vendor inference
+archives in separate approved asset preparation, not training weights;
+record source/revision, archive and extracted-file hashes/sizes,
+model names, licenses and local directories. Verify safe extraction,
+actual model files and all enabled model_dir paths before inference;
+missing/unverified directories fail closed, never default to download.
+No remote model identifiers/URL inputs in offline inference. Config and
+weights are pinned by actual file manifest only after acquisition;
+no fabricated digest or exact total download size. Tesseract engine
+and eng/kor data also hash/version pinned in same environment; use
+eng+kor for both-language samples and the existing explicit region
+PSM7 helper where applicable. Preserve old 16.67% English synthetic
+result as historical, not a paired benchmark score.
+
+Offline run gate: disconnect/deny outbound network at environment
+level, not merely a cache or a disable-source-check flag. Local
+weights, local PNGs and output only. One pipeline instance per
+candidate, serial 4 threads, one recorded warmup outside scoring,
+identical fixed input order. No background downloads, no API keys,
+no provider model calls. Observe exit and actual output; if network
+cannot be excluded, model load fails or weights missing, stop
+without substitute. User-PC setup not performed in this turn.
+
+Compare Tesseract plus current deterministic geometry vs PP-StructureV3
+on the same bounded held-out subset of the three existing planned R02
+fixture groups; at most 12 frames (up to 4 per group), chosen/frozen
+before either output, covering Korean/English slide, code/terminal,
+fraction/script/matrix, merged table, linear/log chart and diagram.
+Reuse the already approved R02 corpus work, no new corpus project.
+Existing 8-screen results are regression/reference only, not held-out.
+Gold never supplied to either engine. Use matching native PNG hashes
+and same declared readable regions, separate raw engine JSON/TSV,
+source coordinates, precision/recall, normalized CER/WER, exact code,
+formula and table-cell/spans, chart labels and numeric abstentions,
+diagram link abstentions, wall time/memory/disk. Use current evaluator
+v2 plus only R02-required metric gaps; no fake score for unsupported
+output and no empty denominator pass. Existing thresholds unchanged.
+Select the one candidate with fewer material required-type failures
+on held-out inputs, no critical invented content; prefer simpler stack
+if both meet applicable targets, or if tied on material quality.
+If neither meets applicable targets, select only a defensible base
+for remaining required fixes or report BLOCKED; no claim of R01 exit.
+Record why, then stop engine search. A selected base is not full
+specialist acceptance; R02 representative evidence and R03 integration
+still required. No further candidate, repeat benchmark or new target
+without concrete criterion failure and scope approval where needed.
+
+Sources consulted: PaddleOCR official v3.3.0 installation and PaddleX
+compatibility pages, v3.3.2 PP-StructureV3 usage tutorial, v3.3.0 OCR
+model table, official PyPI pages for paddlepaddle 3.2.0, paddleocr 3.3.2
+and paddlex 3.3.12. No actual package/weight/media acquisition,
+inference, AGY/ACP connection or production-runtime mutation. R01
+comparison BLOCKED_PENDING_APPROVED_ENVIRONMENT, RELEASE HOLD.
