@@ -4129,3 +4129,42 @@ explicit consent prompts; this is not a repeat of completed inference.
 No new tracked script, no policy/CI/product code changes, no live
 provider requests, AGY/ACP, production runtime or ledger activity.
 R01 OPEN; RELEASE HOLD.
+
+
+### R01 Wheel metadata preflight correction and exact asset reuse (2026-12-03)
+
+Primary R01, only reproduced installation blocker. Operator return ZIP
+SHA256 c0b7282f51452d552e5ab71d0c4ed9e3d2de68f46ba521e2f89b041b977e67a3
+(5432 bytes). V2 script digest matched. Python 3.12.10 AMD64 64 and
+installed Tesseract 5.5.3.20260724 eng/kor passed per operator console.
+SETUP failed in wheels() at WHEEL_METADATA after pip successfully
+downloaded 92 distinct Wheel filenames. No lock manifest, installation,
+source fetch, model downloads, offline inference or evaluation reached.
+Original predicate counted any nested .dist-info/METADATA; vendored
+metadata could cause false rejection. Actual offending wheel and its
+metadata are not in the report; do not identify it without evidence.
+
+Private replacement r01-install-compare-v3.ps1, SHA256
+0e13019918b6cb36721025f0ccabe9cabf7f9d012043829b0a3a71faf7fced3f
+(51698 bytes), embedded worker SHA256
+b6342b92f5ec5b134366e9a6607f2ace45b8a748196373d799c592397787436d.
+Only correct the reproduced wheel validation and preserve downloaded
+assets: require prior blocked status, exact 92 wheel filenames from
+returned log, no reparse points, one root metadata record, matching
+filename, root dist-info and metadata name/version. Nested metadata
+does not identify outer distribution. Record offending filename on
+failure. Hash current files, copy into new isolated run, verify source
+and copy equality, generate lock and offline install with no-index
+and require-hashes. No new wheel downloads or version resolution;
+missing/changed set blocks. Previous download manifest was never
+written, so current hashes establish reuse integrity, not independent
+historical or vendor digest attestation. All original source commit,
+11 model assets, fixtures, inference and evaluator code unchanged.
+Seven synthetic archive acceptance/rejection cases and one synthetic
+three-wheel reuse/copy/hash-lock test passed (pip invocation mocked);
+embedded Python compiled. Actual Windows execution and original
+92 archives not independently inspected; actual PaddleOCR still
+unverified. Preserve prior failed run, no deletion. One fresh operator
+invocation with existing explicit install and physical offline prompts.
+No new goals, no production source/dependency or scope changes, no
+AGY/ACP, provider requests, or video downloads. R01 OPEN, RELEASE HOLD.
