@@ -146,3 +146,36 @@ def commit(root, plans, total, models, proposal_sha256, *, actor, reason,
         return {"status": "APPROVAL_SCOPE_RECORDED_NOT_DISPATCHED",
                 "generation": len(chain), "policy": p.summary(current, sha, inv),
                 "live_execution_authorized": False, "model_requests": 0}
+
+
+def paired_proposal(contract, contract_sha, events, slot, readiness_sha, *, domain):
+    """One purpose-bound slot proposal; this is never a real approval."""
+    from . import av_speech as m
+    state=p.paired_replay(contract,contract_sha,events,domain=domain)
+    m.require(slot in ("A","B") and m.sha(readiness_sha) and state["states"][slot]=="NEW"
+              and (slot=="A" and state["states"]["B"]=="NEW" or
+                   slot=="B" and state["states"]["A"]=="REVIEW_PASS"),"APPROVAL_ORDER")
+    payload={"schema":"wp5_paired_slot_proposal_v2","domain":domain,
+             "contract_sha256":contract_sha,"slot":slot,
+             "prompt_sha256":next(x["prompt_sha256"] for x in contract["slots"] if x["id"]==slot),
+             "history_sha256":contract["history_sha256"],"journal_tip_sha256":state["tip_sha256"],
+             "readiness_sha256":readiness_sha,"max_new_slots":1,"mode":"MANUAL",
+             "retry_slots":0,"authorized_submissions":0,"live_execution_authorized":False}
+    return {"status":"PAIRED_SLOT_PROPOSAL_NOT_APPROVAL","proposal":payload,
+            "proposal_sha256":m.digest(payload),"authorized_submissions":0,
+            "live_execution_authorized":False}
+
+
+def paired_consent_payload(contract, contract_sha, events, slot, readiness_sha,
+                           proposal_sha, *, actor, reason, confirmed, domain):
+    """Build a consent-bound rehearsal payload; no persistent approval."""
+    from . import av_speech as m
+    m.require(confirmed is True,"EXPLICIT_SLOT_CONSENT_REQUIRED")
+    proposal=paired_proposal(contract,contract_sha,events,slot,readiness_sha,domain=domain)
+    m.require(proposal["proposal_sha256"]==proposal_sha,"SLOT_PROPOSAL_CHANGED")
+    review=c.review_digest(actor,reason)
+    state=p.paired_replay(contract,contract_sha,events,domain=domain)
+    return {"proposal_sha256":proposal_sha,
+            "consent_sha256":m.digest({"proposal_sha256":proposal_sha,"review_sha256":review,
+                                        "domain":domain,"slot":slot}),
+            "prior_review_sha256":None if slot=="A" else state["refs"]["A"]["REVIEW"]}

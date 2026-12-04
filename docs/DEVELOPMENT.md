@@ -5168,3 +5168,50 @@ incomplete visual claims produce BLOCKED_VISUAL_QUALITY. Synthetic
 review flags and text are test fixtures, not actual human gold/speech.
 No real model or connection. New exact CI pending; do not claim PASS
 before test logs.
+
+
+### R04 minimal integration amendment and offline paired operating contract (2026-12-04 KST)
+
+CI #343 exact tested head c10c25b276e272ff6cb0252cb078e568d2a39018, run 47282045680 attempt 1, checkout
+d5cdd1e69bd6ee5b4e8ad2a6bac29c0fecafa990, all jobs SUCCESS at
+06:46:21 UTC. Audit 144869839878: 202 files, 0 violations, scope changed=6.
+Windows 144869913382: 896/896 PASS, 724.666s, zero fail/error/skip;
+Ubuntu 144869913444: 886 PASS + 10 expected skips, 158.930s, no fail/error.
+All 15 paired tests and real synthetic 300s AV export integration pass
+on both; all existing preflights pass. Logged acceptance SHA256:
+Windows 989f8d88eadc8960cbc4bf05a4224d4a630e369806ad1e7b9d95889f46d112df;
+Ubuntu e0ae9e9bae8291f8d281ddf60e254190ac159bef3e81972f0c62753a100df330
+(logged; not independently recomputed here). Required platform evidence
+complete, model_requests=0, provider_usage UNKNOWN, release HOLD.
+No defect to fix in #343; freeze AV integration baseline.
+
+Explicit owner approval for four-path amendment only, policy pin 9aaa942c9814c50aa95c85e9dfd8474530ab762e,
+prior pin 27e32494bc94ef1d64ef0634e3d24ce588de076e. Primary R04: exact prior terminal history,
+versioned paired proposal/consent, durable synthetic reservation/intent/
+capture/settlement/review reduction, offline TUI candidate and read-only
+product history/readiness path. Changed only four approved WP5 paths,
+av_cli.py and existing test_av_speech.py plus append and two pin literals.
+Existing v1 inventory body retained; legacy authority fails closed if
+any paired-v2 journal exists (including incomplete), no legacy approval
+or dispatch bypass. History preview verifies existing production ledger
+and claimed batch raw hashes under common controller lock; actual
+original-source lineage requires separate human/source evidence, cannot
+infer from old source_assets digest or differing media encodings. Exact
+frozen history must match. No alternate provider or extra diagnostics.
+New candidate config binds supplied distribution/containment/billing
+evidence hashes, sandbox required, permission bypass disabled until
+genuine containment verified; all actual transport facts UNKNOWN.
+No actual launch or reservation API enabled; hard live transport fence
+stays closed. Synthetic journal uses internally created disposable root,
+canonical immutable event chain, strict purpose order, one slot consent,
+attempt/session/receipt uniqueness, no replay, A review pass before B,
+interruption consumes synthetic slot and stops. Supplied capture checks
+cannot verify actual receipt or actual settlement. Existing AV evaluator
+used in rehearsal; history/readiness exposed only via explicit
+extract-export flags (no dispatch). Synthetic domain cannot be promoted
+to production. No real approvals/launches/connections/submissions or
+user runtime writes performed. New CI pending. Actual historical source
+lineage, trusted containment, attachment/session capture, billing
+boundary, production journal execution wiring and actual acceptance
+remain blocked; do not confuse synthetic state-machine completion
+with production readiness. RELEASE HOLD.

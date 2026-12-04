@@ -206,11 +206,93 @@ class PairedOfflineTests(unittest.TestCase):
         self.assertEqual(result["failure_code"],"AV_PAIRED_EXPORT_SCOPE")
         self.assertFalse(result["live_execution_authorized"])
 
+    def operational_config(self):
+        cfg={"schema":"wp5_paired_tui_config_v2","distribution_evidence_sha256":"a"*64,
+             "containment_evidence_sha256":"b"*64,"billing_evidence_sha256":"c"*64,
+             "sandbox":True,"permission_bypass":False,"no_extra_paid_usage":True,
+             "manual_submission":True}
+        self.contract["config_sha256"]=m.digest(cfg)
+        self.sha=m.digest(self.contract)
+        return cfg
+
+    def test_paired_operational_journal_success_and_failed_a(self):
+        from ytresearch import wp5_release_acceptance as r
+        cfg=self.operational_config()
+        a=self.capture();z=self.capture("B")
+        result=r.paired_rehearsal(self.contract,self.sha,cfg,self.gold,self.index,
+                                 a,self.review(a),raw_b=z,review_b=self.review(z,"B"))
+        self.assertEqual(result["states"],{"A":"REVIEW_PASS","B":"REVIEW_PASS"})
+        self.assertEqual(result["consumed_slots"],2)
+        self.assertEqual(result["event_count"],14)
+        self.assertFalse(result["production_ledger_modified"])
+        self.assertEqual(result["authorized_submissions"],0)
+        wrong=self.capture(text="wrong")
+        result=r.paired_rehearsal(self.contract,self.sha,cfg,self.gold,self.index,
+                                 wrong,self.review(wrong),raw_b=z,review_b=self.review(z,"B"))
+        self.assertEqual(result["states"],{"A":"REVIEW_FAIL","B":"NEW"})
+        self.assertEqual(result["consumed_slots"],1)
+
+    def test_paired_journal_interrupted_boundaries(self):
+        from ytresearch import wp5_release_acceptance as r
+        cfg=self.operational_config();a=self.capture();z=self.capture("B")
+        for action,state in (("RESERVE","RESERVED"),("STAGE","STAGED"),
+                             ("INTENT","INTENT_RECORDED"),("CAPTURE","CAPTURED")):
+            result=r.paired_rehearsal(self.contract,self.sha,cfg,self.gold,self.index,
+                        a,self.review(a),raw_b=z,review_b=self.review(z,"B"),stop_after=action)
+            self.assertEqual(result["states"],{"A":state,"B":"NEW"})
+            self.assertEqual(result["consumed_slots"],1)
+            self.assertFalse(result["live_execution_authorized"])
+
+    def test_paired_journal_chain_and_replay(self):
+        from ytresearch import production_controller as p,wp5_authorization as auth
+        cfg=self.operational_config()
+        proposal=auth.paired_proposal(self.contract,self.sha,[],"A","9"*64,domain="SYNTHETIC")
+        with self.assertRaisesRegex(b.BatchError,"APPROVAL_ORDER"):
+            auth.paired_proposal(self.contract,self.sha,[],"B","9"*64,domain="SYNTHETIC")
+        with self.assertRaisesRegex(b.BatchError,"EXPLICIT_SLOT_CONSENT_REQUIRED"):
+            auth.paired_consent_payload(self.contract,self.sha,[],"A","9"*64,
+                       proposal["proposal_sha256"],actor="fixture",reason="test",
+                       confirmed=False,domain="SYNTHETIC")
+        consent=auth.paired_consent_payload(self.contract,self.sha,[],"A","9"*64,
+                   proposal["proposal_sha256"],actor="fixture",reason="test",
+                   confirmed=True,domain="SYNTHETIC")
+        event=p.paired_event(self.contract,self.sha,[],"A","APPROVE",consent,domain="SYNTHETIC")
+        with self.assertRaisesRegex(b.BatchError,"APPROVAL_ORDER"):
+            p.paired_event(self.contract,self.sha,[event],"A","APPROVE",consent,domain="SYNTHETIC")
+        with self.assertRaisesRegex(b.BatchError,"EVENT_CHAIN"):
+            p.paired_replay(self.contract,self.sha,[event],domain="PRODUCTION")
+        with self.assertRaisesRegex(b.BatchError,"EVENT_CHAIN"):
+            p.paired_replay(self.contract,self.sha,[{**event,"previous_sha256":"0"*64}],domain="SYNTHETIC")
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            p._paired_append_synthetic(root,self.contract,self.sha,"A","APPROVE",consent)
+            with self.assertRaisesRegex(b.BatchError,"LEGACY_AUTHORITY_BLOCKED"):
+                p.inventory(root,{},self.sha)
+            with self.assertRaisesRegex(b.BatchError,"APPROVAL_ORDER"):
+                p._paired_append_synthetic(root,self.contract,self.sha,"A","APPROVE",consent)
+            path=root/p.PAIRED_V2/"001.json"
+            path.write_bytes(b"{}")
+            with self.assertRaises(b.BatchError):
+                p.paired_read_journal(root,self.contract,self.sha,domain="SYNTHETIC")
+
+    def test_paired_transport_remains_hard_blocked(self):
+        from ytresearch import wp5_tui_launch as tui
+        cfg=self.operational_config()
+        candidate=tui.paired_candidate(self.contract,self.sha,cfg,"A")
+        self.assertNotIn("--dangerously-skip-permissions",candidate["arguments"])
+        self.assertFalse(candidate["launch_allowed"])
+        with self.assertRaisesRegex(b.BatchError,"ACTUAL_TRANSPORT_UNVERIFIED"):
+            tui.require_paired_live_transport()
+        cfg["permission_bypass"]=True
+        self.contract["config_sha256"]=m.digest(cfg);self.sha=m.digest(self.contract)
+        with self.assertRaisesRegex(b.BatchError,"TRANSPORT_CONFIG"):
+            tui.paired_candidate(self.contract,self.sha,cfg,"A")
+
     def test_workflow_pin_only(self):
-        old=f"git show {fence.V1_PIN}:tools/check_final_scope.py | python - {fence.V1_PIN}".encode()
+        old=f"git show {fence.PREVIOUS_PIN}:tools/check_final_scope.py | python - {fence.PREVIOUS_PIN}".encode()
         raw=b"before\n"+old+b"\nafter\n"
         self.assertEqual(fence.expected_workflow(raw,"a"*40),
-                         raw.replace(fence.V1_PIN.encode(),b"a"*40))
+                         raw.replace(fence.PREVIOUS_PIN.encode(),b"a"*40))
         with self.assertRaises(ValueError):
             fence.expected_workflow(raw+old,"a"*40)
 

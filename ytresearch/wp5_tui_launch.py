@@ -79,3 +79,36 @@ def observe_staged_candidate(hwnd, title):
     first["foreground_stable_during_probe"] = first["foreground_stable_during_probe"] and after["foreground_matches"]
     first["process_candidates"] = process
     return staged_candidate(first)
+
+
+def paired_candidate(contract, contract_sha, config, slot):
+    """Offline-only exact transport specification; never launches a process."""
+    from . import av_speech as m
+    m.validate(contract,contract_sha)
+    m.fields(config,("schema","distribution_evidence_sha256","containment_evidence_sha256",
+                     "billing_evidence_sha256","sandbox","permission_bypass",
+                     "no_extra_paid_usage","manual_submission"),"TRANSPORT_CONFIG_FIELDS")
+    m.require(m.digest(config)==contract["config_sha256"] and
+              config["schema"]=="wp5_paired_tui_config_v2" and
+              all(m.sha(config[k]) for k in ("distribution_evidence_sha256",
+                    "containment_evidence_sha256","billing_evidence_sha256")) and
+              config["sandbox"] is True and config["permission_bypass"] is False and
+              config["no_extra_paid_usage"] is True and config["manual_submission"] is True and
+              slot in ("A","B"),"TRANSPORT_CONFIG")
+    return {"schema":"wp5_paired_transport_candidate_v2","contract_sha256":contract_sha,
+            "slot":slot,"requested_model":m.MODEL,"requested_effort":m.EFFORT,
+            "prompt_sha256":next(x["prompt_sha256"] for x in contract["slots"] if x["id"]==slot),
+            "media_sha256":contract["source_sha256"],
+            "executable_sha256":contract["executable_sha256"],
+            "arguments":["--model",m.MODEL,"--effort",m.EFFORT,"--sandbox"],
+            "provider_model":"UNKNOWN","provider_media":"UNKNOWN",
+            "effective_containment_verified":False,"actual_attachment_verified":False,
+            "actual_session_correlation_verified":False,"actual_billing_verified":False,
+            "launch_allowed":False,"live_execution_authorized":False,"model_requests":0}
+
+
+def require_paired_live_transport():
+    # No supplied boolean, receipt, test fixture or CLI flag may open this.
+    # Actual client boundary evidence and separately approved implementation
+    # must precede any production launch or reservation.
+    raise b.BatchError("WP5_PAIRED_V2_ACTUAL_TRANSPORT_UNVERIFIED")

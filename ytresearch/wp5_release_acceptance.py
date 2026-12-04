@@ -445,3 +445,131 @@ def require_reserved_experiment(root, base, plan, job, permit, contract, native_
     from . import wp5_tui_launch as tui
     tui.resolve(native_sha256)
     return expected_sha
+
+
+# AGY_OPERATIONAL_POLICY_V2: separate contract from the v1 speech batch.
+PAIRED_INTEGRATION_PIN = "9aaa942c9814c50aa95c85e9dfd8474530ab762e"
+
+
+def paired_readiness(root, av_root, source_root, job_id, contract_sha):
+    """Read existing real evidence, not an approval or an AGY connection."""
+    from . import av_speech as m
+    from . import wp5_tui_launch as tui
+    from . import av_checkpoint as avc
+    from . import av_source as avs
+    with c.controller_lock(root) as root:
+        av_root,base,_=avc.load(av_root,job_id)
+        contract,_,_=m.load_preparation(av_root,source_root,job_id,contract_sha)
+        actual=p.paired_history_locked(root)
+        artifacts=m.read_sidecar(av_root,job_id,contract_sha,"prepare")
+        m.require(m.strict_json(artifacts["history.json"])==actual and
+                  m.digest(actual)==contract["history_sha256"],"HISTORY_CHANGED")
+        source=avc.read(av_root,base/"source.json")
+        avs.recheck(source_root,source)
+        prior={x["media_sha256"] for x in actual["reservations"]+actual["claimed_batches"]}
+        m.require(contract["source_sha256"] not in prior,"HISTORICAL_MEDIA_REUSE")
+        config=m.strict_json(artifacts["config.json"])
+        candidates=[tui.paired_candidate(contract,contract_sha,config,k) for k in ("A","B")]
+        report={"schema":"wp5_paired_readiness_v2","integration_pin":PAIRED_INTEGRATION_PIN,
+                "contract_sha256":contract_sha,"history_sha256":m.digest(actual),
+                "historical_raw_media_exclusion_verified":True,
+                "historical_original_source_lineage_verified":False,
+                "transport_candidates":candidates,
+                "blockers":["HISTORICAL_ORIGINAL_SOURCE_LINEAGE_REVIEW_REQUIRED",
+                            "ACTUAL_TRANSPORT_CONTAINMENT_ATTACHMENT_SESSION_UNVERIFIED",
+                            "ACTUAL_BILLING_AND_OWNER_SLOT_APPROVAL_REQUIRED"],
+                "authorized_submissions":0,"live_execution_authorized":False,
+                "model_requests":0,"provider_usage":"UNKNOWN","release":"HOLD"}
+        return {"status":"PAIRED_READINESS_BLOCKED","readiness":report,
+                "readiness_sha256":m.digest(report),"authorized_submissions":0,
+                "live_execution_authorized":False,"model_requests":0,"release":"HOLD"}
+
+
+def paired_capture_evidence(contract, contract_sha, slot, raw, review, intent_sha, transport):
+    """Validate supplied capture identity; never attest a real settlement."""
+    from . import av_speech as m
+    m.validate(contract,contract_sha)
+    obj=m.parse(slot,raw)
+    checks=m.review_binding(contract_sha,slot,raw,review)
+    m.require(m.sha(intent_sha) and transport["contract_sha256"]==contract_sha and
+              transport["slot"]==slot and
+              transport["prompt_sha256"]==next(x["prompt_sha256"] for x in contract["slots"] if x["id"]==slot) and
+              transport["media_sha256"]==review["attachment_sha256"]==contract["source_sha256"],
+              "CAPTURE_IDENTITY")
+    return {"schema":"wp5_paired_supplied_capture_v2","contract_sha256":contract_sha,
+            "slot":slot,"intent_sha256":intent_sha,"transport_sha256":m.digest(transport),
+            "response_sha256":b.digest(raw),"session_sha256":review["session_sha256"],
+            "receipt_sha256":review["receipt_sha256"],
+            "supplied_checks_pass":checks and obj["status"]=="COMPLETE",
+            "actual_settlement_verified":False,"provider_usage":"UNKNOWN",
+            "authorized_submissions":0,"live_execution_authorized":False}
+
+
+def paired_rehearsal(contract, contract_sha, config, gold, index, raw_a, review_a,
+                     *, raw_b=None, review_b=None, stop_after=None):
+    """Disposable persisted journal, actual AV evaluator, zero real authority.
+
+    No caller-supplied runtime, driver, executable or launch callback.
+    Failure and incomplete states are returned as evidence, never replayed.
+    """
+    import tempfile
+    from pathlib import Path
+    from . import av_speech as m
+    from . import wp5_authorization as auth
+    from . import wp5_tui_launch as tui
+    m.validate(contract,contract_sha)
+    m.require((raw_b is None)==(review_b is None),"B_EVIDENCE_PAIR")
+    m.require(stop_after in (None,"RESERVE","STAGE","INTENT","CAPTURE"),"REHEARSAL_STOP")
+    m.require(m.digest(gold)==contract["gold_sha256"] and
+              m.digest(index)==contract["frame_index_sha256"],"EVALUATION_INPUT_CHANGED")
+    with tempfile.TemporaryDirectory(prefix="wp5pair") as tmp:
+        root=Path(tmp).resolve()
+        state=p.paired_replay(contract,contract_sha,[],domain="SYNTHETIC")
+        def append(slot,action,payload):
+            return p._paired_append_synthetic(root,contract,contract_sha,slot,action,payload)
+        def execute(slot,raw,review):
+            events=p.paired_read_journal(root,contract,contract_sha,domain="SYNTHETIC")
+            transport=tui.paired_candidate(contract,contract_sha,config,slot)
+            ready=m.digest(transport)
+            proposal=auth.paired_proposal(contract,contract_sha,events,slot,ready,domain="SYNTHETIC")
+            consent=auth.paired_consent_payload(contract,contract_sha,events,slot,ready,
+                     proposal["proposal_sha256"],actor="synthetic",reason="offline paired rehearsal",
+                     confirmed=True,domain="SYNTHETIC")
+            st=append(slot,"APPROVE",consent)
+            st=append(slot,"RESERVE",{"approval_sha256":st["refs"][slot]["APPROVE"],
+                        "attempt_sha256":m.digest({"contract":contract_sha,"slot":slot,"synthetic":True})})
+            if stop_after=="RESERVE":return st
+            st=append(slot,"STAGE",{"reservation_sha256":st["refs"][slot]["RESERVE"],
+                     "transport_sha256":ready,"session_sha256":review["session_sha256"]})
+            if stop_after=="STAGE":return st
+            st=append(slot,"INTENT",{"stage_sha256":st["refs"][slot]["STAGE"],"manual_only":True})
+            if stop_after=="INTENT":return st
+            try:
+                capture=paired_capture_evidence(contract,contract_sha,slot,raw,review,
+                                                 st["refs"][slot]["INTENT"],transport)
+            except b.BatchError:
+                return append(slot,"FAIL",{"last_event_sha256":st["tip_sha256"],
+                             "failure_review_sha256":m.digest({"synthetic_invalid_capture":True}),
+                             "inactive_confirmed":True})
+            st=append(slot,"CAPTURE",{"intent_sha256":st["refs"][slot]["INTENT"],
+                      "response_sha256":capture["response_sha256"],"receipt_sha256":capture["receipt_sha256"],
+                      "session_sha256":capture["session_sha256"]})
+            if stop_after=="CAPTURE":return st
+            st=append(slot,"SETTLE",{"capture_sha256":st["refs"][slot]["CAPTURE"],
+                                    "receipt_sha256":capture["receipt_sha256"]})
+            result=m.evaluate_supplied(contract,contract_sha,gold,index,raw_a,review_a,
+                       **({"raw_b":raw_b,"review_b":review_b} if slot=="B" else {}))
+            passed=result["a_supplied_checks_pass" if slot=="A" else "b_supplied_checks_pass"]
+            return append(slot,"REVIEW",{"settlement_sha256":st["refs"][slot]["SETTLE"],
+                          "review_sha256":m.digest(review),"quality_sha256":m.digest(result),
+                          "passed":bool(passed and capture["supplied_checks_pass"])})
+        state=execute("A",raw_a,review_a)
+        if state["states"]["A"]=="REVIEW_PASS" and raw_b is not None:
+            state=execute("B",raw_b,review_b)
+        events=p.paired_read_journal(root,contract,contract_sha,domain="SYNTHETIC")
+        m.require(p.paired_replay(contract,contract_sha,events,domain="SYNTHETIC")==state,
+                  "REHEARSAL_REPLAY_CHANGED")
+        return {**state,"status":"SYNTHETIC_PAIR_JOURNAL_ONLY",
+                "production_ledger_modified":False,"actual_settlement_verified":False,
+                "live_execution_authorized":False,"authorized_submissions":0,
+                "provider_usage":"UNKNOWN","release":"HOLD"}

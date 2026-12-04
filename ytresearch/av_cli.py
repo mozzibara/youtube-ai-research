@@ -93,9 +93,10 @@ def add_parsers(sub):
             cmd.add_argument("--source-root",required=True)
             cmd.add_argument("--paddle-root")
         if name=="extract-export":
-            cmd.add_argument("--paired-phase",choices=("prepare","review-a","compare"),
+            cmd.add_argument("--paired-phase",choices=("prepare","review-a","compare","history","readiness"),
                              help="Explicit offline AGY pair evidence export; never dispatches")
             cmd.add_argument("--paired-evidence-root",help="Separate private supplied evidence root")
+            cmd.add_argument("--paired-production-root",help="Existing production root for offline history/readiness only")
             cmd.add_argument("--source-root",help="Original source root for paired verification")
             cmd.add_argument("--paired-contract-sha256",help="Exact prepared contract for review")
 
@@ -115,6 +116,26 @@ def dispatch(args):
         elif args.command=="extract-resume":
             result=c.execute(args.root,args.source_root,args.job_id,resume=True,paddle_root=args.paddle_root)
         else:
+            if args.paired_phase in ("history","readiness"):
+                s.need(args.paired_production_root and not args.paired_evidence_root,
+                       "AV_PAIRED_HISTORY_SCOPE")
+                from . import production_controller as prod, wp5_release_acceptance as release
+                if args.paired_phase=="history":
+                    s.need(not args.source_root and not args.paired_contract_sha256,
+                           "AV_PAIRED_HISTORY_SCOPE")
+                    c.verify(args.root,args.job_id)
+                    result={"status":"PAIRED_HISTORY_READ_ONLY",
+                            "history":prod.paired_history(args.paired_production_root),
+                            "model_requests":0,"authorized_submissions":0,
+                            "live_execution_authorized":False,"release":"HOLD"}
+                else:
+                    s.need(args.source_root and args.paired_contract_sha256,
+                           "AV_PAIRED_READINESS_SCOPE")
+                    result=release.paired_readiness(args.paired_production_root,args.root,
+                              args.source_root,args.job_id,args.paired_contract_sha256)
+                print(json.dumps(result,ensure_ascii=True,sort_keys=True))
+                return 0
+            s.need(not args.paired_production_root,"AV_PAIRED_HISTORY_SCOPE")
             if any((args.paired_phase,args.paired_evidence_root,args.source_root,args.paired_contract_sha256)):
                 s.need(args.paired_phase and args.paired_evidence_root and args.source_root,
                        "AV_PAIRED_EXPORT_SCOPE")

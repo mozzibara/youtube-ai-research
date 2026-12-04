@@ -431,7 +431,7 @@ def settlement_record(root, row, rep, reservation_sha):
     return record
 
 
-def inventory(root, p, sha):
+def _legacy_inventory(root, p, sha):
     """Revalidate all bound claims, settled receipts and immutable records."""
     # configure validates a new legacy policy before the first seal exists.
     chain = generation_chain(root) if policy_file(root).exists() else [(p, sha, None)]
@@ -600,6 +600,208 @@ def inventory(root, p, sha):
             "captured": captured, "reused": [r for r, _ in reused], "pending": pending, "blocked": blocked, "paused": paused,
             "sources": sources, "media": media, "consumed": consumed, "states": states,
             "used": used}
+
+
+PAIRED_V2 = BASE / "paired-v2"
+PAIRED_SCHEMA = "wp5_paired_journal_event_v2"
+PAIRED_ACTIONS = ("APPROVE", "RESERVE", "STAGE", "INTENT", "CAPTURE", "SETTLE", "REVIEW", "FAIL")
+
+
+def inventory(root, p, sha):
+    # A separate v2 namespace may never silently disappear from the legacy
+    # accounting view. Even an incomplete journal fences legacy authority.
+    if b.safe_path(root, PAIRED_V2).exists():
+        raise b.BatchError("WP5_PAIRED_V2_LEGACY_AUTHORITY_BLOCKED")
+    return _legacy_inventory(root, p, sha)
+
+
+def paired_history_locked(root):
+    """Read the existing real legacy inventory under its shared lock."""
+    root=b.safe_root(root)
+    if b.safe_path(root, PAIRED_V2).exists():
+        raise b.BatchError("WP5_PAIRED_V2_JOURNAL_ALREADY_PRESENT")
+    policy,policy_sha=load_policy(root)
+    inv=_legacy_inventory(root,policy,policy_sha)
+    if inv["blocked"] or inv["paused"] or inv["pending"] or (
+            not inv["closed"] and inv["used"]!=policy["total_calls"]):
+        raise b.BatchError("WP5_PAIRED_V2_PRIOR_GENERATION_NOT_TERMINAL")
+    chain=generation_chain(root)
+    plans={pid for pol,_,_ in chain for pid in pol["plans"]}
+    reserved=[]
+    for row in inv["rows"]:
+        res=optional(root,file_for(row,"reservations"))
+        if res is None:
+            continue
+        _,_,plan=w.load(root,row["plan_id"])
+        reserved.append({"plan_id":row["plan_id"],"index":row["index"],
+                         "batch_id":row["batch_id"],
+                         "source_assets_sha256":plan["source_assets_sha256"],
+                         "media_sha256":row["batch_plan"]["media_sha256"],
+                         "reservation_sha256":b.digest(b.json_bytes(res))})
+    # Include historical claimed research batches outside the production
+    # ledger. Never equate a new encoding or prompt hash with a fresh source.
+    folder=b.safe_path(root,Path("phase2-batches"))
+    entries=sorted(x.name for x in folder.iterdir() if x.name.startswith("batch-"))
+    if len(entries)>4096:
+        raise b.BatchError("WP5_PAIRED_V2_HISTORY_LIMIT")
+    claims=[]
+    for bid in entries:
+        _,base,plan=b.load_plan(root,bid)
+        for job in plan["jobs"]:
+            claim=b.safe_path(root,base/job["id"]/"claim.json")
+            if claim.exists():
+                b.workspace(root,base,job,plan)
+                claims.append({"batch_id":bid,"job_id":job["id"],
+                               "media_sha256":plan["media_sha256"],
+                               "claim_sha256":b.digest(b.read_bytes(claim))})
+    return {"schema":"wp5_paired_legacy_history_v2","policy_sha256":policy_sha,
+            "history_sha256":history_digest(root,inv["rows"],plans),
+            "generation_count":len(chain),
+            "cumulative_consumed_or_reserved":sum(g["consumed_or_reserved"] for g in inv["history"]),
+            "reservations":reserved,"claimed_batches":claims,
+            "original_source_lineage_verified":False,"provider_usage":"UNKNOWN"}
+
+
+def paired_history(root):
+    with c.controller_lock(root) as root:
+        return paired_history_locked(root)
+
+
+def paired_replay(contract, contract_sha, events, *, domain):
+    """Strict typed event reduction; no authorization or provider action.
+
+    A journal can be rehearsed in a disposable root. Real event writing
+    is not exposed until the actual transport boundary is accepted.
+    """
+    from . import av_speech as m
+    m.validate(contract,contract_sha)
+    m.require(domain in ("SYNTHETIC","PRODUCTION"),"JOURNAL_DOMAIN")
+    m.require(isinstance(events,list) and len(events)<=16,"JOURNAL_LIMIT")
+    state={"A":"NEW","B":"NEW"}
+    previous=contract_sha
+    refs={"A":{},"B":{}}
+    sessions=set()
+    receipts=set()
+    attempts=set()
+    approvals=set()
+    consumed=0
+    for i,event in enumerate(events,1):
+        m.fields(event,("schema","domain","sequence","previous_sha256","contract_sha256",
+                        "slot","action","payload"),"EVENT_FIELDS")
+        slot,action,payload=event["slot"],event["action"],event["payload"]
+        m.require(event["schema"]==PAIRED_SCHEMA and event["domain"]==domain and
+                  type(event["sequence"]) is int and event["sequence"]==i and
+                  event["previous_sha256"]==previous and event["contract_sha256"]==contract_sha and
+                  slot in state and action in PAIRED_ACTIONS,"EVENT_CHAIN")
+        m.require(slot=="A" and state["B"]=="NEW" or slot=="B" and state["A"]=="REVIEW_PASS",
+                  "JOURNAL_ORDER")
+        prior=state[slot]; link=refs[slot]
+        def shape(names):
+            m.fields(payload,names,"EVENT_PAYLOAD")
+        def hashes(*names):
+            m.require(all(m.sha(payload.get(n)) for n in names),"EVENT_HASH")
+        def bound(field,old):
+            m.require(payload.get(field)==link.get(old) and m.sha(payload.get(field)),
+                      "EVENT_BINDING")
+        if action=="APPROVE":
+            shape(("proposal_sha256","consent_sha256","prior_review_sha256"))
+            hashes("proposal_sha256","consent_sha256")
+            m.require(prior=="NEW" and payload["consent_sha256"] not in approvals and
+                      payload["prior_review_sha256"]==(None if slot=="A" else refs["A"].get("REVIEW")),
+                      "APPROVAL_ORDER")
+            approvals.add(payload["consent_sha256"]);new="APPROVED"
+        elif action=="RESERVE":
+            shape(("approval_sha256","attempt_sha256"))
+            bound("approval_sha256","APPROVE");hashes("attempt_sha256")
+            m.require(prior=="APPROVED" and consumed<2 and payload["attempt_sha256"] not in attempts,
+                      "RESERVATION_ORDER")
+            attempts.add(payload["attempt_sha256"]);consumed+=1;new="RESERVED"
+        elif action=="STAGE":
+            shape(("reservation_sha256","transport_sha256","session_sha256"))
+            bound("reservation_sha256","RESERVE");hashes("transport_sha256","session_sha256")
+            m.require(prior=="RESERVED" and payload["session_sha256"] not in sessions,
+                      "STAGE_ORDER")
+            sessions.add(payload["session_sha256"]);link["session"]=payload["session_sha256"];new="STAGED"
+        elif action=="INTENT":
+            shape(("stage_sha256","manual_only"))
+            bound("stage_sha256","STAGE")
+            m.require(prior=="STAGED" and payload["manual_only"] is True,"INTENT_ORDER")
+            new="INTENT_RECORDED"
+        elif action=="CAPTURE":
+            shape(("intent_sha256","response_sha256","receipt_sha256","session_sha256"))
+            bound("intent_sha256","INTENT");bound("session_sha256","session")
+            hashes("response_sha256","receipt_sha256")
+            m.require(prior=="INTENT_RECORDED" and payload["receipt_sha256"] not in receipts,
+                      "CAPTURE_ORDER")
+            receipts.add(payload["receipt_sha256"]);link["response"]=payload["response_sha256"]
+            link["receipt"]=payload["receipt_sha256"];new="CAPTURED"
+        elif action=="SETTLE":
+            shape(("capture_sha256","receipt_sha256"))
+            bound("capture_sha256","CAPTURE");bound("receipt_sha256","receipt")
+            m.require(prior=="CAPTURED","SETTLEMENT_ORDER");new="SETTLED"
+        elif action=="REVIEW":
+            shape(("settlement_sha256","review_sha256","quality_sha256","passed"))
+            bound("settlement_sha256","SETTLE");hashes("review_sha256","quality_sha256")
+            m.require(prior=="SETTLED" and type(payload["passed"]) is bool,"REVIEW_ORDER")
+            new="REVIEW_PASS" if payload["passed"] else "REVIEW_FAIL"
+        else:
+            shape(("last_event_sha256","failure_review_sha256","inactive_confirmed"))
+            hashes("failure_review_sha256")
+            m.require(prior in ("APPROVED","RESERVED","STAGED","INTENT_RECORDED","CAPTURED","SETTLED") and
+                      payload["last_event_sha256"]==previous and payload["inactive_confirmed"] is True,
+                      "FAILURE_ORDER")
+            new="STOPPED_NO_REPLAY"
+        previous=b.digest(b.json_bytes(event));link[action]=previous;state[slot]=new
+    return {"domain":domain,"states":state,"event_count":len(events),"tip_sha256":previous,
+            "consumed_slots":consumed,"unspent_slots":2-consumed,"refs":refs,
+            "actual_production_authority":False,"authorized_submissions":0,
+            "model_requests":0,"provider_usage":"UNKNOWN","release":"HOLD"}
+
+
+def paired_event(contract, contract_sha, events, slot, action, payload, *, domain):
+    previous=paired_replay(contract,contract_sha,events,domain=domain)
+    event={"schema":PAIRED_SCHEMA,"domain":domain,"sequence":len(events)+1,
+           "previous_sha256":previous["tip_sha256"],"contract_sha256":contract_sha,
+           "slot":slot,"action":action,"payload":payload}
+    paired_replay(contract,contract_sha,events+[event],domain=domain)
+    return event
+
+
+def paired_read_journal(root, contract, contract_sha, *, domain):
+    """Exact ordered event bytes, strict chain; partial records block."""
+    folder=b.safe_path(root,PAIRED_V2)
+    if not folder.exists():
+        return []
+    if not folder.is_dir():
+        raise b.BatchError("WP5_PAIRED_V2_JOURNAL_INVALID")
+    files=sorted(x.name for x in folder.iterdir())
+    if not files or len(files)>16 or files!=[f"{i:03d}.json" for i in range(1,len(files)+1)]:
+        raise b.BatchError("WP5_PAIRED_V2_JOURNAL_SEQUENCE")
+    events=[]
+    for name in files:
+        raw=b.read_bytes(b.safe_path(root,PAIRED_V2/name))
+        event=b.parse_json(raw)
+        if raw!=b.json_bytes(event):
+            raise b.BatchError("WP5_PAIRED_V2_JOURNAL_CANONICAL")
+        events.append(event)
+    paired_replay(contract,contract_sha,events,domain=domain)
+    return events
+
+
+def _paired_append_synthetic(root, contract, contract_sha, slot, action, payload):
+    # Only the disposable rehearsal calls this helper. Not a production
+    # approval/dispatch entrypoint. Never replay an existing sequence.
+    with c.controller_lock(root) as root:
+        if policy_file(root).exists():
+            raise b.BatchError("WP5_PAIRED_V2_SYNTHETIC_PRODUCTION_ROOT")
+        events=paired_read_journal(root,contract,contract_sha,domain="SYNTHETIC")
+        event=paired_event(contract,contract_sha,events,slot,action,payload,domain="SYNTHETIC")
+        rel=PAIRED_V2/f"{event['sequence']:03d}.json"
+        b.write_once(root,rel,b.json_bytes(event))
+        after=paired_read_journal(root,contract,contract_sha,domain="SYNTHETIC")
+        if after!=events+[event]:
+            raise b.BatchError("WP5_PAIRED_V2_JOURNAL_CHANGED")
+        return paired_replay(contract,contract_sha,after,domain="SYNTHETIC")
 
 
 def summary(p, sha, inv):
@@ -798,6 +1000,8 @@ def verify_dispatch(root, base, plan, job, permit):
 
 
 def settle(root, row, sha):
+    if b.safe_path(root, PAIRED_V2).exists():
+        raise b.BatchError("WP5_PAIRED_V2_LEGACY_AUTHORITY_BLOCKED")
     res = optional(root, file_for(row, "reservations"))
     if res != reservation(row, sha):
         raise b.BatchError("WP4_PRODUCTION_RESERVATION_REQUIRED")
