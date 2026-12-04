@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import math
 import re
+from pathlib import Path
 
 from . import av_source as s, av_quality as q, av_checkpoint as c
 from . import research_batch as b
@@ -593,3 +594,232 @@ def compare_verified_local(root,source_root,contract,expected_sha,gold,raw_a,
     c.verify(root,contract["job_id"])
     s.recheck(source_root,source)
     return report
+
+
+# Explicit local product export integration. No legacy dispatch dependency.
+PAIR_EXPORT_SCHEMA = "av_paired_review_sidecar_v1"
+PREP_FILES = frozenset({"contract.json","gold.json","prepare.json","config.json",
+                        "history.json","rights.json","gold-review.json",
+                        "paddle-review.json","paddle-quality.json","prompt-a.txt",
+                        "prompt-b.txt"})
+A_FILES = frozenset({"response-a.json","review-a.json","quality.json"})
+B_FILES = frozenset({"response-b.json","review-b.json","native-review-b.json",
+                     "quality.json","timeline.json","transcript.txt","report.md"})
+
+
+def pair_dir(job_id, contract_sha, phase):
+    require(sha(job_id) and sha(contract_sha) and phase in ("prepare","review-a","compare"),
+            "SIDECAR_SCOPE")
+    return Path("av-paired") / job_id / contract_sha / phase
+
+
+def evidence_bytes(root, name):
+    return b.read_bytes(b.safe_path(root, name), limit=LIMIT)
+
+
+def read_evidence(root, names):
+    return {name:evidence_bytes(root,name) for name in sorted(names)}
+
+
+def phase_files(phase):
+    return {"prepare":PREP_FILES,"review-a":A_FILES,"compare":B_FILES}[phase]
+
+
+def sidecar_manifest(job_id, contract_sha, phase, artifacts):
+    require(set(artifacts)==phase_files(phase),"SIDECAR_FILE_SET")
+    require(all(isinstance(raw,bytes) and len(raw)<=c.LIMIT for raw in artifacts.values()),
+            "SIDECAR_SIZE")
+    return {"schema":PAIR_EXPORT_SCHEMA,"job_id":job_id,
+            "contract_sha256":contract_sha,"phase":phase,
+            "artifacts":{k:{"sha256":b.digest(v),"size_bytes":len(v)}
+                         for k,v in artifacts.items()},
+            "review_required":True,"actual_settlement_verified":False,
+            "model_requests":0,"authorized_submissions":0,
+            "live_execution_authorized":False,"release":"HOLD"}
+
+
+def read_sidecar(root,job_id,contract_sha,phase):
+    base=pair_dir(job_id,contract_sha,phase)
+    folder=b.safe_path(root,base)
+    require(folder.is_dir() and {p.name for p in folder.iterdir()}==
+            phase_files(phase)|{"manifest.json"},"SIDECAR_UNSEALED_OR_EXTRA")
+    raw=b.read_bytes(b.safe_path(root,base/"manifest.json"),limit=c.LIMIT)
+    manifest=b.parse_json(raw)
+    artifacts={k:b.read_bytes(b.safe_path(root,base/k),limit=c.LIMIT)
+               for k in sorted(phase_files(phase))}
+    expected=sidecar_manifest(job_id,contract_sha,phase,artifacts)
+    require(manifest==expected and raw==b.json_bytes(expected),"SIDECAR_CHANGED")
+    return artifacts
+
+
+def seal_sidecar(root,job_id,contract_sha,phase,artifacts):
+    """Caller owns the local AV job lock. Partial directories fail closed."""
+    base=pair_dir(job_id,contract_sha,phase)
+    manifest=sidecar_manifest(job_id,contract_sha,phase,artifacts)
+    folder=b.safe_path(root,base)
+    if folder.exists():
+        require(read_sidecar(root,job_id,contract_sha,phase)==artifacts,
+                "SIDECAR_CONFLICT")
+    else:
+        folder.mkdir(parents=True,exist_ok=False)
+        for name,raw in sorted(artifacts.items()):
+            b.write_once(root,base/name,raw)
+        b.write_once(root,base/"manifest.json",b.json_bytes(manifest))
+    require(read_sidecar(root,job_id,contract_sha,phase)==artifacts,"SIDECAR_CHANGED")
+    return base.as_posix()
+
+
+def verify_paddle_review(contract,p,review):
+    fields(review,("gold_sha256","bundle_manifest_sha256","quality_sha256",
+                   "critical_fabrication_count","semantic_review_pass"),
+           "PADDLE_REVIEW_FIELDS")
+    require(digest(review)==contract["paddle_review_sha256"] and
+            review["gold_sha256"]==contract["gold_sha256"] and
+            review["bundle_manifest_sha256"]==contract["paddle_manifest_sha256"] and
+            review["quality_sha256"]==digest(p) and
+            type(review["critical_fabrication_count"]) is int and
+            review["critical_fabrication_count"]>=0 and
+            type(review["semantic_review_pass"]) is bool,"PADDLE_REVIEW_BINDING")
+
+
+def prepare_artifacts(root,source_root,job_id,inputs):
+    """Freeze supplied input evidence. Hashes bind files, not their truth."""
+    expected=PREP_FILES-{"contract.json","paddle-quality.json","prompt-a.txt","prompt-b.txt"}
+    require(set(inputs)==expected,"PREPARE_FILES")
+    data={k:strict_json(v) for k,v in inputs.items()}
+    prep=data["prepare.json"]
+    fields(prep,("executable_sha256","code_head","ci_run_id","timeout_seconds"),
+           "PREPARE_FIELDS")
+    gold=data["gold.json"]
+    rights=data["rights.json"]
+    fields(rights,("source_sha256","full_transcription_allowed","external_transfer_allowed"),
+           "RIGHTS_FIELDS")
+    require(rights["full_transcription_allowed"] is True and
+            rights["external_transfer_allowed"] is True,"RIGHTS_REQUIRED")
+    review=data["gold-review.json"]
+    fields(review,("source_sha256","gold_sha256","human_reviewed"),"GOLD_REVIEW_FIELDS")
+    require(review["human_reviewed"] is True and review["gold_sha256"]==digest(gold),
+            "GOLD_REVIEW_REQUIRED")
+    require(all(isinstance(data[k],dict) and data[k] for k in ("config.json","history.json")),
+            "PREPARE_EVIDENCE_REQUIRED")
+    proposal=preview(root,source_root,job_id,gold,
+                     config_sha256=digest(data["config.json"]),
+                     history_sha256=digest(data["history.json"]),
+                     rights_sha256=digest(rights),human_gold_review_sha256=digest(review),
+                     paddle_review_sha256=digest(data["paddle-review.json"]),**prep)
+    contract=proposal["contract"]
+    require(rights["source_sha256"]==review["source_sha256"]==contract["source_sha256"],
+            "PREPARE_SOURCE_BINDING")
+    quality=q.evaluate(root,job_id,gold)
+    verify_paddle_review(contract,quality,data["paddle-review.json"])
+    artifacts={k:b.json_bytes(v) for k,v in data.items()}
+    artifacts.update({"contract.json":b.json_bytes(contract),
+                      "paddle-quality.json":b.json_bytes(quality),
+                      "prompt-a.txt":PROMPTS["A"].encode("utf-8"),
+                      "prompt-b.txt":PROMPTS["B"].encode("utf-8")})
+    return proposal,artifacts
+
+
+def load_preparation(root,source_root,job_id,contract_sha):
+    artifacts=read_sidecar(root,job_id,contract_sha,"prepare")
+    # Recompute exact proposal from frozen material and current sealed job.
+    # No new OCR, acquisition, model call, or production history write.
+    inputs={k:artifacts[k] for k in PREP_FILES-
+            {"contract.json","paddle-quality.json","prompt-a.txt","prompt-b.txt"}}
+    proposal,expected=prepare_artifacts(root,source_root,job_id,inputs)
+    require(proposal["contract_sha256"]==contract_sha and artifacts==expected,
+            "PREPARATION_CHANGED")
+    return proposal["contract"],strict_json(artifacts["gold.json"]),strict_json(
+        artifacts["paddle-review.json"])
+
+
+def speech_claims(obj,slot):
+    return [{"type":"AGY_SPEECH_CLAIM","slot":slot,"time_ms":r["start_ms"],
+             "review_required":True,"provider_timing_verified":False,**r}
+            for r in obj["speech_events"]]
+
+
+def comparison_artifacts(report,contract,raw_a,raw_b,native_review):
+    a,bb=parse("A",raw_a),parse("B",raw_b)
+    rows=speech_claims(a,"A")+speech_claims(bb,"B")
+    for i,r in enumerate(bb["visual_events"]):
+        links=[v for v in native_review["windows"] if v["event_index"]==i]
+        rows.append({"type":"AGY_VISUAL_CLAIM","slot":"B","time_ms":r["start_ms"],
+                     "review_required":True,"native_links":links,
+                     "provider_timing_verified":False,**r})
+    rows.sort(key=lambda x:(x["time_ms"],x["slot"],x["type"]))
+    timeline={"schema":"av_paired_claim_timeline_v1",
+              "source_sha256":contract["source_sha256"],
+              "original_bundle_manifest_sha256":contract["paddle_manifest_sha256"],
+              "original_job_id":contract["job_id"],
+              "events":rows,"review_required":True,"release":"HOLD"}
+    def transcript(obj,slot):
+        return ["# "+slot+" - supplied candidate, not accepted speech"]+[
+            "[%d-%d ms; precision %d ms] %s"%(r["start_ms"],r["end_ms"],
+                r["precision_ms"],r["text"] or "["+r["state"]+"]") for r in obj["speech_events"]]
+    txt="\n\n".join(transcript(a,"A")+transcript(bb,"B"))+"\n"
+    # Do not splice untrusted extracted prose into executable Markdown syntax.
+    report_md=("# REVIEW_REQUIRED - paired audiovisual comparison\n\n"
+               "Original local evidence bundle is unchanged. A/B claims remain separate.\n\n"
+               "Candidate: "+report["engine_selection_candidate"]+"\n\n"
+               "See timeline.json, transcript.txt and quality.json. "
+               "No actual settlement, provider attestation or release approval.\n")
+    return {"timeline.json":b.json_bytes(timeline),"transcript.txt":txt.encode("utf-8"),
+            "report.md":report_md.encode("utf-8")}
+
+
+def product_export(root,source_root,evidence_root,job_id,phase,contract_sha=None):
+    """Existing extract-export entrypoint, explicit supplied evidence only."""
+    root,base,job=c.load(root,job_id)
+    source_root=b.safe_root(source_root)
+    evidence_root=b.safe_root(evidence_root)
+    # Evidence is separate from the source/job roots and never staged for AGY.
+    require(all(not evidence_root.is_relative_to(p) and not p.is_relative_to(evidence_root)
+                for p in (root,source_root)),"EVIDENCE_ROOT_SEPARATION")
+    require(phase in ("prepare","review-a","compare"),"PRODUCT_PHASE")
+    require((phase=="prepare" and contract_sha is None) or
+            (phase!="prepare" and sha(contract_sha)),"PRODUCT_CONTRACT")
+    with c.owner(root,base):
+        if phase=="prepare":
+            names=PREP_FILES-{"contract.json","paddle-quality.json","prompt-a.txt","prompt-b.txt"}
+            proposal,artifacts=prepare_artifacts(root,source_root,job_id,
+                                                 read_evidence(evidence_root,names))
+            contract_sha=proposal["contract_sha256"]
+            status=proposal["status"]
+            result={"actual_history_exclusion_verified":False}
+        else:
+            contract,gold,paddle_review=load_preparation(root,source_root,job_id,contract_sha)
+            index=c.read(root,base/"visual-index.json")
+            if phase=="review-a":
+                supplied=read_evidence(evidence_root,{"response-a.json","review-a.json"})
+                review=strict_json(supplied["review-a.json"])
+                result=evaluate_supplied(contract,contract_sha,gold,index,
+                                         supplied["response-a.json"],review)
+                artifacts={**supplied,"quality.json":b.json_bytes(result)}
+            else:
+                prior=read_sidecar(root,job_id,contract_sha,"review-a")
+                ra=strict_json(prior["review-a.json"])
+                raw_a=prior["response-a.json"]
+                first=evaluate_supplied(contract,contract_sha,gold,index,raw_a,ra)
+                require(prior["quality.json"]==b.json_bytes(first) and
+                        first["a_supplied_checks_pass"],"B_BEFORE_A_PASS")
+                supplied=read_evidence(evidence_root,{"response-b.json","review-b.json",
+                                                     "native-review-b.json"})
+                raw_b=supplied["response-b.json"]
+                rb=strict_json(supplied["review-b.json"])
+                native=strict_json(supplied["native-review-b.json"])
+                result=compare_verified_local(root,source_root,contract,contract_sha,gold,
+                                             raw_a,ra,raw_b=raw_b,review_b=rb,
+                                             native_review=native,paddle_review=paddle_review)
+                artifacts={**supplied,"quality.json":b.json_bytes(result),
+                           **comparison_artifacts(result,contract,raw_a,raw_b,native)}
+            status=result["status"]
+        relative=seal_sidecar(root,job_id,contract_sha,phase,artifacts)
+        return {"status":status,"job_id":job_id,"contract_sha256":contract_sha,
+                "sidecar_relative_path":relative,
+                "a_supplied_checks_pass":result.get("a_supplied_checks_pass"),
+                "engine_selection_candidate":result.get("engine_selection_candidate"),
+                "actual_history_exclusion_verified":False,
+                "actual_settlement_verified":False,"model_requests":0,
+                "authorized_submissions":0,"live_execution_authorized":False,
+                "offline_product_exit":"BLOCKED","release":"HOLD"}

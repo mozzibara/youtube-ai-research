@@ -159,6 +159,53 @@ class PairedOfflineTests(unittest.TestCase):
             with self.assertRaisesRegex(b.BatchError,"NATIVE_LINK_CHANGED"):
                 m.native_links(root,base,obj,self.gold,index,review,self.sha,b.digest(raw))
 
+    def test_sidecar_no_clobber_and_tamper(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            artifacts={k:b"{}" for k in m.A_FILES}
+            base=m.seal_sidecar(root,"7"*64,self.sha,"review-a",artifacts)
+            self.assertEqual(m.read_sidecar(root,"7"*64,self.sha,"review-a"),artifacts)
+            self.assertEqual(m.seal_sidecar(root,"7"*64,self.sha,"review-a",artifacts),base)
+            altered={**artifacts,"response-a.json":b'{"changed":1}'}
+            with self.assertRaisesRegex(b.BatchError,"SIDECAR_CONFLICT"):
+                m.seal_sidecar(root,"7"*64,self.sha,"review-a",altered)
+            (root/base/"response-a.json").write_bytes(b"changed")
+            with self.assertRaisesRegex(b.BatchError,"SIDECAR_CHANGED"):
+                m.read_sidecar(root,"7"*64,self.sha,"review-a")
+
+    def test_sidecar_partial_directory_blocked(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            folder=root/m.pair_dir("7"*64,self.sha,"review-a")
+            folder.mkdir(parents=True)
+            (folder/"response-a.json").write_bytes(b"{}")
+            with self.assertRaisesRegex(b.BatchError,"SIDECAR_UNSEALED_OR_EXTRA"):
+                m.seal_sidecar(root,"7"*64,self.sha,"review-a",{k:b"{}" for k in m.A_FILES})
+
+    def test_comparison_claims_preserve_separate_tracks(self):
+        a=self.capture();z=self.capture("B")
+        native={"windows":[{"event_index":0,"frame_id":"f000001"}]}
+        report={"engine_selection_candidate":"JOINT_AGY"}
+        files=m.comparison_artifacts(report,self.contract,a,z,native)
+        timeline=b.parse_json(files["timeline.json"])
+        self.assertEqual([x["slot"] for x in timeline["events"]],["A","B","B"])
+        self.assertTrue(all(x["review_required"] for x in timeline["events"]))
+        self.assertTrue(all(not x["provider_timing_verified"] for x in timeline["events"]))
+        self.assertIn(b"not accepted speech",files["transcript.txt"])
+
+    def test_product_cli_partial_options_blocked(self):
+        from ytresearch import av_cli
+        from contextlib import redirect_stdout
+        from io import StringIO
+        out=StringIO()
+        with redirect_stdout(out):
+            code=av_cli.main(["extract-export","7"*64,"--root","unused",
+                              "--paired-phase","prepare"])
+        self.assertEqual(code,1)
+        result=b.parse_json(out.getvalue().encode())
+        self.assertEqual(result["failure_code"],"AV_PAIRED_EXPORT_SCOPE")
+        self.assertFalse(result["live_execution_authorized"])
+
     def test_workflow_pin_only(self):
         old=f"git show {fence.V1_PIN}:tools/check_final_scope.py | python - {fence.V1_PIN}".encode()
         raw=b"before\n"+old+b"\nafter\n"

@@ -5058,3 +5058,102 @@ authorized. Model_requests=0, provider_usage UNKNOWN; no AGY launch/
 connection/submission, runtime/ledger modification, new approval,
 download, acquisition, main merge or release. RELEASE HOLD.
 Document-only append; subsequent document CI is distinct from #340 evidence.
+
+
+### R03/R04 AV product paired export integration and minimum scope amendment proposal (2026-12-04 KST)
+
+CI #341 documentation-only run 47278924946 completed SUCCESS on
+bcb96a3f05f75cf278478e9eb77d1866e3c3648f; exact code baseline CI #340 remains unchanged
+before this delta. Owner asked for proposed scope amendment, permitted
+AV integration and a minimal acceptance plan, not activation of another
+policy pin or live dispatch. Primary R03: missing actual product
+entrypoint for already implemented offline R04 comparator. Minimal
+av_speech.py, av_cli.py and test_av_speech.py (plus append); preserve
+five CLI commands and original immutable bundle. Explicit extract-export
+--paired-phase prepare|review-a|compare, --paired-evidence-root and
+--source-root, exact --paired-contract-sha256 for reviews. Separate
+private evidence root; no OCR, acquisition, AGY launch/connection,
+approval, reservation, dispatch or historical runtime writes.
+Prepare freezes supplied config/history/rights/human review and same-input
+Paddle evaluation, prompt pair, source/frame/CI identity. All input
+assertions remain supplied, not provider proof. Sidecar under
+av-paired/<job>/<contract>/<phase>, immutable exact file set and hashes,
+separate phase manifests, no repair of partial directory; use existing
+local job lock. Review A recomputes frozen preparation, stores raw capture
+and review; compare requires same sealed A evidence and supplied A pass,
+evaluates B against same original Paddle bundle, stores candidate timeline,
+transcript and comparison report without altering original job or
+automatically selecting speech/visual engine. Explicit actual settlement
+false, authorized submissions zero, release HOLD. Tests for sidecar
+conflict/tamper/partial state, separate claims and invalid CLI option
+scope. Full exact CI required; no actual Paddle/AGY run.
+
+R04 minimum further policy amendment PROPOSED, not active. Investigated:
+wp5_release_acceptance._scope/preview/_validate/verify_approval_locked/
+verify_step_locked/require_reserved_experiment require distinct source/
+media, fixed historical 300s Carbon plan, existing hard observation fence.
+wp5_authorization._preview_locked/commit reject historical duplicate inputs
+and use fixed v1 generation records; production_controller.generation_chain,
+inventory, select, verify_dispatch, record_manual_intent, run and settle
+validate v1 records/duplicate source and media across history and fixed
+batch response. transcript_workflow plan/load/binding/stage and
+transcript_controller materialization/request_keys fixed PROMPT; research_batch
+load_plan/validate_response/stage_window/live_job/trace extraction fixed
+legacy speech prompt/response. wp5_observer uses fixed legacy prompt
+and wp5_tui_launch.candidate unconditionally emits permission bypass
+and sandbox flags. Reusing the complete v1 batch stack for joint JSON
+would require wider modifications and risk weakening historical fences.
+Prefer isolated versioned v2 adapter in existing release module, with
+explicit typed v2 approval/reservation journal in existing controller
+boundary and same controller_lock, exact history/source exclusion against
+all prior reservations and raw media identities, no separate lock or
+independent counter bypass. Keep v1 prompt/parser/old observations and
+all historical artifacts untouched. Proposed exact additional paths:
+ytresearch/wp5_release_acceptance.py (pair contract and validated manual
+transport/capture using existing low-level utilities, not old live_job);
+ytresearch/wp5_authorization.py (explicit one-slot proposal/consent bound
+to v2, not old preview duplicate bypass);
+ytresearch/production_controller.py (v2 journal validation, shared lock,
+cross-version history/accounting and mutual exclusion on every relevant
+legacy production operation); ytresearch/wp5_tui_launch.py (v2 separate
+candidate with genuine containment and no unconditional bypass).
+Existing allowed av_speech.py/av_cli.py and tests/test_av_speech.py can
+provide v2 integration and synthetic regressions. No legacy transcript
+workflow/controller, research_batch, observer, transport contract, ACP,
+ConPTY, CLI or dependency change unless an exact call-graph blocker is
+demonstrated and separately approved. Existing controller_lock is
+cooperative per private root, not global provider enforcement; pin one
+runtime root and require old/new code mutually exclusive. Legacy live
+paths remain blocked. Before extending to actual dispatch, prove all
+reservation/recovery/history readers see v2 attempts; if cannot safely
+share ledger boundary with these four paths, stop and narrow additional
+paths with evidence. No unconditional observation bypass. v2 must persist
+separate contract/slot/prompt/session/attempt/approval IDs and global
+history hash before any submission-capable action; A and B same input
+only if unique fresh pair, A verified terminal captured + independent
+quality review and B separate consent, no third/retry/legacy route;
+ambiguous crash consumed, never refund, raw exact receipt and review
+binding. New pin transition only exact policy files plus old pin literal
+replacement, preserve v1/v2 chain and cumulative history. Owner approval
+required for four extra paths and versioned checker/pin transition;
+this append does not activate them or any live authority.
+
+Minimal acceptance sequence: (1) finish permitted offline integration and
+CI, then explicit policy amendment and synthetic v2 ledger/transport
+implementation; verify exact Windows/Ubuntu full CI once. (2) one local
+preparation session: reuse installed V4 Paddle stack, authorized existing
+three representative videos + one >=600s, exact 300s pair source, human
+Gold and measured chart calibration; no re-download or rerun identical
+sealed results. Offline/disconnected local fixture and representative
+extraction with pause/resume/export, paired preparation and actual
+Paddle review. Actual local acceptance remains required. (3) one
+separately approved bounded manual A then review, B only with separate
+approval and settled A pass. Same exact source/prompt pair config,
+no third submit, all preparation risk bounded before slot, collect
+responses and review through existing extract-export. (4) offline compare
+and candidate verdict; no extra AGY requests under pair. Two submissions
+cannot prove contiguous >=600s remote/full URL-to-export acceptance;
+retain HOLD unless later separate approval and missing evidence, no
+automatic release. Actual user PC media/rights/gold/containment and
+manual consent remain required. No actual launch/connection/submission
+or new approval in this work.

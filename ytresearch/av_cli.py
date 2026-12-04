@@ -92,6 +92,13 @@ def add_parsers(sub):
         if name=="extract-resume":
             cmd.add_argument("--source-root",required=True)
             cmd.add_argument("--paddle-root")
+        if name=="extract-export":
+            cmd.add_argument("--paired-phase",choices=("prepare","review-a","compare"),
+                             help="Explicit offline AGY pair evidence export; never dispatches")
+            cmd.add_argument("--paired-evidence-root",help="Separate private supplied evidence root")
+            cmd.add_argument("--source-root",help="Original source root for paired verification")
+            cmd.add_argument("--paired-contract-sha256",help="Exact prepared contract for review")
+
 
 
 COMMANDS={"extract-video","extract-status","extract-pause","extract-resume","extract-export"}
@@ -108,6 +115,15 @@ def dispatch(args):
         elif args.command=="extract-resume":
             result=c.execute(args.root,args.source_root,args.job_id,resume=True,paddle_root=args.paddle_root)
         else:
+            if any((args.paired_phase,args.paired_evidence_root,args.source_root,args.paired_contract_sha256)):
+                s.need(args.paired_phase and args.paired_evidence_root and args.source_root,
+                       "AV_PAIRED_EXPORT_SCOPE")
+                from . import av_speech
+                result=av_speech.product_export(args.root,args.source_root,
+                            args.paired_evidence_root,args.job_id,args.paired_phase,
+                            args.paired_contract_sha256)
+                print(json.dumps(result,ensure_ascii=True,sort_keys=True))
+                return 1 if result["status"]=="STOP_A_FAILED" else 0
             c.verify(args.root,args.job_id)
             result={"status":"REVIEW_REQUIRED_EXPORT_VERIFIED","job_id":args.job_id,
                     "report_relative_path":(Path("av-jobs")/args.job_id/"report.md").as_posix(),
