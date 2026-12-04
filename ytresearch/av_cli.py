@@ -46,7 +46,10 @@ def start(args):
     key=c.prepare(root,source,doc,ocr=args.ocr,language=args.language,speech=speech,
                   sample_ms=args.sample_ms,max_frames=args.max_frames,
                   max_evidence_bytes=args.max_evidence_bytes,scan_timeout=args.scan_timeout,paddle_root=args.paddle_root)
+    policy=c.load(root,key)[2]["policy"]
     preview={"job_id":key,"duration_ms":doc["duration_ms"],
+             "visual_sampling_policy":policy,
+             "coverage_status":"PLANNED_NOT_MEASURED",
              "resolution":[doc["visual"]["metadata"]["width"],doc["visual"]["metadata"]["height"]],
              "speech_status":"ARCHIVED" if speech else doc["audio_status"],
              "visual_engine":"PP_STRUCTURE_V3_LOCAL" if args.paddle_root else "TESSERACT_LEGACY" if args.ocr else "NONE",

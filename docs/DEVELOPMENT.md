@@ -4572,3 +4572,45 @@ product acceptance from per-fixture N/A. Added targeted applicability
 and nested-expression regression. No new goals or user operations.
 Current changes remain unaccepted until exact CI and actual selected
 product run. RELEASE HOLD.
+
+
+### CI #333 verification and bounded R02/R03 offline corrections (2026-12-04)
+
+CI #333 (run 47239060664, attempt 1, head
+640c6c475ffd62269b3455afb9f0733439d12d08, checkout
+23523a3b6fcc386b1ec86834a0003222b1d5ab76): all three jobs SUCCESS.
+Direct job logs: Windows 879/879 (622.706s), Ubuntu 869 PASS + 10
+platform skips (114.607s). Each OS: 65 AV tests (product 13,
+acquisition/long 8, checkpoint 13, quality 16, specialist 12,
+acceptance 3). PUBLIC_SNAPSHOT_PASS files=200 violations=0;
+FINAL_SCOPE_PASS changed=12 locked_policy=ccb2c2b5871706d53470b8998d077bc4bbe75ac5.
+Both acceptance reports required_platform_evidence_complete=true;
+Windows nine required checks true, including Native success/faults,
+process ownership and journal; Ubuntu journal crash true. Logged report
+SHA256 (not independently recomputed in this review): Windows
+c529c8053fda53ae8a49c3bf22b7fa792f856d31d1aff04cb9aa8837f014aca8;
+Ubuntu 9bc627977c768b6a0011398510e0469fa4ec6374242196ce9023d6f3175274d7.
+No CI regression failure to repair. Historical baselines preserved.
+
+Primary R02: per-window specialist reference coverage. Pooled explicit
+span/point metrics could supersede exact metrics for an entire type even
+when another gold window lacked some or all detailed references. Check
+visible grid anchors against span anchors and series references against
+calibrated point references in each window; report explicit gaps and fail
+fixture coverage without changing thresholds or legacy evaluator v2.
+Regression covers mixed complete/missing and partially supplied gold.
+Affected: av_quality.py/test_av_quality.py only.
+
+Primary R03: existing preview omitted the bound visual sampling/resource
+policy; expose the exact immutable job policy and mark coverage planned,
+not measured. Existing selected-worker integration test now runs actual
+module-entry preview and exercises pause after prediction, sealed frame
+reuse on resume, no fallback and tamper rejection (mock inference, real
+synthetic video). Affected: av_cli.py/test_av_acceptance.py only.
+No new CLI, engine, scope, dependency, production runtime or ledger change.
+No new inference, downloads, AGY/ACP, user PC operation, main merge or
+release. New changes await exact CI; development container could not clone
+repository, so no local full test result claimed. R01 OCR errors require
+actual evidence; no speculative text/matrix correction. R01-R03 actual
+selected-engine video, representative human gold and >=600s evidence
+remain OPEN. R04 remains BLOCKED. RELEASE HOLD.

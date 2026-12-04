@@ -264,6 +264,27 @@ def chart_point_stats(pairs):
             "calibration_candidate_only":True,"broad_uncertainty_interval_not_used_to_pass":True}
 
 
+def selected_reference_gaps(windows):
+    """Do not let pooled specialist gold replace missing reference windows."""
+    gaps=[]
+    for row in windows:
+        expected=row["expected"]
+        table=expected.get("table",[])
+        spans=expected.get("table_spans",[])
+        if table:
+            anchors=Counter((i,j,value) for i,j,value in table_units(table) if value is not None)
+            # The explicit span reference must include every visible anchor.
+            # None padding in the legacy grid is not an invented cell.
+            if (not anchors or any(not isinstance(v,list) or len(v)!=5 for v in spans) or
+                    Counter((v[0],v[1],v[4]) for v in spans)!=anchors):
+                gaps.append({"window_id":row["id"],"kind":"table_spans"})
+        series=expected.get("chart_series",[])
+        points=expected.get("chart_points",[])
+        if series and Counter(tuple(v) for v in series)!=Counter(tuple(v) for v in points):
+            gaps.append({"window_id":row["id"],"kind":"chart_points"})
+    return gaps
+
+
 def selected_applicability(types, specialist_metrics):
     """No absent applicable denominator passes. Inapplicable fixture types
     are explicitly excluded, not claimed as accepted corpus coverage."""
@@ -389,7 +410,9 @@ def evaluate(root,key,gold):
             "no_reported_timing_gap":not quality["timing_gaps_over_policy"]}
     for k,value in types.items():
         checks[k+"_exact"]=ratio_ok(value["recall"],0.95,True) and ratio_ok(value["precision"],0.95,True)
+    reference_gaps=selected_reference_gaps(gold["windows"]) if selected else []
     if selected:
+        checks["specialist_reference_coverage"]=not reference_gaps
         for k,value in specialist_metrics.items():checks[k+"_required"]=ratio_ok(value["recall"],0.95,True) and ratio_ok(value["precision"],0.95,True)
         checks["salient_text_state_recall"]=ratio_ok(salient_hit/salient_total if salient_total else None,0.95,True)
     failures=[k for k,value in checks.items() if not value]
@@ -409,7 +432,7 @@ def evaluate(root,key,gold):
               "SPECIALIST_RECOGNITION_NOT_ACCEPTED","LONG_VIDEO_BENCHMARK_NOT_ACCEPTED",
               "ACTUAL_SPEECH_AND_PROVIDER_BOUNDARY_NOT_ACCEPTED"]
     return {"schema":"av_quality_report_v3" if selected else "av_quality_report_v2","job_id":key,
-            **({"specialist_metrics":specialist_metrics,"salient_text_state":{"expected":salient_total,"matched":salient_hit,"recall":salient_hit/salient_total if salient_total else None,"brief_expected":brief_total,"brief_matched":brief_hit,"semantic_recall_verified":False}} if selected else {}),
+            **({"specialist_metrics":specialist_metrics,"specialist_reference_gaps":reference_gaps,"salient_text_state":{"expected":salient_total,"matched":salient_hit,"recall":salient_hit/salient_total if salient_total else None,"brief_expected":brief_total,"brief_matched":brief_hit,"semantic_recall_verified":False}} if selected else {}),
             "gold_sha256":b.digest(b.json_bytes(gold)),
             "bundle_manifest_sha256":b.digest(b.json_bytes(sealed)),
             "corpus":gold["corpus"],"evaluation_scope":"FIRST_RETAINED_FRAME_PER_GOLD_WINDOW",

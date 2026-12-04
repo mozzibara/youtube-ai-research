@@ -57,6 +57,26 @@ class MetricTests(unittest.TestCase):
         self.assertNotIn("chart_points_required",na)
         self.assertIn("table_exact",na)
 
+    def test_selected_reference_coverage_is_per_window_and_per_anchor(self):
+        table={"table":[["Header",None],["A","B"]],
+               "table_spans":[[0,0,1,2,"Header"],[1,0,1,1,"A"],[1,1,1,1,"B"]]}
+        chart={"chart_series":[[0,1,2],[0,2,3]],
+               "chart_points":[[0,1,2],[0,2,3]]}
+        windows=[{"id":"table","expected":table},
+                 {"id":"chart","expected":chart}]
+        self.assertEqual(q.selected_reference_gaps(windows),[])
+        windows.append({"id":"missing","expected":{"table":[["C"]],
+                        "chart_series":[[0,1,2]]}})
+        self.assertEqual(q.selected_reference_gaps(windows),
+                         [{"window_id":"missing","kind":"table_spans"},
+                          {"window_id":"missing","kind":"chart_points"}])
+        windows.pop()
+        table["table_spans"].pop()
+        chart["chart_points"].pop()
+        self.assertEqual(q.selected_reference_gaps(windows),
+                         [{"window_id":"table","kind":"table_spans"},
+                          {"window_id":"chart","kind":"chart_points"}])
+
     def test_cer_wer_and_unicode(self):
         self.assertEqual(q.edit_distance("abc","axc"),1)
         x=q.text_stats([("가 나","가나"),("a b","a c")])
