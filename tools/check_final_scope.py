@@ -28,23 +28,18 @@ def git(*args):
     return subprocess.run(["git", *args], check=True, capture_output=True).stdout
 
 
-def expected_workflow(raw, pin):
-    # The single authorized wiring delta after the policy commit.
-    before = b"          persist-credentials: false\n      - name: Set up Python 3.12\n"
-    after = b"          persist-credentials: false\n          fetch-depth: 0\n      - name: Set up Python 3.12\n"
-    anchor = b"        run: python -m tools.check_public_snapshot\n"
-    step = (
-        "      - name: Enforce locked final product scope (PR 31)\n"
-        "        if: (github.event_name == 'pull_request' && github.event.pull_request.number == 31) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/wp1-research-batch')\n"
-        "        shell: bash\n"
-        "        run: |\n"
-        "          set -o pipefail\n"
-        f"          git show {pin}:tools/check_final_scope.py | python - {pin}\n"
-    ).encode("ascii")
-    if raw.count(before) != 1 or raw.count(anchor) != 1:
-        raise ValueError("SCOPE_WORKFLOW_ANCHOR")
-    return raw.replace(before, after, 1).replace(anchor, anchor + step, 1)
+V1_PIN = "ccb2c2b5871706d53470b8998d077bc4bbe75ac5"
+TRANSITION_BASE = "72baea4c2e3d133cef3224e2e8fbabb2b47708e2"
+POLICY_PATHS = frozenset({"docs/FINAL_SCOPE.md", "AGENTS.md", "tools/check_final_scope.py"})
 
+
+def expected_workflow(raw, pin):
+    # Replace only the exact two v1 pin literals on the locked step.
+    old = f"git show {V1_PIN}:tools/check_final_scope.py | python - {V1_PIN}".encode("ascii")
+    new = f"git show {pin}:tools/check_final_scope.py | python - {pin}".encode("ascii")
+    if raw.count(old) != 1 or raw.count(V1_PIN.encode("ascii")) != 2:
+        raise ValueError("SCOPE_V2_WORKFLOW_ANCHOR")
+    return raw.replace(old, new, 1)
 
 def names(raw):
     return {v.decode("utf-8", "strict") for v in raw.split(b"\0") if v}
@@ -53,7 +48,13 @@ def names(raw):
 def main(pin):
     if len(pin) != 40 or any(c not in "0123456789abcdef" for c in pin):
         raise ValueError("SCOPE_PIN_INVALID")
+    git("merge-base", "--is-ancestor", V1_PIN, TRANSITION_BASE)
     git("merge-base", "--is-ancestor", pin, "HEAD")
+    if git("rev-parse", pin + "^").decode("ascii").strip() != TRANSITION_BASE:
+        raise ValueError("SCOPE_V2_TRANSITION_PARENT")
+    transition = names(git("diff", "--name-only", "--no-renames", "-z", TRANSITION_BASE, pin))
+    if transition != POLICY_PATHS:
+        raise ValueError("SCOPE_V2_TRANSITION_PATHS")
     changed = names(git("diff", "--name-only", "--no-renames", "-z", pin, "HEAD"))
     deleted = names(git("diff", "--name-only", "--no-renames", "--diff-filter=D", "-z", pin, "HEAD"))
     disallowed = changed - MUTABLE - {WORKFLOW}
@@ -61,11 +62,11 @@ def main(pin):
     if disallowed or deleted:
         print(f"FINAL_SCOPE_BLOCKED disallowed={len(disallowed)} deleted={len(deleted)}")
         return 1
-    raw = git("show", pin + ":" + WORKFLOW)
+    raw = git("show", TRANSITION_BASE + ":" + WORKFLOW)
     if git("show", "HEAD:" + WORKFLOW) != expected_workflow(raw, pin):
         print("FINAL_SCOPE_BLOCKED workflow_changed")
         return 1
-    original = git("show", pin + ":docs/DEVELOPMENT.md")
+    original = git("show", TRANSITION_BASE + ":docs/DEVELOPMENT.md")
     if not git("show", "HEAD:docs/DEVELOPMENT.md").startswith(original):
         print("FINAL_SCOPE_BLOCKED development_history_changed")
         return 1

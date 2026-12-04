@@ -1,8 +1,8 @@
 # Mandatory project scope (PR #31)
 
 Read [docs/FINAL_SCOPE.md](docs/FINAL_SCOPE.md) before any development,
-test changes, or next-step recommendation. It is the authoritative
-remaining-scope contract; earlier roadmaps and agent profiles are historical
+test changes, or next-step recommendation. It is the authoritative v2
+remaining-scope contract (AGY paired candidate; offline only); earlier roadmaps and agent profiles are historical
 where they conflict. The CI #319 verified baseline is maintenance-only.
 Only R01-R06 are active; no new goals or optional tasks. State the primary
 work ID, unmet exit criterion or reproduced defect, minimum affected files

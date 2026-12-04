@@ -1,10 +1,14 @@
-# Final product scope lock (v1)
+# Final product scope lock (v2)
 
-Status: ACTIVE / LOCKED. Owner instruction: 2026-12-03 (KST).
+Status: ACTIVE / LOCKED. Owner amendment: 2026-12-04 (KST).
+AGY_OPERATIONAL_POLICY_V2 / AGY_AV_PAIRED_PILOT_V2 authorized for
+policy activation and offline development only; actual launch, connection,
+submission, acquisition and reservation authorization remain ZERO.
 Canonical remaining scope for PR #31, branch feature/wp1-research-batch.
 This replaces the sequencing and open-ended work lists in earlier roadmaps.
 It does not change historical evidence, source fidelity requirements, the
-frozen safety boundary, or authorize any network, model or runtime operation.
+historical v1 runtime/ledger semantics, or authorize any network, model or
+runtime operation. Only the prospective bounded v2 boundary below changes.
 
 ## 1. Fixed product and finish line
 
@@ -55,8 +59,10 @@ approval; do not bypass by rewriting another module.
 
 ## 3. The only remaining work IDs
 
-R01-R06 are exhaustive, not a backlog seed. No new work IDs, milestones,
-goals, model routes, subprojects or optional features. R01-R03 can proceed
+R01-R06 are exhaustive, not a backlog seed. No new work IDs, milestones, goals, subprojects or optional features.
+The single AGY subscription candidate may jointly extract audio and visual
+claims in the bounded R06 paired comparison; PaddleOCR remains the local
+baseline until actual evidence and owner selection. R01-R03 can proceed
 offline; R04 decision can be evaluated in parallel without connecting.
 R05 follows R01-R04; R06 follows R05 and separate actual-operation approval.
 Stop at each exit, do not expand testing after a pass without a concrete
@@ -101,6 +107,11 @@ Deliverables (all required for the original content types):
   brief/localized changes or VFR only if the required fixture/benchmark
   exposes missed evidence; no new scene-detection research sweep.
 
+The approved single AGY challenger may be compared only under the R06
+paired contract. Keep the selected local stack and deterministic native
+source/frame/crop evidence intact. No extra engine sweep or remote visual
+calls; final selection is evidence-based, not assumed.
+
 Exit: each required type has a functioning local path with actual engine
 output on R02 fixtures, not just a declared type, mock, heuristic label or
 placeholder. Record actual missing/unsupported items. Meet R02 applicable
@@ -124,7 +135,12 @@ Reuse one of these for a long local performance run and any later actual
 acceptance where identity and scope match. No downloading or obtaining
 private media without separate approval. Gold remains out of extraction.
 
-Use current evaluator v2; extend only required missing metrics: actual
+Use existing evaluator v2/v3; allow one sealed paired comparison on the
+same exact 300s source with common independent gold and denominators.
+An AGY projection is a claim, not original evidence. Require actual
+local frame/crop binding and independent review; no gold-guided selection.
+Reuse exact sealed Paddle outputs or one matched-input local run.
+Extend only required missing metrics: actual
 salient-state recall (not color marker), legible region text, code lines,
 formula symbol/token, explicit table cell/spans, chart labels and calibrated
 numeric tolerance, observed diagram links; distinguish precision, recall,
@@ -190,33 +206,43 @@ and quality evaluation; pause/resume/export tested. Actual speech
 connection only in selected R04 route. No refactor unrelated to this
 end-to-end path; reuse prior tests rather than duplicating them.
 
-### R04 - One speech route decision and minimum integration (P0-D/P1-E)
+### R04 - AGY subscription candidate and bounded submission contract
 
-BLOCKED for real transport. Historical Flash Medium not safe to assume.
-First make one documented feasibility decision using existing evidence and
-vendor documentation; AGY subscription preferred if and only if actual
-trust/model/effort/native media transport and exclusive upstream request
-cap can be demonstrated, including background work, retries/fallback.
-If proof is unavailable, stop AGY work, present a direct API or local ASR
-alternative with costs, credentials/compute and quality tradeoffs; owner
-selects exactly one route. Do not develop all alternatives, extend
-terminal/ACP/UIA/ConPTY/Statusline diagnostics, repeat Gate 0, or relax
-existing live fences. If a remote route selected, a new narrowly scoped
-versioned adapter may be implemented offline only after explicit route
-approval, with same-source verified inputs, one-use durable permit before
-forward and no hidden retries/automatic substitution. Existing WP4/WP5
-ledger and hard fences preserved; a new adapter is not an alternative
-way around them. Local ASR is an alternative owner decision, with pinned
-local model/engine and actual quality evidence, no remote request.
-No route selection, installation, staging, approvals, reservations,
-network or connection authorized by this plan.
+OPEN for offline implementation; actual transport BLOCKED. AGY subscription
+is the single approved candidate for speech and joint audiovisual analysis.
+The v1 infeasibility decision remains valid under its historical boundary.
+Budget unit: one project AGY submission/attempt slot, not an internal
+provider request. Vendor internal retries, executions and effective
+provider model/media receipt remain UNKNOWN unless independently verified.
+No claim of absolute provider count or cost. Project retries/substitution,
+unapproved billable credits, duplicate dispatch and concurrent submissions
+remain forbidden. Stop on observed model/effort mismatch, refusal, partial
+capture, ambiguous submission, rate limit, unexpected tool/agent use,
+unsafe containment or missing required observable evidence.
 
-Exit: exactly one owner-approved route, evidence-supported bounded request
-contract (or local-only compute/engine contract), actual verification plan,
-minimal integrated offline code and tests, no automatic dispatch. If
-boundary cannot be established, BLOCKED; no indefinite experiments. Actual
-remote model/input/effort verification and pilots remain R06 separately
-authorized. Preserve historical WP4/WP5 semantics and failed reservations.
+Require official distribution provenance, pinned executable, exact requested
+and observable model/effort, local MP4 and prompt binding, fresh isolated
+session, actual attachment evidence and enforced least privilege. A sandbox
+flag alone is not containment; permission-bypass is forbidden without
+verified effective containment. Gold/other result/private files inaccessible
+to the analysis agent except required vendor auth. Do not assume headless
+or ACP supports native media. Reuse existing TUI candidate and historical
+evidence; no new diagnostic series, gateway, hook or transport sweep.
+Manual only initially. No automatic submission from AV CLI, resume/export
+or staging. No actual launch/connection/submission authorized here.
+
+Use a separate versioned offline paired contract and projection; preserve
+v1 ledger, failed slots, duplicate checks and hard fences verbatim.
+Any future live integration must pass existing reservation/lock protection
+and a separately reviewed v2-specific dispatch fence before submission;
+no legacy bypass or reinterpretation. No direct API or ASR parallel
+development. Normal per-video authorization and sequential automation
+require actual acceptance and separate owner decision.
+
+Exit: one bounded approved candidate, offline contract/validation and
+integration with tests, explicit residual risks and actual verification
+plan. Actual transport and quality remain R06. No green test can certify
+actual provider behavior or release.
 
 ### R05 - Offline development exit (no additional features)
 
@@ -239,30 +265,42 @@ specific acceptance failure maps to an existing ID.
 
 ### R06 - Actual product acceptance and stop (not authorized)
 
-OPEN / BLOCKED. Separate explicit consent for permitted YouTube
-acquisition, candidate staging, no-submit connection and each actual
-model budget. Existing Gate 0 local CLOSED, vendor trust UNKNOWN,
-zero eligible staged pair in historical report, ledger remaining 0.
-No new approved model requests, AGY executions/connections or ACP
-connections; provider historical usage UNKNOWN. Preserve prior failed
-slots, no refund/replay, no auto fallback or retry. Keep MANUAL only;
-ASSISTED/AUTO disabled. If a remote route is selected, keep the existing
-two independent 300s pilot contract: separate one-call approval each,
-second only after first fully settled and human-reviewed, exact native
-input/model/effort and upstream cap proven before dispatch. Two pilots
-alone cannot establish full-video acceptance. Contiguous >=2 chunks and
-subsequent representative longer URL-to-export acceptance require separate
-authorized budgets; reuse R02 representative videos where appropriate.
-If owner chooses local ASR, no provider pilots are implied; verify
-corresponding full-video local evidence under the separately approved
-route. Evaluate actual speech and visual outputs with independent gold,
-targets and zero critical fabrication; source acquisition, timing, all
-evidence and real CLI path. No new product goals on a failure; smallest
-R01-R05 correction or report BLOCKED. Only explicit owner release decision
-after all applicable gates; if only two remote calls ever approved, limit
-release scope to what is validated rather than claim full-video automation.
-Stop development on accepted scope; no automatic main merge, release or
-future feature roadmap.
+OPEN / BLOCKED. Only AGY_AV_PAIRED_PILOT_V2 may use the bounded paired
+experiment: maximum two new attempt/submission slots on ONE fresh lawful
+exact 300s MP4, same source/media/window/model/effort/config, distinct
+purpose/plan/prompt/session. A speech-only; B same speech instruction plus
+visual extraction. Same-input exposure is a narrowly scoped prospective
+exception, not replay, and never applies to previously reserved inputs.
+A must be settled and independently reviewed with all speech gates passed
+before separately approving B. Each slot separately authorized; reserve
+durably before submission-capable action, record one-use intent before
+one manual submission; ambiguity consumes and stops, never refund/replay.
+No third attempt, retry, fallback, automatic clicks, additional calibration
+or extra actual connection. A failure/inconclusive result is a valid stop.
+Any readiness action capable of dispatch is not free; block until its
+boundary is established. Current live approvals remain zero.
+
+Freeze exact source, physical 0..300000ms and native frame evidence,
+independent human-reviewed gold, common scoring partition, both prompts,
+schemas, model/effort/config, binary identity, cost setting, rights and
+historical inventory before A. Fresh sessions, no gold or cross-slot
+result access. Exact retained Paddle result on the same source/config or
+one separately approved local run. No fabricated precision or hidden
+source reconstruction. Speech both <=10% normalized CER, complete
+windows and zero critical fabrication; B increase <=2 percentage points
+(engineering threshold, not statistical noninferiority). Visual B and
+Paddle independently meet unchanged R02 per-class thresholds and native
+evidence linkage. Missing/unknown is not correct. Compare observed time,
+resource and quota evidence, not assumed provider cost. Actual provider
+count UNKNOWN. Prefer simpler passing architecture for tested scope;
+if joint fails but A and Paddle pass retain separated route. Hybrid only
+if predefined evidence-based conflict rules and merged actual results
+pass, never gold oracle. Both visual fail => BLOCKED. No new remote
+route selected automatically. The single pair is feasibility only;
+three representative videos and contiguous >=600s, longer URL-to-bundle
+acceptance and release still require separate approval/evidence. No
+further submission under this pair contract. Preserve prior failure,
+Gate 0 local CLOSED and provider usage UNKNOWN. RELEASE HOLD.
 
 ## 4. Scope and change control (mandatory)
 
@@ -281,32 +319,24 @@ stop and obtain explicit owner change approval; a general "continue",
 Out of scope, even if convenient: further Gate 0 / executable / transport
 diagnostic series, WP1-WP3 parameter/model sweeps, generalized ledger/
 Native/CI feature development, alternative simultaneous speech routes,
-automatic retries/fallbacks, multi-video live queues, multi-account,
+project automatic retries/fallbacks, multi-video live queues, multi-account,
 distributed/cloud hosting, GUI/web dashboard, summary/translation,
 search/vector DB, document beautification, unsupported hidden-content
 reconstruction, and release automation. Keep legacy code/tests intact.
 Only maintain a failing prerequisite that directly blocks an existing
 criterion and is permitted by the file fence.
 
-Machine fence: existing PR #31 public-source-audit runs a checker from
-the pinned policy commit (not a mutable worktree copy); it requires the
-policy ancestor, only exact named mutable paths, no deletions, append-only
-development log, and the exact authorized one-time CI wiring. Existing
-frozen source and workflow are protected from subsequent edits by this
-check. Additional new source files allowed only av_specialist.py
-(R01), av_speech.py (R04 after approval), and three specifically named
-test modules for specialist/speech/acceptance work. Other exact mutable
-paths are listed in the pinned checker; membership is necessary, not
-sufficient, and never authorization for live action. No globs that permit
-arbitrary new source or tests. Policy text and AGENTS.md are immutable
-under this fence. CI scope check is a cooperative GitHub check on this
-PR/branch, not semantic proof, not an OS security boundary, not an owner
-approval system and not a repository branch protection setting. A
-privileged maintainer could change the workflow itself; do not do so
-without an explicit owner scope-change decision. Do not assume CI is a
-required merge check; do not merge without owner approval. If change
-truly unavoidable outside fence, record exact reason and obtain explicit
-owner approval for a new versioned scope/pin; no self-authorized exception.
+Machine fence: policy v2 transitions from exact pre-amendment head
+72baea4c2e3d133cef3224e2e8fbabb2b47708e2 and v1 pin ccb2c2b5871706d53470b8998d077bc4bbe75ac5.
+The pinned checker verifies that transition changes only policy text,
+AGENTS.md and checker; only the two old pin literals may change in the
+existing CI workflow after the policy commit. Keep v1 ancestry and exact
+append-only history; subsequent changes limited to exact existing AV
+path fence (including av_speech.py and test_av_speech.py). Historical
+WP4/WP5 production files stay frozen in this activation: a later proven
+live integration need requires an explicit minimum path amendment, not
+a bypass or blanket authorization. The checker is a cooperative check,
+not an OS boundary or branch protection. No deletion or automatic merge.
 
 No new target, approval, AGY/ACP connection, provider call, real media
 download, private runtime change, production reservation, release or main
