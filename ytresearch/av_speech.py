@@ -101,13 +101,16 @@ def policy_fields():
 
 def preview(root, source_root, job_id, gold, *, executable_sha256,
             config_sha256, history_sha256, rights_sha256,
-            human_gold_review_sha256, timeout_seconds=600):
+            human_gold_review_sha256, paddle_review_sha256, code_head,
+            ci_run_id, timeout_seconds=600):
     """Read existing sealed Paddle bundle and source, no engine or dispatch."""
     for h in (executable_sha256, config_sha256, history_sha256,
-              rights_sha256, human_gold_review_sha256):
+              rights_sha256, human_gold_review_sha256, paddle_review_sha256):
         require(sha(h), "INPUT_HASH")
     require(type(timeout_seconds) is int and 1 <= timeout_seconds <= 1800,
             "TIMEOUT")
+    require(isinstance(code_head,str) and re.fullmatch(r"[0-9a-f]{40}",code_head) and
+            type(ci_run_id) is int and ci_run_id>0,"CI_IDENTITY")
     root, base, job = c.load(root, job_id)
     sealed = c.verify(root, job_id)
     source = c.read(root, base / "source.json")
@@ -128,6 +131,7 @@ def preview(root, source_root, job_id, gold, *, executable_sha256,
             any(x.get("salient_text") and x["end_ms"]-x["start_ms"] < 1000
                 for x in gold["windows"]), "SALIENT_GOLD")
     index = c.read(root, base / "visual-index.json")
+    calibrations(gold,index)
     contract = {**policy_fields(), "source_sha256": source["visual"]["sha256"],
                 "source_manifest_sha256": digest(source),
                 "paddle_manifest_sha256": digest(sealed),
@@ -138,6 +142,8 @@ def preview(root, source_root, job_id, gold, *, executable_sha256,
                 "config_sha256": config_sha256,
                 "history_sha256": history_sha256, "rights_sha256": rights_sha256,
                 "human_gold_review_sha256": human_gold_review_sha256,
+                "paddle_review_sha256": paddle_review_sha256,
+                "code_head": code_head, "ci_run_id": ci_run_id,
                 "timeout_seconds": timeout_seconds,
                 "raw_limit_bytes": LIMIT,
                 "slots": [{"id": key, "purpose": purpose,
@@ -153,6 +159,15 @@ def validate(contract, expected_sha):
     require(isinstance(contract, dict) and sha(expected_sha) and
             digest(contract) == expected_sha, "CONTRACT_HASH")
     fixed = policy_fields()
+    extra={"source_sha256","source_manifest_sha256","paddle_manifest_sha256",
+           "frame_index_sha256","gold_sha256","job_id","window","executable_sha256",
+           "config_sha256","history_sha256","rights_sha256","human_gold_review_sha256",
+           "paddle_review_sha256","code_head","ci_run_id","timeout_seconds",
+           "raw_limit_bytes","slots"}
+    require(set(contract)==set(fixed)|extra,"CONTRACT_FIELDS")
+    require(sha(contract["job_id"]) and isinstance(contract["code_head"],str) and
+            re.fullmatch(r"[0-9a-f]{40}",contract["code_head"]) and
+            type(contract["ci_run_id"]) is int and contract["ci_run_id"]>0,"CI_IDENTITY")
     require(all(contract.get(k) == v and type(contract.get(k)) is type(v)
                 for k,v in fixed.items()), "POLICY_CHANGED")
     require(contract.get("window") == [0,DURATION] and
@@ -162,7 +177,7 @@ def validate(contract, expected_sha):
     for k in ("source_sha256","source_manifest_sha256","paddle_manifest_sha256",
               "frame_index_sha256","gold_sha256","executable_sha256",
               "config_sha256","history_sha256","rights_sha256",
-              "human_gold_review_sha256"):
+              "human_gold_review_sha256","paddle_review_sha256"):
         require(sha(contract.get(k)), "CONTRACT_BINDING")
     require(contract.get("slots") ==
             [{"id": key,"purpose": purpose,
@@ -360,3 +375,218 @@ def evaluate_supplied(contract, expected_sha, gold, index, raw_a, review_a,
                   visual_b=score_visual(bb,gold,index),
                   engine_selection="PENDING_NATIVE_EVIDENCE_AND_PADDLE_COMPARISON")
     return result
+
+
+def first_frame(index, row):
+    return next((f for f in index["frames"]
+                 if row["start_ms"] <= f["time_ms"] < row["end_ms"]), None)
+
+
+def box_valid(box, frame):
+    return (isinstance(box,list) and len(box)==4 and
+            all(type(x) is int for x in box) and
+            0<=box[0]<box[2]<=frame["width"] and 0<=box[1]<box[3]<=frame["height"])
+
+
+def finite(value):
+    try:
+        return type(value) in (int,float) and math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def fit_ticks(ticks, low, high, log):
+    # Two independently measured tick anchors; no calibration from predictions.
+    require(isinstance(ticks,list) and len(ticks)==2 and
+            all(isinstance(x,list) and len(x)==2 and all(finite(v) for v in x)
+                and low<=x[0]<=high and (not log or x[1]>0) for x in ticks),
+            "CALIBRATION_TICKS")
+    p0,v0=ticks[0];p1,v1=ticks[1]
+    if log:v0,v1=math.log10(v0),math.log10(v1)
+    require(p0!=p1 and v0!=v1,"CALIBRATION_DEGENERATE")
+    slope=(v1-v0)/(p1-p0)
+    intercept=v0-slope*p0
+    require(finite(slope) and slope!=0 and finite(intercept),"CALIBRATION_FIT")
+    return slope,intercept
+
+
+def calibrations(gold,index):
+    """Bind the independent predeclared chart ticks to actual retained frames."""
+    result={}
+    for row in gold["windows"]:
+        points=row["expected"].get("chart_points",[])
+        supplied=row.get("chart_calibration",[])
+        require(isinstance(supplied,list),"CALIBRATION_SCHEMA")
+        if not points:
+            require(not supplied,"UNEXPECTED_CALIBRATION")
+            continue
+        frame=first_frame(index,row)
+        require(frame is not None,"CALIBRATION_FRAME")
+        plots={}
+        for r in supplied:
+            fields(r,("plot","frame_id","frame_sha256","bbox","scale","x_ticks","y_ticks"),
+                   "CALIBRATION_FIELDS")
+            require(type(r["plot"]) is int and r["plot"]>=0 and r["plot"] not in plots and
+                    r["frame_id"]==frame["id"] and r["frame_sha256"]==frame["sha256"] and
+                    box_valid(r["bbox"],frame) and r["scale"] in ("linear","log10"),
+                    "CALIBRATION_BINDING")
+            x0,y0,x1,y1=r["bbox"]
+            plots[r["plot"]]=(r["bbox"],r["scale"],fit_ticks(r["x_ticks"],x0,x1,False),
+                              fit_ticks(r["y_ticks"],y0,y1,r["scale"]=="log10"))
+        require(set(plots)=={r[0] for r in points},"CALIBRATION_COVERAGE")
+        result[row["id"]]=plots
+    return result
+
+
+def chart_pixel(plot, x, y):
+    bbox,scale,xf,yf=plot
+    if not finite(x) or not finite(y) or scale=="log10" and y<=0:return None
+    px=(x-xf[1])/xf[0]
+    py=((math.log10(y) if scale=="log10" else y)-yf[1])/yf[0]
+    if not (finite(px) and finite(py) and bbox[0]<=px<=bbox[2] and bbox[1]<=py<=bbox[3]):
+        return None
+    return px,py
+
+
+def calibrated_scores(obj,gold,index):
+    fits=calibrations(gold,index)
+    n=m=hits=0;errors=[]
+    for g in gold["windows"]:
+        frame=first_frame(index,g)
+        row=next((r for r in obj["visual_events"] if frame and
+                  r["start_ms"]<=frame["time_ms"]<r["end_ms"]),None)
+        actual=row["expected"].get("chart_series",[]) if row else []
+        expected=g["expected"].get("chart_points",[])
+        n+=len(expected);m+=len(actual)
+        plots=fits.get(g["id"],{})
+        used=set()
+        for pid,x,y in expected:
+            ref=chart_pixel(plots[pid],x,y)
+            require(ref is not None,"GOLD_POINT_OUTSIDE_CALIBRATION")
+            candidates=[(i,p) for i,p in enumerate(actual) if i not in used and
+                        p[0]==pid and p[1]==x]
+            if len(candidates)!=1:continue
+            i,p=candidates[0];used.add(i)
+            got=chart_pixel(plots[pid],p[1],p[2])
+            if got is None:continue
+            err=max(abs(a-z) for a,z in zip(ref,got));errors.append(err)
+            hits+=int(err<=g["chart_pixel_tolerance"])
+    return {**q.counts(n,m,hits),"pixel_errors":errors,
+            "basis":"INDEPENDENT_PREDECLARED_TICK_MAPPING_OF_REPORTED_VALUES",
+            "provider_pixel_observation_verified":False}
+
+
+def crop_digest(root,base,frame,box):
+    from PIL import Image
+    require(box_valid(box,frame),"CROP_BOUNDS")
+    path=b.safe_path(root,base/frame["path"])
+    require(b.sha(path)==frame["sha256"],"FRAME_CHANGED")
+    with Image.open(path) as im:
+        require(im.size==(frame["width"],frame["height"]),"FRAME_DIMENSIONS")
+        crop=im.convert("RGB").crop(tuple(box))
+        # Fixed RGB byte identity with geometry in the enclosing record.
+        return b.digest(crop.tobytes())
+
+
+def native_links(root,base,obj,gold,index,review,contract_sha,raw_sha):
+    """Bind reviewed claims to local pixels, not to model-supplied coordinates."""
+    fields(review,("contract_sha256","response_sha256","windows"),"NATIVE_REVIEW_FIELDS")
+    require(review["contract_sha256"]==contract_sha and
+            review["response_sha256"]==raw_sha and
+            isinstance(review["windows"],list),"NATIVE_REVIEW_BINDING")
+    records={}
+    for r in review["windows"]:
+        fields(r,("window_id","event_index","frame_id","frame_sha256","bbox",
+                  "crop_rgb_sha256","claims_reviewed"),"NATIVE_LINK_FIELDS")
+        require(isinstance(r["window_id"],str) and r["window_id"] not in records
+                and type(r["event_index"]) is int and type(r["claims_reviewed"]) is bool,
+                "NATIVE_LINK_IDENTITY")
+        records[r["window_id"]]=r
+    seen=set();matched=set();unreviewed=[]
+    for g in gold["windows"]:
+        frame=first_frame(index,g)
+        pos=next((i for i,r in enumerate(obj["visual_events"]) if frame and
+                  r["start_ms"]<=frame["time_ms"]<r["end_ms"]),None)
+        r=records.get(g["id"])
+        if pos is None:
+            require(r is None,"UNEXPECTED_NATIVE_LINK")
+            continue
+        matched.add(pos)
+        if r is None:
+            unreviewed.append(g["id"]);continue
+        seen.add(g["id"])
+        require(r["event_index"]==pos and r["frame_id"]==frame["id"] and
+                r["frame_sha256"]==frame["sha256"] and
+                r["crop_rgb_sha256"]==crop_digest(root,base,frame,r["bbox"]),
+                "NATIVE_LINK_CHANGED")
+        if not r["claims_reviewed"]:unreviewed.append(g["id"])
+    require(seen==set(records),"NATIVE_LINK_EXTRA")
+    unmatched=sorted(set(range(len(obj["visual_events"])))-matched)
+    return {"verified_links":len(seen),"unreviewed_windows":unreviewed,
+            "unmatched_event_indices":unmatched,
+            "all_claims_linked_and_supplied_reviewed":not unreviewed and not unmatched,
+            "independent_semantic_attestation":False}
+
+
+def paired_visual_pass(report,charts,links):
+    def passes(m):
+        return (m["expected"]>0 and m["recall"] is not None and m["recall"]>=.95
+                and m["precision"] is not None and m["precision"]>=.95)
+    # Explicit spans/calibrated points are authoritative as in evaluator v3.
+    required=[v for k,v in report["typed"].items() if k not in ("table","chart_series")]
+    cer=report["screen"]["normalized_cer"]
+    return (cer is not None and cer<=.05 and report["salient_expected"]>0 and
+            report["salient_matched"]/report["salient_expected"]>=.95 and
+            all(passes(v) for v in required) and passes(charts) and
+            links["all_claims_linked_and_supplied_reviewed"])
+
+
+def compare_verified_local(root,source_root,contract,expected_sha,gold,raw_a,
+                           review_a,*,raw_b,review_b,native_review,paddle_review):
+    """Compare only existing files. This cannot certify release or enable dispatch."""
+    validate(contract,expected_sha)
+    root,base,job=c.load(root,contract["job_id"])
+    sealed=c.verify(root,contract["job_id"])
+    source=c.read(root,base/"source.json")
+    index=c.read(root,base/"visual-index.json")
+    s.recheck(source_root,source)
+    q.validate_gold(gold,source)
+    require(source["visual"]["sha256"]==contract["source_sha256"] and
+            digest(source)==contract["source_manifest_sha256"] and
+            digest(sealed)==contract["paddle_manifest_sha256"] and
+            source["duration_ms"]==DURATION and source["audio_status"]=="EMBEDDED_AUDIO",
+            "LOCAL_EVIDENCE_CHANGED")
+    require(c.read(root,base/"structure.json")["schema"]=="av_structure_paddle_v1",
+            "PADDLE_BASELINE_REQUIRED")
+    report=evaluate_supplied(contract,expected_sha,gold,index,raw_a,review_a,
+                             raw_b=raw_b,review_b=review_b)
+    require(review_b["operator_review_sha256"]==digest(native_review),"NATIVE_REVIEW_HASH")
+    obj=parse("B",raw_b)
+    links=native_links(root,base,obj,gold,index,native_review,expected_sha,b.digest(raw_b))
+    charts=calibrated_scores(obj,gold,index)
+    p=q.evaluate(root,contract["job_id"],gold)
+    fields(paddle_review,("gold_sha256","bundle_manifest_sha256","quality_sha256",
+                          "critical_fabrication_count","semantic_review_pass"),
+           "PADDLE_REVIEW_FIELDS")
+    require(digest(paddle_review)==contract["paddle_review_sha256"] and
+            paddle_review["gold_sha256"]==contract["gold_sha256"] and
+            paddle_review["bundle_manifest_sha256"]==contract["paddle_manifest_sha256"] and
+            paddle_review["quality_sha256"]==digest(p) and
+            type(paddle_review["critical_fabrication_count"]) is int and
+            paddle_review["critical_fabrication_count"]>=0 and
+            type(paddle_review["semantic_review_pass"]) is bool,"PADDLE_REVIEW_BINDING")
+    pp=(not (set(p["fixture_failed_thresholds"])-{"speech_cer"}) and
+        paddle_review["critical_fabrication_count"]==0 and paddle_review["semantic_review_pass"])
+    bp=(report["b_supplied_checks_pass"] and not index["timing_gaps_over_policy"] and
+        not q.selected_reference_gaps(gold["windows"]) and
+        paired_visual_pass(report["visual_b"],charts,links))
+    report.update(native_links=links,calibrated_chart_scores=charts,paddle_quality=p,
+                  b_visual_supplied_checks_pass=bp,paddle_visual_supplied_checks_pass=pp,
+                  engine_selection_candidate=("JOINT_AGY" if bp else
+                                              "AGY_SPEECH_PADDLE_VISUAL" if pp else
+                                              "BLOCKED_VISUAL_QUALITY"),
+                  engine_selection="OWNER_REVIEW_REQUIRED",
+                  offline_product_exit="BLOCKED",release_ready=False)
+    c.verify(root,contract["job_id"])
+    s.recheck(source_root,source)
+    return report

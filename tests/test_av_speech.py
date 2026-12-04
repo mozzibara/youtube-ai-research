@@ -1,6 +1,7 @@
 """R04 paired v2 offline tests; all inputs and reviews synthetic."""
-import copy
 import unittest
+from pathlib import Path
+import tempfile
 
 from ytresearch import av_speech as m, research_batch as b
 from tools import check_final_scope as fence
@@ -14,13 +15,14 @@ class PairedOfflineTests(unittest.TestCase):
                                "salient_text":["example"]}]}
         self.index={"frames":[{"time_ms":1000}]}
         self.contract={**m.policy_fields(),"window":[0,300000],"timeout_seconds":600,
-                       "raw_limit_bytes":m.LIMIT,"gold_sha256":m.digest(self.gold),
+                       "raw_limit_bytes":m.LIMIT,"job_id":"7"*64,
+                       "code_head":"a"*40,"ci_run_id":1,"gold_sha256":m.digest(self.gold),
                        "frame_index_sha256":m.digest(self.index),
                        "slots":[{"id":k,"purpose":p,"prompt_sha256":b.digest(m.PROMPTS[k].encode())}
                                 for k,p in (("A","SPEECH_ONLY"),("B","JOINT_AV"))]}
         for key in ("source_sha256","source_manifest_sha256","paddle_manifest_sha256",
                     "executable_sha256","config_sha256","history_sha256","rights_sha256",
-                    "human_gold_review_sha256"):
+                    "human_gold_review_sha256","paddle_review_sha256"):
             self.contract[key]="1"*64
         self.sha=m.digest(self.contract)
 
@@ -108,6 +110,45 @@ class PairedOfflineTests(unittest.TestCase):
         r=m.score_visual(z,self.gold,self.index)
         self.assertEqual(r["typed"]["slide"]["recall"],0)
         self.assertEqual(r["salient_matched"],0)
+
+    def test_calibration_uses_frozen_local_frame(self):
+        self.index={"frames":[{"time_ms":1000,"id":"f000001","sha256":"a"*64,
+                               "width":100,"height":100}]}
+        g=self.gold["windows"][0]
+        g["expected"]["chart_points"]=[[0,5,5]]
+        g["chart_pixel_tolerance"]=2
+        g["chart_calibration"]=[{"plot":0,"frame_id":"f000001","frame_sha256":"a"*64,
+                                 "bbox":[0,0,100,100],"scale":"linear",
+                                 "x_ticks":[[0,0],[100,10]],"y_ticks":[[100,0],[0,10]]}]
+        z=m.parse("B",self.capture("B"))
+        z["visual_events"][0]["expected"]["chart_series"]=[[0,5,5.1]]
+        self.assertEqual(m.calibrated_scores(z,self.gold,self.index)["correct"],1)
+        z["visual_events"][0]["expected"]["chart_series"]=[[0,5,6]]
+        self.assertEqual(m.calibrated_scores(z,self.gold,self.index)["correct"],0)
+        g["chart_calibration"][0]["frame_sha256"]="b"*64
+        with self.assertRaisesRegex(b.BatchError,"CALIBRATION_BINDING"):
+            m.calibrated_scores(z,self.gold,self.index)
+
+    def test_native_link_uses_actual_pixels_and_rejects_changed_crop(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve();base=Path("job");(root/base).mkdir()
+            path=root/base/"frame.png"
+            Image.new("RGB",(20,20),"white").save(path)
+            frame={"time_ms":1000,"id":"f000001","path":"frame.png",
+                   "sha256":b.sha(path),"width":20,"height":20}
+            index={"frames":[frame]}
+            raw=self.capture("B");obj=m.parse("B",raw)
+            row={"window_id":"w","event_index":0,"frame_id":frame["id"],
+                 "frame_sha256":frame["sha256"],"bbox":[0,0,20,20],
+                 "crop_rgb_sha256":m.crop_digest(root,base,frame,[0,0,20,20]),
+                 "claims_reviewed":True}
+            review={"contract_sha256":self.sha,"response_sha256":b.digest(raw),"windows":[row]}
+            self.assertTrue(m.native_links(root,base,obj,self.gold,index,review,
+                                           self.sha,b.digest(raw))["all_claims_linked_and_supplied_reviewed"])
+            row["crop_rgb_sha256"]="b"*64
+            with self.assertRaisesRegex(b.BatchError,"NATIVE_LINK_CHANGED"):
+                m.native_links(root,base,obj,self.gold,index,review,self.sha,b.digest(raw))
 
     def test_workflow_pin_only(self):
         old=f"git show {fence.V1_PIN}:tools/check_final_scope.py | python - {fence.V1_PIN}".encode()

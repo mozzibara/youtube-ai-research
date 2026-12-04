@@ -4956,3 +4956,26 @@ v2-specific production reservation/dispatch contract (requires reviewed
 exact path amendment; never remove v1 guards). R04/R05/R06 remain open/
 blocked; no model execution, connections, private runtime changes or
 actual approvals. Provider usage UNKNOWN. RELEASE HOLD.
+
+
+### R04 paired evaluator native evidence and matched local comparison (2026-12-04)
+
+Primary R04, mandatory source evidence and A/B/P comparison gap in first
+v2 implementation. Tighten exact contract field schema, bind supplied
+CI head/run ID and independent Paddle review digest (not online CI proof).
+Freeze independent chart tick calibration in Gold before the pair;
+require matching retained frame/plot/scale/geometry. Score reported
+numeric chart values by pixel residual using that mapping, not invented
+provider pixels or broad uncertainty. Native link review binds actual
+verified local PNG SHA, crop geometry/RGB digest, source window and
+response event; unmatched model events and missing review block the
+joint candidate. Compare with the existing verified Paddle bundle and
+unchanged v3 evaluator, ignoring only speech criterion for visual-only
+Paddle comparison. Return owner-review candidates, not automatic engine
+selection or release. New regression tests for actual synthetic PNG
+crop tamper and calibrated residual/binding. Local no-network verification
+only; no actual AGY provider evidence, no dispatch, no real approvals.
+Actual production v2 adapter/ledger integration and real media/gold
+remain blocked; no legacy WP5 changes. CI #338 first pin public audit
+PASS (202 files, 0 violations, scope changed=4); full suite was running
+when this required comparator delta was prepared. New exact CI needed.
