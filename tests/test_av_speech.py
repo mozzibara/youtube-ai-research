@@ -251,10 +251,10 @@ class PairedOfflineTests(unittest.TestCase):
             auth.paired_proposal(self.contract,self.sha,[],"B","9"*64,domain="SYNTHETIC")
         with self.assertRaisesRegex(b.BatchError,"EXPLICIT_SLOT_CONSENT_REQUIRED"):
             auth.paired_consent_payload(self.contract,self.sha,[],"A","9"*64,
-                       proposal["proposal_sha256"],actor="fixture",reason="test",
+                       proposal["proposal_sha256"],actor="fixture",reason="Synthetic explicit paired consent test",
                        confirmed=False,domain="SYNTHETIC")
         consent=auth.paired_consent_payload(self.contract,self.sha,[],"A","9"*64,
-                   proposal["proposal_sha256"],actor="fixture",reason="test",
+                   proposal["proposal_sha256"],actor="fixture",reason="Synthetic explicit paired consent test",
                    confirmed=True,domain="SYNTHETIC")
         event=p.paired_event(self.contract,self.sha,[],"A","APPROVE",consent,domain="SYNTHETIC")
         with self.assertRaisesRegex(b.BatchError,"APPROVAL_ORDER"):
@@ -274,6 +274,37 @@ class PairedOfflineTests(unittest.TestCase):
             path.write_bytes(b"{}")
             with self.assertRaises(b.BatchError):
                 p.paired_read_journal(root,self.contract,self.sha,domain="SYNTHETIC")
+
+    def test_paired_history_reads_real_legacy_fixture(self):
+        from unittest.mock import patch
+        from ytresearch import production_controller as p,transcript_workflow as w
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            plan=w.make_plan("8"*64,300000,300000,"efficiency",b.LENGTH_MODEL,1)
+            pid=w.plan_id(plan);base=w.base_for(pid);win=plan["chunks"][0]
+            folder=w.chunk_folder(base,win)
+            raw=b"synthetic historical fixture bytes"
+            media=b.digest(raw)
+            b.write_once(root,base/"plan.json",b.json_bytes(plan))
+            b.write_once(root,folder/"sample.mp4",raw)
+            with patch.object(b,"check_media",return_value={"duration_seconds":300.0,"bytes":len(raw)}):
+                bid=b.prepare(root,folder/"sample.mp4",models=[b.LENGTH_MODEL],trial=w.trial_for(pid,1))
+            b.write_once(root,folder/"clip.json",b.json_bytes({"plan_id":pid,"window":win,"media_sha256":media}))
+            b.write_once(root,folder/"binding.json",b.json_bytes({"plan_id":pid,"window":win,
+                                                                 "batch_id":bid,"media_sha256":media}))
+            with patch.object(b,"validate_live_proofs",return_value={}):
+                sha=p.configure(root,[pid],1,{b.LENGTH_MODEL:1},"batch-"+"a"*24,"batch-"+"b"*24)["policy_sha256"]
+            with self.assertRaisesRegex(b.BatchError,"PRIOR_GENERATION_NOT_TERMINAL"):
+                p.paired_history(root)
+            p.close_approval(root,sha,actor="fixture",reason="Synthetic unused approval closed",confirmed=True)
+            before=p.inspect(root)
+            history=p.paired_history(root)
+            self.assertEqual(history["policy_sha256"],sha)
+            self.assertEqual(history["cumulative_consumed_or_reserved"],0)
+            self.assertEqual(history["reservations"],[])
+            self.assertFalse(history["original_source_lineage_verified"])
+            self.assertEqual(before,p.inspect(root))
+            self.assertFalse((root/p.PAIRED_V2).exists())
 
     def test_paired_transport_remains_hard_blocked(self):
         from ytresearch import wp5_tui_launch as tui

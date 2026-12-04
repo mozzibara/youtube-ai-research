@@ -5215,3 +5215,16 @@ lineage, trusted containment, attachment/session capture, billing
 boundary, production journal execution wiring and actual acceptance
 remain blocked; do not confuse synthetic state-machine completion
 with production readiness. RELEASE HOLD.
+
+
+R04 required raw capture persistence delta: synthetic CAPTURE stores the
+exact supplied raw response bytes, review, transport and capture binding;
+REVIEW stores the same review bytes and quality result. Event reader
+rechecks exact evidence set, raw hashes, stage/session/receipt linkage,
+quality digest, review flag and orphan evidence. Partial writes stop;
+no repair or replay. Retain actual AV evaluation in rehearsal. Correct
+new fixture review reasons to meet existing review_digest minimum length,
+not a relaxation of legacy consent rules. Add actual disposable legacy
+policy/closure history-read regression. No real production writes or
+actual transmission. Current actual history/source lineage and containment
+blockers remain; no claim that supplied capture is genuine receipt.

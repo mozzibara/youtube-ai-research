@@ -525,15 +525,15 @@ def paired_rehearsal(contract, contract_sha, config, gold, index, raw_a, review_
     with tempfile.TemporaryDirectory(prefix="wp5pair") as tmp:
         root=Path(tmp).resolve()
         state=p.paired_replay(contract,contract_sha,[],domain="SYNTHETIC")
-        def append(slot,action,payload):
-            return p._paired_append_synthetic(root,contract,contract_sha,slot,action,payload)
+        def append(slot,action,payload,*,evidence=None):
+            return p._paired_append_synthetic(root,contract,contract_sha,slot,action,payload,evidence=evidence)
         def execute(slot,raw,review):
             events=p.paired_read_journal(root,contract,contract_sha,domain="SYNTHETIC")
             transport=tui.paired_candidate(contract,contract_sha,config,slot)
             ready=m.digest(transport)
             proposal=auth.paired_proposal(contract,contract_sha,events,slot,ready,domain="SYNTHETIC")
             consent=auth.paired_consent_payload(contract,contract_sha,events,slot,ready,
-                     proposal["proposal_sha256"],actor="synthetic",reason="offline paired rehearsal",
+                     proposal["proposal_sha256"],actor="synthetic",reason="Offline paired journal rehearsal only",
                      confirmed=True,domain="SYNTHETIC")
             st=append(slot,"APPROVE",consent)
             st=append(slot,"RESERVE",{"approval_sha256":st["refs"][slot]["APPROVE"],
@@ -553,7 +553,9 @@ def paired_rehearsal(contract, contract_sha, config, gold, index, raw_a, review_
                              "inactive_confirmed":True})
             st=append(slot,"CAPTURE",{"intent_sha256":st["refs"][slot]["INTENT"],
                       "response_sha256":capture["response_sha256"],"receipt_sha256":capture["receipt_sha256"],
-                      "session_sha256":capture["session_sha256"]})
+                      "session_sha256":capture["session_sha256"]},evidence={
+                          "response.json":raw,"review.json":b.json_bytes(review),
+                          "transport.json":b.json_bytes(transport),"capture.json":b.json_bytes(capture)})
             if stop_after=="CAPTURE":return st
             st=append(slot,"SETTLE",{"capture_sha256":st["refs"][slot]["CAPTURE"],
                                     "receipt_sha256":capture["receipt_sha256"]})
@@ -562,7 +564,8 @@ def paired_rehearsal(contract, contract_sha, config, gold, index, raw_a, review_
             passed=result["a_supplied_checks_pass" if slot=="A" else "b_supplied_checks_pass"]
             return append(slot,"REVIEW",{"settlement_sha256":st["refs"][slot]["SETTLE"],
                           "review_sha256":m.digest(review),"quality_sha256":m.digest(result),
-                          "passed":bool(passed and capture["supplied_checks_pass"])})
+                          "passed":bool(passed and capture["supplied_checks_pass"])},
+                          evidence={"review.json":b.json_bytes(review),"quality.json":b.json_bytes(result)})
         state=execute("A",raw_a,review_a)
         if state["states"]["A"]=="REVIEW_PASS" and raw_b is not None:
             state=execute("B",raw_b,review_b)

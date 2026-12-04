@@ -774,7 +774,8 @@ def paired_read_journal(root, contract, contract_sha, *, domain):
         return []
     if not folder.is_dir():
         raise b.BatchError("WP5_PAIRED_V2_JOURNAL_INVALID")
-    files=sorted(x.name for x in folder.iterdir())
+    all_names={x.name for x in folder.iterdir()}
+    files=sorted(n for n in all_names if re.fullmatch(r"[0-9]{3}\.json",n))
     if not files or len(files)>16 or files!=[f"{i:03d}.json" for i in range(1,len(files)+1)]:
         raise b.BatchError("WP5_PAIRED_V2_JOURNAL_SEQUENCE")
     events=[]
@@ -785,10 +786,59 @@ def paired_read_journal(root, contract, contract_sha, *, domain):
             raise b.BatchError("WP5_PAIRED_V2_JOURNAL_CANONICAL")
         events.append(event)
     paired_replay(contract,contract_sha,events,domain=domain)
+    evidence_dirs=set()
+    from . import av_speech as m
+    from . import wp5_release_acceptance as release
+    prior=[]
+    for event in events:
+        action,slot=event["action"],event["slot"]
+        payload=event["payload"]
+        if action in ("CAPTURE","REVIEW"):
+            name=f'{event["sequence"]:03d}-evidence'
+            evidence_dirs.add(name)
+            base=PAIRED_V2/name
+            expected=({"response.json","review.json","transport.json","capture.json"}
+                      if action=="CAPTURE" else {"review.json","quality.json"})
+            path=b.safe_path(root,base)
+            m.require(path.is_dir() and {x.name for x in path.iterdir()}==expected,
+                      "JOURNAL_EVIDENCE_SET")
+            raw={k:b.read_bytes(b.safe_path(root,base/k),limit=64*1024**2)
+                 for k in expected}
+            review=m.strict_json(raw["review.json"])
+            before=paired_replay(contract,contract_sha,prior,domain=domain)
+            if action=="CAPTURE":
+                transport=m.strict_json(raw["transport.json"])
+                capture=release.paired_capture_evidence(contract,contract_sha,slot,
+                         raw["response.json"],review,payload["intent_sha256"],transport)
+                m.require(raw["capture.json"]==b.json_bytes(capture) and
+                          capture["response_sha256"]==payload["response_sha256"] and
+                          capture["receipt_sha256"]==payload["receipt_sha256"] and
+                          capture["session_sha256"]==payload["session_sha256"] and
+                          capture["transport_sha256"]==next(
+                            e["payload"]["transport_sha256"] for e in prior
+                            if e["slot"]==slot and e["action"]=="STAGE"),
+                          "JOURNAL_CAPTURE_CHANGED")
+            else:
+                quality=b.parse_json(raw["quality.json"])
+                flag="a_supplied_checks_pass" if slot=="A" else "b_supplied_checks_pass"
+                # Review and quality evidence belong to the captured response.
+                capture_event=next(e for e in prior if e["slot"]==slot and e["action"]=="CAPTURE")
+                capdir=PAIRED_V2/f'{capture_event["sequence"]:03d}-evidence'
+                m.require(raw["review.json"]==b.read_bytes(b.safe_path(root,capdir/"review.json"),
+                                                            limit=m.LIMIT) and
+                          m.digest(review)==payload["review_sha256"] and
+                          m.digest(quality)==payload["quality_sha256"] and
+                          type(quality.get(flag)) is bool and
+                          payload["passed"]==quality[flag] and
+                          review["response_sha256"]==before["refs"][slot]["response"],
+                          "JOURNAL_REVIEW_CHANGED")
+        prior.append(event)
+    if all_names!=set(files)|evidence_dirs:
+        raise b.BatchError("WP5_PAIRED_V2_JOURNAL_ORPHAN_EVIDENCE")
     return events
 
 
-def _paired_append_synthetic(root, contract, contract_sha, slot, action, payload):
+def _paired_append_synthetic(root, contract, contract_sha, slot, action, payload, *, evidence=None):
     # Only the disposable rehearsal calls this helper. Not a production
     # approval/dispatch entrypoint. Never replay an existing sequence.
     with c.controller_lock(root) as root:
@@ -797,6 +847,16 @@ def _paired_append_synthetic(root, contract, contract_sha, slot, action, payload
         events=paired_read_journal(root,contract,contract_sha,domain="SYNTHETIC")
         event=paired_event(contract,contract_sha,events,slot,action,payload,domain="SYNTHETIC")
         rel=PAIRED_V2/f"{event['sequence']:03d}.json"
+        if action in ("CAPTURE","REVIEW"):
+            expected=({"response.json","review.json","transport.json","capture.json"}
+                      if action=="CAPTURE" else {"review.json","quality.json"})
+            if not isinstance(evidence,dict) or set(evidence)!=expected:
+                raise b.BatchError("WP5_PAIRED_V2_JOURNAL_EVIDENCE_REQUIRED")
+            evidence_dir=PAIRED_V2/f"{event['sequence']:03d}-evidence"
+            for name,raw in sorted(evidence.items()):
+                b.write_once(root,evidence_dir/name,raw)
+        elif evidence is not None:
+            raise b.BatchError("WP5_PAIRED_V2_JOURNAL_UNEXPECTED_EVIDENCE")
         b.write_once(root,rel,b.json_bytes(event))
         after=paired_read_journal(root,contract,contract_sha,domain="SYNTHETIC")
         if after!=events+[event]:
