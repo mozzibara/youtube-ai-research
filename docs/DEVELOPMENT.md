@@ -4921,3 +4921,38 @@ record appended now; no code or canonical scope modification. CI #334
 code baseline preserved. Remaining approved submissions 0; no AGY/ACP,
 acquisition, downloads, installation, runtime/ledger or approval change.
 RELEASE HOLD.
+
+
+### AGY v2 scope activation and first offline implementation (2026-12-04)
+
+Explicit owner authorization: activate AGY_OPERATIONAL_POLICY_V2 and
+AGY_AV_PAIRED_PILOT_V2, change the scope pin, perform offline development
+only; actual AGY launches/connections/submissions remain zero.
+Primary R04: bounded paired contract and source-linked supplied evidence
+scoring. Policy pin 27e32494bc94ef1d64ef0634e3d24ce588de076e; exact predecessor 72baea4c2e3d133cef3224e2e8fbabb2b47708e2; previous pin
+ccb2c2b5871706d53470b8998d077bc4bbe75ac5. New checker verifies exact policy transition
+parent/paths, old ancestry, unchanged workflow except two pin literals,
+exact mutable AV paths and append-only development history. No new
+workflow or public allowlist changes. Frozen WP4/WP5 implementation and
+v1 execution/ledger semantics remain byte-identical; v2 policy does not
+itself open the historical dispatch fence.
+
+av_speech.py: offline proposal from existing verified same-source 300s
+local Paddle bundle and separately supplied gold; exact prompt pair,
+policy/model/effort/hash identities, input and response bounds.
+Strict JSON response parsing, A/B supplied-review identity and A-pass
+gating, onset partition speech CER/WER, first retained frame visual
+metrics with explicit missing evidence and calibration not attested.
+No AGY launcher, approval/reservation, actual settlement, live dispatch,
+or auto selection. Supplied receipt/review hashes are not verified
+production ledger receipts. Numeric chart equality is not native
+calibrated point acceptance. Existing AV product CLI unchanged.
+Tests cover paired identity, cap/contract drift, A failure, malformed/
+partial input, review mismatch, missing visual claims and exact pin delta.
+Full CI pending; no local suite claim. Remaining necessary offline work:
+actual source-bound frame/crop review and calibrated chart projection,
+complete comparator/report and existing AV integration, then minimal
+v2-specific production reservation/dispatch contract (requires reviewed
+exact path amendment; never remove v1 guards). R04/R05/R06 remain open/
+blocked; no model execution, connections, private runtime changes or
+actual approvals. Provider usage UNKNOWN. RELEASE HOLD.
