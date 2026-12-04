@@ -16,6 +16,8 @@ MUTABLE = frozenset({
     "ytresearch/av_cli.py", "ytresearch/__main__.py",
     "ytresearch/av_fixture.py", "ytresearch/av_quality.py",
     "ytresearch/av_specialist.py", "ytresearch/av_speech.py",
+    "ytresearch/wp5_release_acceptance.py", "ytresearch/wp5_authorization.py",
+    "ytresearch/production_controller.py", "ytresearch/wp5_tui_launch.py",
     "tests/test_av_product.py", "tests/test_av_acquire_long.py",
     "tests/test_av_checkpoint.py", "tests/test_av_quality.py",
     "tests/test_av_specialist.py", "tests/test_av_speech.py",
@@ -29,15 +31,16 @@ def git(*args):
 
 
 V1_PIN = "ccb2c2b5871706d53470b8998d077bc4bbe75ac5"
-TRANSITION_BASE = "72baea4c2e3d133cef3224e2e8fbabb2b47708e2"
+PREVIOUS_PIN = "27e32494bc94ef1d64ef0634e3d24ce588de076e"
+TRANSITION_BASE = "c10c25b276e272ff6cb0252cb078e568d2a39018"
 POLICY_PATHS = frozenset({"docs/FINAL_SCOPE.md", "AGENTS.md", "tools/check_final_scope.py"})
 
 
 def expected_workflow(raw, pin):
     # Replace only the exact two v1 pin literals on the locked step.
-    old = f"git show {V1_PIN}:tools/check_final_scope.py | python - {V1_PIN}".encode("ascii")
+    old = f"git show {PREVIOUS_PIN}:tools/check_final_scope.py | python - {PREVIOUS_PIN}".encode("ascii")
     new = f"git show {pin}:tools/check_final_scope.py | python - {pin}".encode("ascii")
-    if raw.count(old) != 1 or raw.count(V1_PIN.encode("ascii")) != 2:
+    if raw.count(old) != 1 or raw.count(PREVIOUS_PIN.encode("ascii")) != 2:
         raise ValueError("SCOPE_V2_WORKFLOW_ANCHOR")
     return raw.replace(old, new, 1)
 
@@ -48,7 +51,8 @@ def names(raw):
 def main(pin):
     if len(pin) != 40 or any(c not in "0123456789abcdef" for c in pin):
         raise ValueError("SCOPE_PIN_INVALID")
-    git("merge-base", "--is-ancestor", V1_PIN, TRANSITION_BASE)
+    git("merge-base", "--is-ancestor", V1_PIN, PREVIOUS_PIN)
+    git("merge-base", "--is-ancestor", PREVIOUS_PIN, TRANSITION_BASE)
     git("merge-base", "--is-ancestor", pin, "HEAD")
     if git("rev-parse", pin + "^").decode("ascii").strip() != TRANSITION_BASE:
         raise ValueError("SCOPE_V2_TRANSITION_PARENT")

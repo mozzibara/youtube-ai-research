@@ -1,4 +1,4 @@
-# Final product scope lock (v2)
+# Final product scope lock (v2, minimum integration amendment)
 
 Status: ACTIVE / LOCKED. Owner amendment: 2026-12-04 (KST).
 AGY_OPERATIONAL_POLICY_V2 / AGY_AV_PAIRED_PILOT_V2 authorized for
@@ -326,17 +326,34 @@ reconstruction, and release automation. Keep legacy code/tests intact.
 Only maintain a failing prerequisite that directly blocks an existing
 criterion and is permitted by the file fence.
 
-Machine fence: policy v2 transitions from exact pre-amendment head
-72baea4c2e3d133cef3224e2e8fbabb2b47708e2 and v1 pin ccb2c2b5871706d53470b8998d077bc4bbe75ac5.
-The pinned checker verifies that transition changes only policy text,
-AGENTS.md and checker; only the two old pin literals may change in the
-existing CI workflow after the policy commit. Keep v1 ancestry and exact
-append-only history; subsequent changes limited to exact existing AV
-path fence (including av_speech.py and test_av_speech.py). Historical
-WP4/WP5 production files stay frozen in this activation: a later proven
-live integration need requires an explicit minimum path amendment, not
-a bypass or blanket authorization. The checker is a cooperative check,
-not an OS boundary or branch protection. No deletion or automatic merge.
+Machine fence: owner approved AGY_V2_MINIMAL_INTEGRATION on 2026-12-04.
+Transition from exact CI #343 head c10c25b276e272ff6cb0252cb078e568d2a39018
+and previous v2 pin 27e32494bc94ef1d64ef0634e3d24ce588de076e; preserve v1 ancestry.
+Policy commit changes only this document, AGENTS.md and pinned checker;
+existing workflow may change only the two previous pin literals.
+Append-only development history preserved from exact transition base.
+In addition to the existing AV allowlist, ONLY these paths are mutable
+for primary R04's bounded paired integration:
+- ytresearch/wp5_release_acceptance.py
+- ytresearch/wp5_authorization.py
+- ytresearch/production_controller.py
+- ytresearch/wp5_tui_launch.py
+
+Preserve v1 behavior and historical records. Versioned v2 paired journal
+and approval/intent/capture/settlement contracts share the existing
+controller lock and validate actual old ledger history. Compare raw
+media SHA independent of prompt/model; explicitly resolve historical
+source lineage, never infer freshness from different encodings. No
+parallel independent production counter, no legacy authority during v2
+reservation/approval and no cross-version replay. Offline rehearsal
+only in disposable synthetic roots, never promoted to production.
+Unknown effective containment, actual media delivery and session
+correlation block live dispatch. Do not implement an observation
+bypass or unconditional permission-bypass flag. Actual execution,
+connection, approval, reservation and submission remain unauthorized.
+Existing v1 hard fences, prompt/parser and old observation contracts stay
+unchanged; no wider path additions. The checker is cooperative, not OS
+containment or branch protection. No deletion or automatic merge.
 
 No new target, approval, AGY/ACP connection, provider call, real media
 download, private runtime change, production reservation, release or main
