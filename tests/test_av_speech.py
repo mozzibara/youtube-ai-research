@@ -415,16 +415,29 @@ class PairedOfflineTests(unittest.TestCase):
             reserve=add(slot,"RESERVE",{"approval_sha256":approval,
                          "attempt_sha256":m.digest({"slot":slot})})
             session=("2" if slot=="A" else "3")*64
+            media=[{"synthetic_fixture":"local"}]
             stage=add(slot,"STAGE",{"reservation_sha256":reserve,"observation":{
                          "session_sha256":session,"prompt_sha256":b.digest(m.PROMPTS[slot].encode()),
                          "attachment_sha256":self.contract["source_sha256"],
                          "executable_sha256":self.contract["executable_sha256"],
                          "observed_model":m.MODEL,"observed_effort":m.EFFORT,
                          "stage_evidence_sha256":"a"*64,"containment_evidence_sha256":"b"*64,
-                         "billing_evidence_sha256":"c"*64,"no_substitution":True}})
+                         "billing_evidence_sha256":"c"*64,
+                         "media_envelope_sha256":m.digest(media),"no_substitution":True}})
             intent=add(slot,"INTENT",{"stage_sha256":stage,"manual_confirmation":"SUBMIT ONE "+slot})
-            capture=add(slot,"CAPTURE",{"intent_sha256":intent,"session_sha256":session,
-                         "response_hex":raw.hex(),"response_sha256":b.digest(raw),"trace_sha256":"d"*64})
+            # JSONL rows must be single physical lines.
+            import json
+            trace=b"\n".join(json.dumps(x,ensure_ascii=True,separators=(",",":")).encode("ascii")
+                for x in ({"type":"USER_INPUT","source":"USER_EXPLICIT","status":"DONE",
+                           "content":m.PROMPTS[slot],"media":media},
+                          {"type":"PLANNER_RESPONSE","source":"MODEL","status":"DONE",
+                           "content":raw.decode("utf-8")}))
+            evidence={"intent_sha256":intent,"session_sha256":session,"response_hex":raw.hex(),
+                      "response_sha256":b.digest(raw),"trace_hex":trace.hex(),
+                      "trace_sha256":b.digest(trace),"alias_sha256":b.digest(trace)}
+            with self.assertRaisesRegex(b.BatchError,"PRODUCTION_CAPTURE_BYTES"):
+                add(slot,"CAPTURE",{**evidence,"alias_sha256":"d"*64})
+            capture=add(slot,"CAPTURE",evidence)
             settle=add(slot,"SETTLE",{"capture_sha256":capture,"session_sha256":session,
                          "closure_evidence_sha256":"e"*64,"inactive_confirmed":True})
             self.assertEqual(state()["states"][slot],"SETTLED")

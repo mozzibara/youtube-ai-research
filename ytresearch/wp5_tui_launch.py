@@ -146,15 +146,64 @@ def validate_paired_stage(contract,contract_sha,slot,observation):
     m.validate(contract,contract_sha)
     m.fields(observation,("session_sha256","prompt_sha256","attachment_sha256",
               "executable_sha256","observed_model","observed_effort","stage_evidence_sha256",
-              "containment_evidence_sha256","billing_evidence_sha256","no_substitution"),
+              "containment_evidence_sha256","billing_evidence_sha256","media_envelope_sha256","no_substitution"),
               "PRODUCTION_STAGE_FIELDS")
     m.require(slot in ("A","B") and all(m.sha(observation[k]) for k in
-              ("session_sha256","stage_evidence_sha256","containment_evidence_sha256","billing_evidence_sha256"))
+              ("session_sha256","stage_evidence_sha256","containment_evidence_sha256","billing_evidence_sha256","media_envelope_sha256"))
               and observation["prompt_sha256"]==next(x["prompt_sha256"] for x in contract["slots"] if x["id"]==slot)
               and observation["attachment_sha256"]==contract["source_sha256"]
               and observation["executable_sha256"]==contract["executable_sha256"]
               and observation["observed_model"]==m.MODEL and observation["observed_effort"]==m.EFFORT
               and observation["no_substitution"] is True,"PRODUCTION_STAGE_IDENTITY")
+
+
+def paired_trace_response(contract,contract_sha,slot,observation,raw):
+    """Extract the exact local response bytes from one strict two-row trace.
+
+    This validates observed local trace shape, not provider delivery or
+    provenance. No legacy prompt/parser relaxation and no response repair.
+    """
+    from . import av_speech as m
+    validate_paired_stage(contract,contract_sha,slot,observation)
+    m.require(isinstance(raw,bytes) and 0<len(raw)<=b.MAX_LOG,"PRODUCTION_TRACE_SIZE")
+    lines=[line for line in raw.splitlines() if line.strip()]
+    m.require(len(lines)==2,"PRODUCTION_TRACE_TURN_COUNT")
+    user,model=(m.strict_json(line) for line in lines)
+    m.require(isinstance(user,dict) and isinstance(model,dict) and
+              user.get("type")=="USER_INPUT" and user.get("source")=="USER_EXPLICIT" and
+              user.get("status")=="DONE" and user.get("content")==m.PROMPTS[slot] and
+              isinstance(user.get("media"),list) and len(user["media"])==1 and
+              m.digest(user["media"])==observation["media_envelope_sha256"] and
+              model.get("type")=="PLANNER_RESPONSE" and model.get("source")=="MODEL" and
+              model.get("status")=="DONE" and isinstance(model.get("content"),str) and
+              not user.get("tool_calls") and not model.get("tool_calls"),"PRODUCTION_TRACE_ENVELOPE")
+    response=model["content"].encode("utf-8")
+    m.require(0<len(response)<=m.LIMIT,"PRODUCTION_TRACE_RESPONSE_SIZE")
+    return response
+
+
+def paired_read_session_capture(contract,contract_sha,slot,observation,baseline,intent_sha):
+    """Read a uniquely fresh, stable agreeing local trace pair; no AGY call.
+
+    Dormant until the actual transport boundary is established. A caller
+    cannot use a supplied observation or baseline to activate this path.
+    """
+    from . import av_speech as m
+    require_paired_live_transport()
+    m.require(m.sha(intent_sha),"PRODUCTION_INTENT_HASH")
+    session=b.session_from_baseline(baseline)
+    m.require(session is not None and m.digest({"session_name":session.name})==
+              observation["session_sha256"],"PRODUCTION_SESSION_IDENTITY")
+    paths=b.scoped_session_candidates(session)
+    m.require(len(paths)==2 and {x.name for x in paths}=={"transcript.jsonl","transcript_full.jsonl"},
+              "PRODUCTION_TRACE_PAIR_MISSING")
+    full,alias=(b.read_bytes(x,b.MAX_LOG) for x in paths)
+    m.require(full==alias and all(b.read_bytes(x,b.MAX_LOG)==full for x in paths) and
+              b.session_from_baseline(baseline)==session,"PRODUCTION_TRACE_PAIR_CHANGED")
+    response=paired_trace_response(contract,contract_sha,slot,observation,full)
+    return {"intent_sha256":intent_sha,"session_sha256":observation["session_sha256"],
+            "response_hex":response.hex(),"response_sha256":b.digest(response),
+            "trace_hex":full.hex(),"trace_sha256":b.digest(full),"alias_sha256":b.digest(alias)}
 
 
 def require_paired_live_transport():

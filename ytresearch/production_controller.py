@@ -949,21 +949,25 @@ def paired_production_reduce(contract, contract_sha, readiness, gold, index, rec
             tui.validate_paired_stage(contract,contract_sha,slot,observation)
             session=observation["session_sha256"]
             m.require(prior=="RESERVED" and session not in sessions,"PRODUCTION_STAGE_ORDER")
-            sessions.add(session);ref["session"]=session;new="STAGED"
+            sessions.add(session);ref["session"]=session;ref["observation"]=observation;new="STAGED"
         elif action=="INTENT":
             shape("stage_sha256","manual_confirmation");bound("stage_sha256","STAGE")
             m.require(prior=="STAGED" and e["manual_confirmation"]=="SUBMIT ONE "+slot,
                       "PRODUCTION_INTENT_ORDER")
             new="INTENT_RECORDED"
         elif action=="CAPTURE":
-            shape("intent_sha256","session_sha256","response_hex","response_sha256","trace_sha256")
+            shape("intent_sha256","session_sha256","response_hex","response_sha256",
+                  "trace_hex","trace_sha256","alias_sha256")
             bound("intent_sha256","INTENT");bound("session_sha256","session")
-            hashes("response_sha256","trace_sha256")
+            hashes("response_sha256","trace_sha256","alias_sha256")
             m.require(prior=="INTENT_RECORDED" and isinstance(e["response_hex"],str) and
-                      0<len(e["response_hex"])<=2*m.LIMIT,"PRODUCTION_CAPTURE_ORDER")
-            try:raw=bytes.fromhex(e["response_hex"])
+                      0<len(e["response_hex"])<=2*m.LIMIT and isinstance(e["trace_hex"],str) and
+                      0<len(e["trace_hex"])<=2*b.MAX_LOG,"PRODUCTION_CAPTURE_ORDER")
+            try:raw=bytes.fromhex(e["response_hex"]);trace=bytes.fromhex(e["trace_hex"])
             except ValueError:raise b.BatchError("WP5_PAIRED_CAPTURE_ENCODING") from None
-            m.require(raw.hex()==e["response_hex"] and b.digest(raw)==e["response_sha256"],
+            m.require(raw.hex()==e["response_hex"] and b.digest(raw)==e["response_sha256"] and
+                      trace.hex()==e["trace_hex"] and b.digest(trace)==e["trace_sha256"]==e["alias_sha256"] and
+                      tui.paired_trace_response(contract,contract_sha,slot,ref["observation"],trace)==raw,
                       "PRODUCTION_CAPTURE_BYTES")
             ref["raw"]=raw;ref["response"]=e["response_sha256"];new="CAPTURED"
         elif action=="SETTLE":

@@ -5303,3 +5303,23 @@ production-format regression added. New exact CI pending. Actual trusted
 manual transport, provenance/containment/billing/session evidence and
 user-PC representative Gold/local processing remain blockers.
 R05 BLOCKED; R06 NOT AUTHORIZED; RELEASE HOLD.
+
+
+R04 required capture-evidence completion: reuse existing bounded
+session_from_baseline and scoped_session_candidates helpers. Add
+v2-specific strict local two-row JSONL envelope with exact prompt,
+single attachment-envelope digest, DONE user/model rows, no tool calls,
+stable identical two trace aliases and uniquely fresh session identity.
+Store raw trace bytes (one copy for equal aliases), both hashes and exact
+raw response bytes in production-format capture; reducer independently
+re-extracts response from trace. Malformed model output is retained and
+can be accounted/settled but cannot pass evaluation. No fallback to
+unverified aliases, no repair or repeated submission. Local trace format
+and media envelope are NOT provider receipt or verified actual client
+containment. Collector remains gated before filesystem/session access;
+actual client trace support and stage observation remain unverified.
+CI #347 Ubuntu job 144925014294 passed 895 tests with 10 Windows-only
+skips, 129.273s; production-format transaction test PASS. Windows still
+running when preparing this required capture delta; no full #347 claim.
+New exact CI pending. No actual AGY execution, connection, submission,
+approval or reservation; RELEASE HOLD.
