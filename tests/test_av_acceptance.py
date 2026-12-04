@@ -66,6 +66,130 @@ class SelectedIntegrationTests(unittest.TestCase):
                 (out/base/record["raw_path"]).write_bytes(b"{}")
                 with self.assertRaises(b.BatchError):c.verify(out,key)
 
+    def test_paired_cli_real_local_bundle_supplied_capture_only(self):
+        # Exact 300s native source, mock OCR and synthetic claimed speech:
+        # exercising product integration, NOT actual recognition acceptance.
+        from ytresearch import av_speech as m,av_quality as q
+        with tempfile.TemporaryDirectory(prefix="ap",dir=os.environ.get("RUNNER_TEMP") if os.name=="nt" else None) as temp:
+            root=Path(temp).resolve()
+            src=root/"s";out=root/"o";inputs=root/"i"
+            for path in (src,out,inputs):path.mkdir()
+            subprocess.run([shutil.which("ffmpeg"),"-hide_banner","-loglevel","error",
+                "-f","lavfi","-i","color=c=white:size=160x120:rate=1:duration=300",
+                "-f","lavfi","-i","sine=frequency=440:sample_rate=8000:duration=300",
+                "-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-t","300",
+                str(src/"fixture.mp4")],capture_output=True,check=True,timeout=90)
+            doc=s.resolve(src,local_media="fixture.mp4")
+            self.assertEqual(doc["duration_ms"],300000)
+            self.assertEqual(doc["audio_status"],"EMBEDDED_AUDIO")
+            raw=b.json_bytes({"width":160,"height":120,
+                 "model_settings":{"use_doc_preprocessor":False,"use_seal_recognition":False,
+                                   "use_chart_recognition":False},
+                 "parsing_res_list":[{"block_label":"text","block_content":"Example",
+                                      "block_bbox":[4,5,80,25],"block_order":0}],
+                 "overall_ocr_res":{"rec_texts":["Example"],"rec_boxes":[[4,5,80,25]],
+                                    "rec_scores":[.9]}})
+            fake=MagicMock();fake.__enter__.return_value=fake;fake.__exit__.return_value=False
+            fake.predict.return_value=raw
+            with patch.object(sp,"check_prepared"),patch.object(sp,"PaddleWorker",return_value=fake):
+                key=c.prepare(out,src,doc,paddle_root=root,sample_ms=10000)
+                c.execute(out,src,key,paddle_root=root)
+            self.assertEqual(fake.predict.call_count,1)
+            base=Path("av-jobs")/key
+            original=(out/base/"manifest.json").read_bytes()
+            sealed=c.verify(out,key);index=c.read(out,base/"visual-index.json")
+            frame=index["frames"][0];source_sha=doc["visual"]["sha256"]
+            gold={"schema":"av_gold_v1","source_sha256":source_sha,"duration_ms":300000,
+                  "corpus":"synthetic_integration_not_human_gold",
+                  "speech_applicability":"REFERENCE_REQUIRED",
+                  "speech":[{"start_ms":0,"end_ms":300000,"text":"alpha beta"}],
+                  "windows":[{"id":"w1","start_ms":0,"end_ms":299500,"text":"Example",
+                      "salient_text":["Example"],"chart_pixel_tolerance":2,
+                      "chart_calibration":[{"plot":0,"frame_id":frame["id"],
+                         "frame_sha256":frame["sha256"],"bbox":[0,0,100,100],
+                         "scale":"linear","x_ticks":[[0,0],[100,10]],
+                         "y_ticks":[[100,0],[0,10]]}],
+                      "expected":{"slide":["Example"],"code":["x = 1"],"terminal":["ok"],
+                         "formula":["x^2"],"table":[["item"]],"table_spans":[[0,0,1,1,"item"]],
+                         "chart_labels":["x","y"],"chart_axis_labels":[[0,"x","5"]],
+                         "chart_series":[[0,5,5]],"chart_points":[[0,5,5]],
+                         "diagram":[["X","→","Y"]]}},
+                     {"id":"w2","start_ms":299500,"end_ms":300000,
+                      "text":"brief","salient_text":["brief"],"expected":{}}]}
+            p=q.evaluate(out,key,gold)
+            data={"prepare.json":{"executable_sha256":"1"*64,"code_head":"a"*40,
+                                  "ci_run_id":1,"timeout_seconds":600},
+                  "gold.json":gold,"config.json":{"synthetic":True},
+                  "history.json":{"synthetic":True},
+                  "rights.json":{"source_sha256":source_sha,"full_transcription_allowed":True,
+                                 "external_transfer_allowed":True},
+                  "gold-review.json":{"source_sha256":source_sha,"gold_sha256":m.digest(gold),
+                                      "human_reviewed":True},
+                  "paddle-review.json":{"gold_sha256":m.digest(gold),
+                      "bundle_manifest_sha256":m.digest(sealed),"quality_sha256":m.digest(p),
+                      "critical_fabrication_count":0,"semantic_review_pass":False}}
+            def put(name,value):
+                (inputs/name).write_bytes(b.json_bytes(value))
+            for name,value in data.items():put(name,value)
+            def run(phase,sha=None,ok=True):
+                cmd=[sys.executable,"-m","ytresearch","extract-export",key,
+                     "--root",str(out),"--source-root",str(src),
+                     "--paired-evidence-root",str(inputs),"--paired-phase",phase]
+                if sha:cmd+=["--paired-contract-sha256",sha]
+                cp=subprocess.run(cmd,capture_output=True,text=True,timeout=120)
+                self.assertEqual(cp.returncode,0 if ok else 1,cp.stdout+cp.stderr)
+                result=json.loads(cp.stdout)
+                self.assertEqual(result["model_requests"],0)
+                self.assertFalse(result["live_execution_authorized"])
+                return result
+            preview=run("prepare");sha=preview["contract_sha256"]
+            self.assertEqual(preview["status"],"OFFLINE_PAIR_PREVIEW_NOT_APPROVAL")
+            self.assertEqual(run("prepare")["contract_sha256"],sha)
+            self.assertEqual(run("compare",sha,ok=False)["status"],"BLOCKED")
+            def capture(slot):
+                return {"status":"COMPLETE","limitations":[],
+                        "speech_events":[{"start_ms":0,"end_ms":300000,
+                          "precision_ms":1000,"state":"SPEECH","text":"alpha beta"}],
+                        "visual_events":[] if slot=="A" else [
+                          {"start_ms":0,"end_ms":299500,"precision_ms":1000,
+                           "text":"Example","expected":{"slide":["Example"]}}]}
+            def review(slot,raw,operator):
+                return {"contract_sha256":sha,"slot":slot,"response_sha256":b.digest(raw),
+                        "session_sha256":("2" if slot=="A" else "3")*64,
+                        "receipt_sha256":("4" if slot=="A" else "5")*64,
+                        "operator_review_sha256":operator,"attachment_sha256":source_sha,
+                        "model":m.MODEL,"effort":m.EFFORT,"settled":True,
+                        "critical_fabrication_count":0,"timing_review_pass":True,
+                        "no_unexpected_tools":True,"no_substitution":True,
+                        "capture_complete":True,"containment_review_pass":True,
+                        "cost_review_pass":True}
+            a=b.json_bytes(capture("A"))
+            (inputs/"response-a.json").write_bytes(a)
+            put("review-a.json",review("A",a,"6"*64))
+            ar=run("review-a",sha)
+            self.assertTrue(ar["a_supplied_checks_pass"])
+            self.assertFalse(ar["actual_settlement_verified"])
+            bb=b.json_bytes(capture("B"))
+            (inputs/"response-b.json").write_bytes(bb)
+            native={"contract_sha256":sha,"response_sha256":b.digest(bb),
+                    "windows":[{"window_id":"w1","event_index":0,"frame_id":frame["id"],
+                      "frame_sha256":frame["sha256"],"bbox":[0,0,160,120],
+                      "crop_rgb_sha256":m.crop_digest(out,base,frame,[0,0,160,120]),
+                      "claims_reviewed":True}]}
+            put("native-review-b.json",native)
+            put("review-b.json",review("B",bb,m.digest(native)))
+            final=run("compare",sha)
+            self.assertEqual(final["engine_selection_candidate"],"BLOCKED_VISUAL_QUALITY")
+            artifacts=m.read_sidecar(out,key,sha,"compare")
+            self.assertEqual(artifacts["response-b.json"],bb)
+            self.assertEqual(b.parse_json(artifacts["quality.json"])["speech_delta"],0)
+            self.assertEqual((out/base/"manifest.json").read_bytes(),original)
+            self.assertEqual(c.verify(out,key),sealed)
+            self.assertEqual(run("compare",sha),final)
+            # Reused A capture changed on disk: reject, never repair or replay.
+            (out/m.pair_dir(key,sha,"review-a")/"response-a.json").write_bytes(b"changed")
+            self.assertEqual(run("compare",sha,ok=False)["status"],"BLOCKED")
+
     def test_selected_and_legacy_ocr_mutually_exclusive(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)

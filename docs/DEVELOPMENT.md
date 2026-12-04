@@ -5157,3 +5157,14 @@ retain HOLD unless later separate approval and missing evidence, no
 automatic release. Actual user PC media/rights/gold/containment and
 manual consent remain required. No actual launch/connection/submission
 or new approval in this work.
+
+
+R03 integration regression: add actual 300s small synthetic MP4 with
+embedded synthetic tone, mock selected-engine inference, real sealed
+local AV job and real python -m ytresearch extract-export subprocess
+prepare/review-a/compare, original manifest unchanged, repeat export
+idempotent, B-before-A and changed A sidecar blocked. Deliberately
+incomplete visual claims produce BLOCKED_VISUAL_QUALITY. Synthetic
+review flags and text are test fixtures, not actual human gold/speech.
+No real model or connection. New exact CI pending; do not claim PASS
+before test logs.
