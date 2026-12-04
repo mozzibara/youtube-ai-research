@@ -242,7 +242,8 @@ def code_lines(blocks,previous=None):
         matches=[]
         for i,b in enumerate(blocks):
             hits=[p for p in previous if p['text']==b['text'] and p['indentation_anchor']]
-            if len(hits)==1:matches.append(hits[0]['spaces']-offsets[i])
+            if len(hits)==1 and sum(v['text']==b['text'] for v in blocks)==1:
+                matches.append(hits[0]['spaces']-offsets[i])
         if len(matches)>=2 and len(set(matches))==1 and min(offsets)+matches[0]>=0:
             shift=matches[0];anchor=True
     return [{**b,'spaces':n+shift,'indentation_anchor':anchor,
@@ -253,7 +254,24 @@ def code_lines(blocks,previous=None):
 def formula_parts(text):
     # Separate only explicit top-level spacing delimiters; do not strip
     # matrix cells or silently change symbols. All results remain candidates.
-    parts=re.split(r'\\(?:qquad|quad)\s+',text.strip()) if '\\begin' not in text else [text.strip()]
+    text=text.strip()
+    if '\\begin' in text or '\\left' in text or '\\right' in text:return [text] if text else []
+    depth=0;start=0;parts=[];i=0
+    while i<len(text):
+        if text[i]=='\\':
+            token=re.match(r'\\(?:[A-Za-z]+|.)',text[i:])
+            if token:
+                end=i+len(token[0])
+                if depth==0 and token[0] in (r'\quad',r'\qquad') and end<len(text) and text[end].isspace():
+                    parts.append(text[start:i].strip());start=end
+                i=end;continue
+        elif text[i]=='{':depth+=1
+        elif text[i]=='}':
+            depth-=1
+            if depth<0:return [text]
+        i+=1
+    if depth:return [text]
+    parts.append(text[start:].strip())
     return [x for x in parts if x]
 
 
@@ -291,7 +309,11 @@ def project_paddle(raw,image,previous=None):
             if r['label']=='chart':out['chart'].append({**r,'labels':labels,'plots':chart_geometry(image,labels,r['bbox']),'series':None,'axis_calibrated':False})
             else:out['diagram'].append({**r,'labels':labels,'links':diagram_geometry(image,labels,r['bbox']),'connection_verified':False})
     for table in raw.get('table_res_list',[]):
-        out['table'].append({'cells':table_projection(table,size),'header_verified':False})
+        cells=table_projection(table,size)
+        units=[{'row':c['row'],'column':c['column'],'text':c['text']} for c in cells
+               if c['text'].strip().casefold() in ('unit','units','단위')]
+        out['table'].append({'cells':cells,'header_verified':False,
+                             'unit_header_candidates':units})
     for k in ('slide','code','terminal','formula','chart','diagram'):
         for r in out[k]:
             x,y,w,h=r['bbox'];r['crop_rgb_sha256']=hashlib.sha256(image.crop((x,y,x+w,y+h)).convert('RGB').tobytes()).hexdigest()
@@ -505,8 +527,20 @@ def selected_worker(asset_root, exchange):
         m=re.fullmatch(r'([A-Za-z0-9_.-]+)==([^ ]+) --hash=sha256:[0-9a-f]{64}',line)
         if not m or md.version(m[1])!=m[2]:raise ValueError('AV_PADDLE_DEPENDENCY_CHANGED')
     offline_gate()
-    os.environ['PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK']='True'
-    os.environ['FLAGS_use_mkldnn']='0'
+    # Same offline V4 flags, with private per-worker caches; never mutate
+    # the prepared environment's global or user-level configuration.
+    os.environ.update({
+        'PADDLE_PDX_CACHE_HOME':str(exchange/'paddlex-cache'),
+        'HF_HOME':str(exchange/'hf-cache'),
+        'MODELSCOPE_CACHE':str(exchange/'modelscope-cache'),
+        'XDG_CACHE_HOME':str(exchange/'cache'),
+        'PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK':'True',
+        'PADDLE_PDX_DISABLE_DEVICE_FALLBACK':'True',
+        'HF_HUB_OFFLINE':'1','TRANSFORMERS_OFFLINE':'1',
+        'OMP_NUM_THREADS':'4','MKL_NUM_THREADS':'4','OMP_THREAD_LIMIT':'4',
+        'PIP_CONFIG_FILE':'NUL','PIP_NO_INDEX':'1','PIP_NO_CACHE_DIR':'1',
+        'PIP_DISABLE_PIP_VERSION_CHECK':'1','FLAGS_use_mkldnn':'0',
+    })
     import yaml
     cfg=yaml.safe_load((root/'effective-pipeline-v4.yaml').read_bytes())
     def bind(node):
@@ -635,6 +669,15 @@ def projection_record(root,base,frame,raw,previous):
     if file_digest(path)!=frame['sha256']:raise ValueError('AV_PADDLE_FRAME_CHANGED')
     with Image.open(path) as image:
         projected=project_paddle(b.parse_json(raw),image,previous)
+    projected["source_frame"]={"frame_id":frame["id"],"sha256":frame["sha256"],"time_ms":frame["time_ms"]}
+    projected["visible_change_candidate"]=None
+    if previous and previous.get("source_frame") and previous["source_frame"]["sha256"]!=frame["sha256"]:
+        before=previous["blocks"];after=projected["blocks"]
+        projected["visible_change_candidate"]={
+            "before":previous["source_frame"],"after":projected["source_frame"],
+            "observed_text_changed":[x["raw_text"] for x in before]!=[x["raw_text"] for x in after],
+            "observed_layout_changed":[(x["label"],x["bbox"]) for x in before]!=[(x["label"],x["bbox"]) for x in after],
+            "semantic_actions_verified":False,"review_required":True}
     return {'frame_id':frame['id'],'frame_sha256':frame['sha256'],
             'raw_path':'ocr/'+frame['id']+'.json','raw_sha256':b.digest(raw),'projection':projected}
 
@@ -660,6 +703,8 @@ def selected_events(frame, p):
         add('TABLE','\n'.join(' | '.join(x or '' for x in r) for r in rows),{**table,'rows':rows},bounds(cells))
     for row in p['chart']:add('CHART','\n'.join(x['text'] for x in row['labels']),row,row['bbox'])
     for row in p['diagram']:add('DIAGRAM','\n'.join(x['text'] for x in row['labels']),row,row['bbox'])
+    if p.get('visible_change_candidate'):
+        add('SCREEN_CHANGE','',p['visible_change_candidate'],[0,0,frame['width'],frame['height']])
     if not out:add('SCREEN_CHANGE','',{'reason':'NO_PADDLE_OBSERVATION'},[0,0,frame['width'],frame['height']])
     return out
 

@@ -103,6 +103,8 @@ class PaddleProjectionTests(unittest.TestCase):
         self.assertEqual(s.formula_parts(r"\frac{3}{7}\quad x^{2}=9"),[r"\frac{3}{7}","x^{2}=9"])
         matrix=r"\left[\begin{array}{l l l l}{1}&{0}&{}\\ {0}&{1}&{}\end{array}\right]"
         self.assertEqual(s.formula_parts(matrix),[matrix])
+        nested=r"\frac{a\quad b}{c}"
+        self.assertEqual(s.formula_parts(nested),[nested])
 
     def test_table_span_and_cell_geometry(self):
         row={"pred_html":'<table><tr><td colspan="2">Header</td></tr><tr><td>ltem</td><td>2</td></tr></table>',

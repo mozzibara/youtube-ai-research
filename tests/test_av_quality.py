@@ -41,6 +41,22 @@ class MetricTests(unittest.TestCase):
         self.assertEqual(q.chart_point_stats([(gold,[pred],2)])["correct"],0)
         self.assertEqual(q.chart_point_stats([(gold,[pred],3)])["correct"],1)
 
+    def test_selected_applicability_does_not_hide_missing_or_false_positive_types(self):
+        none=q.counts(0,0,0)
+        types={k:none for k in q.KINDS}
+        metrics={k:none for k in ("formula_tokens","terminal","table_spans","chart_axis_labels","chart_points")}
+        types["formula"]=q.counts(1,0,0)
+        types["diagram"]=q.counts(0,1,0)
+        types["chart_series"]=q.counts(1,1,0)
+        metrics["chart_points"]=q.counts(1,1,1)
+        na=q.selected_applicability(types,metrics)
+        self.assertNotIn("formula_exact",na)
+        self.assertNotIn("formula_tokens_required",na)
+        self.assertNotIn("diagram_exact",na)
+        self.assertIn("chart_series_exact",na)
+        self.assertNotIn("chart_points_required",na)
+        self.assertIn("table_exact",na)
+
     def test_cer_wer_and_unicode(self):
         self.assertEqual(q.edit_distance("abc","axc"),1)
         x=q.text_stats([("가 나","가나"),("a b","a c")])

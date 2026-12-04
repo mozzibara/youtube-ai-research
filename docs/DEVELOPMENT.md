@@ -4554,3 +4554,21 @@ representative videos. R02 not closed: actual selected-engine video
 evaluation, independent representative human gold, >=600s run and
 speech reference remain open. R01/R03 acceptance still incomplete.
 Scope unchanged; RELEASE HOLD.
+
+
+### R01-R03 targeted acceptance-path corrections (2026-12-04)
+
+Primary R03, with R01/R02 directly affected projection and scoring.
+Retain the actual V4 worker offline/cache/device/thread flags inside
+the owned child only. Correct formula separator handling inside braces,
+require unique scroll overlap in current as well as prior text, retain
+visible unit-header candidates and frame-to-frame source-linked observed
+change candidates without inferred actions. Selected per-fixture scoring
+now distinguishes genuinely inapplicable types from missing expected
+types and false positives, and uses explicit cell-span or calibrated
+pixel error as authoritative when those independent references exist.
+Prior exact metrics retained; no threshold reduction and no corpus or
+product acceptance from per-fixture N/A. Added targeted applicability
+and nested-expression regression. No new goals or user operations.
+Current changes remain unaccepted until exact CI and actual selected
+product run. RELEASE HOLD.

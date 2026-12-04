@@ -264,6 +264,26 @@ def chart_point_stats(pairs):
             "calibration_candidate_only":True,"broad_uncertainty_interval_not_used_to_pass":True}
 
 
+def selected_applicability(types, specialist_metrics):
+    """No absent applicable denominator passes. Inapplicable fixture types
+    are explicitly excluded, not claimed as accepted corpus coverage."""
+    na=[]
+    for k,v in types.items():
+        if v["expected"]==0 and v["predicted"]==0:na.append(k+"_exact")
+    if specialist_metrics["table_spans"]["expected"]:
+        na.append("table_exact") # explicit cell coordinates and spans are authoritative
+    if specialist_metrics["chart_points"]["expected"]:
+        na.append("chart_series_exact") # calibrated pixel error, not float equality
+    for k,v in specialist_metrics.items():
+        needed={"formula_tokens":types["formula"]["expected"]+types["formula"]["predicted"],
+                "table_spans":types["table"]["expected"]+types["table"]["predicted"],
+                "chart_axis_labels":types["chart_labels"]["expected"]+types["chart_labels"]["predicted"],
+                "chart_points":types["chart_series"]["expected"]+types["chart_series"]["predicted"],
+                "terminal":0}[k]
+        if v["expected"]==0 and v["predicted"]==0 and not needed:na.append(k+"_required")
+    return sorted(set(na))
+
+
 def projection(side, fid):
     if side.get("schema")=="av_structure_paddle_v1":
         units=paddle_units(paddle_frame(side,fid))
@@ -374,8 +394,10 @@ def evaluate(root,key,gold):
         checks["salient_text_state_recall"]=ratio_ok(salient_hit/salient_total if salient_total else None,0.95,True)
     failures=[k for k,value in checks.items() if not value]
     not_applicable=["speech_cer"] if speech["applicability"]=="NO_AUDIO_STREAM" else []
-    if selected and not state_total and salient_total:
-        not_applicable.append("fixture_marker_recall")
+    if selected:
+        not_applicable.extend(selected_applicability(types,specialist_metrics))
+        if not state_total and salient_total:
+            not_applicable.append("fixture_marker_recall")
     if speech["applicability"]=="NO_AUDIO_STREAM":
         checks["silent_source_consistency"]=speech["correct_silence"]
         failures=[k for k,value in checks.items() if not value]
@@ -395,7 +417,7 @@ def evaluate(root,key,gold):
             "fixture_marker":{"expected":state_total,"matched":state_hit,"recall":state_recall,
                               "semantic_recall_verified":False},
             "windows":details,"threshold_checks":checks,"failed_thresholds":failures,
-            "fixture_not_applicable":not_applicable,"fixture_failed_thresholds":fixture_failures,
+            "fixture_not_applicable":sorted(set(not_applicable)),"fixture_failed_thresholds":fixture_failures,
             "fixture_thresholds_met":not fixture_failures,"offline_exit_blockers":blockers,
             "offline_product_exit":"BLOCKED","release":"HOLD","release_ready":False,
             "model_requests":0,"provider_usage":"UNKNOWN","live_execution_authorized":False}
