@@ -752,10 +752,35 @@ def paired_replay(contract, contract_sha, events, *, domain):
                       "FAILURE_ORDER")
             new="STOPPED_NO_REPLAY"
         previous=b.digest(b.json_bytes(event));link[action]=previous;state[slot]=new
+    # A valid hash chain is not trusted production provenance.
+    # Relabeling a rehearsal cannot establish actual authority.
+    m.require(domain!="PRODUCTION" or not events,"PRODUCTION_EVIDENCE_UNVERIFIED")
     return {"domain":domain,"states":state,"event_count":len(events),"tip_sha256":previous,
             "consumed_slots":consumed,"unspent_slots":2-consumed,"refs":refs,
             "actual_production_authority":False,"authorized_submissions":0,
             "model_requests":0,"provider_usage":"UNKNOWN","release":"HOLD"}
+
+
+def paired_recovery_disposition(contract, contract_sha, events, *, domain):
+    """Classify a verified chain without granting continuation or refund."""
+    state=paired_replay(contract,contract_sha,events,domain=domain)
+    active=next((slot for slot in ("B","A") if state["states"][slot]!="NEW"),None)
+    phase=state["states"][active] if active else "NEW"
+    if phase in ("APPROVED","RESERVED","STAGED","INTENT_RECORDED","CAPTURED","SETTLED"):
+        disposition="STOP_REQUIRE_INACTIVE_AND_INDEPENDENT_REVIEW"
+    elif phase in ("REVIEW_FAIL","STOPPED_NO_REPLAY"):
+        disposition="TERMINAL_NO_REPLAY"
+    elif phase=="REVIEW_PASS":
+        disposition="REVIEW_COMPLETE_NO_AUTOMATIC_NEXT_SLOT"
+    else:
+        disposition="NO_ATTEMPT"
+    return {"schema":"wp5_paired_recovery_disposition_v2","domain":domain,
+            "contract_sha256":contract_sha,"journal_tip_sha256":state["tip_sha256"],
+            "slot":active,"phase":phase,"disposition":disposition,
+            "consumed_slots":state["consumed_slots"],"refund_authorized":False,
+            "replay_authorized":False,"authorized_submissions":0,
+            "live_execution_authorized":False,"provider_usage":"UNKNOWN",
+            "release":"HOLD"}
 
 
 def paired_event(contract, contract_sha, events, slot, action, payload, *, domain):

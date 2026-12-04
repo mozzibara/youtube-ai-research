@@ -470,18 +470,25 @@ def paired_readiness(root, av_root, source_root, job_id, contract_sha):
         m.require(contract["source_sha256"] not in prior,"HISTORICAL_MEDIA_REUSE")
         config=m.strict_json(artifacts["config.json"])
         candidates=[tui.paired_candidate(contract,contract_sha,config,k) for k in ("A","B")]
+        static=tui.paired_static_binding(contract,contract_sha,config,source_root,source,
+                   {"A":artifacts["prompt-a.txt"],"B":artifacts["prompt-b.txt"]})
         report={"schema":"wp5_paired_readiness_v2","integration_pin":PAIRED_INTEGRATION_PIN,
                 "contract_sha256":contract_sha,"history_sha256":m.digest(actual),
                 "historical_raw_media_exclusion_verified":True,
                 "historical_original_source_lineage_verified":False,
-                "transport_candidates":candidates,
+                "transport_candidates":candidates,"static_binding":static,
+                "runtime_path_sha256":b.digest(str(root).encode("utf-8")),
                 "blockers":["HISTORICAL_ORIGINAL_SOURCE_LINEAGE_REVIEW_REQUIRED",
                             "ACTUAL_TRANSPORT_CONTAINMENT_ATTACHMENT_SESSION_UNVERIFIED",
-                            "ACTUAL_BILLING_AND_OWNER_SLOT_APPROVAL_REQUIRED"],
+                            "ACTUAL_DISTRIBUTION_PROVENANCE_AND_BILLING_REVIEW_REQUIRED",
+                            "ACTUAL_PRODUCTION_RECEIPT_AND_OWNER_SLOT_APPROVAL_REQUIRED"],
                 "authorized_submissions":0,"live_execution_authorized":False,
                 "model_requests":0,"provider_usage":"UNKNOWN","release":"HOLD"}
+        from . import wp5_authorization as auth
+        proposal=auth.paired_proposal(contract,contract_sha,[],"A",m.digest(report),
+                                      domain="PRODUCTION")
         return {"status":"PAIRED_READINESS_BLOCKED","readiness":report,
-                "readiness_sha256":m.digest(report),"authorized_submissions":0,
+                "a_proposal":proposal,"readiness_sha256":m.digest(report),"authorized_submissions":0,
                 "live_execution_authorized":False,"model_requests":0,"release":"HOLD"}
 
 

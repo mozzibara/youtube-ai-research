@@ -319,6 +319,76 @@ class PairedOfflineTests(unittest.TestCase):
         with self.assertRaisesRegex(b.BatchError,"TRANSPORT_CONFIG"):
             tui.paired_candidate(self.contract,self.sha,cfg,"A")
 
+    def test_production_domain_relabel_never_grants_authority(self):
+        from ytresearch import production_controller as p, wp5_authorization as auth
+        self.operational_config()
+        proposal=auth.paired_proposal(self.contract,self.sha,[],"A","9"*64,domain="PRODUCTION")
+        self.assertEqual(proposal["authorized_submissions"],0)
+        with self.assertRaisesRegex(b.BatchError,"PRODUCTION_CONSENT_NOT_ENABLED"):
+            auth.paired_consent_payload(self.contract,self.sha,[],"A","9"*64,
+                       proposal["proposal_sha256"],actor="fixture",reason="Synthetic explicit paired consent test",
+                       confirmed=True,domain="PRODUCTION")
+        event={"schema":p.PAIRED_SCHEMA,"domain":"PRODUCTION","sequence":1,
+               "previous_sha256":self.sha,"contract_sha256":self.sha,"slot":"A",
+               "action":"APPROVE","payload":{"proposal_sha256":"a"*64,
+                     "consent_sha256":"b"*64,"prior_review_sha256":None}}
+        with self.assertRaisesRegex(b.BatchError,"PRODUCTION_EVIDENCE_UNVERIFIED"):
+            p.paired_replay(self.contract,self.sha,[event],domain="PRODUCTION")
+
+    def test_paired_recovery_disposition_never_replays(self):
+        from ytresearch import production_controller as p
+        self.operational_config()
+        events=[]
+        def add(action,payload):
+            events.append(p.paired_event(self.contract,self.sha,events,"A",action,payload,
+                                         domain="SYNTHETIC"))
+            return p.paired_replay(self.contract,self.sha,events,domain="SYNTHETIC")["tip_sha256"]
+        approval=add("APPROVE",{"proposal_sha256":"a"*64,"consent_sha256":"b"*64,
+                                "prior_review_sha256":None})
+        reservation=add("RESERVE",{"approval_sha256":approval,"attempt_sha256":"c"*64})
+        stage=add("STAGE",{"reservation_sha256":reservation,"transport_sha256":"d"*64,
+                           "session_sha256":"e"*64})
+        intent=add("INTENT",{"stage_sha256":stage,"manual_only":True})
+        report=p.paired_recovery_disposition(self.contract,self.sha,events,domain="SYNTHETIC")
+        self.assertEqual(report["phase"],"INTENT_RECORDED")
+        self.assertEqual(report["consumed_slots"],1)
+        self.assertFalse(report["replay_authorized"])
+        self.assertFalse(report["refund_authorized"])
+        add("FAIL",{"last_event_sha256":intent,"failure_review_sha256":"f"*64,
+                    "inactive_confirmed":True})
+        report=p.paired_recovery_disposition(self.contract,self.sha,events,domain="SYNTHETIC")
+        self.assertEqual(report["disposition"],"TERMINAL_NO_REPLAY")
+        self.assertEqual(report["consumed_slots"],1)
+
+    def test_paired_static_binding_checks_local_bytes(self):
+        from unittest.mock import patch
+        from ytresearch import wp5_tui_launch as tui, av_source
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            media=root/"sample.mp4";media.write_bytes(b"synthetic media fixture")
+            exe=root/"fixture.exe";exe.write_bytes(b"synthetic executable fixture")
+            source={"kind":"LOCAL_MP4","duration_ms":m.DURATION,"audio_status":"EMBEDDED_AUDIO",
+                    "visual":{"path":"sample.mp4","sha256":b.sha(media)}}
+            self.contract["source_sha256"]=b.sha(media)
+            self.contract["source_manifest_sha256"]=m.digest(source)
+            self.contract["executable_sha256"]=b.sha(exe)
+            cfg=self.operational_config()
+            prompts={k:v.encode("utf-8") for k,v in m.PROMPTS.items()}
+            with patch.object(av_source,"recheck",return_value=source), patch.object(tui,"resolve",return_value=exe):
+                report=tui.paired_static_binding(self.contract,self.sha,cfg,root,source,prompts)
+                self.assertTrue(report["local_bytes_verified"])
+                self.assertFalse(report["effective_containment_verified"])
+                self.assertFalse(report["live_execution_authorized"])
+                with self.assertRaisesRegex(b.BatchError,"STATIC_PROMPT_CHANGED"):
+                    tui.paired_static_binding(self.contract,self.sha,cfg,root,source,{**prompts,"A":b"changed"})
+                media.write_bytes(b"changed")
+                with self.assertRaisesRegex(b.BatchError,"STATIC_MEDIA_CHANGED"):
+                    tui.paired_static_binding(self.contract,self.sha,cfg,root,source,prompts)
+                media.write_bytes(b"synthetic media fixture")
+                exe.write_bytes(b"changed")
+                with self.assertRaisesRegex(b.BatchError,"STATIC_EXECUTABLE_CHANGED"):
+                    tui.paired_static_binding(self.contract,self.sha,cfg,root,source,prompts)
+
     def test_workflow_pin_only(self):
         old=f"git show {fence.PREVIOUS_PIN}:tools/check_final_scope.py | python - {fence.PREVIOUS_PIN}".encode()
         raw=b"before\n"+old+b"\nafter\n"

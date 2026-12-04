@@ -170,6 +170,7 @@ def paired_consent_payload(contract, contract_sha, events, slot, readiness_sha,
                            proposal_sha, *, actor, reason, confirmed, domain):
     """Build a consent-bound rehearsal payload; no persistent approval."""
     from . import av_speech as m
+    m.require(domain=="SYNTHETIC","PRODUCTION_CONSENT_NOT_ENABLED")
     m.require(confirmed is True,"EXPLICIT_SLOT_CONSENT_REQUIRED")
     proposal=paired_proposal(contract,contract_sha,events,slot,readiness_sha,domain=domain)
     m.require(proposal["proposal_sha256"]==proposal_sha,"SLOT_PROPOSAL_CHANGED")

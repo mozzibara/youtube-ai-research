@@ -107,6 +107,39 @@ def paired_candidate(contract, contract_sha, config, slot):
             "launch_allowed":False,"live_execution_authorized":False,"model_requests":0}
 
 
+def paired_static_binding(contract, contract_sha, config, source_root, source, prompts):
+    """Verify local bytes without launching or staging an AGY session."""
+    from . import av_speech as m
+    from . import av_source as avs
+    m.validate(contract,contract_sha)
+    m.require(isinstance(prompts,dict) and set(prompts)=={"A","B"},"STATIC_PROMPT_SET")
+    candidates={slot:paired_candidate(contract,contract_sha,config,slot)
+                for slot in ("A","B")}
+    for slot,raw in prompts.items():
+        m.require(isinstance(raw,bytes) and raw==m.PROMPTS[slot].encode("utf-8") and
+                  b.digest(raw)==candidates[slot]["prompt_sha256"],"STATIC_PROMPT_CHANGED")
+    source_root=b.safe_root(source_root)
+    avs.recheck(source_root,source)
+    m.require(source["kind"]=="LOCAL_MP4" and source["duration_ms"]==m.DURATION and
+              source["audio_status"]=="EMBEDDED_AUDIO" and
+              m.digest(source)==contract["source_manifest_sha256"] and
+              source["visual"]["sha256"]==contract["source_sha256"],"STATIC_SOURCE_CHANGED")
+    media=b.safe_path(source_root,source["visual"]["path"])
+    m.require(b.sha(media)==contract["source_sha256"],"STATIC_MEDIA_CHANGED")
+    exe=resolve(contract["executable_sha256"])
+    m.require(b.sha(exe)==contract["executable_sha256"],"STATIC_EXECUTABLE_CHANGED")
+    return {"schema":"wp5_paired_static_binding_v2","contract_sha256":contract_sha,
+            "executable_sha256":contract["executable_sha256"],
+            "media_sha256":contract["source_sha256"],"source_manifest_sha256":m.digest(source),
+            "prompt_sha256":{slot:b.digest(raw) for slot,raw in prompts.items()},
+            "local_bytes_verified":True,"distribution_provenance_verified":False,
+            "effective_containment_verified":False,"actual_attachment_verified":False,
+            "actual_session_correlation_verified":False,"actual_billing_verified":False,
+            "provider_model":"UNKNOWN","provider_media":"UNKNOWN",
+            "authorized_submissions":0,"live_execution_authorized":False,
+            "model_requests":0,"release":"HOLD"}
+
+
 def require_paired_live_transport():
     # No supplied boolean, receipt, test fixture or CLI flag may open this.
     # Actual client boundary evidence and separately approved implementation

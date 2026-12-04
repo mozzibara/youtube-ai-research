@@ -5228,3 +5228,46 @@ not a relaxation of legacy consent rules. Add actual disposable legacy
 policy/closure history-read regression. No real production writes or
 actual transmission. Current actual history/source lineage and containment
 blockers remain; no claim that supplied capture is genuine receipt.
+
+
+### R04 CI #345 verification and production preflight (2026-12-04 KST)
+
+Exact head 2cac2a1f596f46a06145e98ab9a2104a56647943, run 47286281242
+(#345), all jobs SUCCESS. Audit 144883738688: 202 files, zero violations,
+scope changed=8, pin 9aaa942c9814c50aa95c85e9dfd8474530ab762e.
+Windows 144883798283: 901/901 PASS, 612.376s, no fail/error/skip.
+Ubuntu 144883798391: 891 PASS + 10 expected skips, 199.929s, no fail/error.
+All five new paired tests, AV integration and existing preflights pass.
+Logged acceptance SHA256:
+Windows 75f147479b87036e172920e45fa9e99157687078dc0055e5583014a7f2270c56;
+Ubuntu 7338715c96fc093f14c010b58081892dfd6b80a96d0ed518c110481d1d9d9ee7
+(not independently recomputed). No failing CI regression.
+
+R04 unmet criterion: trusted operating identity and evidence boundary.
+Reject nonempty production chains until genuine provenance is implemented;
+relabeling synthetic events is not production authority. Disable production
+consent payload generation; read-only A proposal remains available.
+Recovery classification preserves consumed slots and never grants refund
+or replay. Readiness now checks local MP4, native executable SHA, both
+prompt bytes and sealed source/config, binds runtime path digest, and
+returns a read-only A proposal. Local identity is not distribution
+provenance, containment, billing, attachment, session or provider proof.
+Three focused regressions added. No actual production write, settlement,
+receipt importer or launch enabled. New exact CI pending.
+
+Consolidated PC sequence (not current execution approval): verify exact
+final commit and successful CI, reuse V4 fixed local Paddle environment,
+confirm authorized source lineage and independent Gold, run only required
+fixture/three representative local videos and >=600s pause/resume/export
+with network disconnected, reuse same-source Paddle evidence, use existing
+paired history/prepare/readiness. No AGY execution in local preparation.
+Actual distribution, containment, billing, attachment/session and trusted
+production write/receipt boundaries remain unresolved. After separate
+authorization and those blockers are resolved, reserve one A before any
+submission-capable action; manual intent and one submit; capture/settle
+then independently review. Any ambiguity stops. Only settled A PASS plus
+separate B approval permits one B; compare with frozen Paddle and Gold.
+No third attempt or automatic engine change. Single pair cannot prove
+long remote or URL-to-export acceptance. R01/R02 actual representative
+evidence missing; R04 actual production write/transport/receipt-to-AV
+integration remains blocked; R05 BLOCKED, R06 NOT AUTHORIZED, RELEASE HOLD.
