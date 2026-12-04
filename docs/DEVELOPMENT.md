@@ -4341,3 +4341,103 @@ Paddle initialization after correction tested in this environment.
 If actual new failure, preserve evidence; no automatic retry or model
 download, no added diagnostic scope. R01 remains OPEN and engine
 selection pending both results/review. RELEASE HOLD.
+
+
+### R01 actual bounded comparison closed; selected single local base (2026-12-04 KST)
+
+Primary ID R01, only unmet engine selection criterion; append factual
+evidence and decision to DEVELOPMENT.md only. Exact FINAL_SCOPE.md
+and AGENTS.md read. No new code, dependencies, scope or goals.
+
+Returned V4 ZIP 194097 bytes, SHA256
+43bd9c27bb4f15ec9570587d4e2009f55dca1fee6e8aeda5fa5f9670476543d5.
+Archive CRC valid; status COMPARISON_READY_FOR_REVIEW / COMPLETE;
+script digest matches documented V4. Verify/Paddle/evaluate exit 0,
+respectively 5.3444838/586.9207301/1.3998199 seconds. Prior completed
+Tesseract 5.8561997 seconds reused, no repeat. All 12 PNG hashes and
+gold/input/Tesseract/Paddle frame bindings verified; all 49 raw
+result files (25 Tesseract, 24 Paddle) sizes and SHA256 match their
+comparison manifests, 12 Paddle raw JSONs independently bound to
+their meta hashes. Comparison SHA256
+bf66618bd8d71f14356546ee2c2be5b1451c8b450d3113a1a42f8158bbbbebe9.
+Effective pipeline hash
+4f5c0244e20897a393488e69c4b74a43f280182fd1b26ccd5bb761c1c11c82cf
+matches engine contract; diff only two explicit false root flags.
+Actual local model creation log and contract show 11 distinct pinned
+models (13 constructor entries including duplicated OCR subpipeline),
+disabled PP-Chart2Table skipped, fallback lookup blocked. All 12
+actual Paddle frame completion messages observed. No additional
+downloads, provider requests, AGY/ACP or production modifications
+recorded. Operator physical isolation plus sampled checks (263 Paddle
+polls), not continuous OS network attestation. V4 stderr contains
+ccache and OMP thread warnings; no fatal error. No action on warnings
+because execution completed. Weights and installed binaries not
+included in report; do not claim independent vendor attestation.
+
+Independent recomputation from returned predictions and gold:
+Tesseract raw CER 189/478=39.54%, normalized 135/430=31.40%,
+WER 61/106=57.55%; Paddle raw 156/478=32.64%, normalized
+89/430=20.70%, WER 14/106=13.21%. Lecture normalized errors
+51/137 vs 0/137; coding 1/170 vs 2/170; math/data 83/123 vs
+87/123. Formula serialization compared to visible plain text inflates
+Paddle math CER (f09 86/19); keep original scores and target,
+do not delete denominator or claim product pass. Raw candidate
+review: f01-f04 correct Korean/English text, exact slide score
+10/14 due to four trailing spaces (supplementary rstrip check
+14/14; original scores unchanged). f05 value=0 misrecognized
+as theta; f08 demo.py becomes demo. py for both. Code indentation
+and typed classification incomplete. f09 Paddle recognizes
+fraction 3/7 and x squared=9 in one region, but matrix has extra
+empty column/incorrect alignment; no exact formula match,
+token recall 1/41, precision 1/62. f10 table cell/span records
+9/10 exact (Item -> ltem), merged header span 3 preserved.
+f11 chart labels 16/16 multiset match, not spatial axis/legend
+association or digitization proof. f12 Client/Server recognized;
+link absent. All 12 rendered source images and both raw OCR/
+structure outputs reviewed. Independent count comparison for eight
+primary/all-frame typed classes matches report when chart labels
+use multiset (ordered positional match only 2/16); not semantic
+link recognition. Primary type correct/expected for Tesseract vs
+Paddle: slide 6/14 vs 10/14, code 1/10 vs 0/10, terminal 0/3
+both, formula 0/3 both, table 0/10 vs 9/10, chart labels 0/16
+vs 16/16, chart series 0/6 both, diagram 0/1 both. Failed
+candidate targets 10 vs 9. All-frame false positive slide candidates
+remain (Tesseract 43 wrong/extra, Paddle 17); critical code/formula
+errors prevent fidelity acceptance. No zero-fabrication claim.
+Paddle 12 per-frame durations sum 502.748s, mean 41.896s;
+stage 586.921s includes initialization/warmup. Tesseract stage
+5.856s, not a matched per-frame throughput metric. Sampled reported
+process working set ~4 MB is not a trustworthy inference tree
+peak; memory acceptance not established.
+
+Decision: select PP-StructureV3 (PaddlePaddle 3.2.0 CPU,
+PaddleOCR 3.3.2, PaddleX 3.3.12, Korean PP-OCRv5, same eleven
+local model inventory and V4 explicit-local initialization contract)
+as the single R01 DEVELOPMENT BASE, not production default or
+accepted specialist stack. Stronger actual bilingual text, table
+structure and chart label evidence; fewer failed target classes
+and lower total CER/WER outweigh the much slower observed CPU
+stage for source fidelity. Neither candidate meets all targets.
+Do not deploy dual engines or automatically fall back; Tesseract
+remains historical benchmark and existing code unchanged.
+Model/engine exploration CLOSED; do not rerun these completed
+12-frame inferences for selection. The selected base can use
+deterministic source geometry under existing R01 as needed.
+
+Only remaining R01 gaps from FINAL_SCOPE: typed slide classification/
+reading order and revision; exact code/terminal text/indentation
+and command-output separation; fraction/script region separation
+and matrix structure without invention; table cell text, header/
+units/spans and evidence; spatial chart axis/scale association
+and calibrated visible series; diagram links/UI changes; source
+crop/uncertainty links. R02 required scoring gaps include formula
+representation-aware evaluation without lowering thresholds and
+actual representative/human-gold and long-video checks. Use sealed
+returned raw output for offline integration/tests where possible,
+then test only affected criteria as necessary, not a new engine sweep.
+R03 existing integration remains open. Current user installation/
+comparison operator work complete; no new PC command requested.
+R01 OPEN, comparison COMPLETE, BASE_SELECTED_NOT_ACCEPTED.
+R02/R03 OPEN; R04 live route remains BLOCKED; offline exit BLOCKED.
+No change to prior frozen baselines or production permissions.
+RELEASE HOLD.
