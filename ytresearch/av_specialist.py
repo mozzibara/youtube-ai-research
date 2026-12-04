@@ -161,3 +161,241 @@ def inspect_frame(path, *, language="eng"):
     result["ocr_crop_padding_px"]=12
     result["engine_selection_verified"]=False
     return result
+
+
+# PP-StructureV3 output projection. Input is raw engine output, never gold.
+import math
+from html.parser import HTMLParser
+from statistics import median
+
+PADDLE_PROJECTION = 'av_paddle_projection_v1'
+
+
+def pixel_box(rect, size):
+    if not isinstance(rect,(list,tuple)) or len(rect)!=4 or not all(type(x) in (int,float) and math.isfinite(x) for x in rect):
+        raise ValueError('AV_PADDLE_BBOX')
+    x,y,r,b=math.floor(rect[0]),math.floor(rect[1]),math.ceil(rect[2]),math.ceil(rect[3])
+    if not (0<=x<r<=size[0] and 0<=y<b<=size[1]):
+        raise ValueError('AV_PADDLE_BBOX')
+    return [x,y,r-x,b-y]
+
+
+def bounds(rows):
+    x=min(r['bbox'][0] for r in rows);y=min(r['bbox'][1] for r in rows)
+    return [x,y,max(r['bbox'][0]+r['bbox'][2] for r in rows)-x,max(r['bbox'][1]+r['bbox'][3] for r in rows)-y]
+
+
+class VisibleTable(HTMLParser):
+    """Parse inert cells only. Never execute HTML or expand a span as data."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.cells=[];self.row=-1;self.column=0;self.occupied=set();self.cell=None
+    def handle_starttag(self,tag,attrs):
+        if tag=='tr':
+            if self.cell is not None: raise ValueError('AV_TABLE_UNCLOSED_CELL')
+            self.row+=1;self.column=0
+        elif tag in ('td','th'):
+            if self.row<0 or self.cell is not None or len(self.cells)>=1024: raise ValueError('AV_TABLE_SCHEMA')
+            a=dict(attrs);rs=int(a.get('rowspan',1));cs=int(a.get('colspan',1))
+            while (self.row,self.column) in self.occupied:self.column+=1
+            if not (1<=rs<=64 and 1<=cs<=64 and self.row+rs<=256 and self.column+cs<=256):raise ValueError('AV_TABLE_SPAN')
+            pos={(i,j) for i in range(self.row,self.row+rs) for j in range(self.column,self.column+cs)}
+            if self.occupied & pos:raise ValueError('AV_TABLE_OVERLAP')
+            self.occupied.update(pos)
+            self.cell={'row':self.row,'column':self.column,'rowspan':rs,'colspan':cs,'header_tag':tag=='th','text':''}
+        elif tag not in ('html','body','table','thead','tbody','tfoot','b','strong','i','em','span','br','sup','sub'):
+            raise ValueError('AV_TABLE_UNSUPPORTED_HTML')
+        elif tag=='br' and self.cell is not None:self.cell['text']+='\n'
+    def handle_data(self,data):
+        if self.cell is not None:self.cell['text']+=data
+    def handle_endtag(self,tag):
+        if tag in ('td','th'):
+            if self.cell is None:raise ValueError('AV_TABLE_SCHEMA')
+            self.cell['text']=self.cell['text'].strip();self.cells.append(self.cell);self.cell=None
+
+
+def table_projection(row,size):
+    p=VisibleTable();p.feed(row['pred_html']);p.close()
+    if p.cell is not None or not p.cells:raise ValueError('AV_TABLE_SCHEMA')
+    boxes=row['cell_box_list']
+    if len(boxes)!=len(p.cells):raise ValueError('AV_TABLE_BOX_COUNT')
+    for cell,rect in zip(p.cells,boxes):
+        cell['bbox']=pixel_box(rect,size);cell['uncertain']=True
+    return p.cells
+
+
+def code_lines(blocks,previous=None):
+    """Relative indentation only; carry origin across a unique visible overlap."""
+    if not blocks:return []
+    xs=[b['bbox'][0] for b in blocks];origin=min(xs)
+    # Estimate monospaced cell pitch from multiple visible lines. Leading
+    # indentation in a cropped editor is unknown without a prior anchor.
+    pitches=[b['bbox'][2]/len(b['text']) for b in blocks if len(b['text'])>=8]
+    pitch=median(pitches) if pitches else 0
+    if pitch<=0:return []
+    step=4*pitch
+    offsets=[round((x-origin)/step)*4 for x in xs]
+    if any(abs((x-origin)-n*pitch)>pitch*.75 for x,n in zip(xs,offsets)):return []
+    anchor=any(re.match(r'^(def |class |import |from )',b['text']) and n==0 for b,n in zip(blocks,offsets))
+    shift=0
+    if not anchor and previous:
+        matches=[]
+        for i,b in enumerate(blocks):
+            hits=[p for p in previous if p['text']==b['text'] and p['indentation_anchor']]
+            if len(hits)==1:matches.append(hits[0]['spaces']-offsets[i])
+        if len(matches)>=2 and len(set(matches))==1 and min(offsets)+matches[0]>=0:
+            shift=matches[0];anchor=True
+    return [{**b,'spaces':n+shift,'indentation_anchor':anchor,
+             'visible_line':(' '*(n+shift)+b['text']) if anchor else None,
+             'indentation_verified':False} for b,n in zip(blocks,offsets)]
+
+
+def formula_parts(text):
+    # Separate only explicit top-level spacing delimiters; do not strip
+    # matrix cells or silently change symbols. All results remain candidates.
+    parts=re.split(r'\\(?:qquad|quad)\s+',text.strip()) if '\\begin' not in text else [text.strip()]
+    return [x for x in parts if x]
+
+
+def project_paddle(raw,image,previous=None):
+    size=image.size
+    if size!=(raw.get('width'),raw.get('height')) or not 0<size[0]*size[1]<=4096*2160:raise ValueError('AV_PADDLE_FRAME_SIZE')
+    settings=raw['model_settings']
+    if any(settings.get(k) is not False for k in ('use_doc_preprocessor','use_seal_recognition','use_chart_recognition')):raise ValueError('AV_PADDLE_SETTINGS')
+    o=raw['overall_ocr_res'];texts=o['rec_texts'];rects=o['rec_boxes'];scores=o['rec_scores']
+    if not len(texts)==len(rects)==len(scores)<=20000:raise ValueError('AV_PADDLE_OCR_COUNT')
+    words=[]
+    for t,r,c in zip(texts,rects,scores):
+        if not isinstance(t,str) or len(t)>20000 or type(c) not in (int,float) or not math.isfinite(c) or not 0<=c<=1:raise ValueError('AV_PADDLE_OCR_VALUE')
+        if t.strip():words.append({'text':t,'bbox':pixel_box(r,size),'confidence':c})
+    blocks=[]
+    for r in raw['parsing_res_list']:
+        if not isinstance(r['block_content'],str) or len(r['block_content'])>200000:raise ValueError('AV_PADDLE_BLOCK')
+        blocks.append({'label':r['block_label'],'raw_text':r['block_content'],'text':r['block_content'].rstrip(),'bbox':pixel_box(r['block_bbox'],size),'order':r['block_order']})
+    blocks.sort(key=lambda x:(x['bbox'][1],x['bbox'][0]))
+    if len(blocks)>2000:raise ValueError('AV_PADDLE_BLOCK_COUNT')
+    out={'schema':PADDLE_PROJECTION,'screen_lines':words,'blocks':blocks,'slide':[],'code':[],'terminal':[],'formula':[],'table':[],'chart':[],'diagram':[],'review_required':True}
+    plain=[r for r in blocks if r['label'] in ('text','title','paragraph_title','doc_title')]
+    text=[r['text'] for r in plain]
+    if text and re.match(r'^(?:PS>|\$\s|>\s)',text[0]):
+        out['terminal']=[{**r,'role':'command_candidate' if re.match(r'^(?:PS>|\$\s|>\s)',r['text']) else 'output_candidate'} for r in plain]
+    elif any(re.match(r'^(?:def |class |for |while |if |return |import |from )',t) for t in text):
+        out['code']=code_lines(plain,(previous or {}).get('code'))
+    elif len(plain)>=2 and len(plain)==len(blocks):
+        out['slide']=[{**r,'role':'title_candidate' if i==0 else 'body_candidate'} for i,r in enumerate(plain)]
+    for r in blocks:
+        if r['label']=='formula':
+            out['formula'].append({**r,'latex_candidates':formula_parts(r['text']),'region_split_verified':False,'symbol_accuracy_verified':False})
+        if r['label'] in ('chart','image','figure'):
+            x,y,w,h=r['bbox'];labels=[v for v in words if x<=v['bbox'][0]+v['bbox'][2]/2<x+w and y<=v['bbox'][1]+v['bbox'][3]/2<y+h]
+            if r['label']=='chart':out['chart'].append({**r,'labels':labels,'plots':chart_geometry(image,labels,r['bbox']),'series':None,'axis_calibrated':False})
+            else:out['diagram'].append({**r,'labels':labels,'links':diagram_geometry(image,labels,r['bbox']),'connection_verified':False})
+    for table in raw.get('table_res_list',[]):
+        out['table'].append({'cells':table_projection(table,size),'header_verified':False})
+    for k in ('slide','code','terminal','formula','chart','diagram'):
+        for r in out[k]:
+            x,y,w,h=r['bbox'];r['crop_rgb_sha256']=hashlib.sha256(image.crop((x,y,x+w,y+h)).convert('RGB').tobytes()).hexdigest()
+    for table in out['table']:
+        for r in table['cells']:
+            x,y,w,h=r['bbox'];r['crop_rgb_sha256']=hashlib.sha256(image.crop((x,y,x+w,y+h)).convert('RGB').tobytes()).hexdigest()
+    out['revision_candidate']=bool(previous and previous.get('slide') and out['slide'] and previous['slide'][0]['text']==out['slide'][0]['text'] and [x['text'] for x in previous['slide']]!=[x['text'] for x in out['slide']])
+    return out
+
+
+def dark_runs(image):
+    # Long dark lines, not OCR text. Limit recognition to simple diagrams.
+    def one(im):
+        w,h=im.size;data=im.convert('L').point(lambda v:255 if v<=64 else 0).tobytes();runs=[];active={}
+        for y in range(h):
+            current={(m.start(),m.end()-1) for m in re.finditer(rb'\xff{100,}',data[y*w:(y+1)*w])}
+            for a,b in active.keys()-current:
+                if y-active[a,b]<=8:runs.append([a,b,active[a,b],y-1])
+            active={k:active.get(k,y) for k in current}
+            if len(runs)+len(active)>128:return []
+        runs.extend([a,b,t,h-1] for (a,b),t in active.items() if h-t<=8)
+        return sorted(runs,key=lambda r:(r[2],r[0]))
+    return one(image),one(image.transpose(Image.Transpose.TRANSPOSE))
+
+
+def chart_geometry(image,labels,roi):
+    image=image.convert('RGB');hs,vs=dark_runs(image);plots=[]
+    rx,ry,rw,rh=roi
+    for a,b,y,z in hs:
+        if not (rx<=a<b<=rx+rw and ry<=y<=ry+rh):continue
+        axes=[v for v in vs if abs(v[2]-a)<=4 and abs(v[1]-y)<=4 and v[0]<y-80]
+        if len(axes)!=1:continue
+        top,_,x,_=axes[0]
+        if top<ry:continue
+        yt=[];xt=[]
+        for word in labels:
+            t=word['text'].strip();l,u,w,h=word['bbox'];cx=l+w/2;cy=u+h/2
+            if not re.fullmatch(r'[+-]?\d+(?:\.\d+)?',t):continue
+            val=float(t)
+            if not math.isfinite(val):continue
+            if l+w<=x and top-10<=cy<=y+10 and x-(l+w)<=150:
+                # Match a visible tick on left of the axis; unique nearest dark row.
+                candidates=[i for i in range(max(top,int(cy-h/2)-5),min(y+2,int(cy+h/2)+6)) if all(max(image.getpixel((j,i)))<80 for j in range(max(0,x-7),x))]
+                if candidates:yt.append((median(candidates),val,word))
+            elif x-15<=cx<=b+15 and y<=u<=y+80:xt.append((cx,val,word))
+        yt.sort(key=lambda row:row[0]);xt.sort(key=lambda row:row[0])
+        if len(yt)<3 or len(xt)<3:continue
+        def fit(rows,log=False):
+            vals=[math.log10(r[1]) if log and r[1]>0 else r[1] if not log else None for r in rows]
+            if any(v is None for v in vals) or rows[-1][0]==rows[0][0]:return None
+            slope=(vals[-1]-vals[0])/(rows[-1][0]-rows[0][0]);inter=vals[0]-slope*rows[0][0]
+            if slope==0 or any(abs((v-inter)/slope-r[0])>3 for v,r in zip(vals,rows)):return None
+            return slope,inter
+        xf=fit(xt);lin=fit(yt);log=fit(yt,True)
+        if xf is None or (lin is None)==(log is None):continue
+        yf=lin or log
+        # Single saturated blue trace only. No inferred data off the visible line.
+        pix=image.load();points=[]
+        for cx,val,word in xt:
+            radius=max(3,math.ceil(word['bbox'][2]/2)+2)
+            cols=[]
+            for px in range(max(x,int(cx)-radius),min(b,int(cx)+radius)+1):
+                ys=[py for py in range(top,y+1) if (lambda c:c[2]>150 and c[2]>c[0]+70 and c[2]>c[1]+70)(pix[px,py])]
+                if ys and max(ys)-min(ys)<=8:cols.append((abs(px-cx),px,median(ys)))
+            if not cols:break
+            _,px,py=min(cols);estimate=yf[0]*py+yf[1];delta=abs(yf[0])*(radius+3)
+            if log and max(abs(estimate-delta),abs(estimate+delta))>300:break
+            points.append({'x_label':val,'y_estimate':10**estimate if log else estimate,'y_interval':[10**(estimate-delta),10**(estimate+delta)] if log else [estimate-delta,estimate+delta],'pixel':[px,py],'pixel_tolerance':radius+3})
+        if len(points)!=len(xt):continue
+        plots.append({'bbox':[x,top,b-x+1,y-top+1],'scale':'log10' if log else 'linear','x_ticks':[r[2] for r in xt],'y_ticks':[r[2] for r in yt],'series':points,'calibration':'VISIBLE_TICKS_AND_LABEL_ANCHORS','review_required':True})
+    return sorted(plots,key=lambda r:r['bbox'][0])
+
+
+def diagram_geometry(image,labels,roi):
+    hs,vs=dark_runs(image);rects=[]
+    rx,ry,rw,rh=roi
+    for a,b,t,_ in hs:
+        if not (rx-3<=a<b<=rx+rw+3 and ry-3<=t<=ry+rh+3):continue
+        for c,d,u,_ in hs:
+            if u>ry+rh+3:continue
+            if abs(a-c)>3 or abs(b-d)>3 or u-t<50:continue
+            if not all(any(abs(v[2]-x)<=3 and abs(v[0]-t)<=4 and abs(v[1]-u)<=4 for v in vs) for x in (a,b)):continue
+            inside=[l for l in labels if a<l['bbox'][0] and l['bbox'][0]+l['bbox'][2]<b and t<l['bbox'][1] and l['bbox'][1]+l['bbox'][3]<u]
+            if len(inside)==1:rects.append((a,b,t,u,inside[0]))
+    rects.sort(key=lambda r:r[0]);links=[]
+    if len(rects)!=2:return links
+    a,b,t,u,left=rects[0];c,d,v,w,right=rects[1]
+    if c-b<40:return links
+    shafts=[r for r in hs if abs(r[0]-b)<=5 and abs(r[1]-c)<=5 and max(t,v)+10<r[2]<min(u,w)-10]
+    if len(shafts)!=1:return links
+    _,_,yy,zz=shafts[0];y=(yy+zz)//2
+    if y<20 or y+20>=image.height:return links
+    pix=image.convert('L').load()
+    def head(end,direction):
+        # Head must widen behind the tip on both sides of shaft and narrow
+        # toward tip; avoid classifying a plain straight connector as arrow.
+        widths=[]
+        for dist in (7,14,21):
+            x=end-direction*dist
+            offsets=[dy for dy in range(-20,21) if pix[x,y+dy]<=64]
+            if not offsets or min(offsets)>-2 or max(offsets)<2:return False
+            widths.append(max(offsets)-min(offsets))
+        return widths[0]>=4 and widths[-1]>=widths[0]+8
+    lr=head(c,1);rl=head(b,-1)
+    if lr==rl:return links
+    links.append({'from':left['text'] if lr else right['text'],'to':right['text'] if lr else left['text'],'symbol':'→','bbox':[b,y-20,c-b+1,41],'connection_verified':False,'origin':'VISIBLE_RECTANGLES_SHAFT_AND_ARROWHEAD'})
+    return links

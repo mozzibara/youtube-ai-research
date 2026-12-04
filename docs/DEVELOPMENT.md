@@ -4441,3 +4441,40 @@ R01 OPEN, comparison COMPLETE, BASE_SELECTED_NOT_ACCEPTED.
 R02/R03 OPEN; R04 live route remains BLOCKED; offline exit BLOCKED.
 No change to prior frozen baselines or production permissions.
 RELEASE HOLD.
+
+
+### R01 specialist projection using the returned actual engine output (2026-12-04)
+
+Primary R01; exact scope and AGENTS read. Unmet required types after
+completed engine selection. Change only av_specialist.py and its tests
+plus append-only log. No new engine search, inference, installation,
+downloads, or changes to frozen foundations. Add PP-StructureV3 raw
+projection retaining actual OCR words/boxes/confidence and raw block
+text, region/cell RGB crop hashes, candidate-only typing, trailing
+space normalization and same-title revision observation; code geometry
+four-space candidate indentation with two unique matching lines for
+scroll-origin transfer, no guessed absolute indentation when unanchored;
+terminal prompt/output roles, explicit formula separation (matrix
+unchanged), inert HTML cell coordinates/spans/boxes, visible pixel
+geometry for simple linear/log charts with numeric estimates/uncertainty
+and single blue series, and simple two-rectangle visible shaft/arrowhead
+candidate. No arbitrary OCR correction, execution, hidden content,
+invented cell or semantic action. Missing/unsupported remains review.
+Chart estimate tolerance based on label position/line pixels, not
+certification against the stricter gold pixel tolerance. Multiple plots
+or complex shapes may abstain; no general chart/diagram claim.
+
+Local replay using original V4 ZIP (43bd9c27...6543d5) and its 12 raw
+Paddle JSON/PNG pairs: prototype output 14 slide text lines, revision
+f02/f04, 9/10 exact visible code lines (theta error retained), 3
+terminal roles (2/3 exact text; demo. py retained), 3 separate formula
+candidates (2/3 exact, incorrect matrix retained), table 9/10 exact
+with merged header, two visible chart plots (linear/log, 6 approximate
+points), one observed Client-to-Server arrow candidate. These are
+development-set replay results, not held-out generalization or fresh
+inference. Exact gold targets remain unmet; chart uncertainty is not
+a substitute for strict tolerance. Final code includes extra finite/
+bounds guards; seven targeted regressions based on sanitized actual
+geometry and generated pixels; no private archive or machine paths
+tracked. CI pending; no R01 exit acceptance. R02 representative
+evidence and R03 actual product run still required. Release HOLD.

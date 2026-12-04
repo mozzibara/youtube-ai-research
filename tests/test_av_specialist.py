@@ -61,5 +61,94 @@ class SpecialistTests(unittest.TestCase):
             self.assertFalse(result["engine_selection_verified"])
 
 
+class PaddleProjectionTests(unittest.TestCase):
+    @staticmethod
+    def raw(blocks, size=(1280,720), words=()):
+        return {"width":size[0],"height":size[1],
+                "model_settings":{"use_doc_preprocessor":False,"use_seal_recognition":False,"use_chart_recognition":False},
+                "parsing_res_list":[{"block_label":k,"block_content":t,"block_bbox":b,"block_order":i} for i,(k,t,b) in enumerate(blocks)],
+                "overall_ocr_res":{"rec_texts":[t for t,b in words],"rec_boxes":[b for t,b in words],"rec_scores":[0.9]*len(words)}}
+
+    def test_actual_code_geometry_and_scroll_candidate(self):
+        from PIL import Image
+        image=Image.new("RGB",(1280,720),"white")
+        first=self.raw([("text","def total(items):",[64,67,367,97]),
+                        ("text","value = θ",[134,138,300,164]),
+                        ("text","for x in items:",[134,208,401,234]),
+                        ("text","value += x ",[205,279,388,304])])
+        a=s.project_paddle(first,image)
+        self.assertEqual([x["visible_line"] for x in a["code"]],["def total(items):","    value = θ","    for x in items:","        value += x"])
+        self.assertEqual(a["slide"],[])
+        z=self.raw([("text","for x in items:",[134,68,401,95]),
+                    ("text","value += x ",[206,139,388,165]),
+                    ("text","return value ",[136,209,351,235])])
+        self.assertEqual([x["visible_line"] for x in s.project_paddle(z,image,a)["code"]],
+                         ["    for x in items:","        value += x","    return value"])
+        self.assertIsNone(s.project_paddle(z,image)["code"][0]["visible_line"])
+
+    def test_slide_revision_and_terminal_not_slide(self):
+        from PIL import Image
+        im=Image.new("RGB",(1280,720),"white")
+        rows=[("text","Network basics ",[67,70,285,103]),("text","Request",[67,183,304,213])]
+        a=s.project_paddle(self.raw(rows),im)
+        b=s.project_paddle(self.raw(rows+[("text","Status 201",[68,290,250,323])]),im,a)
+        self.assertEqual(a["slide"][0]["raw_text"],"Network basics ")
+        self.assertEqual(a["slide"][0]["text"],"Network basics")
+        self.assertTrue(b["revision_candidate"])
+        t=s.project_paddle(self.raw([("text","PS> python demo. py ",[65,69,386,99]),("text","Result: 12",[65,139,245,164])]),im)
+        self.assertEqual([x["role"] for x in t["terminal"]],["command_candidate","output_candidate"])
+        self.assertEqual(t["slide"],[])
+
+    def test_formula_preserves_matrix_error_and_splits_explicit_separator(self):
+        self.assertEqual(s.formula_parts(r"\frac{3}{7}\quad x^{2}=9"),[r"\frac{3}{7}","x^{2}=9"])
+        matrix=r"\left[\begin{array}{l l l l}{1}&{0}&{}\\ {0}&{1}&{}\end{array}\right]"
+        self.assertEqual(s.formula_parts(matrix),[matrix])
+
+    def test_table_span_and_cell_geometry(self):
+        row={"pred_html":'<table><tr><td colspan="2">Header</td></tr><tr><td>ltem</td><td>2</td></tr></table>',
+             "cell_box_list":[[0,0,100,20],[0,20,50,40],[50,20,100,40]]}
+        cells=s.table_projection(row,(100,40))
+        self.assertEqual([(x["row"],x["column"],x["colspan"],x["text"]) for x in cells],[(0,0,2,"Header"),(1,0,1,"ltem"),(1,1,1,"2")])
+        with self.assertRaisesRegex(ValueError,"AV_TABLE_BOX_COUNT"):
+            s.table_projection({**row,"cell_box_list":[]},(100,40))
+
+    def test_diagram_requires_visible_arrowhead(self):
+        from PIL import Image,ImageDraw
+        im=Image.new("RGB",(1280,720),"white");d=ImageDraw.Draw(im)
+        d.rectangle((80,170,450,340),outline="black",width=4)
+        d.rectangle((810,170,1180,340),outline="black",width=4)
+        d.line((450,255,810,255),fill="black",width=4)
+        labels=[{"text":"Client","bbox":[134,221,101,43]},{"text":"Server","bbox":[872,222,113,43]}]
+        self.assertEqual(s.diagram_geometry(im,labels,[78,167,1101,173]),[])
+        d.polygon([(780,240),(810,255),(780,270)],fill="black")
+        links=s.diagram_geometry(im,labels,[78,167,1101,173])
+        self.assertEqual([(x["from"],x["to"]) for x in links],[("Client","Server")])
+
+    def test_chart_visible_linear_and_log_candidates(self):
+        from PIL import Image,ImageDraw
+        im=Image.new("RGB",(1280,720),"white");d=ImageDraw.Draw(im);labels=[]
+        for x,vals in [(120,["2","1","0"]),(760,["100","10","1"])]:
+            d.line((x,120,x,540,x+450,540),fill="black",width=3)
+            for y,t in zip((140,340,540),vals):
+                d.line((x-10,y,x,y),fill="black",width=2)
+                labels.append({"text":t,"bbox":[x-100,y-20,40,32]})
+            d.line((x,540,x+420,140),fill="blue",width=3)
+            for j in range(3):
+                labels.append({"text":str(j),"bbox":[x+210*j-10,555,20,27]})
+        plots=s.chart_geometry(im,labels,[0,0,1280,720])
+        self.assertEqual([p["scale"] for p in plots],["linear","log10"])
+        self.assertTrue(all(len(p["series"])==3 for p in plots))
+
+    def test_reject_wrong_dimensions_and_nonlocal_settings(self):
+        from PIL import Image
+        im=Image.new("RGB",(100,100),"white")
+        raw=self.raw([],size=im.size)
+        with self.assertRaisesRegex(ValueError,"AV_PADDLE_FRAME_SIZE"):
+            s.project_paddle({**raw,"height":1},im)
+        raw["model_settings"]["use_chart_recognition"]=True
+        with self.assertRaisesRegex(ValueError,"AV_PADDLE_SETTINGS"):
+            s.project_paddle(raw,im)
+
+
 if __name__=="__main__":
     unittest.main()
