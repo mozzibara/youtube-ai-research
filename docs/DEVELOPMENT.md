@@ -5012,3 +5012,49 @@ no scope/pin/workflow, legacy WP4/WP5 or approval changes. New exact full
 Windows/Ubuntu CI required; not a claim of successful regression yet.
 Actual launches/connections/submissions and new approval remain 0;
 production adapter, actual local/remote acceptance and release blocked.
+
+
+### R04 CI #340 exact paired regression acceptance (2026-12-04 KST)
+
+Primary R04, closure of the reproduced strict JSON rejection-code regression
+from CI #339 only. Exact tested head 4569e90f26430780043775249efa5acd1fccbc5d;
+run 47277549079 attempt 1, checkout f7e09bffaa453ae20de5210dee4814fcb136ca78.
+All three jobs completed SUCCESS 06:05:51 UTC (15:05:51 KST).
+Public audit job 144854879169: PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+FINAL_SCOPE_PASS changed=4 locked_policy=27e32494bc94ef1d64ef0634e3d24ce588de076e.
+Windows job 144854933257: 891/891 PASS, 0 failures/errors/skips, 472.597s.
+Ubuntu job 144854933247: 881 PASS + 10 expected platform skips, 0 failures/
+errors, 891 total, 166.956s. Both: all 77 AV tests including 11 paired v2
+tests PASS, specifically test_duplicate_keys_and_incomplete_partition PASS.
+FFmpeg libx264/aac, compile, full unit suite, WP4/WP5 standalone preflight,
+Phase 5D/E/F preflights PASS; Phase 5E/F failed_scenarios=0 and Phase 5D
+violations=0 on both. No logged error/warning annotation found.
+
+Raw ASCII acceptance JSON digests independently recomputed against logged
+SHA256 (standard SHA256 abc self-test passed):
+Windows 21118 bytes
+e915303686e6740c1fa7284a7d42905cef6cd977c192fdc65f6dcbddeb422c3a
+Ubuntu 2470 bytes
+894166f984653a114237aebc47dcf52290f2c6546232fdb311eedb3d0258780a
+Both required_platform_evidence_complete=true; all required platform
+checks true. Windows synthetic ConPTY success (18/18 input bytes, hash/
+marker/PID/ACK/drain/reader join/exit verified, exit0, handle close
+failures0, console mask7, no truncation, output281 bytes), all six
+fault cases verified. Synthetic journal final reserved5 settled4 remaining1,
+STOPPED_CONSUMED_NO_REPLAY, replay false, production_ledger_modified=false.
+Settled is not necessarily successful. Crash recovery blocks prior attempts
+and contention; Ubuntu supported before_worker case also PASS.
+These are synthetic transport/ledger results, not AGY transport proof.
+
+Strict parser regression CLOSED / OFFLINE_REGRESSION_VERIFIED; stop code
+changes for this defect. CI #340 is the exact tested v2 paired comparator
+code baseline, not product acceptance. No new defects evidenced by this
+run. Preserve earlier frozen local AV baseline and v1 history. R04 actual
+production reservation/dispatch and AV integration remain incomplete,
+Scope v2 exact path fence still excludes historical WP4/WP5 changes.
+R01-R03 actual selected-engine and human-gold representative/long-run
+acceptance remains open. R05 offline_product_exit BLOCKED, R06 not
+authorized. Model_requests=0, provider_usage UNKNOWN; no AGY launch/
+connection/submission, runtime/ledger modification, new approval,
+download, acquisition, main merge or release. RELEASE HOLD.
+Document-only append; subsequent document CI is distinct from #340 evidence.
