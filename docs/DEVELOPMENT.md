@@ -4680,3 +4680,95 @@ R05 offline_product_exit=BLOCKED; R06 actual acceptance not authorized.
 No new model calls, AGY/ACP, downloads, private runtime or ledger changes,
 owner PC operations, main merge or release. Provider usage UNKNOWN;
 all prior approval/replay restrictions preserved. RELEASE HOLD.
+
+
+### R04 final AGY feasibility decision and remaining scope (2026-12-04 KST)
+
+Primary R04: unmet exclusive upstream request ceiling and independently
+verified effective model/effort/native media boundary. Decision record
+only, not a code or test change. Retain frozen CI #334 R01-R03 code and
+all WP4/WP5 evidence, permits, historical reservations and hard fences.
+AGY subscription route: NOT_FEASIBLE_UNDER_CURRENT_CONTRACT /
+RESEARCH_STOPPED. This is a product acceptance decision on available
+evidence, not a claim that AGY cannot transcribe media or could never
+gain a suitable interface.
+
+Existing evidence: Gate 0 local acceptance CLOSED; historical binary
+identity matched, independent vendor trust UNKNOWN. Previously observed
+Flash Medium unavailable and automatic Neon High substitution; Carbon
+High selector readback candidate only. Actual no-prompt ACP report:
+image=true, embeddedContext=true, audio=false, native MP4 UNKNOWN.
+ACP ContentBlock has no standard video type; resource embedding does
+not attest native provider ingress. UIA cannot verify exact editable
+input; synthetic ConPTY proves local transport only. Prior stopped slot
+consumed, not replayable; provider usage UNKNOWN, remaining approval 0.
+Synthetic one-use permit does not prove exclusive actual upstream routing.
+
+Public documentation reviewed 2026-12-04: Antigravity supports interactive
+video attachments and model/effort selection, but changelog explicitly
+describes automatic transient API retries and silent ACP retries; no
+preventive one-generation limit or exclusive account-based generation
+path established in reviewed CLI reference. Tool permissions, process
+ownership, one prompt, quota or logs cannot prove a provider request
+ceiling. Separate API-key/custom endpoint mode does not inherit the
+subscription entitlement or constitute proof of exclusive routing.
+Sources:
+- https://antigravity.google/docs/cli/reference
+- https://antigravity.google/docs/cli/prompting
+- https://antigravity.google/docs/changelog
+- https://agentclientprotocol.com/protocol/v1/content
+- https://agentclientprotocol.com/protocol/v1/prompt-turn
+
+Stop new UIA/ACP/ConPTY/statusline/hooks/gateway/AGY investigations,
+model sweeps, retries and pilots of this route. Preserve code and reports
+as historical/maintenance-only; no removal or scope-fence edits.
+
+Alternatives, NOT selected/approved: (A) local multilingual ASR using
+faster-whisper/CTranslate2, recommended single candidate large-v3
+CPU int8 subject to capacity and quality validation; no provider API
+charge, separate explicit package/weight acquisition, disk/RAM/CPU time
+and actual Korean/English/code-term fidelity unknown. GPU is not assumed;
+no alternative model sweep or automatic CPU/GPU/model fallback.
+(B) direct Gemini API with explicit native audio or MP4 request, a pinned
+available model and effort, separate credential/billing; no agent or
+tool loops, retries, streaming reconnects or background dispatch.
+A single client request is not proof of all provider-internal executions;
+the owner-approved boundary and supported preventive cap must be
+established before live dispatch, otherwise BLOCKED. Example pricing
+only: Gemini 3.1 Flash-Lite standard paid audio input USD 0.50/1M,
+text/image/video input 0.25/1M, output including thinking 1.50/1M.
+No model chosen and no account availability, quality or cap verified.
+Sources:
+- https://github.com/SYSTRAN/faster-whisper
+- https://ai.google.dev/gemini-api/docs/pricing
+- https://ai.google.dev/gemini-api/docs/audio
+- https://aistudio.google.com/docs/get-started
+
+Owner must select exactly one route before implementation or installation.
+Recommend A given fixed local visual stack, no remote request budget and
+source fidelity goal. Minimal authorized-after-selection implementation:
+av_speech.py and test_av_speech.py with only required integration deltas
+in existing allowed AV paths and dependency pin file. Reuse same-source
+hash/PTS and 300s default / 120s quality windows, zero overlap; preserve
+original speech evidence, timestamps, explicit missing/uncertain spans,
+verified archived speech compatibility and no-clobber bundle. Local route:
+exact installed package/model file identities, explicit local paths,
+network disabled, bounded owned worker/CPU/RAM/time, one deterministic
+window attempt, checkpoint/pause/resume without duplicate completed
+work; no implicit download, translation, invented timestamps or remote
+fallback. Remote route only if separately approved: supported exclusive
+dispatch boundary, durable one-use permit before forwarding, raw response
+and request/model/effort identity, no retry/refund/replay or substitute;
+two independent 300s pilots separately authorized and sequentially
+reviewed, not whole-video acceptance. Do not implement both routes.
+
+R02/R03 actual local selected visual engine and representative human gold
+remain OPEN. Reuse independent speech gold for chosen route; actual
+speech norm CER <=10%, exact complete windows, raw CER/WER, no unmarked
+missing interval or critical fabrication, representative >=600s run
+and verified export. Local route does not require provider pilots.
+R04 remains BLOCKED_OWNER_ROUTE_DECISION; feasibility decision complete,
+implementation/actual acceptance not started. R05 offline_product_exit
+BLOCKED and R06 not authorized. No new model calls, AGY/ACP connections,
+credential/config changes, model downloads, private runtime/ledger writes,
+reservation/approval, main merge or release. RELEASE HOLD.
