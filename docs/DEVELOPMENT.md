@@ -4614,3 +4614,69 @@ repository, so no local full test result claimed. R01 OCR errors require
 actual evidence; no speculative text/matrix correction. R01-R03 actual
 selected-engine video, representative human gold and >=600s evidence
 remain OPEN. R04 remains BLOCKED. RELEASE HOLD.
+
+
+### CI #334 final evidence and frozen R01-R03 offline code baseline (2026-12-04 KST)
+
+Primary R03, evidence record only; includes R01/R02 regression results.
+Exact FINAL_SCOPE.md and AGENTS.md preserved. The remaining unmet R03
+criterion is the actual selected-engine product run, not another generic
+code or test expansion. Only this append to DEVELOPMENT.md is changed.
+
+Frozen tested code head 7a0c4a7cf468f653dc0bb55e1be8a6405446b475,
+base 0b56dbec10c55c310e4e29cd357645af899c05ea, checkout
+5ab00ff43080c137df3992946addf0c75efe37dd, CI #334 run 47244603594.
+Final attempt 2 completed SUCCESS at 2026-12-04 11:10:50 KST;
+all three effective jobs SUCCESS. Attempt 1 Windows job 144744598728
+and public audit job 144744499055 retained; attempt 2 Ubuntu job
+144759738839 reran only the canceled platform on the same head/checkout.
+Attempt 1 Ubuntu job 144744598801 canceled after approximately 23m25s
+FFmpeg setup and partial unit execution near the 25-minute job limit;
+timeout is the best-supported explanation, not a proven cancellation
+actor. Attempt 2 completed in 3m50s, no workflow change or further rerun.
+
+Windows 880/880 (681.021s); Ubuntu 870 PASS + 10 platform skips
+(164.683s), zero failures/errors. All 66 AV tests on each platform:
+product 13, acquire/long 8, checkpoint 13, quality 17, specialist 12,
+acceptance 3. Per-window specialist reference coverage, module-entry
+preview, selected checkpoint pause/resume, deduplication and tamper
+regression PASS. Mock inference/actual synthetic video is not actual
+PaddleOCR engine acceptance. FFmpeg libx264/aac verified, all existing
+WP4/WP5 and Phase 5D/5E/5F preflights PASS; no logged CI error/warning
+annotations in successful jobs. PUBLIC_SNAPSHOT_PASS files=200
+violations=0; FINAL_SCOPE_PASS changed=12, immutable policy
+ccb2c2b5871706d53470b8998d077bc4bbe75ac5.
+
+Both raw CI acceptance JSON SHA256 values independently recomputed
+from the exact logged ASCII JSON and matched the logged digests:
+Windows attempt 1 (21118 bytes)
+d8ef1fc7e355d2c61146f97672122be51ff09fb38c9d0466a6280c06cf661bc0
+Ubuntu attempt 2 (2470 bytes)
+6345ca89a2225034e017992ad242f366491bad168e67d3d996c2043438989f3c
+Both required_platform_evidence_complete=true. Windows nine required
+checks true: anonymous pipe, bounded parent handles, disposable ledger,
+job attribute failure, job lifecycle, journal process kill, Native
+faults/journal/success. Native success: 18/18 input bytes, hash/PID/
+marker/ACK observed, drained, child exit 0, zero handle close failures;
+six fault scenarios verified. Synthetic journal reserved 5, settled 4,
+remaining 1, STOPPED_CONSUMED_NO_REPLAY. Ubuntu journal process kill
+true; Windows-only Native claims are not extended to Ubuntu.
+
+R01-R03 CODE_BASELINE_FROZEN / OFFLINE_REGRESSION_VERIFIED for the
+exact tested code above. No additional regression defect found; no
+source, dependency, tests, workflow, scope or historical evidence
+changes in this recording commit. Any resulting documentation-only CI
+is a distinct commit/run, not the source of the #334 evidence. Earlier
+frozen #303/#308/#316/#319 baselines remain intact. Freeze is maintenance
+only until a specific required acceptance failure is demonstrated.
+R01 OPEN: real selected-engine fixture recognition and fidelity.
+R02 OPEN: actual three fixture groups, three authorized representative
+videos with independent human gold, >=600s local run and speech
+reference as applicable; no quality threshold deemed passed by CI.
+R03 OPEN: actual prepared local Paddle worker, source-bound complete
+reviewable bundle, pause/resume/export and quality evaluation.
+R04 BLOCKED: single route decision and upstream boundary outstanding.
+R05 offline_product_exit=BLOCKED; R06 actual acceptance not authorized.
+No new model calls, AGY/ACP, downloads, private runtime or ledger changes,
+owner PC operations, main merge or release. Provider usage UNKNOWN;
+all prior approval/replay restrictions preserved. RELEASE HOLD.
