@@ -4772,3 +4772,152 @@ implementation/actual acceptance not started. R05 offline_product_exit
 BLOCKED and R06 not authorized. No new model calls, AGY/ACP connections,
 credential/config changes, model downloads, private runtime/ledger writes,
 reservation/approval, main merge or release. RELEASE HOLD.
+
+
+### R04/R06 operational policy v2 and paired audiovisual experiment design (2026-12-04 KST)
+
+Primary R04; decision/design record only. Owner requested the finalized
+amendment proposal and experiment contract, not actual live authorization.
+Current canonical FINAL_SCOPE v1 and pinned checker remain active; this
+append does not supersede them. Proposed AGY_OPERATIONAL_POLICY_V2 and
+AGY_AV_PAIRED_PILOT_V2, DESIGN_FINALIZED_PENDING_ACTIVATION.
+Prior AGY infeasibility under v1 remains a historical valid decision.
+No model, endpoint, executable, input or budget is actually authorized.
+
+Proposed Scope v2 deltas only:
+R01 retain selected local PaddleOCR PP-StructureV3 and native evidence;
+allow one controlled AGY joint audio/visual challenger under R06, not
+a generic model/engine sweep. Do not remove local OCR or deterministic
+source/PTS/frame/crop/hash processing before evidence-based selection.
+R02 identical applicable gold and thresholds for local and AGY projections,
+with actual matched-input Paddle results (reuse sealed identical source,
+engine/config/PTS/crop identities only; otherwise one local run). Existing
+12 stills/development replay and Gemini Apps supplied summary are not
+same-input held-out gold or AGY acceptance. Three representative videos,
+independent gold and >=600s acceptance remain required for full release.
+R03 reuse five existing CLI, source/checkpoint/export and old speech data;
+optional versioned raw AGY joint response sidecar, separate speech/visual
+claims from observed local evidence, no automatic dispatch via resume/export.
+R04 one subscription AGY route candidate; replace unprovable upstream
+request ceiling with durable project submission/attempt ceiling. Vendor
+internal execution/retry/fallback count UNKNOWN, not zero or one; no
+promise of absolute provider usage/cost. Requested/observed model+effort,
+official distribution provenance and pinned executable, verified local
+attachment/hash and isolated media session, actual blind fidelity. No
+independent provider byte/model proof required as a precondition under
+the proposed boundary, but unknowns never promoted to verified. Known
+mismatch, missing observable candidate/attachment, unsafe isolation,
+unapproved billable credits, rate limit or policy refusal stop. No
+project retry/substitution, extra paid usage, unrelated tools or agents.
+Permission-bypass flag conditional on genuinely enforced containment,
+not mere sandbox flag; otherwise blocked. Manual first, one active job,
+no automatic launch/staging/background submission. Future per-video
+approval and sequential automation require separate validated contract.
+R05 retain actual visual/evidence and exact standard CI exit; distinguish
+offline readiness from remote quality, keep BLOCKED where required.
+R06 replace independent distinct-media pilots ONLY for this paired
+experiment by two purpose-bound slots on the SAME fresh 300s input:
+A speech-only, B joint speech+visual. Different prompt/slot/plan/session,
+same exact media/source/window/model/effort/config; no prior reserved
+source/media; one intentional second exposure solely under sealed pair
+contract. All other duplicate/no-replay/history constraints unchanged.
+No third slot, extra calibration or retry; A fully settled, reviewed and
+passes gates before separate approval for B. Inconclusive/failure is a
+valid endpoint; never spend B to retry A. Full-video, contiguous >=600s
+and representative URL-to-bundle acceptance not proven by this pair.
+No follow-on actual submission under this contract; separate new approval
+if later needed. Release HOLD until required actual evidence and owner
+decision. No auto merge, release, alternative ASR/API development or
+extra transport/diagnostic series.
+
+Experiment: select one new authorized existing local exact 300s clip
+with mixed Korean/English speech, code/terminal, slide/reveal, fraction/
+script/matrix, merged table, calibrated linear/log chart, diagram/UI,
+silence and brief state. Prefer representative real content satisfying
+coverage, otherwise explicitly authored composite (not representative
+acceptance). Seal exact source/media hashes, physical stream/PTS offsets,
+frame/crop index, engine/weights/config, policy+commit+CI, rights/consent,
+both prompts, output schemas, model/effort and executable identities,
+expected transport, timeout/output limits, approved cost setting and
+historical inventory before any submission. No data/threshold changes
+after A. Freeze independent human-reviewed speech and visual gold;
+include every required class, nonempty denominators, short-state separate
+scores, chart pixel/tick tolerance, visible-only ground truth. Gold and
+local OCR/other slot output inaccessible to AGY. Same exact MP4, no
+caption/URL/context tools or hidden data, fresh isolated session each.
+Same common speech prompt, B adds only bounded visual instructions; keep
+speech event timestamps/uncertainties and full physical 0..300000ms
+partition. For exact-window speech evaluator use a predeclared common
+physical evaluation partition and sealed onset mapping, not forced
+sentence cuts or invented event times; also retain full-clip CER/WER.
+No source-label leakage. Native input transport is single documented TUI
+attachment candidate; do not equate text-only headless/ACP or synthetic
+ConPTY with actual media. If staging can submit or run a generation
+without controlled intent, stop. No new diagnostics beyond minimal
+contract-bound readiness. Exact candidate model Carbon High only if
+currently observable and separately approved; no historical availability
+assumed. Missing input/model/transport/billing/rights/containment means
+BLOCKED; do not spend a slot.
+
+Each slot: exact separate one-slot consent after preparation, atomic
+reservation under existing lock before submission-capable operation,
+durable submit intent before one manual submit; one consumption on
+uncertainty, no refund/replay, no automatic click or retry. Capture raw
+response/session-correlated observed warnings/model/effort/attachment,
+exit/terminal status, local wall time and optional before/after quota
+snapshot (not per-request attribution). Validate immutable receipt and
+export; review A against independent gold before B approval. Any policy
+refusal, summary replacement, partial/truncated output, unexpected tools,
+model substitution, mismatch, unknown submission/capture or quality
+failure stops pair; B remains unspent. Even successful A cannot authorize B.
+
+Scores: speech raw CER, normalized CER <=10%, raw/normalized WER,
+exact full coverage/missing/unmatched, critical fabrication zero.
+B speech must independently pass and normalized CER increase versus A
+<=2 percentage points (proposed engineering non-degradation gate, not
+statistical non-inferiority). Visual B and Paddle independently score
+screen normalized CER <=5%, salient state recall >=95% for >=1s states,
+brief separately, visible code lines/formula tokens/table cells/chart
+labels >=95% and each applicable typed precision/recall >=95%, calibrated
+chart coordinate residual and observed diagram links. Terminal and spans
+included, all reference gaps explicit. Source integrity/physical partition
+100%, unmarked gaps and critical fabricated content zero. Unknowns/missing
+are not correct. Verify links to actual local frames/crops; model-reported
+times or coordinates alone not proof. Use identical gold and denominators,
+report per-class actual counts, false positives, abstentions, raw metrics,
+time, peak memory if available, disk, quota observations. No manufactured
+millisecond timestamps or unobservable values. Human evidence review
+required; current evaluator has no accepted AGY projection adapter yet.
+
+Decision: both speech gates + all B visual/evidence gates pass => AGY joint
+candidate for bounded tested scope, local evidence extraction retained;
+if B speech passes but visual fails and Paddle passes => A architecture
+(AGY speech+Paddle visual), or limited hybrid only where predeclared
+evidence-linked conflict rules and merged outputs actually pass, not
+oracle gold selection. If B speech degrades/fails and A/Paddle pass =>
+speech-only + Paddle candidate; if A fails, B not run, no route acceptance.
+If neither visual route meets required criteria, BLOCKED and fix only
+demonstrated required gap; if both pass select simpler lower observed
+cost/time with fidelity intact. One sample is feasibility not general
+superiority, no new remote route chosen on failure. Preserve existing
+Paddle and historical AGY code regardless of candidate result.
+
+Activation blocker: old checker pin ccb2c2b5871706d53470b8998d077bc4bbe75ac5
+requires exact old workflow and immutable scope. Existing
+wp5_release_acceptance._scope rejects identical media/source/batch and
+preview rejects previously reserved media; require_reserved_experiment
+calls the hard observation fence. Do not clone or relabel to bypass.
+Actual activation requires explicit owner approval for versioned scope,
+checker/pin/workflow transition with exact grandfathered history and
+minimal path fence; preserve v1 runtime/test semantics and past ledgers.
+Exact implementation paths to be narrowed from actual necessary call
+graph: wp5_release_acceptance, wp5_authorization, production_controller,
+research_batch, wp5_observation_contract, AV speech/quality integration,
+affected existing tests; no blanket allowlist. Synthetic regressions for
+v1 rejection, v2 pair-only duplicate exception, distinct slot identity,
+approval sequencing, cap/concurrency/crash/timeout/no replay, mismatches,
+output/quality failure and no dispatch from resume/export. Only design
+record appended now; no code or canonical scope modification. CI #334
+code baseline preserved. Remaining approved submissions 0; no AGY/ACP,
+acquisition, downloads, installation, runtime/ledger or approval change.
+RELEASE HOLD.
