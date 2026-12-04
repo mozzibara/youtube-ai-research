@@ -4519,3 +4519,38 @@ tamper rejection, mutual exclusion. Actual Windows product worker,
 pause/resume with selected engine, representative evidence and
 quality acceptance not yet verified. No new PC operation requested.
 CI pending. R01-R03 OPEN, RELEASE HOLD.
+
+
+### R02 minimum reuse corpus and selected-output quality metrics (2026-12-04)
+
+Primary R02; existing evaluator and fixture modules only, plus directly
+required selected chart calibration fields and atomic worker marker
+correction. Preserve v2 report for old jobs. Read selected structure
+sidecar; score terminal text, formula tokens with structural controls
+and braces retained, explicit cell coordinates/spans, chart axis label
+association, calibrated pixel residual against independent gold
+tolerance (not broad uncertainty interval), observed diagram links,
+text-state proxy including short states. No empty applicable denominator
+passes, no semantic/human attestation or threshold relaxation. V3
+selected report preserves existing CER/WER and exact candidate scores;
+type-inapplicable classes are still conservatively not accepted in
+current per-fixture pass gate. Formula lexical metric is not mathematical
+equivalence. Critical source fidelity review still required.
+
+Reuse exact returned V4 ZIP and independently authored twelve stills
+for the three already required synthetic groups; generate silent 1280x720
+MP4s with alternating 400/600ms frame intervals, one explicit 400ms
+Note overlay in lecture group; source-hash-bound gold and original still
+hashes. No new representative corpus or speech recording. Local FFmpeg
+prototype on the exact returned inputs produced 8.440s lecture, 8.040s
+coding, 8.040s math/data; ffprobe confirmed variable PTS and 400ms
+overlay. The production fixture helper additionally checks source via
+PyAV (not installed in this development container); actual helper and
+full video product execution await CI/operator verification. No
+operator setup or rerun requested; no new downloads/model calls.
+Three targeted evaluation regressions plus existing full CI. Returned
+still results are now development regression inputs, not held-out
+representative videos. R02 not closed: actual selected-engine video
+evaluation, independent representative human gold, >=600s run and
+speech reference remain open. R01/R03 acceptance still incomplete.
+Scope unchanged; RELEASE HOLD.

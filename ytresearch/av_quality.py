@@ -9,12 +9,17 @@ from __future__ import annotations
 import argparse
 import json
 import unicodedata
+import math
+import re
+from collections import Counter
+from itertools import zip_longest
 
 from . import research_batch as b, av_source as s, av_checkpoint as c
 from .wp6_workspace import COMPLETE
 
 KINDS=("slide","code","formula","table","chart_labels","chart_series","diagram")
 LIMIT=64*1024**2
+SPECIALIST_KINDS=("terminal","table_spans","chart_axis_labels","chart_points")
 
 
 def norm(text):
@@ -97,9 +102,13 @@ def validate_gold(gold,source):
                isinstance(row["id"],str) and row["id"] not in ids and
                isinstance(row["text"],str) and len(row["text"])<=20000 and
                isinstance(row["expected"],dict) and
-               set(row["expected"])<=set(KINDS) and
+               set(row["expected"])<=set(KINDS+SPECIALIST_KINDS) and
                all(isinstance(x,list) and len(x)<=10000 for x in row["expected"].values()),
                "AV_GOLD_WINDOW_INVALID")
+        if "salient_text" in row:
+            s.need(isinstance(row["salient_text"],list) and 0<len(row["salient_text"])<=200 and all(isinstance(x,str) and norm(x) for x in row["salient_text"]),"AV_GOLD_SALIENT_TEXT")
+        if "chart_points" in row["expected"]:
+            s.need(type(row.get("chart_pixel_tolerance")) in (int,float) and 0<row["chart_pixel_tolerance"]<=10 and all(isinstance(x,list) and len(x)==3 and type(x[0]) is int and x[0]>=0 and all(type(v) in (int,float) and math.isfinite(v) for v in x[1:]) for x in row["expected"]["chart_points"]),"AV_GOLD_CHART_TOLERANCE")
         ids.add(row["id"]);end=row["end_ms"]
     s.need(end==source["duration_ms"],"AV_GOLD_COVERAGE")
     s.need(gold["speech_applicability"] in ("NO_AUDIO_STREAM","REFERENCE_REQUIRED"),
@@ -161,7 +170,104 @@ def speech_threshold(speech):
             speech.get("unmatched_prediction_windows",0)==0)
 
 
+def paddle_frame(side,fid):
+    rows=[r["projection"] for r in side.get("frames",[]) if r["frame_id"]==fid]
+    s.need(len(rows)<=1,"AV_QUALITY_DUPLICATE_FRAME")
+    return rows[0] if rows else None
+
+
+def paddle_units(p):
+    out={k:[] for k in KINDS+SPECIALIST_KINDS}
+    if p is None:return out
+    out["slide"]=[r["text"] for r in p["slide"]]
+    # Unanchored indentation remains a wrong/incomplete line, not success.
+    out["code"]=[r["visible_line"] for r in p["code"]]
+    out["terminal"]=[r["text"] for r in p["terminal"]]
+    out["formula"]=[v for r in p["formula"] for v in r["latex_candidates"]]
+    for t in p["table"]:
+        cells=t["cells"]
+        rows=[[None]*max(c["column"]+c["colspan"] for c in cells) for _ in range(max(c["row"]+c["rowspan"] for c in cells))]
+        for c in cells:
+            rows[c["row"]][c["column"]]=c["text"]
+            out["table_spans"].append([c["row"],c["column"],c["rowspan"],c["colspan"],c["text"]])
+        out["table"].extend(rows)
+    index=0
+    for c in p["chart"]:
+        out["chart_labels"].extend(r["text"] for r in c["labels"])
+        for plot in c["plots"]:
+            for axis in ("x","y"):
+                out["chart_axis_labels"].extend([index,axis,r["text"]] for r in plot[axis+"_ticks"])
+            for point in plot["series"]:
+                out["chart_series"].append([index,point["x_label"],point["y_estimate"]])
+                out["chart_points"].append({"plot":index,"point":point,"x_fit":plot["x_fit"],
+                                            "y_fit":plot["y_fit"],"scale":plot["scale"]})
+            index+=1
+    for diagram in p["diagram"]:
+        out["diagram"].extend([r["from"],r["symbol"],r["to"]] for r in diagram["links"])
+    return out
+
+
+def counts(expected,predicted,correct):
+    return {"expected":expected,"predicted":predicted,"correct":correct,
+            "missing_or_wrong":expected-correct,"extra_or_wrong":predicted-correct,
+            "recall":correct/expected if expected else None,"precision":correct/predicted if predicted else None}
+
+
+def multiset_stats(pairs):
+    # Exact positions/spans/axis IDs are part of each typed unit. Duplicates
+    # remain penalized; ordering of independently located cells is irrelevant.
+    n=m=hits=0
+    for a,z in pairs:
+        aa=Counter(tuple(x) if isinstance(x,list) else x for x in a)
+        zz=Counter(tuple(x) if isinstance(x,list) else x for x in z)
+        n+=len(a);m+=len(z);hits+=sum((aa&zz).values())
+    return counts(n,m,hits)
+
+
+def latex_tokens(value):
+    # Keep structural controls, braces, separators and matrix shape.
+    # Only presentation whitespace is ignored; no semantic rewrite.
+    return re.findall(r'\\[A-Za-z]+|\\.|[^\s]',value)
+
+
+def formula_token_stats(pairs):
+    n=m=hits=0
+    for a,z in pairs:
+        for x,y in zip_longest(a,z,fillvalue=""):
+            aa,zz=latex_tokens(x),latex_tokens(y)
+            s.need(len(aa)*len(zz)<=20_000_000,"AV_FORMULA_TOKEN_LIMIT")
+            row=[0]*(len(zz)+1)
+            for v in aa:
+                nxt=[0]
+                for j,w in enumerate(zz,1):nxt.append(row[j-1]+1 if v==w else max(row[j],nxt[-1]))
+                row=nxt
+            n+=len(aa);m+=len(zz);hits+=row[-1]
+    return counts(n,m,hits)
+
+
+def chart_point_stats(pairs):
+    n=m=hits=0;errors=[]
+    for expected,actual,tolerance in pairs:
+        n+=len(expected);m+=len(actual);used=set()
+        for plot,x,y in expected:
+            matches=[(i,r) for i,r in enumerate(actual) if i not in used and r["plot"]==plot and r["point"]["x_label"]==x]
+            if len(matches)!=1:continue
+            i,r=matches[0];used.add(i)
+            if r["scale"]=="log10" and y<=0:continue
+            xs,xi=r["x_fit"];ys,yi=r["y_fit"]
+            if not xs or not ys:continue
+            xp=(x-xi)/xs;yp=((math.log10(y) if r["scale"]=="log10" else y)-yi)/ys
+            px,py=r["point"]["pixel"]
+            error=max(abs(px-xp),abs(py-yp))
+            errors.append(error);hits+=int(error<=tolerance)
+    return {**counts(n,m,hits),"pixel_errors":errors,
+            "calibration_candidate_only":True,"broad_uncertainty_interval_not_used_to_pass":True}
+
+
 def projection(side, fid):
+    if side.get("schema")=="av_structure_paddle_v1":
+        units=paddle_units(paddle_frame(side,fid))
+        return {k:units[k] for k in KINDS}
     def rows(key):
         return [x for x in side[key] if x["frame_id"]==fid]
     out={k:[] for k in KINDS}
@@ -206,6 +312,8 @@ def evaluate(root,key,gold):
     frames=index["frames"]
     text_by_frame={x["frame_id"]:x["raw_content"] for x in timeline if x["type"]=="SCREEN_TEXT"}
     pairs=[];typed={k:[] for k in KINDS};details=[];state_total=state_hit=0
+    extra={k:[] for k in SPECIALIST_KINDS};salient_total=salient_hit=brief_total=brief_hit=0
+    selected=side.get("schema")=="av_structure_paddle_v1"
     for row in gold["windows"]:
         # First retained observation in the independently defined interval,
         # never select the highest-scoring OCR output.
@@ -214,6 +322,18 @@ def evaluate(root,key,gold):
         text=text_by_frame.get(fid,"")
         observed=projection(side,fid) if frame else {k:[] for k in KINDS}
         pairs.append((row["text"],text))
+        if selected:
+            units=paddle_units(paddle_frame(side,fid))
+            for kind in SPECIALIST_KINDS:
+                if kind=="chart_points":
+                    extra[kind].append((row["expected"].get(kind,[]),units[kind],row.get("chart_pixel_tolerance",2)))
+                else:extra[kind].append((row["expected"].get(kind,[]),units[kind]))
+        if "salient_text" in row:
+            # Exact normalized visible reference lines at the predeclared first observation.
+            # This is a text-state proxy, never semantic human attestation.
+            hit_text=bool(frame and all(norm(x) in {norm(y) for y in text.splitlines()} for x in row["salient_text"]))
+            if row["end_ms"]-row["start_ms"]>=1000:salient_total+=1;salient_hit+=int(hit_text)
+            else:brief_total+=1;brief_hit+=int(hit_text)
         for kind in KINDS:
             typed[kind].append((row["expected"].get(kind,[]),observed[kind]))
         hit=None
@@ -229,6 +349,13 @@ def evaluate(root,key,gold):
     types={k:exact_stats(z) for k,z in typed.items()}
     table_rows=types["table"]
     types["table"]=table_stats(typed["table"])
+    specialist_metrics={}
+    if selected:
+        specialist_metrics={"formula_tokens":formula_token_stats(typed["formula"]),
+                            "terminal":exact_stats(extra["terminal"]),
+                            "table_spans":multiset_stats(extra["table_spans"]),
+                            "chart_axis_labels":multiset_stats(extra["chart_axis_labels"]),
+                            "chart_points":chart_point_stats(extra["chart_points"])}
     speech=speech_score(gold,timeline)
     state_recall=state_hit/state_total if state_total else None
     # Strict proposed targets; cannot pass by omitting a class or abstaining.
@@ -242,9 +369,14 @@ def evaluate(root,key,gold):
             "no_reported_timing_gap":not quality["timing_gaps_over_policy"]}
     for k,value in types.items():
         checks[k+"_exact"]=ratio_ok(value["recall"],0.95,True) and ratio_ok(value["precision"],0.95,True)
+    if selected:
+        for k,value in specialist_metrics.items():checks[k+"_required"]=ratio_ok(value["recall"],0.95,True) and ratio_ok(value["precision"],0.95,True)
+        checks["salient_text_state_recall"]=ratio_ok(salient_hit/salient_total if salient_total else None,0.95,True)
     failures=[k for k,value in checks.items() if not value]
     not_applicable=["speech_cer"] if speech["applicability"]=="NO_AUDIO_STREAM" else []
-    if not_applicable:
+    if selected and not state_total and salient_total:
+        not_applicable.append("fixture_marker_recall")
+    if speech["applicability"]=="NO_AUDIO_STREAM":
         checks["silent_source_consistency"]=speech["correct_silence"]
         failures=[k for k,value in checks.items() if not value]
     fixture_failures=[k for k in failures if k not in not_applicable]
@@ -254,7 +386,8 @@ def evaluate(root,key,gold):
     blockers=["REPRESENTATIVE_HUMAN_GOLD_NOT_ATTESTED",
               "SPECIALIST_RECOGNITION_NOT_ACCEPTED","LONG_VIDEO_BENCHMARK_NOT_ACCEPTED",
               "ACTUAL_SPEECH_AND_PROVIDER_BOUNDARY_NOT_ACCEPTED"]
-    return {"schema":"av_quality_report_v2","job_id":key,
+    return {"schema":"av_quality_report_v3" if selected else "av_quality_report_v2","job_id":key,
+            **({"specialist_metrics":specialist_metrics,"salient_text_state":{"expected":salient_total,"matched":salient_hit,"recall":salient_hit/salient_total if salient_total else None,"brief_expected":brief_total,"brief_matched":brief_hit,"semantic_recall_verified":False}} if selected else {}),
             "gold_sha256":b.digest(b.json_bytes(gold)),
             "bundle_manifest_sha256":b.digest(b.json_bytes(sealed)),
             "corpus":gold["corpus"],"evaluation_scope":"FIRST_RETAINED_FRAME_PER_GOLD_WINDOW",

@@ -361,7 +361,7 @@ def chart_geometry(image,labels,roi):
             if log and max(abs(estimate-delta),abs(estimate+delta))>300:break
             points.append({'x_label':val,'y_estimate':10**estimate if log else estimate,'y_interval':[10**(estimate-delta),10**(estimate+delta)] if log else [estimate-delta,estimate+delta],'pixel':[px,py],'pixel_tolerance':radius+3})
         if len(points)!=len(xt):continue
-        plots.append({'bbox':[x,top,b-x+1,y-top+1],'scale':'log10' if log else 'linear','x_ticks':[r[2] for r in xt],'y_ticks':[r[2] for r in yt],'series':points,'calibration':'VISIBLE_TICKS_AND_LABEL_ANCHORS','review_required':True})
+        plots.append({'bbox':[x,top,b-x+1,y-top+1],'scale':'log10' if log else 'linear','x_ticks':[r[2] for r in xt],'y_ticks':[r[2] for r in yt],'series':points,'calibration':'VISIBLE_TICKS_AND_LABEL_ANCHORS','x_fit':list(xf),'y_fit':list(yf),'review_required':True})
     return sorted(plots,key=lambda r:r['bbox'][0])
 
 
@@ -550,7 +550,9 @@ def selected_worker(asset_root, exchange):
             results[0].save_to_json(str(path))
             if not path.is_file() or path.stat().st_size>PADDLE_RAW_LIMIT or file_digest(p)!=req['sha256']:raise ValueError('AV_PADDLE_OUTPUT_INVALID')
             offline_gate()
-            (exchange/('%06d.done'%i)).write_text(file_digest(path),encoding='ascii')
+            marker=exchange/('%06d.tmp'%i)
+            marker.write_text(file_digest(path),encoding='ascii')
+            marker.replace(exchange/('%06d.done'%i))
         pipeline.close();pipeline=None
         check_prepared(root,full=True);offline_gate()
     finally:

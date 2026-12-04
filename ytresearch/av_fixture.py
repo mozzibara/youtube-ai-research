@@ -122,10 +122,94 @@ def generate(root):
             "video_relative_path":"fixture.mp4","model_requests":0}
 
 
+REPLAY_ZIP_SHA256="43bd9c27bb4f15ec9570587d4e2009f55dca1fee6e8aeda5fa5f9670476543d5"
+
+
+def generate_comparison_videos(root, archive):
+    """Reuse the reviewed still corpus; synthetic development evidence only."""
+    import zipfile
+    import tempfile
+    from PIL import Image,ImageDraw,ImageFont
+    root=b.safe_root(root)
+    s.need(not any(root.iterdir()),"AV_FIXTURE_EMPTY_ROOT_REQUIRED")
+    archive=Path(archive)
+    s.need(archive.is_file() and b.sha(archive)==REPLAY_ZIP_SHA256,"AV_FIXTURE_COMPARISON_SOURCE")
+    ffmpeg=shutil.which("ffmpeg")
+    s.need(ffmpeg is not None,"AV_FFMPEG_REQUIRED")
+    results=[]
+    with zipfile.ZipFile(archive) as z:
+        gold=b.parse_json(z.read("gold.json"))
+        s.need(gold["schema"]=="r01_heldout_stills_v1" and len(gold["frames"])==12,"AV_FIXTURE_COMPARISON_GOLD")
+        for group in ("lecture","coding","math_data"):
+            folder=b.safe_path(root,group);folder.mkdir()
+            rows=[x for x in gold["frames"] if x["group"]==group]
+            s.need(len(rows)==4,"AV_FIXTURE_COMPARISON_GROUP")
+            seq=[];windows=[];at=0
+            with tempfile.TemporaryDirectory() as temp:
+                work=Path(temp)
+                for i,row in enumerate(rows):
+                    name=row["file"]
+                    s.need(name in ["f%02d.png"%n for n in range(1,13)],"AV_FIXTURE_FRAME_NAME")
+                    raw=z.read("frames/"+name)
+                    s.need(b.digest(raw)==row["sha256"],"AV_FIXTURE_FRAME_HASH")
+                    (work/name).write_bytes(raw)
+                    expected=dict(row["expected"])
+                    if "table" in expected:
+                        cells=expected["table"];expected["table_spans"]=cells
+                        grid=[[None]*max(c[1]+c[3] for c in cells) for _ in range(max(c[0]+c[2] for c in cells))]
+                        for rr,cc,rs,cs,text in cells:grid[rr][cc]=text
+                        expected["table"]=grid
+                    if "chart_series" in expected:
+                        expected["chart_points"]=expected["chart_series"]
+                        # Independently authored original fixture tick layout:
+                        # each plot has three left-axis and three bottom-axis values.
+                        labels=expected["chart_labels"]
+                        s.need(len(labels)==16,"AV_FIXTURE_CHART_GOLD")
+                        expected["chart_axis_labels"]=[[k,axis,v] for k in range(2)
+                            for axis,values in (("y",labels[k*8+1:k*8+4]),("x",labels[k*8+4:k*8+7])) for v in values]
+                    windows.append({"id":name,"start_ms":at,"end_ms":at+2000,"text":row["text"],
+                                    "salient_text":row["text"].splitlines(),"expected":expected,
+                                    "original_still_sha256":row["sha256"],"chart_pixel_tolerance":gold["chart_pixel_tolerance"]})
+                    seq.extend((name,ms) for ms in (400,600,400,600));at+=2000
+                    if group=="lecture" and i==2:
+                        with Image.open(work/name) as im:overlay=im.convert("RGB")
+                        draw=ImageDraw.Draw(overlay)
+                        draw.rectangle((900,550,1200,660),fill="white",outline="black",width=3)
+                        draw.text((920,570),"Note",font=ImageFont.load_default(size=36),fill="black")
+                        overlay.save(work/"overlay.png")
+                        seq.append(("overlay.png",400))
+                        windows.append({"id":"brief_overlay","start_ms":at,"end_ms":at+400,
+                                        "text":row["text"]+"\nNote","salient_text":["Note"],
+                                        "expected":{"slide":expected["slide"]+["Note"]}})
+                        at+=400
+                (work/"sequence.txt").write_text("".join("file '%s'\nduration %.3f\n"%(name,ms/1000) for name,ms in seq)+"file '%s'\n"%seq[-1][0],encoding="ascii")
+                path=b.safe_path(folder,"fixture.mp4")
+                subprocess.run([ffmpeg,"-hide_banner","-loglevel","error","-n","-f","concat","-safe","1","-i","sequence.txt",
+                                "-fps_mode","vfr","-c:v","libx264","-crf","0","-pix_fmt","yuv444p","-an",str(path)],
+                               cwd=work,check=True,capture_output=True,timeout=120)
+            doc=s.resolve(folder,local_media="fixture.mp4")
+            # concat repeats the final frame, whose measured terminal duration
+            # is bound rather than assumed to end at the requested timestamp.
+            s.need(at<=doc["duration_ms"]<=at+100 and doc["audio_status"]=="NO_AUDIO_STREAM","AV_FIXTURE_COMPARISON_DURATION")
+            windows[-1]["end_ms"]=doc["duration_ms"]
+            ref={"schema":"av_gold_v1","corpus":"R01_REUSED_SYNTHETIC_"+group,
+                 "source_sha256":doc["visual"]["sha256"],"duration_ms":doc["duration_ms"],
+                 "windows":windows,"speech":[],"speech_applicability":"NO_AUDIO_STREAM",
+                 "human_gold_attested":False,"development_replay_not_heldout":True,
+                 "comparison_zip_sha256":REPLAY_ZIP_SHA256}
+            b.write_once(folder,Path("gold.json"),b.json_bytes(ref))
+            results.append({"group":group,"duration_ms":doc["duration_ms"],"source_sha256":ref["source_sha256"],"windows":len(windows)})
+    return {"schema":"av_comparison_video_fixture_v1","groups":results,"model_requests":0,
+            "representative_human_gold":False}
+
+
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--root",required=True)
-    print(json.dumps(generate(p.parse_args(argv).root),sort_keys=True))
+    p.add_argument("--comparison-zip",help="Reuse exact prior R01 synthetic still evidence")
+    args=p.parse_args(argv)
+    result=generate_comparison_videos(args.root,args.comparison_zip) if args.comparison_zip else generate(args.root)
+    print(json.dumps(result,sort_keys=True))
     return 0
 
 

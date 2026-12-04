@@ -12,6 +12,35 @@ from ytresearch import av_source as s,research_batch as b,av_extract as e
 
 
 class MetricTests(unittest.TestCase):
+
+
+    def test_paddle_projection_and_span_metrics(self):
+        p={"slide":[],"code":[{"visible_line":None}],"terminal":[{"text":"Done"}],
+           "formula":[{"latex_candidates":[r"\frac{3}{7}"]}],
+           "table":[{"cells":[{"row":0,"column":0,"rowspan":1,"colspan":2,"text":"Header"}]}],
+           "chart":[],"diagram":[{"links":[{"from":"Client","symbol":"→","to":"Server"}]}]}
+        out=q.paddle_units(p)
+        self.assertEqual(out["code"],[None])
+        self.assertEqual(out["table"],[["Header",None]])
+        self.assertEqual(out["table_spans"],[[0,0,1,2,"Header"]])
+        self.assertEqual(out["diagram"],[["Client","→","Server"]])
+        self.assertEqual(q.multiset_stats([([[0,0,1,2,"Header"]],[[0,0,1,1,"Header"]])])["correct"],0)
+
+    def test_formula_tokens_keep_structure_and_penalize_extra_cells(self):
+        a=r"\begin{bmatrix}1&0\\0&1\end{bmatrix}"
+        z=r"\begin{bmatrix}1&0&{}\\0&1&{}\end{bmatrix}"
+        self.assertEqual(q.formula_token_stats([([a],[a])])["precision"],1)
+        metric=q.formula_token_stats([([a],[z])])
+        self.assertEqual(metric["recall"],1)
+        self.assertLess(metric["precision"],1)
+
+    def test_chart_pixel_tolerance_not_wide_uncertainty(self):
+        pred={"plot":0,"point":{"x_label":1,"pixel":[100,53],"y_interval":[0,10]},
+              "x_fit":[.01,0],"y_fit":[-.02,2],"scale":"linear"}
+        gold=[[0,1,1]]
+        self.assertEqual(q.chart_point_stats([(gold,[pred],2)])["correct"],0)
+        self.assertEqual(q.chart_point_stats([(gold,[pred],3)])["correct"],1)
+
     def test_cer_wer_and_unicode(self):
         self.assertEqual(q.edit_distance("abc","axc"),1)
         x=q.text_stats([("가 나","가나"),("a b","a c")])
