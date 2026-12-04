@@ -166,6 +166,28 @@ def paired_proposal(contract, contract_sha, events, slot, readiness_sha, *, doma
             "live_execution_authorized":False}
 
 
+def paired_production_proposal(contract,contract_sha,readiness_sha,tip,slot,prior_review):
+    """Production-format proposal, not permission to write or submit."""
+    from . import av_speech as m
+    m.validate(contract,contract_sha)
+    m.require(slot in ("A","B") and m.sha(readiness_sha) and m.sha(tip) and
+              (prior_review is None if slot=="A" else m.sha(prior_review)),"PRODUCTION_PROPOSAL_SCOPE")
+    return {"schema":"wp5_paired_production_proposal_v2","contract_sha256":contract_sha,
+            "readiness_sha256":readiness_sha,"previous_sha256":tip,"slot":slot,
+            "prompt_sha256":next(x["prompt_sha256"] for x in contract["slots"] if x["id"]==slot),
+            "history_sha256":contract["history_sha256"],"prior_review_sha256":prior_review,
+            "max_new_slots":1,"retry_slots":0,"mode":"MANUAL"}
+
+
+def validate_paired_production_consent(proposal,consent):
+    """Check exact consent bytes; not an authentication or authority claim."""
+    from . import av_speech as m
+    m.fields(consent,("proposal_sha256","actor","reason","confirmation"),"PRODUCTION_CONSENT_FIELDS")
+    m.require(consent["proposal_sha256"]==m.digest(proposal) and
+              consent["confirmation"]=="APPROVE ONE "+proposal["slot"],"PRODUCTION_CONSENT_CHANGED")
+    c.review_digest(consent["actor"],consent["reason"])
+
+
 def paired_consent_payload(contract, contract_sha, events, slot, readiness_sha,
                            proposal_sha, *, actor, reason, confirmed, domain):
     """Build a consent-bound rehearsal payload; no persistent approval."""

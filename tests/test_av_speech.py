@@ -389,6 +389,75 @@ class PairedOfflineTests(unittest.TestCase):
                 with self.assertRaisesRegex(b.BatchError,"STATIC_EXECUTABLE_CHANGED"):
                     tui.paired_static_binding(self.contract,self.sha,cfg,root,source,prompts)
 
+    def test_production_format_transaction_and_hard_fence(self):
+        from ytresearch import production_controller as p, wp5_authorization as auth
+        from ytresearch import wp5_release_acceptance as release
+        self.operational_config()
+        ready={"contract_sha256":self.sha,"history_sha256":self.contract["history_sha256"],
+               "runtime_path_sha256":"8"*64}
+        records=[]
+        def state():return p.paired_production_reduce(self.contract,self.sha,ready,self.gold,self.index,records)
+        def add(slot,action,evidence):
+            rec={"schema":p.PAIRED_PRODUCTION_SCHEMA,"sequence":len(records)+1,
+                 "previous_sha256":state()["tip_sha256"],"contract_sha256":self.sha,
+                 "readiness_sha256":m.digest(ready),"slot":slot,"action":action,"evidence":evidence}
+            result=p.paired_production_reduce(self.contract,self.sha,ready,self.gold,self.index,records+[rec])
+            records.append(rec)
+            return result["tip_sha256"]
+        def run(slot,raw):
+            prior=None if slot=="A" else state()["links"]["A"]["REVIEW"]
+            proposal=auth.paired_production_proposal(self.contract,self.sha,m.digest(ready),
+                         state()["tip_sha256"],slot,prior)
+            approval=add(slot,"APPROVE",{"proposal":proposal,"consent":{
+                         "proposal_sha256":m.digest(proposal),"actor":"fixture",
+                         "reason":"Independent synthetic production format regression",
+                         "confirmation":"APPROVE ONE "+slot}})
+            reserve=add(slot,"RESERVE",{"approval_sha256":approval,
+                         "attempt_sha256":m.digest({"slot":slot})})
+            session=("2" if slot=="A" else "3")*64
+            stage=add(slot,"STAGE",{"reservation_sha256":reserve,"observation":{
+                         "session_sha256":session,"prompt_sha256":b.digest(m.PROMPTS[slot].encode()),
+                         "attachment_sha256":self.contract["source_sha256"],
+                         "executable_sha256":self.contract["executable_sha256"],
+                         "observed_model":m.MODEL,"observed_effort":m.EFFORT,
+                         "stage_evidence_sha256":"a"*64,"containment_evidence_sha256":"b"*64,
+                         "billing_evidence_sha256":"c"*64,"no_substitution":True}})
+            intent=add(slot,"INTENT",{"stage_sha256":stage,"manual_confirmation":"SUBMIT ONE "+slot})
+            capture=add(slot,"CAPTURE",{"intent_sha256":intent,"session_sha256":session,
+                         "response_hex":raw.hex(),"response_sha256":b.digest(raw),"trace_sha256":"d"*64})
+            settle=add(slot,"SETTLE",{"capture_sha256":capture,"session_sha256":session,
+                         "closure_evidence_sha256":"e"*64,"inactive_confirmed":True})
+            self.assertEqual(state()["states"][slot],"SETTLED")
+            review=self.review(raw,slot);operator={"synthetic_review":True}
+            review.update(receipt_sha256=state()["links"][slot]["receipt"],
+                          operator_review_sha256=m.digest(operator))
+            add(slot,"REVIEW",{"settlement_sha256":settle,"review":review,"operator_review":operator})
+        run("A",self.capture())
+        self.assertEqual(state()["states"]["A"],"REVIEW_PASS")
+        run("B",self.capture("B"))
+        self.assertEqual(state()["consumed_slots"],2)
+        self.assertEqual(state()["states"]["B"],"REVIEW_PASS")
+        self.assertFalse(state()["actual_settlement_verified"])
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            for rec in records:
+                b.write_once(root,p.PAIRED_V2/f"prod-{rec['sequence']:03d}.json",b.json_bytes(rec))
+            self.assertEqual(p.paired_production_records(root,self.contract,self.sha,ready,self.gold,self.index),records)
+            with self.assertRaisesRegex(b.BatchError,"ACTUAL_TRANSPORT_UNVERIFIED"):
+                p.paired_production_append(root,root,root,self.contract["job_id"],self.sha,
+                             "A","APPROVE",{},self.sha)
+            with self.assertRaisesRegex(b.BatchError,"ACTUAL_TRANSPORT_UNVERIFIED"):
+                release.paired_production_compare(root,root,root,self.contract["job_id"],self.sha)
+            (root/p.PAIRED_V2/"orphan").write_bytes(b"x")
+            with self.assertRaisesRegex(b.BatchError,"PRODUCTION_JOURNAL_PARTIAL_OR_FOREIGN"):
+                p.paired_production_records(root,self.contract,self.sha,ready,self.gold,self.index)
+        records.clear()
+        run("A",b"malformed output")
+        self.assertEqual(state()["consumed_slots"],1)
+        self.assertEqual(state()["states"],{"A":"REVIEW_FAIL","B":"NEW"})
+        with self.assertRaisesRegex(b.BatchError,"PRODUCTION_SLOT_ORDER"):
+            run("B",self.capture("B"))
+
     def test_workflow_pin_only(self):
         old=f"git show {fence.PREVIOUS_PIN}:tools/check_final_scope.py | python - {fence.PREVIOUS_PIN}".encode()
         raw=b"before\n"+old+b"\nafter\n"

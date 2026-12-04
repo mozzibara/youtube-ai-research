@@ -93,7 +93,7 @@ def add_parsers(sub):
             cmd.add_argument("--source-root",required=True)
             cmd.add_argument("--paddle-root")
         if name=="extract-export":
-            cmd.add_argument("--paired-phase",choices=("prepare","review-a","compare","history","readiness"),
+            cmd.add_argument("--paired-phase",choices=("prepare","review-a","compare","history","readiness","production-compare"),
                              help="Explicit offline AGY pair evidence export; never dispatches")
             cmd.add_argument("--paired-evidence-root",help="Separate private supplied evidence root")
             cmd.add_argument("--paired-production-root",help="Existing production root for offline history/readiness only")
@@ -116,7 +116,7 @@ def dispatch(args):
         elif args.command=="extract-resume":
             result=c.execute(args.root,args.source_root,args.job_id,resume=True,paddle_root=args.paddle_root)
         else:
-            if args.paired_phase in ("history","readiness"):
+            if args.paired_phase in ("history","readiness","production-compare"):
                 s.need(args.paired_production_root and not args.paired_evidence_root,
                        "AV_PAIRED_HISTORY_SCOPE")
                 from . import production_controller as prod, wp5_release_acceptance as release
@@ -131,7 +131,9 @@ def dispatch(args):
                 else:
                     s.need(args.source_root and args.paired_contract_sha256,
                            "AV_PAIRED_READINESS_SCOPE")
-                    result=release.paired_readiness(args.paired_production_root,args.root,
+                    fn=(release.paired_production_compare if args.paired_phase=="production-compare"
+                        else release.paired_readiness)
+                    result=fn(args.paired_production_root,args.root,
                               args.source_root,args.job_id,args.paired_contract_sha256)
                 print(json.dumps(result,ensure_ascii=True,sort_keys=True))
                 return 0

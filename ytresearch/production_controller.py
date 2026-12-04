@@ -620,6 +620,11 @@ def paired_history_locked(root):
     root=b.safe_root(root)
     if b.safe_path(root, PAIRED_V2).exists():
         raise b.BatchError("WP5_PAIRED_V2_JOURNAL_ALREADY_PRESENT")
+    return _paired_legacy_snapshot_locked(root)
+
+
+def _paired_legacy_snapshot_locked(root):
+    # Read-only legacy history for the v2 transaction; never legacy authority.
     policy,policy_sha=load_policy(root)
     inv=_legacy_inventory(root,policy,policy_sha)
     if inv["blocked"] or inv["paused"] or inv["pending"] or (
@@ -887,6 +892,174 @@ def _paired_append_synthetic(root, contract, contract_sha, slot, action, payload
         if after!=events+[event]:
             raise b.BatchError("WP5_PAIRED_V2_JOURNAL_CHANGED")
         return paired_replay(contract,contract_sha,after,domain="SYNTHETIC")
+
+
+PAIRED_PRODUCTION_SCHEMA = "wp5_paired_production_record_v2"
+
+
+def paired_production_reduce(contract, contract_sha, readiness, gold, index, records):
+    """Production-format structural validation only. Never an authority source.
+
+    Unlike rehearsal events, each immutable record includes its bound
+    evidence. Raw capture is independent of parsing and quality review.
+    A trusted client boundary must still be established before any write.
+    """
+    from . import av_speech as m, wp5_authorization as auth, wp5_tui_launch as tui
+    m.validate(contract,contract_sha)
+    m.require(m.digest(gold)==contract["gold_sha256"] and
+              m.digest(index)==contract["frame_index_sha256"],"EVALUATION_INPUT_CHANGED")
+    m.require(isinstance(readiness,dict) and readiness.get("contract_sha256")==contract_sha and
+              readiness.get("history_sha256")==contract["history_sha256"] and
+              m.sha(readiness.get("runtime_path_sha256")),"PRODUCTION_READINESS_BINDING")
+    m.require(isinstance(records,list) and len(records)<=16,"PRODUCTION_RECORD_LIMIT")
+    states={"A":"NEW","B":"NEW"}; links={"A":{},"B":{}}
+    previous=contract_sha;consumed=0; sessions=set();receipts=set()
+    ready_sha=m.digest(readiness)
+    for seq,rec in enumerate(records,1):
+        m.fields(rec,("schema","sequence","previous_sha256","contract_sha256",
+                      "readiness_sha256","slot","action","evidence"),"PRODUCTION_RECORD_FIELDS")
+        slot,action,e=rec["slot"],rec["action"],rec["evidence"]
+        m.require(rec["schema"]==PAIRED_PRODUCTION_SCHEMA and type(rec["sequence"]) is int and
+                  rec["sequence"]==seq and rec["previous_sha256"]==previous and
+                  rec["contract_sha256"]==contract_sha and rec["readiness_sha256"]==ready_sha and
+                  slot in states and action in PAIRED_ACTIONS,"PRODUCTION_RECORD_CHAIN")
+        m.require((slot=="A" and states["B"]=="NEW") or
+                  (slot=="B" and states["A"]=="REVIEW_PASS"),"PRODUCTION_SLOT_ORDER")
+        prior=states[slot]; ref=links[slot]
+        def shape(*names):m.fields(e,names,"PRODUCTION_EVIDENCE_FIELDS")
+        def hashes(*names):m.require(all(m.sha(e.get(k)) for k in names),"PRODUCTION_EVIDENCE_HASH")
+        def bound(key,old):m.require(e.get(key)==ref.get(old) and m.sha(e.get(key)),"PRODUCTION_EVENT_BINDING")
+        if action=="APPROVE":
+            shape("proposal","consent")
+            m.require(prior=="NEW","PRODUCTION_APPROVAL_ORDER")
+            proposal=auth.paired_production_proposal(contract,contract_sha,ready_sha,previous,slot,
+                        None if slot=="A" else links["A"]["REVIEW"])
+            m.require(e["proposal"]==proposal,"PRODUCTION_PROPOSAL_CHANGED")
+            auth.validate_paired_production_consent(proposal,e["consent"])
+            new="APPROVED"
+        elif action=="RESERVE":
+            shape("approval_sha256","attempt_sha256");bound("approval_sha256","APPROVE");hashes("attempt_sha256")
+            m.require(prior=="APPROVED" and consumed<2 and
+                      e["attempt_sha256"]!=links["A"].get("attempt") and
+                      e["attempt_sha256"]!=links["B"].get("attempt"),"PRODUCTION_RESERVATION_ORDER")
+            consumed+=1;ref["attempt"]=e["attempt_sha256"];new="RESERVED"
+        elif action=="STAGE":
+            shape("reservation_sha256","observation");bound("reservation_sha256","RESERVE")
+            observation=e["observation"]
+            tui.validate_paired_stage(contract,contract_sha,slot,observation)
+            session=observation["session_sha256"]
+            m.require(prior=="RESERVED" and session not in sessions,"PRODUCTION_STAGE_ORDER")
+            sessions.add(session);ref["session"]=session;new="STAGED"
+        elif action=="INTENT":
+            shape("stage_sha256","manual_confirmation");bound("stage_sha256","STAGE")
+            m.require(prior=="STAGED" and e["manual_confirmation"]=="SUBMIT ONE "+slot,
+                      "PRODUCTION_INTENT_ORDER")
+            new="INTENT_RECORDED"
+        elif action=="CAPTURE":
+            shape("intent_sha256","session_sha256","response_hex","response_sha256","trace_sha256")
+            bound("intent_sha256","INTENT");bound("session_sha256","session")
+            hashes("response_sha256","trace_sha256")
+            m.require(prior=="INTENT_RECORDED" and isinstance(e["response_hex"],str) and
+                      0<len(e["response_hex"])<=2*m.LIMIT,"PRODUCTION_CAPTURE_ORDER")
+            try:raw=bytes.fromhex(e["response_hex"])
+            except ValueError:raise b.BatchError("WP5_PAIRED_CAPTURE_ENCODING") from None
+            m.require(raw.hex()==e["response_hex"] and b.digest(raw)==e["response_sha256"],
+                      "PRODUCTION_CAPTURE_BYTES")
+            ref["raw"]=raw;ref["response"]=e["response_sha256"];new="CAPTURED"
+        elif action=="SETTLE":
+            shape("capture_sha256","session_sha256","closure_evidence_sha256","inactive_confirmed")
+            bound("capture_sha256","CAPTURE");bound("session_sha256","session")
+            hashes("closure_evidence_sha256")
+            m.require(prior=="CAPTURED" and e["inactive_confirmed"] is True,"PRODUCTION_SETTLEMENT_ORDER")
+            # The project receipt is derived, never a caller-chosen identity.
+            receipt=m.digest({"schema":"wp5_paired_project_receipt_v2",
+                     "contract_sha256":contract_sha,"slot":slot,"attempt_sha256":ref["attempt"],
+                     "intent_sha256":ref["INTENT"],"capture_sha256":ref["CAPTURE"],
+                     "session_sha256":ref["session"],"response_sha256":ref["response"],
+                     "closure_evidence_sha256":e["closure_evidence_sha256"]})
+            m.require(receipt not in receipts,"PRODUCTION_RECEIPT_REUSE")
+            receipts.add(receipt);ref["receipt"]=receipt;new="SETTLED"
+        elif action=="REVIEW":
+            shape("settlement_sha256","review","operator_review");bound("settlement_sha256","SETTLE")
+            m.require(prior=="SETTLED","PRODUCTION_REVIEW_ORDER")
+            review=e["review"]
+            m.review_binding(contract_sha,slot,ref["raw"],review)
+            m.require(review["session_sha256"]==ref["session"] and
+                      review["receipt_sha256"]==ref["receipt"] and
+                      review["attachment_sha256"]==contract["source_sha256"] and
+                      review["operator_review_sha256"]==m.digest(e["operator_review"]),
+                      "PRODUCTION_REVIEW_BINDING")
+            try:
+                if slot=="A":
+                    quality=m.evaluate_supplied(contract,contract_sha,gold,index,ref["raw"],review)
+                else:
+                    ar=links["A"]
+                    quality=m.evaluate_supplied(contract,contract_sha,gold,index,ar["raw"],ar["review"],
+                                               raw_b=ref["raw"],review_b=review)
+                passed=quality["a_supplied_checks_pass" if slot=="A" else "b_supplied_checks_pass"]
+            except b.BatchError:
+                # Preserve invalid/partial output and settled accounting.
+                quality={"status":"INVALID_OR_UNSCORABLE_RESPONSE","release":"HOLD"}
+                passed=False
+            ref["review"]=review;ref["operator_review"]=e["operator_review"]
+            ref["quality"]=quality;new="REVIEW_PASS" if passed else "REVIEW_FAIL"
+        else:
+            shape("last_event_sha256","failure_review_sha256","inactive_confirmed")
+            hashes("failure_review_sha256")
+            m.require(prior in ("APPROVED","RESERVED","STAGED","INTENT_RECORDED","CAPTURED","SETTLED") and
+                      e["last_event_sha256"]==previous and e["inactive_confirmed"] is True,
+                      "PRODUCTION_FAILURE_ORDER")
+            new="STOPPED_NO_REPLAY"
+        previous=m.digest(rec);ref[action]=previous;states[slot]=new
+    return {"states":states,"links":links,"tip_sha256":previous,"consumed_slots":consumed,
+            "event_count":len(records),"actual_settlement_verified":False,
+            "authorized_submissions":0,"live_execution_authorized":False,
+            "provider_usage":"UNKNOWN","release":"HOLD"}
+
+
+def paired_production_records(root,contract,contract_sha,readiness,gold,index):
+    """Read canonical production-format records; no trust promotion."""
+    from . import av_speech as m
+    folder=b.safe_path(root,PAIRED_V2)
+    if not folder.exists():return []
+    m.require(folder.is_dir(),"PRODUCTION_JOURNAL_INVALID")
+    files=sorted(x.name for x in folder.iterdir())
+    m.require(0<len(files)<=16 and files==[f"prod-{i:03d}.json" for i in range(1,len(files)+1)],
+              "PRODUCTION_JOURNAL_PARTIAL_OR_FOREIGN")
+    records=[]
+    for name in files:
+        raw=b.read_bytes(b.safe_path(root,PAIRED_V2/name),limit=64*1024**2)
+        rec=b.parse_json(raw)
+        m.require(raw==b.json_bytes(rec),"PRODUCTION_RECORD_CANONICAL")
+        records.append(rec)
+    paired_production_reduce(contract,contract_sha,readiness,gold,index,records)
+    return records
+
+
+def paired_production_append(root,av_root,source_root,job_id,contract_sha,
+                             slot,action,evidence,expected_tip):
+    """Dormant writer: no launch, callback, auto-submit or caller bypass.
+
+    The existing hard client-boundary gate rejects before lock or mutation.
+    The future enabled implementation must verify trusted evidence there.
+    """
+    from . import wp5_tui_launch as tui, wp5_release_acceptance as release, av_speech as m
+    tui.require_paired_live_transport()
+    with c.controller_lock(root) as root:
+        contract,readiness,gold,index=release.paired_production_context_locked(
+            root,av_root,source_root,job_id,contract_sha)
+        records=paired_production_records(root,contract,contract_sha,readiness,gold,index)
+        before=paired_production_reduce(contract,contract_sha,readiness,gold,index,records)
+        m.require(expected_tip==before["tip_sha256"],"PRODUCTION_STALE_TIP")
+        rec={"schema":PAIRED_PRODUCTION_SCHEMA,"sequence":len(records)+1,
+             "previous_sha256":expected_tip,"contract_sha256":contract_sha,
+             "readiness_sha256":m.digest(readiness),"slot":slot,"action":action,"evidence":evidence}
+        after=paired_production_reduce(contract,contract_sha,readiness,gold,index,records+[rec])
+        # One immutable canonical record includes all event evidence.
+        b.write_once(root,PAIRED_V2/f"prod-{rec['sequence']:03d}.json",b.json_bytes(rec))
+        m.require(paired_production_records(root,contract,contract_sha,readiness,gold,index)==records+[rec],
+                  "PRODUCTION_JOURNAL_CHANGED")
+        return {k:v for k,v in after.items() if k!="links"}
 
 
 def summary(p, sha, inv):

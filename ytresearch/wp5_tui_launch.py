@@ -140,6 +140,23 @@ def paired_static_binding(contract, contract_sha, config, source_root, source, p
             "model_requests":0,"release":"HOLD"}
 
 
+def validate_paired_stage(contract,contract_sha,slot,observation):
+    """Validate the required local observation format, never its provenance."""
+    from . import av_speech as m
+    m.validate(contract,contract_sha)
+    m.fields(observation,("session_sha256","prompt_sha256","attachment_sha256",
+              "executable_sha256","observed_model","observed_effort","stage_evidence_sha256",
+              "containment_evidence_sha256","billing_evidence_sha256","no_substitution"),
+              "PRODUCTION_STAGE_FIELDS")
+    m.require(slot in ("A","B") and all(m.sha(observation[k]) for k in
+              ("session_sha256","stage_evidence_sha256","containment_evidence_sha256","billing_evidence_sha256"))
+              and observation["prompt_sha256"]==next(x["prompt_sha256"] for x in contract["slots"] if x["id"]==slot)
+              and observation["attachment_sha256"]==contract["source_sha256"]
+              and observation["executable_sha256"]==contract["executable_sha256"]
+              and observation["observed_model"]==m.MODEL and observation["observed_effort"]==m.EFFORT
+              and observation["no_substitution"] is True,"PRODUCTION_STAGE_IDENTITY")
+
+
 def require_paired_live_transport():
     # No supplied boolean, receipt, test fixture or CLI flag may open this.
     # Actual client boundary evidence and separately approved implementation

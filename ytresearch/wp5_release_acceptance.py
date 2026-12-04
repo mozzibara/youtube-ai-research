@@ -452,44 +452,79 @@ PAIRED_INTEGRATION_PIN = "9aaa942c9814c50aa95c85e9dfd8474530ab762e"
 
 
 def paired_readiness(root, av_root, source_root, job_id, contract_sha):
-    """Read existing real evidence, not an approval or an AGY connection."""
+    from . import av_speech as m
+    with c.controller_lock(root) as root:
+        _,report,proposal=_paired_readiness_locked(root,av_root,source_root,job_id,contract_sha)
+        return {"status":"PAIRED_READINESS_BLOCKED","readiness":report,
+                "a_proposal":proposal,"readiness_sha256":m.digest(report),"authorized_submissions":0,
+                "live_execution_authorized":False,"model_requests":0,"release":"HOLD"}
+
+
+def _paired_readiness_locked(root,av_root,source_root,job_id,contract_sha,*,existing=False):
     from . import av_speech as m
     from . import wp5_tui_launch as tui
     from . import av_checkpoint as avc
     from . import av_source as avs
+    av_root,base,_=avc.load(av_root,job_id)
+    contract,_,_=m.load_preparation(av_root,source_root,job_id,contract_sha)
+    actual=p._paired_legacy_snapshot_locked(root) if existing else p.paired_history_locked(root)
+    artifacts=m.read_sidecar(av_root,job_id,contract_sha,"prepare")
+    m.require(m.strict_json(artifacts["history.json"])==actual and
+              m.digest(actual)==contract["history_sha256"],"HISTORY_CHANGED")
+    source=avc.read(av_root,base/"source.json")
+    avs.recheck(source_root,source)
+    prior={x["media_sha256"] for x in actual["reservations"]+actual["claimed_batches"]}
+    m.require(contract["source_sha256"] not in prior,"HISTORICAL_MEDIA_REUSE")
+    config=m.strict_json(artifacts["config.json"])
+    candidates=[tui.paired_candidate(contract,contract_sha,config,k) for k in ("A","B")]
+    static=tui.paired_static_binding(contract,contract_sha,config,source_root,source,
+               {"A":artifacts["prompt-a.txt"],"B":artifacts["prompt-b.txt"]})
+    report={"schema":"wp5_paired_readiness_v2","integration_pin":PAIRED_INTEGRATION_PIN,
+            "contract_sha256":contract_sha,"history_sha256":m.digest(actual),
+            "historical_raw_media_exclusion_verified":True,
+            "historical_original_source_lineage_verified":False,
+            "transport_candidates":candidates,"static_binding":static,
+            "runtime_path_sha256":b.digest(str(root).encode("utf-8")),
+            "blockers":["HISTORICAL_ORIGINAL_SOURCE_LINEAGE_REVIEW_REQUIRED",
+                        "ACTUAL_TRANSPORT_CONTAINMENT_ATTACHMENT_SESSION_UNVERIFIED",
+                        "ACTUAL_DISTRIBUTION_PROVENANCE_AND_BILLING_REVIEW_REQUIRED",
+                        "ACTUAL_PRODUCTION_RECEIPT_AND_OWNER_SLOT_APPROVAL_REQUIRED"],
+            "authorized_submissions":0,"live_execution_authorized":False,
+            "model_requests":0,"provider_usage":"UNKNOWN","release":"HOLD"}
+    from . import wp5_authorization as auth
+    proposal=auth.paired_proposal(contract,contract_sha,[],"A",m.digest(report),
+                                  domain="PRODUCTION")
+    return contract,report,proposal
+
+
+
+def paired_production_context_locked(root,av_root,source_root,job_id,contract_sha):
+    from . import av_speech as m, av_checkpoint as avc
+    contract,readiness,_=_paired_readiness_locked(root,av_root,source_root,job_id,contract_sha,existing=True)
+    _,gold,_=m.load_preparation(av_root,source_root,job_id,contract_sha)
+    av_root,base,_=avc.load(av_root,job_id)
+    return contract,readiness,gold,avc.read(av_root,base/"visual-index.json")
+
+
+def paired_production_compare(root,av_root,source_root,job_id,contract_sha):
+    """Dormant receipt-to-AV bridge. Never imports supplied synthetic receipts."""
+    from . import av_speech as m, wp5_tui_launch as tui
+    tui.require_paired_live_transport()
     with c.controller_lock(root) as root:
-        av_root,base,_=avc.load(av_root,job_id)
-        contract,_,_=m.load_preparation(av_root,source_root,job_id,contract_sha)
-        actual=p.paired_history_locked(root)
-        artifacts=m.read_sidecar(av_root,job_id,contract_sha,"prepare")
-        m.require(m.strict_json(artifacts["history.json"])==actual and
-                  m.digest(actual)==contract["history_sha256"],"HISTORY_CHANGED")
-        source=avc.read(av_root,base/"source.json")
-        avs.recheck(source_root,source)
-        prior={x["media_sha256"] for x in actual["reservations"]+actual["claimed_batches"]}
-        m.require(contract["source_sha256"] not in prior,"HISTORICAL_MEDIA_REUSE")
-        config=m.strict_json(artifacts["config.json"])
-        candidates=[tui.paired_candidate(contract,contract_sha,config,k) for k in ("A","B")]
-        static=tui.paired_static_binding(contract,contract_sha,config,source_root,source,
-                   {"A":artifacts["prompt-a.txt"],"B":artifacts["prompt-b.txt"]})
-        report={"schema":"wp5_paired_readiness_v2","integration_pin":PAIRED_INTEGRATION_PIN,
-                "contract_sha256":contract_sha,"history_sha256":m.digest(actual),
-                "historical_raw_media_exclusion_verified":True,
-                "historical_original_source_lineage_verified":False,
-                "transport_candidates":candidates,"static_binding":static,
-                "runtime_path_sha256":b.digest(str(root).encode("utf-8")),
-                "blockers":["HISTORICAL_ORIGINAL_SOURCE_LINEAGE_REVIEW_REQUIRED",
-                            "ACTUAL_TRANSPORT_CONTAINMENT_ATTACHMENT_SESSION_UNVERIFIED",
-                            "ACTUAL_DISTRIBUTION_PROVENANCE_AND_BILLING_REVIEW_REQUIRED",
-                            "ACTUAL_PRODUCTION_RECEIPT_AND_OWNER_SLOT_APPROVAL_REQUIRED"],
-                "authorized_submissions":0,"live_execution_authorized":False,
-                "model_requests":0,"provider_usage":"UNKNOWN","release":"HOLD"}
-        from . import wp5_authorization as auth
-        proposal=auth.paired_proposal(contract,contract_sha,[],"A",m.digest(report),
-                                      domain="PRODUCTION")
-        return {"status":"PAIRED_READINESS_BLOCKED","readiness":report,
-                "a_proposal":proposal,"readiness_sha256":m.digest(report),"authorized_submissions":0,
-                "live_execution_authorized":False,"model_requests":0,"release":"HOLD"}
+        contract,readiness,gold,index=paired_production_context_locked(
+            root,av_root,source_root,job_id,contract_sha)
+        records=p.paired_production_records(root,contract,contract_sha,readiness,gold,index)
+        state=p.paired_production_reduce(contract,contract_sha,readiness,gold,index,records)
+        m.require(state["states"]["A"]=="REVIEW_PASS" and
+                  state["states"]["B"] in ("REVIEW_PASS","REVIEW_FAIL"),"PRODUCTION_PAIR_NOT_REVIEWED")
+        a,z=state["links"]["A"],state["links"]["B"]
+        _,_,paddle_review=m.load_preparation(av_root,source_root,job_id,contract_sha)
+        report=m.compare_verified_local(av_root,source_root,contract,contract_sha,gold,
+                    a["raw"],a["review"],raw_b=z["raw"],review_b=z["review"],
+                    native_review=z["operator_review"],paddle_review=paddle_review)
+        return {**report,"production_journal_tip_sha256":state["tip_sha256"],
+                "project_receipt_sha256":{"A":a["receipt"],"B":z["receipt"]},
+                "actual_settlement_verified":False,"release":"HOLD"}
 
 
 def paired_capture_evidence(contract, contract_sha, slot, raw, review, intent_sha, transport):

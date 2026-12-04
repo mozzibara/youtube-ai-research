@@ -5271,3 +5271,35 @@ No third attempt or automatic engine change. Single pair cannot prove
 long remote or URL-to-export acceptance. R01/R02 actual representative
 evidence missing; R04 actual production write/transport/receipt-to-AV
 integration remains blocked; R05 BLOCKED, R06 NOT AUTHORIZED, RELEASE HOLD.
+
+
+### R04 CI #346 and dormant production-format transaction (2026-12-04 KST)
+
+CI #346 exact head 053bc70f1cfcc33a6914019ee409aa0f451539b3, run
+47292798608 SUCCESS. Windows 144905069056: 904/904 PASS, 679.906s.
+Ubuntu 144905069075: 894 PASS, 10 expected native skips, 141.285s.
+Zero failures/errors; all three new tests and prior preflights pass.
+Audit 144905005869: files=202 violations=0 changed=8, policy pin
+9aaa942c9814c50aa95c85e9dfd8474530ab762e. Logged acceptance SHA256:
+Windows 771d5568e09e4138a77033ce678027b3d71a7254fe6446948ca90bc28249258d;
+Ubuntu 5d2a4ee26bf5e9da43c1f81d53dd803ca96de433a89103db778d4a9212348ca8.
+No artifact published; no independent JSON digest recomputation.
+
+Primary R04: distinct production-format immutable event/evidence records
+under existing shared controller lock and existing paired-v2 legacy
+fence. Do not promote synthetic journals. Bind exact contract, prior
+legacy history, runtime/readiness and journal tip, explicit slot proposal
+and consent, reservation, observed stage identities, manual intent,
+raw capture even if malformed, project-derived receipt and closed-session
+settlement, independent review recomputed from frozen gold. Failure
+consumes existing reservation without replay/refund; B requires A review
+pass. Canonical record reader rejects partial/foreign sets. Actual writer
+and receipt-to-AV comparison entrypoint are dormant, blocked before any
+lock/write by the existing unconditional transport fence. Evidence
+format checks do not verify actual client observations or consent identity.
+No real launch/connection/approval/reservation/submission, no actual
+settlement verified. Existing synthetic tests retained, one focused
+production-format regression added. New exact CI pending. Actual trusted
+manual transport, provenance/containment/billing/session evidence and
+user-PC representative Gold/local processing remain blockers.
+R05 BLOCKED; R06 NOT AUTHORIZED; RELEASE HOLD.
