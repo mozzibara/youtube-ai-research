@@ -89,8 +89,17 @@ class PairedOfflineTests(unittest.TestCase):
             self.evaluate(a,r)
 
     def test_duplicate_keys_and_incomplete_partition(self):
-        with self.assertRaisesRegex(b.BatchError,"DUPLICATE_KEY"):
-            m.strict_json(b'{"a":1,"a":2}')
+        for raw,code in ((b'{"a":1,"a":2}',"AGY_V2_DUPLICATE_KEY"),
+                         (b'{"a":{"x":1,"x":2}}',"AGY_V2_DUPLICATE_KEY"),
+                         (b'{"a":NaN}',"AGY_V2_NONFINITE"),
+                         (b'{"a":Infinity}',"AGY_V2_NONFINITE"),
+                         (b'{"a":-Infinity}',"AGY_V2_NONFINITE"),
+                         (b'{"a":}',"AGY_V2_INVALID_JSON"),
+                         (b'\xff',"AGY_V2_INVALID_JSON")):
+            with self.subTest(code=code,raw=raw):
+                with self.assertRaisesRegex(b.BatchError,"^"+code+"$"):
+                    m.strict_json(raw)
+        self.assertEqual(m.strict_json(b'{"a":1}'),{"a":1})
         obj=m.parse("A",self.capture())
         obj["speech_events"][0]["end_ms"]=299999
         with self.assertRaisesRegex(b.BatchError,"INCOMPLETE_SPEECH"):

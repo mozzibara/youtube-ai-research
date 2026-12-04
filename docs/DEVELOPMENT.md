@@ -4979,3 +4979,36 @@ Actual production v2 adapter/ledger integration and real media/gold
 remain blocked; no legacy WP5 changes. CI #338 first pin public audit
 PASS (202 files, 0 violations, scope changed=4); full suite was running
 when this required comparator delta was prepared. New exact CI needed.
+
+
+### R04 CI #339 paired strict JSON regression correction (2026-12-04 KST)
+
+CI #339 attempt 1, run 47274407745, exact head 5fa5536de73f0b297c95dad755eb522d78e9eb09,
+checkout fbd73bd546850a900ea085667b63f8e075e06156; completed failure
+05:50:18 UTC. Public audit job 144844594480 PASS (202 files, 0 violations,
+FINAL_SCOPE_PASS changed=4, v2 pin 27e32494bc94ef1d64ef0634e3d24ce588de076e).
+Windows job 144844680681: 891 tests, 890 pass, 1 failure, 0 skip,
+1076.064s. Ubuntu job 144844680670: 891 tests, 880 pass, 1 failure,
+10 expected platform skips, 187.079s. Both compile PASS; identical
+test_duplicate_keys_and_incomplete_partition failure; other 10 paired
+tests PASS on each OS. Subsequent standalone preflights skipped because
+the unit suite failed. Logged acceptance SHA256 Windows
+36192b5fcb2e5a3fd4ebfa79a26f6650fe2eb4879c37295b9267cc9568fabac4,
+Ubuntu b89ef08f5b5f39cbab7fc8a46861d05fddb243702b3296a89fc99cac8cf4d855
+(logged, not independently recomputed here). Acceptance unit_suite null
+on failure, native/platform checks reported true; model_requests 0,
+provider_usage UNKNOWN, release HOLD. No overall acceptance PASS.
+
+Primary R04 reproduced strict parser rejection classification defect:
+research_batch.BatchError subclasses ValueError. strict_json catches the
+deliberate AGY_V2_DUPLICATE_KEY raised by object_pairs_hook and rewraps it
+as AGY_V2_INVALID_JSON; same issue for parse_constant NONFINITE.
+Re-raise BatchError before broad parse exception handler, preserving
+fail-closed policy. Extend the existing failing test with exact error
+codes for nested duplicates, NaN and both infinities, malformed syntax,
+invalid UTF-8 and valid input; retain incomplete partition and A visual
+rejection assertions. Minimal two source/test files plus this append,
+no scope/pin/workflow, legacy WP4/WP5 or approval changes. New exact full
+Windows/Ubuntu CI required; not a claim of successful regression yet.
+Actual launches/connections/submissions and new approval remain 0;
+production adapter, actual local/remote acceptance and release blocked.

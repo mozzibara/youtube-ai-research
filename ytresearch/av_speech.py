@@ -81,6 +81,9 @@ def strict_json(raw):
     try:
         return json.loads(raw.decode("utf-8", "strict"),
                           object_pairs_hook=unique, parse_constant=reject)
+    except b.BatchError:
+        # BatchError subclasses ValueError; preserve deliberate policy rejections.
+        raise
     except (ValueError, UnicodeError, RecursionError) as exc:
         raise b.BatchError("AGY_V2_INVALID_JSON") from exc
 
