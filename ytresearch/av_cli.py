@@ -11,6 +11,8 @@ from . import av_checkpoint as c, av_bundle as f, transcript_workflow as w
 
 def start(args):
     root,source=b.safe_root(args.root),b.safe_root(args.source_root)
+    s.need(not (args.paddle_root and args.ocr),"AV_SINGLE_VISUAL_ENGINE_REQUIRED")
+    s.need(not (args.paddle_root and args.run_local and args.confirm_download),"AV_SEPARATE_NETWORK_AND_LOCAL_RUN")
     refs=(args.speech_plan,args.speech_bundle,args.speech_manifest)
     s.need(all(x is None for x in refs) or all(x is not None for x in refs),
            "AV_SPEECH_INPUT_SCOPE")
@@ -43,17 +45,18 @@ def start(args):
         speech=f.archived_speech(root,source,doc,*refs)
     key=c.prepare(root,source,doc,ocr=args.ocr,language=args.language,speech=speech,
                   sample_ms=args.sample_ms,max_frames=args.max_frames,
-                  max_evidence_bytes=args.max_evidence_bytes,scan_timeout=args.scan_timeout)
+                  max_evidence_bytes=args.max_evidence_bytes,scan_timeout=args.scan_timeout,paddle_root=args.paddle_root)
     preview={"job_id":key,"duration_ms":doc["duration_ms"],
              "resolution":[doc["visual"]["metadata"]["width"],doc["visual"]["metadata"]["height"]],
              "speech_status":"ARCHIVED" if speech else doc["audio_status"],
+             "visual_engine":"PP_STRUCTURE_V3_LOCAL" if args.paddle_root else "TESSERACT_LEGACY" if args.ocr else "NONE",
              "unapproved_primary_speech_slots":0 if speech or doc["audio_status"]=="NO_AUDIO_STREAM"
                       else len(w.windows(doc["duration_ms"],"efficiency")),
              "model_requests":0,"live_execution_authorized":False,"release":"HOLD"}
     if not args.run_local:
         return {**preview,"status":"LOCAL_PLAN_PREPARED","next_action":"EXTRACT_RESUME"}
     try:
-        return {**preview,**c.execute(root,source,key)}
+        return {**preview,**c.execute(root,source,key,paddle_root=args.paddle_root)}
     except (Exception,KeyboardInterrupt) as exc:
         return {**preview,"status":"LOCAL_STOPPED_OR_BLOCKED","failure_code":b.public_error_code(exc)}
 
@@ -67,7 +70,8 @@ def add_parsers(sub):
     start.add_argument("--acquisition-key")
     start.add_argument("--confirm-download",action="store_true")
     start.add_argument("--run-local",action="store_true")
-    start.add_argument("--ocr",action="store_true")
+    start.add_argument("--ocr",action="store_true",help="Legacy explicit Tesseract only; not a fallback")
+    start.add_argument("--paddle-root",help="Exact prepared local R01 environment; isolate network before execution")
     start.add_argument("--language",default="eng")
     start.add_argument("--sample-ms",type=int,default=1000)
     start.add_argument("--max-frames",type=int,default=3000)
@@ -84,6 +88,7 @@ def add_parsers(sub):
         cmd.add_argument("--root",required=True)
         if name=="extract-resume":
             cmd.add_argument("--source-root",required=True)
+            cmd.add_argument("--paddle-root")
 
 
 COMMANDS={"extract-video","extract-status","extract-pause","extract-resume","extract-export"}
@@ -98,7 +103,7 @@ def dispatch(args):
         elif args.command=="extract-pause":
             result=c.pause(args.root,args.job_id)
         elif args.command=="extract-resume":
-            result=c.execute(args.root,args.source_root,args.job_id,resume=True)
+            result=c.execute(args.root,args.source_root,args.job_id,resume=True,paddle_root=args.paddle_root)
         else:
             c.verify(args.root,args.job_id)
             result={"status":"REVIEW_REQUIRED_EXPORT_VERIFIED","job_id":args.job_id,

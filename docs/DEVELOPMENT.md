@@ -4478,3 +4478,44 @@ bounds guards; seven targeted regressions based on sanitized actual
 geometry and generated pixels; no private archive or machine paths
 tracked. CI pending; no R01 exit acceptance. R02 representative
 evidence and R03 actual product run still required. Release HOLD.
+
+
+### R03 selected local engine connection to the existing product CLI (2026-12-04)
+
+Primary R03; required integration of the single selected R01 engine.
+Only existing specialist/checkpoint/CLI/bundle modules, allowed
+test_av_acceptance.py and append-only log. New selected job schema
+av_job_v5/visual v2/structure paddle v1 binds exact reviewed four
+asset hashes, eleven model names, package/Python versions and
+projection version. Old v4/legacy Tesseract behavior and sealed bundle
+construction unchanged; explicit --paddle-root selects Paddle, no
+fallback to legacy and no simultaneous --ocr. Separate acquisition
+and offline execution. Existing five commands, no new public CLI.
+
+Reuse exact R01 Windows CPU venv via one owned persistent Python
+worker, no install or new weights. Validate immutable local manifest,
+pipeline and full dependency versions, actual eleven extracted model
+files before/after worker; exact disabled-model constructor guard and
+no official model fallback. Preserve original V4 physical isolation
+predicate before/during/after local work; sampled Windows queries not
+continuous OS network attestation. No inference on non-Windows
+environment or missing prepared assets. Parent bounds waits, raw
+output and log; worker errors block; no automatic substitution.
+Frame raw JSON sealed with source SHA, projection and job checkpoint;
+same PNG hash reuse, chronological projection with prior context,
+explicit resume; unsealed output fails closed. Verify rederives
+projection from raw and PNG without model/environment, binds selected
+engine to job and bundle. Existing exports and time axis, merged
+cells preserved in typed JSON and CSV anchor cell positions; chart
+CSV contains only approximate observed values, intervals, pixel
+tolerance and review flag. No actual source download or provider
+calls; missing speech remains explicit. Model/binary origin and
+continuous network isolation not attested. Worker uses fixed exact
+previously acquired manifest, not a generic install framework.
+
+Standard CI tests: real module-entry help, real local synthetic MP4
+with mock selected worker, duplicate inference avoided, export and
+tamper rejection, mutual exclusion. Actual Windows product worker,
+pause/resume with selected engine, representative evidence and
+quality acceptance not yet verified. No new PC operation requested.
+CI pending. R01-R03 OPEN, RELEASE HOLD.

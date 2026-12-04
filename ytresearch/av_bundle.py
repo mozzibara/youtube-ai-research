@@ -82,7 +82,22 @@ def build(root, base, doc, index, visual, *, speech=None):
     events = []
     seen = set()
     raw_artifacts = {}
-    for record in visual["records"]:
+    selected=visual["schema"]=="av_visual_candidates_v2"
+    if selected:
+        from . import av_specialist as sp
+        s.need(visual["engine_contract"]==sp.paddle_identity() and
+               [r["frame_id"] for r in visual["records"]]==list(frames),"AV_PADDLE_RECORD_COVERAGE")
+        previous=None
+        for record in visual["records"]:
+            fid=record["frame_id"];frame=frames[fid]
+            raw_path="ocr/"+fid+".json"
+            raw=b.read_bytes(b.safe_path(root,base/raw_path),limit=sp.PADDLE_RAW_LIMIT)
+            expected=sp.projection_record(root,base,frame,raw,previous)
+            s.need(expected==record,"AV_PADDLE_RECORD_CHANGED")
+            previous=record["projection"];seen.add(fid)
+            raw_artifacts[raw_path]={"sha256":b.digest(raw),"size_bytes":len(raw)}
+            events.extend(sp.selected_events(frame,previous))
+    for record in ([] if selected else visual["records"]):
         fid = record["frame_id"]
         s.need(fid in frames and fid not in seen and record["raw_path"] == "ocr/"+fid+".tsv",
                "AV_OCR_EVIDENCE_INVALID")
@@ -121,6 +136,9 @@ def build(root, base, doc, index, visual, *, speech=None):
                 "unique_pngs":index.get("unique_pngs"),
                 "visual_completeness_verified":False,"source_faithfulness_verified":False,
                 "review_required":True,"model_requests":0,"live_execution_authorized":False}
+    if selected:
+        coverage["visual_engine_contract"]=visual["engine_contract"]
+        coverage["specialist_quality_verified"]=False
     report = ["# REVIEW_REQUIRED - audiovisual evidence", "No completeness or accuracy attestation.",
               "Speech and visual observations are separate. Times for visual items are observation points."]
     for event in timeline:
@@ -141,12 +159,22 @@ def build(root, base, doc, index, visual, *, speech=None):
                      "[%d-%d] %s"%(r["start_ms"],r["end_ms"],r["text"] or "["+r["state"]+"]")
                      for r in rows)+"\n").encode("utf-8")}
     from .av_structure import structures
-    structured = structures(index,events)
+    structured = ({"schema":"av_structure_paddle_v1","frames":[{"frame_id":r["frame_id"],"frame_sha256":r["frame_sha256"],"projection":r["projection"]} for r in visual["records"]],"review_required":True} if selected else structures(index,events))
     artifacts["structure.json"] = b.json_bytes(structured)
     for kind in sorted(e.KINDS):
         artifacts[kind.lower()+".json"] = b.json_bytes([x for x in events if x["type"]==kind])
     for i,event in enumerate((x for x in events if x["type"]=="TABLE"),1):
         artifacts["tables/t%06d.csv"%i] = table_csv(event["structured_content"]["rows"])
+    if selected:
+        # Numeric estimates only, never a certified reconstruction.
+        n=0
+        for event in (x for x in events if x["type"]=="CHART"):
+            for plot in event["structured_content"]["plots"]:
+                n+=1
+                rows=[["x_label","y_estimate","y_low","y_high","pixel_x","pixel_y","pixel_tolerance","review_required"]]
+                for point in plot["series"]:
+                    rows.append([point["x_label"],point["y_estimate"],*point["y_interval"],*point["pixel"],point["pixel_tolerance"],True])
+                artifacts["charts/c%06d.csv"%n]=table_csv(rows)
     s.need(all(len(raw)<=MAX_JSON for raw in artifacts.values()),"AV_EXPORT_ARTIFACT_LIMIT")
     all_hashes = {name:{"sha256":b.digest(raw),"size_bytes":len(raw)}
                   for name,raw in artifacts.items()}
@@ -156,6 +184,7 @@ def build(root, base, doc, index, visual, *, speech=None):
     seal = {"schema":"av_bundle_v1","artifacts":all_hashes,"speech":None if speech is None else
             {"plan_id":speech["plan_id"],"bundle_sha256":speech["bundle_sha256"]},
             "review_required":True,"release_ready":False,"model_requests":0}
+    if selected:seal["visual_engine_contract"]=visual["engine_contract"]
     # Sealed damage must never be automatically repaired.
     if b.safe_path(root,base/"manifest.json").exists():
         old = verify(root,base)

@@ -399,3 +399,270 @@ def diagram_geometry(image,labels,roi):
     if lr==rl:return links
     links.append({'from':left['text'] if lr else right['text'],'to':right['text'] if lr else left['text'],'symbol':'→','bbox':[b,y-20,c-b+1,41],'connection_verified':False,'origin':'VISIBLE_RECTANGLES_SHAFT_AND_ARROWHEAD'})
     return links
+
+
+# Selected local execution contract: exactly the previously reviewed R01
+# asset set, not a model name resolved from a provider or a mutable cache.
+PADDLE_FILES = {
+    'assets-manifest.json':'4db1c659c72ccde73ba3fb835a7fc103b0ee615640a1e0d6c1225a14eb0e6396',
+    'effective-pipeline-v4.yaml':'4f5c0244e20897a393488e69c4b74a43f280182fd1b26ccd5bb761c1c11c82cf',
+    'requirements.lock':'a509098030196feb81d56fce73db206601e2134c763ff65e91224b8c80a90401',
+    'wheel-manifest.json':'cfb75cd6073485b8752f876235661c7baba4da21006c48b126bdcda21a5e4ffd',
+}
+PADDLE_MODELS = frozenset({
+    'PP-DocBlockLayout','PP-DocLayout_plus-L','PP-OCRv5_server_det',
+    'korean_PP-OCRv5_mobile_rec','PP-LCNet_x1_0_table_cls','SLANeXt_wired',
+    'SLANet_plus','RT-DETR-L_wired_table_cell_det','RT-DETR-L_wireless_table_cell_det',
+    'PP-FormulaNet_plus-L','PP-LCNet_x1_0_doc_ori',
+})
+PADDLE_RAW_LIMIT=32*1024**2
+
+
+def paddle_identity():
+    return {'engine':'PP_STRUCTURE_V3_LOCAL','versions':{'paddlepaddle':'3.2.0','paddleocr':'3.3.2','paddlex':'3.3.12'},
+            'python':'3.12.10','device':'cpu','cpu_threads':4,'precision':'fp32',
+            'asset_hashes':dict(PADDLE_FILES),'models':sorted(PADDLE_MODELS),
+            'projection_schema':PADDLE_PROJECTION,'network_policy':'PHYSICAL_ISOLATION_SAMPLED_V4',
+            'chart_model_enabled':False,'automatic_fallback':False}
+
+
+def file_digest(path):
+    h=hashlib.sha256()
+    with Path(path).open('rb') as f:
+        for chunk in iter(lambda:f.read(1024*1024),b''):h.update(chunk)
+    return h.hexdigest()
+
+
+def checked_path(root,relative):
+    # Asset directories must be real local paths, not reparse points.
+    root=Path(root)
+    rel=Path(relative)
+    if rel.is_absolute() or rel.drive or '..' in rel.parts:raise ValueError('AV_PADDLE_ASSET_PATH')
+    p=root/rel
+    for x in (p,*p.parents):
+        if x.is_symlink() or getattr(x,'is_junction',lambda:False)():raise ValueError('AV_PADDLE_ASSET_LINK')
+    if not p.exists() or not p.resolve().is_relative_to(root.resolve()):raise ValueError('AV_PADDLE_ASSET_MISSING')
+    return p
+
+
+def check_prepared(root, *, full=False):
+    import json
+    root=Path(root).absolute()
+    for name,digest in PADDLE_FILES.items():
+        p=checked_path(root,name)
+        if not p.is_file() or p.stat().st_size>1024**2 or file_digest(p)!=digest:raise ValueError('AV_PADDLE_CONTRACT_CHANGED')
+    py=checked_path(root,'.venv/Scripts/python.exe')
+    if not py.is_file():raise ValueError('AV_PADDLE_PYTHON_MISSING')
+    if full:
+        doc=json.loads((root/'assets-manifest.json').read_bytes())
+        if {m['name'] for m in doc['models']}!=PADDLE_MODELS:raise ValueError('AV_PADDLE_MODEL_SET')
+        for model in doc['models']:
+            folder=checked_path(root,'models/'+model['name'])
+            expected={f['file'] for f in model['files']}
+            actual={p.relative_to(folder).as_posix() for p in folder.rglob('*') if p.is_file()}
+            if actual!=expected:raise ValueError('AV_PADDLE_MODEL_FILES')
+            for f in model['files']:
+                p=checked_path(folder,f['file'])
+                if p.stat().st_size!=f['bytes'] or file_digest(p)!=f['sha256']:raise ValueError('AV_PADDLE_WEIGHT_CHANGED')
+    return py
+
+
+def offline_gate():
+    # The same physical isolation predicate proven by the R01 operator.
+    # Sampled checks, not a continuous OS network security boundary.
+    import os,base64,subprocess
+    if os.name!='nt':raise ValueError('AV_PADDLE_OFFLINE_WINDOWS_REQUIRED')
+    script=r"""
+$ErrorActionPreference='Stop'
+$up=@(Get-NetAdapter -IncludeHidden | Where-Object {$_.Status -eq 'Up' -and $_.ifIndex -ne 1})
+$ip=@(Get-NetIPInterface -IncludeAllCompartments | Where-Object {$_.ConnectionState -eq 'Connected' -and $_.InterfaceIndex -ne 1})
+$routes=@(Get-NetRoute -IncludeAllCompartments -PolicyStore ActiveStore | Where-Object {$_.InterfaceIndex -ne 1})
+$defaults=@($routes | Where-Object {$_.DestinationPrefix -in @('0.0.0.0/0','::/0')})
+$mini=@('WAN Miniport (Network Monitor)','WAN Miniport (IP)','WAN Miniport (IPv6)')
+foreach($a in $up){
+  $i=$a.ifIndex
+  if(-not (($a.InterfaceDescription -cin $mini) -and ($a.HardwareInterface -eq $false) -and (@($ip | Where-Object {$_.InterfaceIndex -eq $i}).Count -eq 0) -and (@($routes | Where-Object {$_.InterfaceIndex -eq $i}).Count -eq 0))){exit 2}
+}
+if($ip.Count -ne 0 -or $defaults.Count -ne 0){exit 2}
+[Console]::WriteLine('ISOLATED')
+"""
+    code=base64.b64encode(script.encode('utf-16-le')).decode('ascii')
+    r=subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-EncodedCommand',code],
+                     stdin=subprocess.DEVNULL,capture_output=True,timeout=20,check=False)
+    if r.returncode!=0 or r.stdout.strip()!=b'ISOLATED':raise ValueError('AV_PADDLE_NETWORK_NOT_ISOLATED')
+
+
+def selected_worker(asset_root, exchange):
+    """One owned interpreter in the existing isolated R01 venv; local JSON only."""
+    import sys,json,os,platform,struct,importlib.metadata as md
+    if sys.version_info[:3]!=(3,12,10) or struct.calcsize('P')!=8 or platform.machine().lower() not in ('amd64','x86_64'):
+        raise ValueError('AV_PADDLE_PYTHON_VERSION')
+    root=Path(asset_root).absolute();exchange=Path(exchange)
+    py=check_prepared(root,full=True)
+    if Path(sys.executable).resolve()!=py.resolve():raise ValueError('AV_PADDLE_WRONG_ENVIRONMENT')
+    # Validate every pinned distribution version before importing Paddle.
+    for line in (root/'requirements.lock').read_text(encoding='utf-8').splitlines():
+        m=re.fullmatch(r'([A-Za-z0-9_.-]+)==([^ ]+) --hash=sha256:[0-9a-f]{64}',line)
+        if not m or md.version(m[1])!=m[2]:raise ValueError('AV_PADDLE_DEPENDENCY_CHANGED')
+    offline_gate()
+    os.environ['PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK']='True'
+    os.environ['FLAGS_use_mkldnn']='0'
+    import yaml
+    cfg=yaml.safe_load((root/'effective-pipeline-v4.yaml').read_bytes())
+    def bind(node):
+        if isinstance(node,dict):
+            if node.get('model_dir') is not None:
+                if node.get('model_name') not in PADDLE_MODELS:raise ValueError('AV_PADDLE_UNBOUND_MODEL')
+                node['model_dir']=str(checked_path(root,'models/'+node['model_name']))
+            for value in node.values():bind(value)
+        elif isinstance(node,list):
+            for value in node:bind(value)
+    bind(cfg)
+    from paddleocr import PPStructureV3
+    from paddlex.inference.pipelines.base import BasePipeline
+    from paddlex.inference.utils.official_models import official_models
+    original=BasePipeline.create_model;manager=type(official_models);lookup=manager.__getitem__
+    loaded=[];skipped=[]
+    def guarded(self,config,**kwargs):
+        name=config.get('model_name');directory=config.get('model_dir')
+        if name=='PP-Chart2Table':
+            if type(self).__name__!='_LayoutParsingPipelineV2' or self.use_chart_recognition is not False or cfg['use_chart_recognition'] is not False or directory is not None or skipped:raise ValueError('AV_PADDLE_CHART_CONTRACT')
+            skipped.append(name);return None
+        if name not in PADDLE_MODELS or not isinstance(directory,str) or Path(directory)!=root/'models'/name or config.get('genai_config'):
+            raise ValueError('AV_PADDLE_UNBOUND_MODEL')
+        model=original(self,config,**kwargs);loaded.append(name);return model
+    def forbidden(self,name):raise ValueError('AV_PADDLE_FALLBACK_BLOCKED')
+    BasePipeline.create_model=guarded;manager.__getitem__=forbidden
+    pipeline=None
+    try:
+        pipeline=PPStructureV3(paddlex_config=cfg,device='cpu',cpu_threads=4,enable_hpi=False,enable_mkldnn=False,enable_cinn=False,precision='fp32')
+        if set(loaded)!=PADDLE_MODELS or skipped!=['PP-Chart2Table']:raise ValueError('AV_PADDLE_LOADED_MODELS')
+        offline_gate()
+        (exchange/'ready').write_text('READY',encoding='ascii')
+        for i,line in enumerate(sys.stdin,1):
+            req=json.loads(line)
+            p=Path(req['frame'])
+            if not p.is_file() or p.is_symlink() or file_digest(p)!=req['sha256']:raise ValueError('AV_PADDLE_FRAME_CHANGED')
+            offline_gate()
+            results=pipeline.predict(str(p),use_doc_orientation_classify=False,use_doc_unwarping=False,use_textline_orientation=False,use_seal_recognition=False,use_table_recognition=True,use_formula_recognition=True,use_chart_recognition=False,use_region_detection=True)
+            if len(results)!=1:raise ValueError('AV_PADDLE_RESULT_COUNT')
+            path=exchange/('%06d.json'%i)
+            results[0].save_to_json(str(path))
+            if not path.is_file() or path.stat().st_size>PADDLE_RAW_LIMIT or file_digest(p)!=req['sha256']:raise ValueError('AV_PADDLE_OUTPUT_INVALID')
+            offline_gate()
+            (exchange/('%06d.done'%i)).write_text(file_digest(path),encoding='ascii')
+        pipeline.close();pipeline=None
+        check_prepared(root,full=True);offline_gate()
+    finally:
+        try:
+            if pipeline is not None:pipeline.close()
+        finally:
+            BasePipeline.create_model=original;manager.__getitem__=lookup
+
+
+class PaddleWorker:
+    """Persistent single local model instance, bounded and monitored by parent."""
+    def __init__(self,root):
+        self.root=Path(root).absolute();self.proc=None;self.temp=None;self.count=0
+    def __enter__(self):
+        import subprocess
+        offline_gate()
+        py=check_prepared(self.root)
+        self.temp=tempfile.TemporaryDirectory(prefix='av-paddle-')
+        self.exchange=Path(self.temp.name)
+        self.log=(self.exchange/'worker.log').open('wb')
+        try:
+            self.proc=subprocess.Popen([str(py),'-I','-B',str(Path(__file__).resolve()),
+                                        '--local-paddle-worker',str(self.root),str(self.exchange)],
+                                        stdin=subprocess.PIPE,stdout=self.log,stderr=subprocess.STDOUT)
+            self.wait(self.exchange/'ready',600)
+            return self
+        except BaseException:
+            self.close(abort=True)
+            raise
+    def wait(self,path,timeout):
+        import time
+        start=time.monotonic()
+        while True:
+            offline_gate()
+            if self.proc.poll() is not None:raise ValueError('AV_PADDLE_WORKER_STOPPED')
+            if (self.exchange/'worker.log').stat().st_size>16*1024**2:raise ValueError('AV_PADDLE_LOG_LIMIT')
+            if path.is_file():return
+            if time.monotonic()-start>timeout:raise ValueError('AV_PADDLE_WORKER_TIMEOUT')
+            time.sleep(2)
+    def predict(self,path,digest):
+        import json
+        offline_gate()
+        self.count+=1
+        self.proc.stdin.write((json.dumps({'frame':str(path),'sha256':digest})+'\n').encode('utf-8'))
+        self.proc.stdin.flush()
+        done=self.exchange/('%06d.done'%self.count);raw=self.exchange/('%06d.json'%self.count)
+        self.wait(done,600)
+        with raw.open('rb') as f:data=f.read(PADDLE_RAW_LIMIT+1)
+        if len(data)>PADDLE_RAW_LIMIT or hashlib.sha256(data).hexdigest()!=done.read_text(encoding='ascii'):raise ValueError('AV_PADDLE_OUTPUT_CHANGED')
+        raw.unlink();done.unlink()
+        return data
+    def close(self,abort=False):
+        import time
+        try:
+            if self.proc is not None:
+                if not abort:
+                    self.proc.stdin.close()
+                    start=time.monotonic()
+                    while self.proc.poll() is None:
+                        offline_gate()
+                        if time.monotonic()-start>120:raise ValueError('AV_PADDLE_CLOSE_TIMEOUT')
+                        time.sleep(2)
+                    if self.proc.returncode!=0:raise ValueError('AV_PADDLE_WORKER_FAILED')
+                    offline_gate()
+        finally:
+            if self.proc is not None:
+                if self.proc.poll() is None:
+                    self.proc.kill();self.proc.wait(timeout=20)
+                if self.proc.stdin and not self.proc.stdin.closed:self.proc.stdin.close()
+            if hasattr(self,'log'):self.log.close()
+            if self.temp is not None:self.temp.cleanup()
+    def __exit__(self,kind,value,tb):
+        self.close(abort=kind is not None)
+
+
+def projection_record(root,base,frame,raw,previous):
+    from . import research_batch as b
+    if len(raw)>PADDLE_RAW_LIMIT:raise ValueError('AV_PADDLE_RAW_LIMIT')
+    path=b.safe_path(root,base/frame['path'])
+    if file_digest(path)!=frame['sha256']:raise ValueError('AV_PADDLE_FRAME_CHANGED')
+    with Image.open(path) as image:
+        projected=project_paddle(b.parse_json(raw),image,previous)
+    return {'frame_id':frame['id'],'frame_sha256':frame['sha256'],
+            'raw_path':'ocr/'+frame['id']+'.json','raw_sha256':b.digest(raw),'projection':projected}
+
+
+def selected_events(frame, p):
+    from . import av_extract as e
+    out=[]
+    def add(kind,text,structured,rect):
+        out.append(e.item(frame,kind,text,structured,rect,'PP_STRUCTURE_V3_LOCAL_CANDIDATE'))
+    lines=[]
+    for row in p['screen_lines']:
+        lines.append({'text':row['text'],'bbox':row['bbox'],'words':[row]})
+    if lines:add('SCREEN_TEXT','\n'.join(r['text'] for r in lines),{'lines':lines,'whitespace_exact':False},bounds(lines))
+    if p['slide']:add('SLIDE','\n'.join(r['text'] for r in p['slide']),{'lines':p['slide'],'revision_candidate':p['revision_candidate']},bounds(p['slide']))
+    for row in p['code']:add('CODE',row['visible_line'] or row['text'],row,row['bbox'])
+    for row in p['terminal']:add('TERMINAL',row['text'],row,row['bbox'])
+    for row in p['formula']:
+        for part in row['latex_candidates']:add('FORMULA',part,row,row['bbox'])
+    for table in p['table']:
+        cells=table['cells'];n=max(c['row']+c['rowspan'] for c in cells);m=max(c['column']+c['colspan'] for c in cells)
+        rows=[[None]*m for _ in range(n)]
+        for c in cells:rows[c['row']][c['column']]=c['text']
+        add('TABLE','\n'.join(' | '.join(x or '' for x in r) for r in rows),{**table,'rows':rows},bounds(cells))
+    for row in p['chart']:add('CHART','\n'.join(x['text'] for x in row['labels']),row,row['bbox'])
+    for row in p['diagram']:add('DIAGRAM','\n'.join(x['text'] for x in row['labels']),row,row['bbox'])
+    if not out:add('SCREEN_CHANGE','',{'reason':'NO_PADDLE_OBSERVATION'},[0,0,frame['width'],frame['height']])
+    return out
+
+
+if __name__=='__main__':
+    import sys
+    if len(sys.argv)!=4 or sys.argv[1]!='--local-paddle-worker':raise SystemExit(2)
+    selected_worker(sys.argv[2],sys.argv[3])
