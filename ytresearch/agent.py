@@ -1,6 +1,7 @@
 """Minimal supported Antigravity CLI adapter (official agy, not an OAuth proxy)."""
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 import shutil
@@ -468,6 +469,16 @@ class Agy:
 
     def _invoke(self, command, role: str, attempt: int, attempts: int):
         """Capture a complete CLI envelope while reporting time-based heartbeats."""
+        from . import research_batch as b
+        if (not isinstance(command, (list, tuple)) or command.count("--model") != 1
+                or command.count("--effort") != 1
+                or command.index("--model") + 1 >= len(command)
+                or command.index("--effort") + 1 >= len(command)):
+            raise b.BatchError("WP5_LIVE_MODEL_EVIDENCE_REQUIRED")
+        b.require_live_model_verification(command[command.index("--model") + 1],
+                                          command[command.index("--effort") + 1])
+        if "--sandbox" not in command or "--dangerously-skip-permissions" not in command:
+            raise b.BatchError("WP5_LIVE_REQUIRED_FLAGS_MISSING")
         heartbeat = max(1.0, float(self.config.get("heartbeat_seconds", 10)))
         timeout_seconds = max(1.0, float(self.config.get("cli_timeout_seconds", 680)))
         started = time.monotonic()
@@ -475,6 +486,7 @@ class Agy:
             command, cwd=str(self.root), stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, text=True, encoding="utf-8",
             errors="replace",
+            env=dict(os.environ, AGY_CLI_DISABLE_AUTO_UPDATE="true"),
         ) as proc:
             while True:
                 elapsed = time.monotonic() - started
@@ -509,8 +521,6 @@ class Agy:
         if len(prompt) > 27000:
             raise RuntimeError("Windows 명령행 길이 안전 한도를 초과했습니다. 청크 크기를 줄이십시오.")
         schema_path = self.root / "data" / "schema_cache" / f"{role}.json"
-        schema_path.parent.mkdir(parents=True, exist_ok=True)
-        schema_path.write_text(json.dumps(schema, ensure_ascii=False), encoding="utf-8")
         # Use a tool-free custom agent instead of plan mode. In plan mode the
         # CLI prepends /plan and may attempt tools, which headless cannot approve.
         # The definition lives in this repo so model-only research is reproducible.
@@ -548,6 +558,10 @@ class Agy:
             usage["archive_folder"] = folder.name
             report(f"[AGY] 기존 저장 원본 복구: {folder}", error=True)
             return extracted, usage
+        from . import research_batch as b
+        b.require_live_model_verification(model, settings["effort"])
+        schema_path.parent.mkdir(parents=True, exist_ok=True)
+        schema_path.write_text(json.dumps(schema, ensure_ascii=False), encoding="utf-8")
         command = [
             self.binary, "-p", prompt,
             "--model", model,
@@ -556,10 +570,11 @@ class Agy:
             "--output-format", output_format,
             "--json-schema", str(schema_path),
             "--print-timeout", self.config.get("print_timeout", "10m"),
-            "--disable-slash-commands",
+            "--disable-slash-commands", "--sandbox", "--dangerously-skip-permissions",
         ]
         errors = []
-        attempts = int(self.config.get("max_retries", 2)) + 1
+        # An ambiguous or failed submission is never retried automatically.
+        attempts = 1
 
         def preserve(result, attempt_number, started, failure):
             # Save BOTH parsed and failed CLI responses. A later pipeline

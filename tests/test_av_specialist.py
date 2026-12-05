@@ -1,0 +1,156 @@
+"""R01 native region candidates; actual pixels, mocked OCR in standard CI."""
+import hashlib
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from ytresearch import av_fixture as f, av_specialist as s, av_extract as e
+
+
+class SpecialistTests(unittest.TestCase):
+    def test_fraction_regions_and_raw_evidence(self):
+        image=f.draw_case(4)
+        outputs=iter([("1",b"raw numerator"),("2",b"raw denominator")])
+        result=s.analyze(image,lambda crop:next(outputs))
+        item=result["candidate"]
+        self.assertEqual(item["latex_candidate"],r"\frac{1}{2}")
+        self.assertFalse(item["layout_verified"])
+        for part in item["parts"]:
+            x,y,w,h=part["bbox"]
+            self.assertEqual(part["crop_rgb_sha256"],
+                             hashlib.sha256(image.crop((x,y,x+w,y+h)).tobytes()).hexdigest())
+            self.assertEqual(part["raw_tsv_sha256"],
+                             hashlib.sha256(part["raw_tsv"].encode()).hexdigest())
+
+    def test_ruled_table_pixel_grid_and_missing_cell(self):
+        image=f.draw_case(5)
+        values=iter(["Name","Count","Alpha","","Beta","3"])
+        result=s.analyze(image,lambda crop:(next(values),b"mock raw"))["candidate"]
+        self.assertEqual(result["kind"],"RULED_TABLE")
+        self.assertEqual([[cell["text"] for cell in row] for row in result["rows"]],
+                         [["Name","Count"],["Alpha",""],["Beta","3"]])
+        self.assertTrue(result["rows"][1][1]["uncertain"])
+        self.assertEqual((result["rows"][2][1]["row"],result["rows"][2][1]["column"]),(2,1))
+        self.assertIsNone(result["column_spans"])
+
+    def test_unsupported_screens_do_not_invoke_region_ocr(self):
+        def unexpected(crop):
+            self.fail("unsupported geometry must not trigger OCR")
+        for i in (0,1,2,3,6,7):
+            self.assertIsNone(s.analyze(f.draw_case(i),unexpected)["candidate"])
+
+    def test_fraction_abstains_on_unrecognized_term(self):
+        values=iter(["1",""])
+        result=s.analyze(f.draw_case(4),lambda crop:(next(values),b"mock raw"))
+        self.assertIsNone(result["candidate"]["latex_candidate"])
+
+    def test_region_adapter_uses_explicit_psm_and_actual_source_hash(self):
+        header=("level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n")
+        def raw(text):
+            return (header+"5\t1\t1\t1\t1\t1\t12\t12\t8\t12\t95\t"+text+"\n").encode()
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/"source.png"
+            f.draw_case(4).save(path)
+            with patch.object(e,"tesseract",side_effect=[raw("1"),raw("2")]) as reader:
+                result=s.inspect_frame(path)
+            self.assertEqual(result["source_sha256"],hashlib.sha256(path.read_bytes()).hexdigest())
+            self.assertEqual(result["candidate"]["latex_candidate"],r"\frac{1}{2}")
+            self.assertEqual(reader.call_count,2)
+            self.assertTrue(all(call.kwargs=={"language":"eng","psm":7} for call in reader.call_args_list))
+            self.assertFalse(result["engine_selection_verified"])
+
+
+class PaddleProjectionTests(unittest.TestCase):
+    @staticmethod
+    def raw(blocks, size=(1280,720), words=()):
+        return {"width":size[0],"height":size[1],
+                "model_settings":{"use_doc_preprocessor":False,"use_seal_recognition":False,"use_chart_recognition":False},
+                "parsing_res_list":[{"block_label":k,"block_content":t,"block_bbox":b,"block_order":i} for i,(k,t,b) in enumerate(blocks)],
+                "overall_ocr_res":{"rec_texts":[t for t,b in words],"rec_boxes":[b for t,b in words],"rec_scores":[0.9]*len(words)}}
+
+    def test_actual_code_geometry_and_scroll_candidate(self):
+        from PIL import Image
+        image=Image.new("RGB",(1280,720),"white")
+        first=self.raw([("text","def total(items):",[64,67,367,97]),
+                        ("text","value = θ",[134,138,300,164]),
+                        ("text","for x in items:",[134,208,401,234]),
+                        ("text","value += x ",[205,279,388,304])])
+        a=s.project_paddle(first,image)
+        self.assertEqual([x["visible_line"] for x in a["code"]],["def total(items):","    value = θ","    for x in items:","        value += x"])
+        self.assertEqual(a["slide"],[])
+        z=self.raw([("text","for x in items:",[134,68,401,95]),
+                    ("text","value += x ",[206,139,388,165]),
+                    ("text","return value ",[136,209,351,235])])
+        self.assertEqual([x["visible_line"] for x in s.project_paddle(z,image,a)["code"]],
+                         ["    for x in items:","        value += x","    return value"])
+        self.assertIsNone(s.project_paddle(z,image)["code"][0]["visible_line"])
+
+    def test_slide_revision_and_terminal_not_slide(self):
+        from PIL import Image
+        im=Image.new("RGB",(1280,720),"white")
+        rows=[("text","Network basics ",[67,70,285,103]),("text","Request",[67,183,304,213])]
+        a=s.project_paddle(self.raw(rows),im)
+        b=s.project_paddle(self.raw(rows+[("text","Status 201",[68,290,250,323])]),im,a)
+        self.assertEqual(a["slide"][0]["raw_text"],"Network basics ")
+        self.assertEqual(a["slide"][0]["text"],"Network basics")
+        self.assertTrue(b["revision_candidate"])
+        t=s.project_paddle(self.raw([("text","PS> python demo. py ",[65,69,386,99]),("text","Result: 12",[65,139,245,164])]),im)
+        self.assertEqual([x["role"] for x in t["terminal"]],["command_candidate","output_candidate"])
+        self.assertEqual(t["slide"],[])
+
+    def test_formula_preserves_matrix_error_and_splits_explicit_separator(self):
+        self.assertEqual(s.formula_parts(r"\frac{3}{7}\quad x^{2}=9"),[r"\frac{3}{7}","x^{2}=9"])
+        matrix=r"\left[\begin{array}{l l l l}{1}&{0}&{}\\ {0}&{1}&{}\end{array}\right]"
+        self.assertEqual(s.formula_parts(matrix),[matrix])
+        nested=r"\frac{a\quad b}{c}"
+        self.assertEqual(s.formula_parts(nested),[nested])
+
+    def test_table_span_and_cell_geometry(self):
+        row={"pred_html":'<table><tr><td colspan="2">Header</td></tr><tr><td>ltem</td><td>2</td></tr></table>',
+             "cell_box_list":[[0,0,100,20],[0,20,50,40],[50,20,100,40]]}
+        cells=s.table_projection(row,(100,40))
+        self.assertEqual([(x["row"],x["column"],x["colspan"],x["text"]) for x in cells],[(0,0,2,"Header"),(1,0,1,"ltem"),(1,1,1,"2")])
+        with self.assertRaisesRegex(ValueError,"AV_TABLE_BOX_COUNT"):
+            s.table_projection({**row,"cell_box_list":[]},(100,40))
+
+    def test_diagram_requires_visible_arrowhead(self):
+        from PIL import Image,ImageDraw
+        im=Image.new("RGB",(1280,720),"white");d=ImageDraw.Draw(im)
+        d.rectangle((80,170,450,340),outline="black",width=4)
+        d.rectangle((810,170,1180,340),outline="black",width=4)
+        d.line((450,255,810,255),fill="black",width=4)
+        labels=[{"text":"Client","bbox":[134,221,101,43]},{"text":"Server","bbox":[872,222,113,43]}]
+        self.assertEqual(s.diagram_geometry(im,labels,[78,167,1101,173]),[])
+        d.polygon([(780,240),(810,255),(780,270)],fill="black")
+        links=s.diagram_geometry(im,labels,[78,167,1101,173])
+        self.assertEqual([(x["from"],x["to"]) for x in links],[("Client","Server")])
+
+    def test_chart_visible_linear_and_log_candidates(self):
+        from PIL import Image,ImageDraw
+        im=Image.new("RGB",(1280,720),"white");d=ImageDraw.Draw(im);labels=[]
+        for x,vals in [(120,["2","1","0"]),(760,["100","10","1"])]:
+            d.line((x,120,x,540,x+450,540),fill="black",width=3)
+            for y,t in zip((140,340,540),vals):
+                d.line((x-10,y,x,y),fill="black",width=2)
+                labels.append({"text":t,"bbox":[x-100,y-20,40,32]})
+            d.line((x,540,x+420,140),fill="blue",width=3)
+            for j in range(3):
+                labels.append({"text":str(j),"bbox":[x+210*j-10,555,20,27]})
+        plots=s.chart_geometry(im,labels,[0,0,1280,720])
+        self.assertEqual([p["scale"] for p in plots],["linear","log10"])
+        self.assertTrue(all(len(p["series"])==3 for p in plots))
+
+    def test_reject_wrong_dimensions_and_nonlocal_settings(self):
+        from PIL import Image
+        im=Image.new("RGB",(100,100),"white")
+        raw=self.raw([],size=im.size)
+        with self.assertRaisesRegex(ValueError,"AV_PADDLE_FRAME_SIZE"):
+            s.project_paddle({**raw,"height":1},im)
+        raw["model_settings"]["use_chart_recognition"]=True
+        with self.assertRaisesRegex(ValueError,"AV_PADDLE_SETTINGS"):
+            s.project_paddle(raw,im)
+
+
+if __name__=="__main__":
+    unittest.main()

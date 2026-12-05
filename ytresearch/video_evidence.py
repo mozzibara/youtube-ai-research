@@ -262,8 +262,16 @@ def _agy_video(root, video_id, prompt, *, runner=None, context=None):
                 report("[VIDEO] AGY raw archive could not be saved", error=True)
 
 
+def require_video_uri_live_verification(model):
+    # This historical direct provider route is outside the managed AGY
+    # approval ledger. An injected client is not permission to bypass it.
+    from . import research_batch as b
+    raise b.BatchError("WP5_DIRECT_PROVIDER_LIVE_NOT_AUTHORIZED")
+
+
 def _gemini_video(video_id, prompt, *, client=None, model="gemini-3.8-flash"):
     """Use the documented Gemini Interactions video URI input, not a text URL."""
+    require_video_uri_live_verification(model)
     if client is None:
         if not os.environ.get("GEMINI_API_KEY"):
             raise RuntimeError(

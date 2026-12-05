@@ -1,0 +1,747 @@
+"""R04 paired v2 offline tests; all inputs and reviews synthetic."""
+import unittest
+from pathlib import Path
+import tempfile
+
+from ytresearch import av_speech as m, research_batch as b
+from tools import check_final_scope as fence
+
+
+class PairedOfflineTests(unittest.TestCase):
+    def setUp(self):
+        self.gold={"speech":[{"start_ms":0,"end_ms":300000,"text":"alpha beta"}],
+                   "windows":[{"id":"w","start_ms":0,"end_ms":300000,
+                               "text":"example","expected":{"slide":["example"]},
+                               "salient_text":["example"]}]}
+        self.index={"frames":[{"time_ms":1000}]}
+        self.contract={**m.policy_fields(),"window":[0,300000],"timeout_seconds":600,
+                       "raw_limit_bytes":m.LIMIT,"job_id":"7"*64,
+                       "code_head":"a"*40,"ci_run_id":1,"gold_sha256":m.digest(self.gold),
+                       "frame_index_sha256":m.digest(self.index),
+                       "slots":[{"id":k,"purpose":p,"prompt_sha256":b.digest(m.PROMPTS[k].encode())}
+                                for k,p in (("A","SPEECH_ONLY"),("B","JOINT_AV"))]}
+        for key in ("source_sha256","source_manifest_sha256","paddle_manifest_sha256",
+                    "executable_sha256","config_sha256","history_sha256","rights_sha256",
+                    "human_gold_review_sha256","paddle_review_sha256"):
+            self.contract[key]="1"*64
+        self.sha=m.digest(self.contract)
+
+    def capture(self,slot="A",text="alpha beta",state="SPEECH"):
+        return b.json_bytes({"status":"COMPLETE","limitations":[],
+                             "speech_events":[{"start_ms":0,"end_ms":300000,
+                                               "precision_ms":1000,"state":state,"text":text}],
+                             "visual_events":[] if slot=="A" else [
+                                 {"start_ms":0,"end_ms":300000,"precision_ms":1000,
+                                  "text":"example","expected":{"slide":["example"]}}]})
+
+    def review(self,raw,slot="A"):
+        return {"contract_sha256":self.sha,"slot":slot,"response_sha256":b.digest(raw),
+                "session_sha256":("2" if slot=="A" else "3")*64,
+                "receipt_sha256":("4" if slot=="A" else "5")*64,
+                "attachment_sha256":"1"*64,"operator_review_sha256":"6"*64,
+                "model":m.MODEL,"effort":m.EFFORT,"settled":True,
+                "critical_fabrication_count":0,"timing_review_pass":True,
+                "no_unexpected_tools":True,"no_substitution":True,
+                "capture_complete":True,"containment_review_pass":True,
+                "cost_review_pass":True}
+
+    def evaluate(self,a,ra,**kw):
+        return m.evaluate_supplied(self.contract,self.sha,self.gold,self.index,a,ra,**kw)
+
+    def test_pair_is_never_authorization(self):
+        a=self.capture();z=self.capture("B")
+        r=self.evaluate(a,self.review(a),raw_b=z,review_b=self.review(z,"B"))
+        self.assertTrue(r["a_supplied_checks_pass"])
+        self.assertTrue(r["b_supplied_checks_pass"])
+        self.assertEqual(r["speech_delta"],0)
+        self.assertEqual(r["speech_a"]["full_clip"]["raw_cer"],0)
+        self.assertEqual(r["speech_b"]["full_clip"]["raw_wer"],0)
+        from unittest.mock import patch
+        onset=m.q.text_stats([("alpha beta","alpha beta")])
+        with patch.object(m.q,"text_stats",side_effect=[
+                onset,b.BatchError("AV_QUALITY_DISTANCE_LIMIT")]):
+            bounded=m.speech_metrics(m.parse("A",a),self.gold)
+        self.assertEqual(bounded["normalized_cer"],0)
+        self.assertEqual(bounded["full_clip"]["status"],"NOT_SCORED_DISTANCE_LIMIT")
+        self.assertIsNone(bounded["full_clip"]["raw_cer"])
+        self.assertEqual(r["visual_b"]["screen"]["normalized_cer"],0)
+        self.assertFalse(r["visual_b"]["calibrated_chart_points_verified"])
+        self.assertFalse(r["actual_settlement_verified"])
+        self.assertEqual(r["authorized_submissions"],0)
+        self.assertFalse(r["live_execution_authorized"])
+
+    def test_b_requires_a_pass(self):
+        a=self.capture(text="wrong");z=self.capture("B")
+        self.assertEqual(self.evaluate(a,self.review(a))["status"],"STOP_A_FAILED")
+        with self.assertRaisesRegex(b.BatchError,"B_BEFORE_A_PASS"):
+            self.evaluate(a,self.review(a),raw_b=z,review_b=self.review(z,"B"))
+
+    def test_b_session_or_receipt_reuse_rejected(self):
+        a=self.capture();z=self.capture("B");ra=self.review(a);rb=self.review(z,"B")
+        for k in ("session_sha256","receipt_sha256"):
+            bad={**rb,k:ra[k]}
+            with self.assertRaisesRegex(b.BatchError,"B_IDENTITY"):
+                self.evaluate(a,ra,raw_b=z,review_b=bad)
+
+    def test_contract_cap_and_prompt_tamper(self):
+        for key,value in (("max_new_slots",3),("authorized_submissions",1),("mode","AUTO"),
+                          ("slots",[])):
+            bad={**self.contract,key:value}
+            with self.assertRaises(b.BatchError):
+                m.validate(bad,m.digest(bad))
+
+    def test_gold_drift_and_capture_tamper(self):
+        a=self.capture();r=self.review(a)
+        with self.assertRaises(b.BatchError):
+            self.evaluate(self.capture(text="other"),r)
+        self.gold["speech"][0]["text"]="other"
+        with self.assertRaisesRegex(b.BatchError,"EVALUATION_INPUT_CHANGED"):
+            self.evaluate(a,r)
+
+    def test_duplicate_keys_and_incomplete_partition(self):
+        for raw,code in ((b'{"a":1,"a":2}',"AGY_V2_DUPLICATE_KEY"),
+                         (b'{"a":{"x":1,"x":2}}',"AGY_V2_DUPLICATE_KEY"),
+                         (b'{"a":NaN}',"AGY_V2_NONFINITE"),
+                         (b'{"a":Infinity}',"AGY_V2_NONFINITE"),
+                         (b'{"a":-Infinity}',"AGY_V2_NONFINITE"),
+                         (b'{"a":}',"AGY_V2_INVALID_JSON"),
+                         (b'\xff',"AGY_V2_INVALID_JSON")):
+            with self.subTest(code=code,raw=raw):
+                with self.assertRaisesRegex(b.BatchError,"^"+code+"$"):
+                    m.strict_json(raw)
+        self.assertEqual(m.strict_json(b'{"a":1}'),{"a":1})
+        obj=m.parse("A",self.capture())
+        obj["speech_events"][0]["end_ms"]=299999
+        with self.assertRaisesRegex(b.BatchError,"INCOMPLETE_SPEECH"):
+            m.parse("A",b.json_bytes(obj))
+        with self.assertRaisesRegex(b.BatchError,"A_VISUAL_FORBIDDEN"):
+            m.parse("A",self.capture("B"))
+
+    def test_unsettled_or_substituted_a_stops(self):
+        a=self.capture()
+        for k in ("settled","no_substitution","capture_complete","containment_review_pass","cost_review_pass"):
+            r=self.review(a);r[k]=False
+            self.assertFalse(self.evaluate(a,r)["a_supplied_checks_pass"])
+
+    def test_visual_missing_items_not_correct(self):
+        z=m.parse("B",self.capture("B"))
+        z["visual_events"]=[]
+        r=m.score_visual(z,self.gold,self.index)
+        self.assertEqual(r["typed"]["slide"]["recall"],0)
+        self.assertEqual(r["salient_matched"],0)
+
+    def test_unmatched_visual_claims_and_table_conflict(self):
+        z=m.parse("B",self.capture("B"))
+        z["visual_events"][0]["end_ms"]=200000
+        z["visual_events"][0]["expected"].update(
+            table=[["wrong"]],table_spans=[[0,0,1,1,"right"]])
+        z["visual_events"].append({"start_ms":200000,"end_ms":300000,
+            "precision_ms":1000,"text":"unmatched","expected":{
+                "slide":["extra"],"chart_series":[[0,5,5]]}})
+        g=self.gold["windows"][0]
+        g["expected"].update(table=[["right"]],table_spans=[[0,0,1,1,"right"]])
+        report=m.score_visual(z,self.gold,self.index)
+        self.assertEqual(report["unmatched_visual_event_indices"],[1])
+        self.assertEqual(report["typed"]["slide"]["precision"],.5)
+        self.assertGreater(report["screen"]["raw_edits"],0)
+        self.assertEqual(report["table_representation_conflicts"],[0])
+        self.assertEqual(report["typed"]["table_spans"]["precision"],1)
+        # All authoritative scores could pass even with a conflicting grid;
+        # the explicit conflict must prevent a joint candidate.
+        perfect={**report,"screen":{"normalized_cer":0},
+                 "typed":{k:{"expected":1,"precision":1,"recall":1}
+                          for k in report["typed"]},
+                 "unmatched_visual_event_indices":[]}
+        chart={"expected":1,"precision":1,"recall":1}
+        links={"all_claims_linked_and_supplied_reviewed":True}
+        self.assertFalse(m.paired_visual_pass(perfect,chart,links))
+        perfect["table_representation_conflicts"]=[]
+        self.assertTrue(m.paired_visual_pass(perfect,chart,links))
+        perfect["unmatched_visual_event_indices"]=[1]
+        self.assertFalse(m.paired_visual_pass(perfect,chart,links))
+        self.assertEqual(m.calibrated_scores(z,self.gold,self.index)["predicted"],1)
+
+    def test_b_operational_failure_is_not_separated_route(self):
+        raw=self.capture("B");obj=m.parse("B",raw);review=self.review(raw,"B")
+        self.assertEqual(m.paired_route_candidate(obj,review,joint_pass=False,paddle_pass=True),
+                         "AGY_SPEECH_PADDLE_VISUAL")
+        self.assertEqual(m.paired_route_candidate(obj,review,joint_pass=True,paddle_pass=True),
+                         "JOINT_AGY")
+        for key in ("settled","no_unexpected_tools","no_substitution","capture_complete",
+                    "containment_review_pass","cost_review_pass"):
+            with self.subTest(key=key):
+                self.assertEqual(m.paired_route_candidate(obj,{**review,key:False},
+                                 joint_pass=False,paddle_pass=True),"BLOCKED_B_OPERATIONAL_EVIDENCE")
+        for status in ("PARTIAL","REFUSED"):
+            self.assertEqual(m.paired_route_candidate({**obj,"status":status},review,
+                             joint_pass=False,paddle_pass=True),"BLOCKED_B_OPERATIONAL_EVIDENCE")
+        self.assertEqual(m.paired_route_candidate(obj,review,joint_pass=False,paddle_pass=False),
+                         "BLOCKED_VISUAL_QUALITY")
+
+    def test_calibration_uses_frozen_local_frame(self):
+        self.index={"frames":[{"time_ms":1000,"id":"f000001","sha256":"a"*64,
+                               "width":100,"height":100}]}
+        g=self.gold["windows"][0]
+        g["expected"]["chart_points"]=[[0,5,5]]
+        g["chart_pixel_tolerance"]=2
+        g["chart_calibration"]=[{"plot":0,"frame_id":"f000001","frame_sha256":"a"*64,
+                                 "bbox":[0,0,100,100],"scale":"linear",
+                                 "x_ticks":[[0,0],[100,10]],"y_ticks":[[100,0],[0,10]]}]
+        z=m.parse("B",self.capture("B"))
+        z["visual_events"][0]["expected"]["chart_series"]=[[0,5,5.1]]
+        self.assertEqual(m.calibrated_scores(z,self.gold,self.index)["correct"],1)
+        z["visual_events"][0]["expected"]["chart_series"]=[[0,5,6]]
+        self.assertEqual(m.calibrated_scores(z,self.gold,self.index)["correct"],0)
+        g["chart_calibration"][0]["frame_sha256"]="b"*64
+        with self.assertRaisesRegex(b.BatchError,"CALIBRATION_BINDING"):
+            m.calibrated_scores(z,self.gold,self.index)
+
+    def test_native_link_uses_actual_pixels_and_rejects_changed_crop(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve();base=Path("job");(root/base).mkdir()
+            path=root/base/"frame.png"
+            Image.new("RGB",(20,20),"white").save(path)
+            frame={"time_ms":1000,"id":"f000001","path":"frame.png",
+                   "sha256":b.sha(path),"width":20,"height":20}
+            index={"frames":[frame]}
+            raw=self.capture("B");obj=m.parse("B",raw)
+            row={"window_id":"w","event_index":0,"frame_id":frame["id"],
+                 "frame_sha256":frame["sha256"],"bbox":[0,0,20,20],
+                 "crop_rgb_sha256":m.crop_digest(root,base,frame,[0,0,20,20]),
+                 "claims_reviewed":True}
+            review={"contract_sha256":self.sha,"response_sha256":b.digest(raw),"windows":[row]}
+            self.assertTrue(m.native_links(root,base,obj,self.gold,index,review,
+                                           self.sha,b.digest(raw))["all_claims_linked_and_supplied_reviewed"])
+            row["crop_rgb_sha256"]="b"*64
+            with self.assertRaisesRegex(b.BatchError,"NATIVE_LINK_CHANGED"):
+                m.native_links(root,base,obj,self.gold,index,review,self.sha,b.digest(raw))
+
+    def test_sidecar_no_clobber_and_tamper(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            artifacts={k:b"{}" for k in m.A_FILES}
+            base=m.seal_sidecar(root,"7"*64,self.sha,"review-a",artifacts)
+            self.assertEqual(m.read_sidecar(root,"7"*64,self.sha,"review-a"),artifacts)
+            self.assertEqual(m.seal_sidecar(root,"7"*64,self.sha,"review-a",artifacts),base)
+            altered={**artifacts,"response-a.json":b'{"changed":1}'}
+            with self.assertRaisesRegex(b.BatchError,"SIDECAR_CONFLICT"):
+                m.seal_sidecar(root,"7"*64,self.sha,"review-a",altered)
+            (root/base/"response-a.json").write_bytes(b"changed")
+            with self.assertRaisesRegex(b.BatchError,"SIDECAR_CHANGED"):
+                m.read_sidecar(root,"7"*64,self.sha,"review-a")
+
+    def test_sidecar_partial_directory_blocked(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            folder=root/m.pair_dir("7"*64,self.sha,"review-a")
+            folder.mkdir(parents=True)
+            (folder/"response-a.json").write_bytes(b"{}")
+            with self.assertRaisesRegex(b.BatchError,"SIDECAR_UNSEALED_OR_EXTRA"):
+                m.seal_sidecar(root,"7"*64,self.sha,"review-a",{k:b"{}" for k in m.A_FILES})
+
+    def test_comparison_claims_preserve_separate_tracks(self):
+        a=self.capture();z=self.capture("B")
+        native={"windows":[{"event_index":0,"frame_id":"f000001"}]}
+        report={"engine_selection_candidate":"JOINT_AGY"}
+        files=m.comparison_artifacts(report,self.contract,a,z,native)
+        timeline=b.parse_json(files["timeline.json"])
+        self.assertEqual([x["slot"] for x in timeline["events"]],["A","B","B"])
+        self.assertTrue(all(x["review_required"] for x in timeline["events"]))
+        self.assertTrue(all(not x["provider_timing_verified"] for x in timeline["events"]))
+        self.assertIn(b"not accepted speech",files["transcript.txt"])
+
+    def test_product_cli_partial_options_blocked(self):
+        from ytresearch import av_cli
+        from contextlib import redirect_stdout
+        from io import StringIO
+        out=StringIO()
+        with redirect_stdout(out):
+            code=av_cli.main(["extract-export","7"*64,"--root","unused",
+                              "--paired-phase","prepare"])
+        self.assertEqual(code,1)
+        result=b.parse_json(out.getvalue().encode())
+        self.assertEqual(result["failure_code"],"AV_PAIRED_EXPORT_SCOPE")
+        self.assertFalse(result["live_execution_authorized"])
+
+    def operational_config(self):
+        cfg={"schema":"wp5_paired_tui_config_v2","distribution_evidence_sha256":"a"*64,
+             "containment_evidence_sha256":"b"*64,"billing_evidence_sha256":"c"*64,
+             "sandbox":True,"permission_bypass":False,"no_extra_paid_usage":True,
+             "manual_submission":True}
+        self.contract["config_sha256"]=m.digest(cfg)
+        self.sha=m.digest(self.contract)
+        return cfg
+
+    def test_paired_operational_journal_success_and_failed_a(self):
+        from ytresearch import wp5_release_acceptance as r
+        cfg=self.operational_config()
+        a=self.capture();z=self.capture("B")
+        result=r.paired_rehearsal(self.contract,self.sha,cfg,self.gold,self.index,
+                                 a,self.review(a),raw_b=z,review_b=self.review(z,"B"))
+        self.assertEqual(result["states"],{"A":"REVIEW_PASS","B":"REVIEW_PASS"})
+        self.assertEqual(result["consumed_slots"],2)
+        self.assertEqual(result["event_count"],14)
+        self.assertFalse(result["production_ledger_modified"])
+        self.assertEqual(result["authorized_submissions"],0)
+        wrong=self.capture(text="wrong")
+        result=r.paired_rehearsal(self.contract,self.sha,cfg,self.gold,self.index,
+                                 wrong,self.review(wrong),raw_b=z,review_b=self.review(z,"B"))
+        self.assertEqual(result["states"],{"A":"REVIEW_FAIL","B":"NEW"})
+        self.assertEqual(result["consumed_slots"],1)
+
+    def test_paired_journal_interrupted_boundaries(self):
+        from ytresearch import wp5_release_acceptance as r
+        cfg=self.operational_config();a=self.capture();z=self.capture("B")
+        for action,state in (("RESERVE","RESERVED"),("STAGE","STAGED"),
+                             ("INTENT","INTENT_RECORDED"),("CAPTURE","CAPTURED")):
+            result=r.paired_rehearsal(self.contract,self.sha,cfg,self.gold,self.index,
+                        a,self.review(a),raw_b=z,review_b=self.review(z,"B"),stop_after=action)
+            self.assertEqual(result["states"],{"A":state,"B":"NEW"})
+            self.assertEqual(result["consumed_slots"],1)
+            self.assertFalse(result["live_execution_authorized"])
+
+    def test_paired_journal_chain_and_replay(self):
+        from ytresearch import production_controller as p,wp5_authorization as auth
+        cfg=self.operational_config()
+        proposal=auth.paired_proposal(self.contract,self.sha,[],"A","9"*64,domain="SYNTHETIC")
+        with self.assertRaisesRegex(b.BatchError,"APPROVAL_ORDER"):
+            auth.paired_proposal(self.contract,self.sha,[],"B","9"*64,domain="SYNTHETIC")
+        with self.assertRaisesRegex(b.BatchError,"EXPLICIT_SLOT_CONSENT_REQUIRED"):
+            auth.paired_consent_payload(self.contract,self.sha,[],"A","9"*64,
+                       proposal["proposal_sha256"],actor="fixture",reason="Synthetic explicit paired consent test",
+                       confirmed=False,domain="SYNTHETIC")
+        consent=auth.paired_consent_payload(self.contract,self.sha,[],"A","9"*64,
+                   proposal["proposal_sha256"],actor="fixture",reason="Synthetic explicit paired consent test",
+                   confirmed=True,domain="SYNTHETIC")
+        event=p.paired_event(self.contract,self.sha,[],"A","APPROVE",consent,domain="SYNTHETIC")
+        with self.assertRaisesRegex(b.BatchError,"APPROVAL_ORDER"):
+            p.paired_event(self.contract,self.sha,[event],"A","APPROVE",consent,domain="SYNTHETIC")
+        with self.assertRaisesRegex(b.BatchError,"EVENT_CHAIN"):
+            p.paired_replay(self.contract,self.sha,[event],domain="PRODUCTION")
+        with self.assertRaisesRegex(b.BatchError,"EVENT_CHAIN"):
+            p.paired_replay(self.contract,self.sha,[{**event,"previous_sha256":"0"*64}],domain="SYNTHETIC")
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            p._paired_append_synthetic(root,self.contract,self.sha,"A","APPROVE",consent)
+            with self.assertRaisesRegex(b.BatchError,"LEGACY_AUTHORITY_BLOCKED"):
+                p.inventory(root,{},self.sha)
+            with self.assertRaisesRegex(b.BatchError,"APPROVAL_ORDER"):
+                p._paired_append_synthetic(root,self.contract,self.sha,"A","APPROVE",consent)
+            path=root/p.PAIRED_V2/"001.json"
+            path.write_bytes(b"{}")
+            with self.assertRaises(b.BatchError):
+                p.paired_read_journal(root,self.contract,self.sha,domain="SYNTHETIC")
+
+    def test_paired_history_reads_real_legacy_fixture(self):
+        from unittest.mock import patch
+        from ytresearch import production_controller as p,transcript_workflow as w
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            plan=w.make_plan("8"*64,300000,300000,"efficiency",b.LENGTH_MODEL,1)
+            pid=w.plan_id(plan);base=w.base_for(pid);win=plan["chunks"][0]
+            folder=w.chunk_folder(base,win)
+            raw=b"synthetic historical fixture bytes"
+            media=b.digest(raw)
+            b.write_once(root,base/"plan.json",b.json_bytes(plan))
+            b.write_once(root,folder/"sample.mp4",raw)
+            with patch.object(b,"check_media",return_value={"duration_seconds":300.0,"bytes":len(raw)}):
+                bid=b.prepare(root,folder/"sample.mp4",models=[b.LENGTH_MODEL],trial=w.trial_for(pid,1))
+            b.write_once(root,folder/"clip.json",b.json_bytes({"plan_id":pid,"window":win,"media_sha256":media}))
+            b.write_once(root,folder/"binding.json",b.json_bytes({"plan_id":pid,"window":win,
+                                                                 "batch_id":bid,"media_sha256":media}))
+            with patch.object(b,"validate_live_proofs",return_value={}):
+                sha=p.configure(root,[pid],1,{b.LENGTH_MODEL:1},"batch-"+"a"*24,"batch-"+"b"*24)["policy_sha256"]
+            with self.assertRaisesRegex(b.BatchError,"PRIOR_GENERATION_NOT_TERMINAL"):
+                p.paired_history(root)
+            p.close_approval(root,sha,actor="fixture",reason="Synthetic unused approval closed",confirmed=True)
+            before=p.inspect(root)
+            history=p.paired_history(root)
+            self.assertEqual(history["policy_sha256"],sha)
+            self.assertEqual(history["cumulative_consumed_or_reserved"],0)
+            self.assertEqual(history["reservations"],[])
+            self.assertFalse(history["original_source_lineage_verified"])
+            self.assertEqual(before,p.inspect(root))
+            self.assertFalse((root/p.PAIRED_V2).exists())
+
+    def test_paired_transport_remains_hard_blocked(self):
+        from ytresearch import wp5_tui_launch as tui
+        cfg=self.operational_config()
+        candidate=tui.paired_candidate(self.contract,self.sha,cfg,"A")
+        self.assertNotIn("--dangerously-skip-permissions",candidate["arguments"])
+        self.assertFalse(candidate["launch_allowed"])
+        with self.assertRaisesRegex(b.BatchError,"ACTUAL_TRANSPORT_UNVERIFIED"):
+            tui.require_paired_live_transport()
+        cfg["permission_bypass"]=True
+        self.contract["config_sha256"]=m.digest(cfg);self.sha=m.digest(self.contract)
+        with self.assertRaisesRegex(b.BatchError,"TRANSPORT_CONFIG"):
+            tui.paired_candidate(self.contract,self.sha,cfg,"A")
+
+    def test_production_domain_relabel_never_grants_authority(self):
+        from ytresearch import production_controller as p, wp5_authorization as auth
+        self.operational_config()
+        proposal=auth.paired_proposal(self.contract,self.sha,[],"A","9"*64,domain="PRODUCTION")
+        self.assertEqual(proposal["authorized_submissions"],0)
+        with self.assertRaisesRegex(b.BatchError,"PRODUCTION_CONSENT_NOT_ENABLED"):
+            auth.paired_consent_payload(self.contract,self.sha,[],"A","9"*64,
+                       proposal["proposal_sha256"],actor="fixture",reason="Synthetic explicit paired consent test",
+                       confirmed=True,domain="PRODUCTION")
+        event={"schema":p.PAIRED_SCHEMA,"domain":"PRODUCTION","sequence":1,
+               "previous_sha256":self.sha,"contract_sha256":self.sha,"slot":"A",
+               "action":"APPROVE","payload":{"proposal_sha256":"a"*64,
+                     "consent_sha256":"b"*64,"prior_review_sha256":None}}
+        with self.assertRaisesRegex(b.BatchError,"PRODUCTION_EVIDENCE_UNVERIFIED"):
+            p.paired_replay(self.contract,self.sha,[event],domain="PRODUCTION")
+
+    def test_paired_recovery_disposition_never_replays(self):
+        from ytresearch import production_controller as p
+        self.operational_config()
+        events=[]
+        def add(action,payload):
+            events.append(p.paired_event(self.contract,self.sha,events,"A",action,payload,
+                                         domain="SYNTHETIC"))
+            return p.paired_replay(self.contract,self.sha,events,domain="SYNTHETIC")["tip_sha256"]
+        approval=add("APPROVE",{"proposal_sha256":"a"*64,"consent_sha256":"b"*64,
+                                "prior_review_sha256":None})
+        reservation=add("RESERVE",{"approval_sha256":approval,"attempt_sha256":"c"*64})
+        stage=add("STAGE",{"reservation_sha256":reservation,"transport_sha256":"d"*64,
+                           "session_sha256":"e"*64})
+        intent=add("INTENT",{"stage_sha256":stage,"manual_only":True})
+        report=p.paired_recovery_disposition(self.contract,self.sha,events,domain="SYNTHETIC")
+        self.assertEqual(report["phase"],"INTENT_RECORDED")
+        self.assertEqual(report["consumed_slots"],1)
+        self.assertFalse(report["replay_authorized"])
+        self.assertFalse(report["refund_authorized"])
+        add("FAIL",{"last_event_sha256":intent,"failure_review_sha256":"f"*64,
+                    "inactive_confirmed":True})
+        report=p.paired_recovery_disposition(self.contract,self.sha,events,domain="SYNTHETIC")
+        self.assertEqual(report["disposition"],"TERMINAL_NO_REPLAY")
+        self.assertEqual(report["consumed_slots"],1)
+
+    def test_paired_static_binding_checks_local_bytes(self):
+        from unittest.mock import patch
+        from ytresearch import wp5_tui_launch as tui, av_source
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            media=root/"sample.mp4";media.write_bytes(b"synthetic media fixture")
+            exe=root/"fixture.exe";exe.write_bytes(b"synthetic executable fixture")
+            source={"kind":"LOCAL_MP4","duration_ms":m.DURATION,"audio_status":"EMBEDDED_AUDIO",
+                    "visual":{"path":"sample.mp4","sha256":b.sha(media)}}
+            self.contract["source_sha256"]=b.sha(media)
+            self.contract["source_manifest_sha256"]=m.digest(source)
+            self.contract["executable_sha256"]=b.sha(exe)
+            cfg=self.operational_config()
+            prompts={k:v.encode("utf-8") for k,v in m.PROMPTS.items()}
+            with patch.object(av_source,"recheck",return_value=source), patch.object(tui,"resolve",return_value=exe):
+                report=tui.paired_static_binding(self.contract,self.sha,cfg,root,source,prompts)
+                self.assertTrue(report["local_bytes_verified"])
+                self.assertFalse(report["effective_containment_verified"])
+                self.assertFalse(report["live_execution_authorized"])
+                with self.assertRaisesRegex(b.BatchError,"STATIC_PROMPT_CHANGED"):
+                    tui.paired_static_binding(self.contract,self.sha,cfg,root,source,{**prompts,"A":b"changed"})
+                media.write_bytes(b"changed")
+                with self.assertRaisesRegex(b.BatchError,"STATIC_MEDIA_CHANGED"):
+                    tui.paired_static_binding(self.contract,self.sha,cfg,root,source,prompts)
+                media.write_bytes(b"synthetic media fixture")
+                exe.write_bytes(b"changed")
+                with self.assertRaisesRegex(b.BatchError,"STATIC_EXECUTABLE_CHANGED"):
+                    tui.paired_static_binding(self.contract,self.sha,cfg,root,source,prompts)
+
+    def test_production_format_transaction_and_hard_fence(self):
+        from ytresearch import production_controller as p, wp5_authorization as auth
+        from ytresearch import wp5_release_acceptance as release, wp5_tui_launch as tui
+        history={"schema":"wp5_paired_legacy_history_v2","reservations":[],
+                 "claimed_batches":[{"media_sha256":"9"*64,"claim_sha256":"8"*64}]}
+        self.contract["history_sha256"]=m.digest(history)
+        scope={k:self.contract[k] for k in ("executable_sha256","source_sha256",
+                                            "source_manifest_sha256","history_sha256")}
+        def proof(kind,binding,raw=b"synthetic evidence"):
+            return {"schema":"wp5_paired_evidence_v2","kind":kind,
+                    "source":tui.PAIRED_EVIDENCE_SOURCES[kind],"binding":binding,
+                    "artifact_hex":raw.hex(),"artifact_sha256":b.digest(raw)}
+        cfg=self.operational_config()
+        activation={"schema":"wp5_paired_activation_v2",
+                    "config_evidence":{k:proof(k,scope) for k in ("DISTRIBUTION","CONTAINMENT","BILLING")},
+                    "lineage":proof("LINEAGE",scope,b.json_bytes({
+                        "current_origin_sha256":"2"*64,"historical_origins":[{
+                            "history_row_sha256":m.digest(history["claimed_batches"][0]),
+                            "origin_sha256":"3"*64}]}))}
+        for kind,record in activation["config_evidence"].items():
+            cfg[kind.lower()+"_evidence_sha256"]=m.digest(record)
+        self.contract["config_sha256"]=m.digest(cfg);self.sha=m.digest(self.contract)
+        ready={"contract_sha256":self.sha,"history_sha256":self.contract["history_sha256"],
+               "runtime_path_sha256":"8"*64,"transport_config":cfg,"history_snapshot":history}
+        bound=tui.paired_activation_binding(self.contract,self.sha,ready,activation)
+        self.assertFalse(bound["provenance_authenticated"])
+        self.assertFalse(bound["production_activation_allowed"])
+        for bad_lineage,code in (([], "LINEAGE_INCOMPLETE"),
+               ([{"history_row_sha256":m.digest(history["claimed_batches"][0]),
+                  "origin_sha256":"2"*64}],"LINEAGE_REUSE_OR_UNKNOWN")):
+            with self.assertRaisesRegex(b.BatchError,code):
+                tui.paired_activation_binding(self.contract,self.sha,ready,{**activation,
+                   "lineage":proof("LINEAGE",scope,b.json_bytes({
+                     "current_origin_sha256":"2"*64,"historical_origins":bad_lineage}))})
+        with self.assertRaisesRegex(b.BatchError,"PROVENANCE_BYTES"):
+            tui.paired_activation_binding(self.contract,self.sha,ready,{**activation,
+              "config_evidence":{**activation["config_evidence"],"BILLING":{
+                 **activation["config_evidence"]["BILLING"],"artifact_hex":"00"}}})
+        with self.assertRaisesRegex(b.BatchError,"ACTIVATION_CONFIG_PREIMAGE"):
+            tui.paired_activation_binding(self.contract,self.sha,ready,{**activation,
+              "config_evidence":{**activation["config_evidence"],"BILLING":proof("BILLING",scope,b"other")}})
+        records=[]
+        for bad in ({k:v for k,v in ready.items() if k!="transport_config"},
+                    {**ready,"transport_config":{**cfg,"billing_evidence_sha256":"f"*64}}):
+            with self.assertRaisesRegex(b.BatchError,"PRODUCTION_CONFIG_BINDING"):
+                p.paired_production_reduce(self.contract,self.sha,bad,self.gold,self.index,[])
+        def state():return p.paired_production_reduce(self.contract,self.sha,ready,self.gold,self.index,records)
+        def add(slot,action,evidence):
+            rec,result=p.paired_production_transition(self.contract,self.sha,ready,self.gold,self.index,
+                                records,slot,action,evidence,state()["tip_sha256"])
+            records.append(rec)
+            return result["tip_sha256"]
+        def run(slot,raw,*,degraded=False):
+            prior=None if slot=="A" else state()["links"]["A"]["REVIEW"]
+            proposal=auth.paired_production_proposal(self.contract,self.sha,m.digest(ready),
+                         state()["tip_sha256"],slot,prior,bound["activation_sha256"])
+            approval=add(slot,"APPROVE",{"proposal":proposal,"activation":activation,"consent":{
+                         "proposal_sha256":m.digest(proposal),"actor":"fixture",
+                         "reason":"Independent synthetic production format regression",
+                         "confirmation":"APPROVE ONE "+slot}})
+            attempt=m.digest({"slot":slot})
+            reserve=add(slot,"RESERVE",{"approval_sha256":approval,"attempt_sha256":attempt})
+            session=("2" if slot=="A" else "3")*64
+            media=[{"synthetic_fixture":"local"}]
+            observation={
+                         "session_sha256":session,"prompt_sha256":b.digest(m.PROMPTS[slot].encode()),
+                         "attachment_sha256":self.contract["source_sha256"],
+                         "executable_sha256":self.contract["executable_sha256"],
+                         "observed_model":m.MODEL,"observed_effort":m.EFFORT,
+                         "containment_evidence_sha256":cfg["containment_evidence_sha256"],
+                         "billing_evidence_sha256":cfg["billing_evidence_sha256"],
+                         "media_envelope_sha256":m.digest(media),"no_substitution":True}
+            stage_proof=proof("STAGE",{"contract_sha256":self.sha,"slot":slot,
+                             "reservation_sha256":reserve,"attempt_sha256":attempt,
+                             "observation":dict(observation)})
+            observation["stage_evidence_sha256"]=m.digest(stage_proof)
+            for key in ("containment_evidence_sha256","billing_evidence_sha256"):
+                with self.assertRaisesRegex(b.BatchError,"PRODUCTION_STAGE_CONFIG_MISMATCH"):
+                    add(slot,"STAGE",{"reservation_sha256":reserve,
+                         "observation":{**observation,key:"f"*64},"stage_evidence":stage_proof})
+            self.assertEqual(state()["recovery_phase"],"RESERVED")
+            self.assertEqual(state()["recovery_disposition"],"STOP_REQUIRE_INACTIVE_AND_INDEPENDENT_REVIEW")
+            with self.assertRaisesRegex(b.BatchError,"STAGE_PREIMAGE"):
+                add(slot,"STAGE",{"reservation_sha256":reserve,"observation":{
+                    **observation,"stage_evidence_sha256":"f"*64},"stage_evidence":stage_proof})
+            stage=add(slot,"STAGE",{"reservation_sha256":reserve,"observation":observation,
+                                   "stage_evidence":stage_proof})
+            manual=auth.paired_manual_intent(self.contract,self.sha,slot,stage,observation,attempt,
+                                             "SUBMIT ONE "+slot)
+            with self.assertRaisesRegex(b.BatchError,"PRODUCTION_INTENT_ORDER"):
+                add(slot,"INTENT",{**manual,"session_sha256":"f"*64})
+            with self.assertRaisesRegex(b.BatchError,"PRODUCTION_STALE_TIP"):
+                p.paired_production_transition(self.contract,self.sha,ready,self.gold,self.index,
+                       records,slot,"INTENT",manual,reserve)
+            intent=add(slot,"INTENT",manual)
+            with self.assertRaisesRegex(b.BatchError,"PRODUCTION_INTENT_ORDER"):
+                add(slot,"INTENT",manual)
+            self.assertEqual(state()["recovery_phase"],"INTENT_RECORDED")
+            self.assertFalse(state()["replay_authorized"])
+            self.assertFalse(state()["refund_authorized"])
+            # JSONL rows must be single physical lines.
+            import json
+            user={"type":"USER_INPUT","source":"USER_EXPLICIT","status":"DONE",
+                  "content":m.PROMPTS[slot],"media":media}
+            def trace_for(content,*,user_row=None,model_extra=None):
+                return b"\n".join(json.dumps(row,ensure_ascii=False,separators=(",",":")).encode("utf-8")
+                    for row in (user if user_row is None else user_row,
+                       {"type":"PLANNER_RESPONSE","source":"MODEL","status":"DONE",
+                        "content":content,**(model_extra or {})}))
+            if degraded:
+                obj=m.parse(slot,raw)
+                # Synthetic long response. The historic raw trace bytes are
+                # not available here; reproduce the observed shape, not text.
+                obj["limitations"]=["가"*1900]
+                raw=json.dumps(obj,ensure_ascii=False,sort_keys=True,
+                               separators=(",",":")).encode("utf-8")
+                content=raw.decode("utf-8")
+                short=content[:860]+"\x01"+'x'*400+'"}'
+                trace,alias=trace_for(content),trace_for(short)
+                self.assertGreater(len(raw),4118)
+                self.assertLess(len(short.encode("utf-8")),len(raw))
+                for conflicting,code in (
+                    (trace_for(self.capture(slot).decode()),"FULL_PRIMARY_VALID_SHORT_CONFLICT"),
+                    (trace_for('{"status":"COMPLETE"}'),"FULL_PRIMARY_VALID_SHORT_CONFLICT"),
+                    (trace_for(content[:90]+"\x01"+'"}'),"FULL_PRIMARY_PREFIX_CONFLICT"),
+                    (trace_for(short,user_row={**user,"media":[{"other":"file"}]}),"PRODUCTION_TRACE_ENVELOPE"),
+                    (trace_for(short,model_extra={"tool_calls":[{"name":"tool"}]}),"PRODUCTION_TRACE_ENVELOPE"),
+                    (trace_for(short,model_extra={"other_session":"conflict"}),"FULL_PRIMARY_TURN_CONFLICT")):
+                    with self.assertRaisesRegex(b.BatchError,code):
+                        tui.paired_trace_pair(self.contract,self.sha,slot,observation,trace,conflicting)
+                strict_prefix=content[:content.index("}")+1]
+                with self.assertRaisesRegex(b.BatchError,"FULL_PRIMARY_PREFIX_CONFLICT"):
+                    tui.paired_trace_pair(self.contract,self.sha,slot,observation,trace,
+                                          trace_for(strict_prefix))
+                with self.assertRaisesRegex(b.BatchError,"PRODUCTION_TRACE_TURN_COUNT"):
+                    tui.paired_trace_pair(self.contract,self.sha,slot,observation,trace,
+                                          alias+b"\n"+alias)
+                partial=trace_for(json.dumps({**obj,"status":"PARTIAL"},ensure_ascii=False,
+                                              sort_keys=True,separators=(",",":")))
+                with self.assertRaisesRegex(b.BatchError,"FULL_PRIMARY_INCOMPLETE"):
+                    tui.paired_trace_pair(self.contract,self.sha,slot,observation,partial,alias)
+                with self.assertRaises(b.BatchError):
+                    tui.paired_trace_pair(self.contract,self.sha,slot,observation,alias,trace)
+            else:
+                trace=alias=trace_for(raw.decode("utf-8"))
+            evidence=tui.paired_capture_payload(self.contract,self.sha,slot,observation,intent,trace,alias)
+            self.assertEqual(evidence["capture_source"],tui.PAIRED_FULL_PRIMARY_SOURCE if degraded
+                             else tui.PAIRED_AGREEING_SOURCE)
+            self.assertEqual(bytes.fromhex(evidence["response_hex"]),raw)
+            self.assertEqual(bytes.fromhex(evidence["alias_hex"]),alias)
+            with self.assertRaisesRegex(b.BatchError,"PRODUCTION_CAPTURE_BYTES"):
+                add(slot,"CAPTURE",{**evidence,"alias_sha256":"d"*64})
+            with self.assertRaisesRegex(b.BatchError,"PRODUCTION_CAPTURE_BYTES"):
+                add(slot,"CAPTURE",{**evidence,"capture_source":"UNVERIFIED"})
+            if degraded:
+                with self.assertRaisesRegex(b.BatchError,"PRODUCTION_CAPTURE_BYTES"):
+                    add(slot,"CAPTURE",{**evidence,"alias_hex":trace.hex(),
+                         "alias_sha256":b.digest(trace)})
+            capture=add(slot,"CAPTURE",evidence)
+            closure=proof("CLOSURE",{"contract_sha256":self.sha,"slot":slot,
+                          "attempt_sha256":attempt,"session_sha256":session,"intent_sha256":intent,
+                          "capture_sha256":capture,"inactive_confirmed":True})
+            settlement={"capture_sha256":capture,"session_sha256":session,
+                        "closure_evidence_sha256":m.digest(closure),"closure_evidence":closure,
+                        "inactive_confirmed":True}
+            with self.assertRaisesRegex(b.BatchError,"PRODUCTION_CLOSURE_PREIMAGE"):
+                add(slot,"SETTLE",{**settlement,"closure_evidence_sha256":"e"*64})
+            settle=add(slot,"SETTLE",settlement)
+            self.assertEqual(state()["states"][slot],"SETTLED")
+            review=self.review(raw,slot);operator={"synthetic_review":True,"windows":[]}
+            review.update(receipt_sha256=state()["links"][slot]["receipt"],
+                          operator_review_sha256=m.digest(operator))
+            review_proof=proof("REVIEW",{"contract_sha256":self.sha,"slot":slot,
+                         "settlement_sha256":settle,"receipt_sha256":review["receipt_sha256"],
+                         "response_sha256":b.digest(raw),"capture_source":evidence["capture_source"],
+                         "trace_sha256":evidence["trace_sha256"],"alias_sha256":evidence["alias_sha256"],
+                         "review_sha256":m.digest(review),"operator_review_sha256":m.digest(operator)})
+            with self.assertRaisesRegex(b.BatchError,"PROVENANCE_SCOPE"):
+                add(slot,"REVIEW",{"settlement_sha256":settle,"review":review,"operator_review":operator,
+                         "review_evidence":{**review_proof,"source":"OS_ENFORCEMENT_RECORD"}})
+            add(slot,"REVIEW",{"settlement_sha256":settle,"review":review,"operator_review":operator,
+                               "review_evidence":review_proof})
+        run("A",self.capture())
+        self.assertEqual(state()["states"]["A"],"REVIEW_PASS")
+        changed={**activation,"lineage":proof("LINEAGE",scope,b.json_bytes({
+            "current_origin_sha256":"4"*64,"historical_origins":[{
+                "history_row_sha256":m.digest(history["claimed_batches"][0]),
+                "origin_sha256":"3"*64}]}))}
+        proposal=auth.paired_production_proposal(self.contract,self.sha,m.digest(ready),
+                    state()["tip_sha256"],"B",state()["links"]["A"]["REVIEW"],m.digest(changed))
+        with self.assertRaisesRegex(b.BatchError,"PRODUCTION_ACTIVATION_CHANGED"):
+            add("B","APPROVE",{"proposal":proposal,"activation":changed,"consent":{
+                         "proposal_sha256":m.digest(proposal),"actor":"fixture",
+                         "reason":"Independent synthetic production format regression",
+                         "confirmation":"APPROVE ONE B"}})
+        run("B",self.capture("B"),degraded=True)
+        self.assertEqual(state()["links"]["A"]["capture_source"],tui.PAIRED_AGREEING_SOURCE)
+        self.assertEqual(state()["links"]["B"]["capture_source"],tui.PAIRED_FULL_PRIMARY_SOURCE)
+        self.assertNotEqual(state()["links"]["B"]["trace_sha256"],state()["links"]["B"]["alias_sha256"])
+        self.assertEqual(state()["consumed_slots"],2)
+        self.assertEqual(state()["states"]["B"],"REVIEW_PASS")
+        self.assertEqual(state()["recovery_disposition"],"REVIEW_COMPLETE_NO_AUTOMATIC_NEXT_SLOT")
+        self.assertFalse(state()["actual_settlement_verified"])
+        # The exact reducer, not supplied receipt fields, defines the projection.
+        with self.assertRaisesRegex(b.BatchError,"PRODUCTION_PAIR_NOT_REVIEWED"):
+            release._paired_production_projection(self.contract,self.sha,ready,self.gold,self.index,records[:-1])
+        changed_records=records[:-1]+[{**records[-1],"previous_sha256":"f"*64}]
+        with self.assertRaisesRegex(b.BatchError,"PRODUCTION_RECORD_CHAIN"):
+            release._paired_production_projection(self.contract,self.sha,ready,self.gold,self.index,changed_records)
+        projected,binding=release._paired_production_projection(
+            self.contract,self.sha,ready,self.gold,self.index,records)
+        self.assertEqual(binding["journal_tip_sha256"],state()["tip_sha256"])
+        self.assertEqual(binding["paddle_manifest_sha256"],self.contract["paddle_manifest_sha256"])
+        for slot,ref in projected["links"].items():
+            link=binding["slots"][slot]
+            self.assertEqual(link["project_receipt_sha256"],ref["receipt"])
+            self.assertEqual(link["response_sha256"],b.digest(ref["raw"]))
+            self.assertEqual(link["event_sha256"]["SETTLE"],ref["SETTLE"])
+            self.assertEqual(link["event_sha256"]["REVIEW"],ref["REVIEW"])
+            self.assertEqual(link["trace_sha256"],ref["trace_sha256"])
+            self.assertEqual(link["alias_sha256"],ref["alias_sha256"])
+        self.assertEqual(binding["slots"]["B"]["capture_source"],tui.PAIRED_FULL_PRIMARY_SOURCE)
+        # Test serialization only: this journal fixture has no real native
+        # frame review or sealed local product. The bridge still requires both.
+        report={**projected["links"]["B"]["quality"],"engine_selection_candidate":"BLOCKED_VISUAL_QUALITY"}
+        result,artifacts=release._paired_production_artifacts(self.contract,projected,binding,report)
+        self.assertEqual(set(artifacts),m.PRODUCTION_COMPARE_FILES)
+        self.assertEqual(artifacts["response-a.json"],projected["links"]["A"]["raw"])
+        self.assertEqual(artifacts["response-b.json"],projected["links"]["B"]["raw"])
+        self.assertEqual(b.parse_json(artifacts["production-receipts.json"]),binding)
+        self.assertEqual(b.parse_json(artifacts["timeline.json"])["production_receipts_sha256"],
+                         m.digest(binding))
+        self.assertFalse(result["actual_settlement_verified"])
+        self.assertFalse(result["live_execution_authorized"])
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            for rec in records:
+                b.write_once(root,p.PAIRED_V2/f"prod-{rec['sequence']:03d}.json",b.json_bytes(rec))
+            self.assertEqual(p.paired_production_records(root,self.contract,self.sha,ready,self.gold,self.index),records)
+            side=m.seal_sidecar(root,self.contract["job_id"],self.sha,"production-compare",artifacts)
+            self.assertEqual(m.read_sidecar(root,self.contract["job_id"],self.sha,"production-compare"),artifacts)
+            self.assertEqual(m.seal_sidecar(root,self.contract["job_id"],self.sha,"production-compare",artifacts),side)
+            manifest=b.parse_json((root/side/"manifest.json").read_bytes())
+            self.assertTrue(manifest["production_format_only"])
+            self.assertFalse(manifest["actual_provenance_authenticated"])
+            self.assertEqual(manifest["production_receipts_sha256"],b.digest(artifacts["production-receipts.json"]))
+            self.assertFalse((root/m.pair_dir(self.contract["job_id"],self.sha,"compare")).exists())
+            with self.assertRaisesRegex(b.BatchError,"SIDECAR_CONFLICT"):
+                m.seal_sidecar(root,self.contract["job_id"],self.sha,"production-compare",
+                               {**artifacts,"production-receipts.json":b"{}"})
+            (root/side/"response-b.json").write_bytes(b"changed")
+            with self.assertRaisesRegex(b.BatchError,"SIDECAR_CHANGED"):
+                m.read_sidecar(root,self.contract["job_id"],self.sha,"production-compare")
+            with self.assertRaisesRegex(b.BatchError,"ACTUAL_TRANSPORT_UNVERIFIED"):
+                p.paired_production_append(root,root,root,self.contract["job_id"],self.sha,
+                             "A","APPROVE",{},self.sha)
+            with self.assertRaisesRegex(b.BatchError,"ACTUAL_TRANSPORT_UNVERIFIED"):
+                release.paired_production_compare(root,root,root,self.contract["job_id"],self.sha)
+            with self.assertRaisesRegex(b.BatchError,"ACTUAL_TRANSPORT_UNVERIFIED"):
+                tui.paired_read_session_capture(self.contract,self.sha,"A",{},None,None)
+            (root/p.PAIRED_V2/"orphan").write_bytes(b"x")
+            with self.assertRaisesRegex(b.BatchError,"PRODUCTION_JOURNAL_PARTIAL_OR_FOREIGN"):
+                p.paired_production_records(root,self.contract,self.sha,ready,self.gold,self.index)
+        records.clear()
+        run("A",b"malformed output")
+        self.assertEqual(state()["consumed_slots"],1)
+        self.assertEqual(state()["states"],{"A":"REVIEW_FAIL","B":"NEW"})
+        self.assertEqual(state()["recovery_disposition"],"TERMINAL_NO_REPLAY")
+        with self.assertRaisesRegex(b.BatchError,"PRODUCTION_SLOT_ORDER"):
+            run("B",self.capture("B"))
+        # An interrupted attempt consumes its reservation. A failure review
+        # cannot be transplanted from a different state or attempt.
+        del records[2:]
+        prior=state()["tip_sha256"]
+        attempt=state()["links"]["A"]["attempt"]
+        failure=proof("FAILURE",{"contract_sha256":self.sha,"slot":"A",
+                      "last_event_sha256":prior,"phase":"RESERVED","attempt_sha256":attempt,
+                      "session_sha256":None,"inactive_confirmed":True})
+        terminal={"last_event_sha256":prior,"failure_review_sha256":m.digest(failure),
+                  "failure_evidence":failure,"inactive_confirmed":True}
+        with self.assertRaisesRegex(b.BatchError,"PRODUCTION_FAILURE_PREIMAGE"):
+            add("A","FAIL",{**terminal,"failure_review_sha256":"f"*64})
+        add("A","FAIL",terminal)
+        self.assertEqual(state()["consumed_slots"],1)
+        self.assertEqual(state()["recovery_disposition"],"TERMINAL_NO_REPLAY")
+        self.assertFalse(state()["live_execution_authorized"])
+
+    def test_workflow_pin_only(self):
+        old=f"git show {fence.PREVIOUS_PIN}:tools/check_final_scope.py | python - {fence.PREVIOUS_PIN}".encode()
+        raw=b"before\n"+old+b"\nafter\n"
+        self.assertEqual(fence.expected_workflow(raw,"a"*40),
+                         raw.replace(fence.PREVIOUS_PIN.encode(),b"a"*40))
+        with self.assertRaises(ValueError):
+            fence.expected_workflow(raw+old,"a"*40)
+
+
+if __name__=="__main__":
+    unittest.main()
