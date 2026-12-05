@@ -54,6 +54,16 @@ class PairedOfflineTests(unittest.TestCase):
         self.assertTrue(r["a_supplied_checks_pass"])
         self.assertTrue(r["b_supplied_checks_pass"])
         self.assertEqual(r["speech_delta"],0)
+        self.assertEqual(r["speech_a"]["full_clip"]["raw_cer"],0)
+        self.assertEqual(r["speech_b"]["full_clip"]["raw_wer"],0)
+        from unittest.mock import patch
+        onset=m.q.text_stats([("alpha beta","alpha beta")])
+        with patch.object(m.q,"text_stats",side_effect=[
+                onset,b.BatchError("AV_QUALITY_DISTANCE_LIMIT")]):
+            bounded=m.speech_metrics(m.parse("A",a),self.gold)
+        self.assertEqual(bounded["normalized_cer"],0)
+        self.assertEqual(bounded["full_clip"]["status"],"NOT_SCORED_DISTANCE_LIMIT")
+        self.assertIsNone(bounded["full_clip"]["raw_cer"])
         self.assertEqual(r["visual_b"]["screen"]["normalized_cer"],0)
         self.assertFalse(r["visual_b"]["calibrated_chart_points_verified"])
         self.assertFalse(r["actual_settlement_verified"])
@@ -119,6 +129,54 @@ class PairedOfflineTests(unittest.TestCase):
         r=m.score_visual(z,self.gold,self.index)
         self.assertEqual(r["typed"]["slide"]["recall"],0)
         self.assertEqual(r["salient_matched"],0)
+
+    def test_unmatched_visual_claims_and_table_conflict(self):
+        z=m.parse("B",self.capture("B"))
+        z["visual_events"][0]["end_ms"]=200000
+        z["visual_events"][0]["expected"].update(
+            table=[["wrong"]],table_spans=[[0,0,1,1,"right"]])
+        z["visual_events"].append({"start_ms":200000,"end_ms":300000,
+            "precision_ms":1000,"text":"unmatched","expected":{
+                "slide":["extra"],"chart_series":[[0,5,5]]}})
+        g=self.gold["windows"][0]
+        g["expected"].update(table=[["right"]],table_spans=[[0,0,1,1,"right"]])
+        report=m.score_visual(z,self.gold,self.index)
+        self.assertEqual(report["unmatched_visual_event_indices"],[1])
+        self.assertEqual(report["typed"]["slide"]["precision"],.5)
+        self.assertGreater(report["screen"]["raw_edits"],0)
+        self.assertEqual(report["table_representation_conflicts"],[0])
+        self.assertEqual(report["typed"]["table_spans"]["precision"],1)
+        # All authoritative scores could pass even with a conflicting grid;
+        # the explicit conflict must prevent a joint candidate.
+        perfect={**report,"screen":{"normalized_cer":0},
+                 "typed":{k:{"expected":1,"precision":1,"recall":1}
+                          for k in report["typed"]},
+                 "unmatched_visual_event_indices":[]}
+        chart={"expected":1,"precision":1,"recall":1}
+        links={"all_claims_linked_and_supplied_reviewed":True}
+        self.assertFalse(m.paired_visual_pass(perfect,chart,links))
+        perfect["table_representation_conflicts"]=[]
+        self.assertTrue(m.paired_visual_pass(perfect,chart,links))
+        perfect["unmatched_visual_event_indices"]=[1]
+        self.assertFalse(m.paired_visual_pass(perfect,chart,links))
+        self.assertEqual(m.calibrated_scores(z,self.gold,self.index)["predicted"],1)
+
+    def test_b_operational_failure_is_not_separated_route(self):
+        raw=self.capture("B");obj=m.parse("B",raw);review=self.review(raw,"B")
+        self.assertEqual(m.paired_route_candidate(obj,review,joint_pass=False,paddle_pass=True),
+                         "AGY_SPEECH_PADDLE_VISUAL")
+        self.assertEqual(m.paired_route_candidate(obj,review,joint_pass=True,paddle_pass=True),
+                         "JOINT_AGY")
+        for key in ("settled","no_unexpected_tools","no_substitution","capture_complete",
+                    "containment_review_pass","cost_review_pass"):
+            with self.subTest(key=key):
+                self.assertEqual(m.paired_route_candidate(obj,{**review,key:False},
+                                 joint_pass=False,paddle_pass=True),"BLOCKED_B_OPERATIONAL_EVIDENCE")
+        for status in ("PARTIAL","REFUSED"):
+            self.assertEqual(m.paired_route_candidate({**obj,"status":status},review,
+                             joint_pass=False,paddle_pass=True),"BLOCKED_B_OPERATIONAL_EVIDENCE")
+        self.assertEqual(m.paired_route_candidate(obj,review,joint_pass=False,paddle_pass=False),
+                         "BLOCKED_VISUAL_QUALITY")
 
     def test_calibration_uses_frozen_local_frame(self):
         self.index={"frames":[{"time_ms":1000,"id":"f000001","sha256":"a"*64,

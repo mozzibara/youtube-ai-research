@@ -5473,3 +5473,59 @@ pending. R05 BLOCKED, R06 NOT AUTHORIZED, RELEASE HOLD.
   representative evidence and R04 authenticated transport/containment/
   billing/stage/session evidence still missing. R05 BLOCKED; R06 NOT
   AUTHORIZED; provider internal requests UNKNOWN; RELEASE HOLD.
+
+
+### 2026-12-06 — CI #352 verified; R04 final required scoring/stop corrections
+
+- Exact CI #352 run 47496342612 attempt 1, head
+  0287fa29b482ed9edb943bc390d24f3d229c354c, checkout
+  1c911767716756c4c0255c828c658f2b6bdf1a46; all three jobs SUCCESS,
+  updated 2026-12-05 08:11:15 UTC. Windows 145600278303: 905/905
+  (922.135s); Ubuntu 145600278344: 895 PASS, 10 expected Windows-only
+  skips (110.049s); paired 24 PASS each, no failures/errors.
+  Audit 145600209453: files=202 violations=0, FINAL_SCOPE_PASS
+  changed=9, pin 9aaa942c9814c50aa95c85e9dfd8474530ab762e.
+  Independently recomputed exact logged ASCII JSON SHA-256, known-answer
+  empty string and abc verified; Windows 21118 bytes
+  9b5dc218e0a9be5c9872366f87bc74977b1d78c0818b01068316d63f5afebdd1;
+  Ubuntu 2470 bytes ddec6330a3b9539346228a61dde4cfd65e8dcfe44e87eaf79145f0af967a94ba.
+  Both matched; no standalone run artifacts. Required platform evidence
+  complete; Windows nine required Native checks true; Ubuntu journal
+  process kill true. Production receipt/AV sidecar integration verified
+  in disposable fixture, not actual settlement or client execution.
+- Consolidated R01-R04 review against FINAL_SCOPE and current code:
+  selected specialist projection, existing evaluator/fixtures, local
+  job/preview/checkpoint/export and paired contracts retain their tested
+  baseline. R01 actual selected-engine fixture quality, R02 three
+  representative independent human-gold evaluations and >=600s local
+  run (known speech reference as applicable), R03 actual local selected
+  product E2E/pause/resume/export still need private local evidence.
+  Do not repeat engine selection or invent gold, improve recognition
+  speculatively, or claim these exits passed. R04 actual distribution,
+  containment, billing, prompt/media/session, closure, and trustworthy
+  transport remain blocked; no new diagnostics, alternate route, or
+  fence bypass. No local evidence or actual client accessed in this review.
+- Primary R04 unmet criteria, found by direct code inspection:
+  compare_verified_local selected the separated candidate when B had
+  failed operational review flags or PARTIAL/REFUSED status. Distinguish
+  operational stop from complete quality-only failure; block any route
+  candidate for failed required operational observations. Preserve
+  owner review and no automatic fallback/selection. score_visual omitted
+  unmatched model events from precision/CER counts (native review already
+  vetoed them); calibrated_scores likewise omitted unmatched chart claims.
+  Count these as extra predictions. Explicit table spans could pass while
+  the model's grid asserted contradictory visible cell values; compare
+  non-null grid anchors against span anchors and veto conflicting claims.
+  Report full-clip raw/normalized CER/WER separately from existing sealed
+  onset-partition score, as required by the paired comparison design.
+  If aggregate distance exceeds the existing work bound, report the
+  full-clip score as unavailable rather than truncating or invalidating
+  the separately scored onset result; do not claim an aggregate pass.
+  Do not replace onset gate or alter prompts, thresholds, v1 or local
+  Paddle evaluator. Scope: av_speech.py/test_av_speech.py only plus this
+  append. Focused synthetic regressions for operational stop, unmatched
+  visual/chart claims, grid/span conflicts and full-clip metrics.
+  Immutable old sidecars are not rewritten; any recomputation conflict
+  remains fail-closed. New exact CI pending. No model execution,
+  AGY/ACP, private runtime writes, approval/reservation, main merge or
+  release. R05 BLOCKED, R06 NOT AUTHORIZED; RELEASE HOLD.

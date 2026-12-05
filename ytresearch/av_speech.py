@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import math
 import re
+from collections import Counter
 from pathlib import Path
 
 from . import av_source as s, av_quality as q, av_checkpoint as c
@@ -273,6 +274,23 @@ def speech_metrics(obj, gold):
     result["missing_reference_windows"]=sum(bool(q.norm(a)) and not q.norm(z)
                                             for a,z in pairs)
     result["onset_partition_only"]=True
+    # Keep the predeclared onset score as the gate; full-clip agreement
+    # is reported separately and cannot rescue a failed temporal score.
+    ref=" ".join(g["text"] for g in windows if g["text"])
+    pred=" ".join(x["text"] for x in obj["speech_events"] if x["state"]=="SPEECH")
+    try:
+        full=q.text_stats([(ref,pred)])
+        full["raw_wer"]=q.edit_distance(ref.split(),pred.split())/max(1,len(ref.split()))
+        result["full_clip"]={**full,"status":"SCORED"}
+    except b.BatchError as exc:
+        if str(exc)!="AV_QUALITY_DISTANCE_LIMIT":
+            raise
+        # The aggregate may exceed the existing edit-distance work bound
+        # although each independently scored window is within it. Preserve
+        # the onset result and mark the unavailable aggregate explicitly.
+        result["full_clip"]={"status":"NOT_SCORED_DISTANCE_LIMIT",
+                             "raw_cer":None,"normalized_cer":None,
+                             "raw_wer":None,"wer":None}
     return result
 
 
@@ -281,12 +299,15 @@ def score_visual(obj, gold, index):
     # Model interval claims are not evidence; independent review still needed.
     typed={k:[] for k in KEYS}
     text=[];hits=total=brief=brief_hits=0;missing_frames=0
+    matched=set()
     for g in gold["windows"]:
         frame=next((f for f in index["frames"] if
                     g["start_ms"]<=f["time_ms"]<g["end_ms"]),None)
         missing_frames+=int(frame is None)
-        row=next((r for r in obj["visual_events"] if frame and
+        pos=next((i for i,r in enumerate(obj["visual_events"]) if frame and
                   r["start_ms"]<=frame["time_ms"]<r["end_ms"]),None)
+        row=obj["visual_events"][pos] if pos is not None else None
+        if pos is not None:matched.add(pos)
         actual=row["text"] if row else ""
         text.append((g["text"],actual))
         for k in typed:
@@ -298,6 +319,21 @@ def score_visual(obj, gold, index):
                 total+=1;hits+=int(hit)
             else:
                 brief+=1;brief_hits+=int(hit)
+    # Native review already vetoes unmatched events. Include those claims
+    # in the reported precision/CER denominators too, not only in the veto.
+    unmatched=sorted(set(range(len(obj["visual_events"])))-matched)
+    for pos in unmatched:
+        row=obj["visual_events"][pos]
+        text.append(("",row["text"]))
+        for k in typed:
+            typed[k].append(([],row["expected"].get(k,[])))
+    conflicts=[]
+    for pos,row in enumerate(obj["visual_events"]):
+        units=row["expected"]
+        grid=Counter((i,j,cell) for i,j,cell in q.table_units(units.get("table",[]))
+                     if cell is not None)
+        spans=Counter((v[0],v[1],v[4]) for v in units.get("table_spans",[]))
+        if grid!=spans:conflicts.append(pos)
     metrics={k:(q.table_stats(v) if k=="table" else q.multiset_stats(v)
                 if k in ("table_spans","chart_axis_labels") else q.exact_stats(v))
              for k,v in typed.items()}
@@ -308,6 +344,8 @@ def score_visual(obj, gold, index):
             "salient_expected":total,"salient_matched":hits,
             "brief_expected":brief,"brief_matched":brief_hits,
             "missing_frame_windows":missing_frames,
+            "unmatched_visual_event_indices":unmatched,
+            "table_representation_conflicts":conflicts,
             "native_claim_evidence_verified":False,
             "calibrated_chart_points_verified":False,
             "visual_acceptance":"REVIEW_REQUIRED_NOT_ATTESTED"}
@@ -454,11 +492,13 @@ def chart_pixel(plot, x, y):
 
 def calibrated_scores(obj,gold,index):
     fits=calibrations(gold,index)
-    n=m=hits=0;errors=[]
+    n=m=hits=0;errors=[];matched=set()
     for g in gold["windows"]:
         frame=first_frame(index,g)
-        row=next((r for r in obj["visual_events"] if frame and
+        pos=next((i for i,r in enumerate(obj["visual_events"]) if frame and
                   r["start_ms"]<=frame["time_ms"]<r["end_ms"]),None)
+        row=obj["visual_events"][pos] if pos is not None else None
+        if pos is not None:matched.add(pos)
         actual=row["expected"].get("chart_series",[]) if row else []
         expected=g["expected"].get("chart_points",[])
         n+=len(expected);m+=len(actual)
@@ -475,6 +515,8 @@ def calibrated_scores(obj,gold,index):
             if got is None:continue
             err=max(abs(a-z) for a,z in zip(ref,got));errors.append(err)
             hits+=int(err<=g["chart_pixel_tolerance"])
+    m+=sum(len(r["expected"].get("chart_series",[]))
+           for i,r in enumerate(obj["visual_events"]) if i not in matched)
     return {**q.counts(n,m,hits),"pixel_errors":errors,
             "basis":"INDEPENDENT_PREDECLARED_TICK_MAPPING_OF_REPORTED_VALUES",
             "provider_pixel_observation_verified":False}
@@ -542,7 +584,21 @@ def paired_visual_pass(report,charts,links):
     return (cer is not None and cer<=.05 and report["salient_expected"]>0 and
             report["salient_matched"]/report["salient_expected"]>=.95 and
             all(passes(v) for v in required) and passes(charts) and
+            not report["unmatched_visual_event_indices"] and
+            not report["table_representation_conflicts"] and
             links["all_claims_linked_and_supplied_reviewed"])
+
+
+def paired_route_candidate(obj,review,*,joint_pass,paddle_pass):
+    # A valid quality failure may motivate the separated A/Paddle route.
+    # An incomplete B response or failed operational observation is a stop,
+    # not a quality comparison and not a fallback selection.
+    if obj["status"]!="COMPLETE" or not all(review[k] is True for k in
+            ("settled","no_unexpected_tools","no_substitution","capture_complete",
+             "containment_review_pass","cost_review_pass")):
+        return "BLOCKED_B_OPERATIONAL_EVIDENCE"
+    return ("JOINT_AGY" if joint_pass else
+            "AGY_SPEECH_PADDLE_VISUAL" if paddle_pass else "BLOCKED_VISUAL_QUALITY")
 
 
 def compare_verified_local(root,source_root,contract,expected_sha,gold,raw_a,
@@ -586,9 +642,8 @@ def compare_verified_local(root,source_root,contract,expected_sha,gold,raw_a,
         paired_visual_pass(report["visual_b"],charts,links))
     report.update(native_links=links,calibrated_chart_scores=charts,paddle_quality=p,
                   b_visual_supplied_checks_pass=bp,paddle_visual_supplied_checks_pass=pp,
-                  engine_selection_candidate=("JOINT_AGY" if bp else
-                                              "AGY_SPEECH_PADDLE_VISUAL" if pp else
-                                              "BLOCKED_VISUAL_QUALITY"),
+                  engine_selection_candidate=paired_route_candidate(
+                      obj,review_b,joint_pass=bp,paddle_pass=pp),
                   engine_selection="OWNER_REVIEW_REQUIRED",
                   offline_product_exit="BLOCKED",release_ready=False)
     c.verify(root,contract["job_id"])
