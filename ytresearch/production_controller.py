@@ -911,6 +911,12 @@ def paired_production_reduce(contract, contract_sha, readiness, gold, index, rec
     m.require(isinstance(readiness,dict) and readiness.get("contract_sha256")==contract_sha and
               readiness.get("history_sha256")==contract["history_sha256"] and
               m.sha(readiness.get("runtime_path_sha256")),"PRODUCTION_READINESS_BINDING")
+    # Validate the actual frozen config preimage, not arbitrary hash-shaped
+    # stage evidence. This proves consistency, not provenance or authority.
+    config=readiness.get("transport_config")
+    m.require(isinstance(config,dict) and m.digest(config)==contract["config_sha256"],
+              "PRODUCTION_CONFIG_BINDING")
+    tui.paired_candidate(contract,contract_sha,config,"A")
     m.require(isinstance(records,list) and len(records)<=16,"PRODUCTION_RECORD_LIMIT")
     states={"A":"NEW","B":"NEW"}; links={"A":{},"B":{}}
     previous=contract_sha;consumed=0; sessions=set();receipts=set()
@@ -947,6 +953,9 @@ def paired_production_reduce(contract, contract_sha, readiness, gold, index, rec
             shape("reservation_sha256","observation");bound("reservation_sha256","RESERVE")
             observation=e["observation"]
             tui.validate_paired_stage(contract,contract_sha,slot,observation)
+            m.require(all(observation[k]==config[k] for k in
+                          ("containment_evidence_sha256","billing_evidence_sha256")),
+                      "PRODUCTION_STAGE_CONFIG_MISMATCH")
             session=observation["session_sha256"]
             m.require(prior=="RESERVED" and session not in sessions,"PRODUCTION_STAGE_ORDER")
             sessions.add(session);ref["session"]=session;ref["observation"]=observation;new="STAGED"
@@ -1015,7 +1024,20 @@ def paired_production_reduce(contract, contract_sha, readiness, gold, index, rec
                       "PRODUCTION_FAILURE_ORDER")
             new="STOPPED_NO_REPLAY"
         previous=m.digest(rec);ref[action]=previous;states[slot]=new
+    # Reopening a production-format chain never implies permission to resume.
+    active=next((slot for slot in ("B","A") if states[slot]!="NEW"),None)
+    phase=states[active] if active else "NEW"
+    if phase in ("APPROVED","RESERVED","STAGED","INTENT_RECORDED","CAPTURED","SETTLED"):
+        disposition="STOP_REQUIRE_INACTIVE_AND_INDEPENDENT_REVIEW"
+    elif phase in ("REVIEW_FAIL","STOPPED_NO_REPLAY"):
+        disposition="TERMINAL_NO_REPLAY"
+    elif phase=="REVIEW_PASS":
+        disposition="REVIEW_COMPLETE_NO_AUTOMATIC_NEXT_SLOT"
+    else:
+        disposition="NO_ATTEMPT"
     return {"states":states,"links":links,"tip_sha256":previous,"consumed_slots":consumed,
+            "active_slot":active,"recovery_phase":phase,"recovery_disposition":disposition,
+            "refund_authorized":False,"replay_authorized":False,
             "event_count":len(records),"actual_settlement_verified":False,
             "authorized_submissions":0,"live_execution_authorized":False,
             "provider_usage":"UNKNOWN","release":"HOLD"}

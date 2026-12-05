@@ -392,10 +392,14 @@ class PairedOfflineTests(unittest.TestCase):
     def test_production_format_transaction_and_hard_fence(self):
         from ytresearch import production_controller as p, wp5_authorization as auth
         from ytresearch import wp5_release_acceptance as release
-        self.operational_config()
+        cfg=self.operational_config()
         ready={"contract_sha256":self.sha,"history_sha256":self.contract["history_sha256"],
-               "runtime_path_sha256":"8"*64}
+               "runtime_path_sha256":"8"*64,"transport_config":cfg}
         records=[]
+        for bad in ({k:v for k,v in ready.items() if k!="transport_config"},
+                    {**ready,"transport_config":{**cfg,"billing_evidence_sha256":"f"*64}}):
+            with self.assertRaisesRegex(b.BatchError,"PRODUCTION_CONFIG_BINDING"):
+                p.paired_production_reduce(self.contract,self.sha,bad,self.gold,self.index,[])
         def state():return p.paired_production_reduce(self.contract,self.sha,ready,self.gold,self.index,records)
         def add(slot,action,evidence):
             rec={"schema":p.PAIRED_PRODUCTION_SCHEMA,"sequence":len(records)+1,
@@ -416,15 +420,25 @@ class PairedOfflineTests(unittest.TestCase):
                          "attempt_sha256":m.digest({"slot":slot})})
             session=("2" if slot=="A" else "3")*64
             media=[{"synthetic_fixture":"local"}]
-            stage=add(slot,"STAGE",{"reservation_sha256":reserve,"observation":{
+            observation={
                          "session_sha256":session,"prompt_sha256":b.digest(m.PROMPTS[slot].encode()),
                          "attachment_sha256":self.contract["source_sha256"],
                          "executable_sha256":self.contract["executable_sha256"],
                          "observed_model":m.MODEL,"observed_effort":m.EFFORT,
                          "stage_evidence_sha256":"a"*64,"containment_evidence_sha256":"b"*64,
                          "billing_evidence_sha256":"c"*64,
-                         "media_envelope_sha256":m.digest(media),"no_substitution":True}})
+                         "media_envelope_sha256":m.digest(media),"no_substitution":True}
+            for key in ("containment_evidence_sha256","billing_evidence_sha256"):
+                with self.assertRaisesRegex(b.BatchError,"PRODUCTION_STAGE_CONFIG_MISMATCH"):
+                    add(slot,"STAGE",{"reservation_sha256":reserve,
+                         "observation":{**observation,key:"f"*64}})
+            self.assertEqual(state()["recovery_phase"],"RESERVED")
+            self.assertEqual(state()["recovery_disposition"],"STOP_REQUIRE_INACTIVE_AND_INDEPENDENT_REVIEW")
+            stage=add(slot,"STAGE",{"reservation_sha256":reserve,"observation":observation})
             intent=add(slot,"INTENT",{"stage_sha256":stage,"manual_confirmation":"SUBMIT ONE "+slot})
+            self.assertEqual(state()["recovery_phase"],"INTENT_RECORDED")
+            self.assertFalse(state()["replay_authorized"])
+            self.assertFalse(state()["refund_authorized"])
             # JSONL rows must be single physical lines.
             import json
             trace=b"\n".join(json.dumps(x,ensure_ascii=True,separators=(",",":")).encode("ascii")
@@ -450,6 +464,7 @@ class PairedOfflineTests(unittest.TestCase):
         run("B",self.capture("B"))
         self.assertEqual(state()["consumed_slots"],2)
         self.assertEqual(state()["states"]["B"],"REVIEW_PASS")
+        self.assertEqual(state()["recovery_disposition"],"REVIEW_COMPLETE_NO_AUTOMATIC_NEXT_SLOT")
         self.assertFalse(state()["actual_settlement_verified"])
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp).resolve()
@@ -468,6 +483,7 @@ class PairedOfflineTests(unittest.TestCase):
         run("A",b"malformed output")
         self.assertEqual(state()["consumed_slots"],1)
         self.assertEqual(state()["states"],{"A":"REVIEW_FAIL","B":"NEW"})
+        self.assertEqual(state()["recovery_disposition"],"TERMINAL_NO_REPLAY")
         with self.assertRaisesRegex(b.BatchError,"PRODUCTION_SLOT_ORDER"):
             run("B",self.capture("B"))
 

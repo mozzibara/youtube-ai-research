@@ -5323,3 +5323,34 @@ skips, 129.273s; production-format transaction test PASS. Windows still
 running when preparing this required capture delta; no full #347 claim.
 New exact CI pending. No actual AGY execution, connection, submission,
 approval or reservation; RELEASE HOLD.
+
+
+### R04 CI #348 verification and production config/recovery binding (2026-12-05 KST)
+
+Exact head 8a9df7a7009bb36bf4093643f14fef8ffa501465, run 47299524869,
+checkout 9f0fb27262690d47daea2ce08091999fc6b8917b. All three jobs SUCCESS.
+Windows 144927411957: 905/905 PASS, 677.522s; Ubuntu 144927411989:
+895 PASS + 10 expected native skips, 151.884s; no failures/errors.
+Audit 144927349995: files=202 violations=0 changed=8, policy pin
+9aaa942c9814c50aa95c85e9dfd8474530ab762e. Logged acceptance SHA256:
+Windows 7553a742022bac3abbdb636e1732955007222f201e7cc1853ce5f14df18f91c4;
+Ubuntu 74f5389ac181270b48067317fb4fd13314af5c1b9a51a36bcb14c59b14940303.
+Rechecked job logs; no independent artifact digest recomputation.
+
+Primary R04 unmet criterion: production STAGE accepted any hash-shaped
+containment/billing evidence even when it disagreed with the sealed config;
+production-format reopening lacked explicit stop/no-refund disposition.
+Bind readiness to the frozen config preimage and check both STAGE hashes
+against it on reduction, then expose read-only recovery classification
+with consumed slots unchanged. Extend the existing production-format
+regression for missing/changed config, mismatched stage hashes and
+interrupted/terminal states. This is consistency, not provenance or
+actual consent, and does not enable the production writer or transport.
+The unchanged legacy stage_window enforces the legacy prompt and permit;
+it is not a compatible v2 dispatch entrypoint. Existing historical
+FULL_PRIMARY uses a different response contract; do not relax v2 alias
+agreement without actual evidence. Real TUI prompt/media identity,
+containment, process ownership, distribution/billing and independent
+operator provenance remain blockers. No actual launch, connection,
+submission, approval/reservation, ledger write or release. New exact CI
+pending. R05 BLOCKED, R06 NOT AUTHORIZED, RELEASE HOLD.

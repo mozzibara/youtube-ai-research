@@ -484,6 +484,7 @@ def _paired_readiness_locked(root,av_root,source_root,job_id,contract_sha,*,exis
             "historical_raw_media_exclusion_verified":True,
             "historical_original_source_lineage_verified":False,
             "transport_candidates":candidates,"static_binding":static,
+            "transport_config":config,
             "runtime_path_sha256":b.digest(str(root).encode("utf-8")),
             "blockers":["HISTORICAL_ORIGINAL_SOURCE_LINEAGE_REVIEW_REQUIRED",
                         "ACTUAL_TRANSPORT_CONTAINMENT_ATTACHMENT_SESSION_UNVERIFIED",
