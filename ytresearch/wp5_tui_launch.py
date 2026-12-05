@@ -140,6 +140,103 @@ def paired_static_binding(contract, contract_sha, config, source_root, source, p
             "model_requests":0,"release":"HOLD"}
 
 
+# These are required provenance channels, not authenticated source labels.
+# A structurally valid supplied preimage must never unlock the live fence.
+PAIRED_EVIDENCE_SOURCES = {
+    "DISTRIBUTION": "OFFICIAL_DISTRIBUTION_RECORD",
+    "CONTAINMENT": "OS_ENFORCEMENT_RECORD",
+    "BILLING": "PROVIDER_ACCOUNT_BILLING_RECORD",
+    "LINEAGE": "INDEPENDENT_SOURCE_LINEAGE_REVIEW",
+    "STAGE": "CORRELATED_CLIENT_INPUT_RECORD",
+    "CLOSURE": "OWNED_SESSION_EXIT_RECORD",
+    "FAILURE": "INDEPENDENT_FAILURE_REVIEW",
+    "REVIEW": "INDEPENDENT_RESULT_REVIEW",
+}
+
+
+def paired_evidence_bytes(kind, evidence, binding):
+    """Check exact bounded evidence preimages, without authenticating origin."""
+    from . import av_speech as m
+    m.fields(evidence,("schema","kind","source","binding","artifact_hex","artifact_sha256"),
+             "PROVENANCE_FIELDS")
+    m.require(kind in PAIRED_EVIDENCE_SOURCES and
+              evidence["schema"]=="wp5_paired_evidence_v2" and evidence["kind"]==kind and
+              evidence["source"]==PAIRED_EVIDENCE_SOURCES[kind] and
+              evidence["binding"]==binding,"PROVENANCE_SCOPE")
+    encoded=evidence["artifact_hex"]
+    m.require(isinstance(encoded,str) and 0<len(encoded)<=2*m.LIMIT and
+              m.sha(evidence["artifact_sha256"]),"PROVENANCE_SIZE")
+    try:raw=bytes.fromhex(encoded)
+    except ValueError:raise b.BatchError("AGY_V2_PROVENANCE_ENCODING") from None
+    m.require(bool(raw) and raw.hex()==encoded and b.digest(raw)==evidence["artifact_sha256"],
+              "PROVENANCE_BYTES")
+    return raw
+
+
+def paired_activation_binding(contract,contract_sha,readiness,activation):
+    """Validate supplied activation inputs; no trust, approval or mutation."""
+    from . import av_speech as m
+    m.validate(contract,contract_sha)
+    m.fields(activation,("schema","config_evidence","lineage"),"ACTIVATION_FIELDS")
+    m.require(activation["schema"]=="wp5_paired_activation_v2" and
+              isinstance(readiness,dict) and readiness.get("contract_sha256")==contract_sha and
+              readiness.get("history_sha256")==contract["history_sha256"] and
+              m.sha(readiness.get("runtime_path_sha256")),"ACTIVATION_SCOPE")
+    config=readiness.get("transport_config")
+    paired_candidate(contract,contract_sha,config,"A")
+    history=readiness.get("history_snapshot")
+    m.require(isinstance(history,dict) and m.digest(history)==contract["history_sha256"] and
+              history.get("schema")=="wp5_paired_legacy_history_v2" and
+              isinstance(history.get("reservations"),list) and
+              isinstance(history.get("claimed_batches"),list),"ACTIVATION_HISTORY")
+    scope={k:contract[k] for k in ("executable_sha256","source_sha256",
+                                  "source_manifest_sha256","history_sha256")}
+    evidence=activation["config_evidence"]
+    m.fields(evidence,("DISTRIBUTION","CONTAINMENT","BILLING"),"ACTIVATION_CONFIG_EVIDENCE")
+    for kind,record in evidence.items():
+        paired_evidence_bytes(kind,record,scope)
+        m.require(m.digest(record)==config[kind.lower()+"_evidence_sha256"],
+                  "ACTIVATION_CONFIG_PREIMAGE")
+    lineage=m.strict_json(paired_evidence_bytes("LINEAGE",activation["lineage"],scope))
+    m.fields(lineage,("current_origin_sha256","historical_origins"),"LINEAGE_FIELDS")
+    origin=lineage["current_origin_sha256"]
+    rows=history["reservations"]+history["claimed_batches"]
+    m.require(all(isinstance(row,dict) and m.sha(row.get("media_sha256")) and
+                  row["media_sha256"]!=contract["source_sha256"] for row in rows),
+              "LINEAGE_HISTORY_MEDIA")
+    ids={m.digest(row) for row in rows}
+    m.require(len(ids)==len(rows) and m.sha(origin) and
+              isinstance(lineage["historical_origins"],list),"LINEAGE_IDENTITIES")
+    seen=set()
+    for row in lineage["historical_origins"]:
+        m.fields(row,("history_row_sha256","origin_sha256"),"LINEAGE_ROW")
+        key=row["history_row_sha256"]
+        m.require(m.sha(key) and key in ids and key not in seen and
+                  m.sha(row["origin_sha256"]) and row["origin_sha256"]!=origin,
+                  "LINEAGE_REUSE_OR_UNKNOWN")
+        seen.add(key)
+    m.require(seen==ids,"LINEAGE_INCOMPLETE")
+    return {"schema":"wp5_paired_activation_binding_v2","contract_sha256":contract_sha,
+            "readiness_sha256":m.digest(readiness),"activation_sha256":m.digest(activation),
+            "supplied_preimages_match":True,"supplied_lineage_complete":True,
+            "provenance_authenticated":False,"actual_source_lineage_verified":False,
+            "effective_containment_verified":False,"actual_billing_verified":False,
+            "production_activation_allowed":False,"authorized_submissions":0,
+            "live_execution_authorized":False,"model_requests":0,"release":"HOLD"}
+
+
+def paired_stage_binding(contract,contract_sha,slot,observation,evidence,reservation,attempt):
+    """Correlate the full stage preimage to its exact reservation and input."""
+    from . import av_speech as m
+    validate_paired_stage(contract,contract_sha,slot,observation)
+    m.require(m.sha(reservation) and m.sha(attempt),"STAGE_RESERVATION_IDENTITY")
+    binding={"contract_sha256":contract_sha,"slot":slot,"reservation_sha256":reservation,
+             "attempt_sha256":attempt,"observation":{k:v for k,v in observation.items()
+                                                      if k!="stage_evidence_sha256"}}
+    paired_evidence_bytes("STAGE",evidence,binding)
+    m.require(m.digest(evidence)==observation["stage_evidence_sha256"],"STAGE_PREIMAGE")
+
+
 def validate_paired_stage(contract,contract_sha,slot,observation):
     """Validate the required local observation format, never its provenance."""
     from . import av_speech as m

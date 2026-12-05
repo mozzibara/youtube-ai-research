@@ -166,17 +166,20 @@ def paired_proposal(contract, contract_sha, events, slot, readiness_sha, *, doma
             "live_execution_authorized":False}
 
 
-def paired_production_proposal(contract,contract_sha,readiness_sha,tip,slot,prior_review):
+def paired_production_proposal(contract,contract_sha,readiness_sha,tip,slot,prior_review,activation_sha):
     """Production-format proposal, not permission to write or submit."""
     from . import av_speech as m
     m.validate(contract,contract_sha)
     m.require(slot in ("A","B") and m.sha(readiness_sha) and m.sha(tip) and
+              m.sha(activation_sha) and
               (prior_review is None if slot=="A" else m.sha(prior_review)),"PRODUCTION_PROPOSAL_SCOPE")
     return {"schema":"wp5_paired_production_proposal_v2","contract_sha256":contract_sha,
             "readiness_sha256":readiness_sha,"previous_sha256":tip,"slot":slot,
+            "activation_sha256":activation_sha,
             "prompt_sha256":next(x["prompt_sha256"] for x in contract["slots"] if x["id"]==slot),
             "history_sha256":contract["history_sha256"],"prior_review_sha256":prior_review,
-            "max_new_slots":1,"retry_slots":0,"mode":"MANUAL"}
+            "max_new_slots":1,"retry_slots":0,"mode":"MANUAL",
+            "production_activation_allowed":False,"authorized_submissions":0}
 
 
 def validate_paired_production_consent(proposal,consent):
@@ -186,6 +189,18 @@ def validate_paired_production_consent(proposal,consent):
     m.require(consent["proposal_sha256"]==m.digest(proposal) and
               consent["confirmation"]=="APPROVE ONE "+proposal["slot"],"PRODUCTION_CONSENT_CHANGED")
     c.review_digest(consent["actor"],consent["reason"])
+
+
+def paired_manual_intent(contract,contract_sha,slot,stage_sha,observation,attempt,confirmation):
+    """Build one manual intent payload, never send input or authorize dispatch."""
+    from . import av_speech as m, wp5_tui_launch as tui
+    tui.validate_paired_stage(contract,contract_sha,slot,observation)
+    m.require(m.sha(stage_sha) and m.sha(attempt) and
+              confirmation=="SUBMIT ONE "+slot,"PRODUCTION_MANUAL_INTENT")
+    return {"stage_sha256":stage_sha,"attempt_sha256":attempt,
+            "session_sha256":observation["session_sha256"],
+            "stage_evidence_sha256":observation["stage_evidence_sha256"],
+            "manual_confirmation":confirmation}
 
 
 def paired_consent_payload(contract, contract_sha, events, slot, readiness_sha,

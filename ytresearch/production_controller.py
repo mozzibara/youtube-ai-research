@@ -936,10 +936,15 @@ def paired_production_reduce(contract, contract_sha, readiness, gold, index, rec
         def hashes(*names):m.require(all(m.sha(e.get(k)) for k in names),"PRODUCTION_EVIDENCE_HASH")
         def bound(key,old):m.require(e.get(key)==ref.get(old) and m.sha(e.get(key)),"PRODUCTION_EVENT_BINDING")
         if action=="APPROVE":
-            shape("proposal","consent")
+            shape("proposal","consent","activation")
             m.require(prior=="NEW","PRODUCTION_APPROVAL_ORDER")
+            activation=tui.paired_activation_binding(contract,contract_sha,readiness,e["activation"])
+            activation_sha=activation["activation_sha256"]
+            m.require(slot=="A" or activation_sha==links["A"]["activation"],
+                      "PRODUCTION_ACTIVATION_CHANGED")
             proposal=auth.paired_production_proposal(contract,contract_sha,ready_sha,previous,slot,
-                        None if slot=="A" else links["A"]["REVIEW"])
+                        None if slot=="A" else links["A"]["REVIEW"],activation_sha)
+            ref["activation"]=activation_sha
             m.require(e["proposal"]==proposal,"PRODUCTION_PROPOSAL_CHANGED")
             auth.validate_paired_production_consent(proposal,e["consent"])
             new="APPROVED"
@@ -950,7 +955,7 @@ def paired_production_reduce(contract, contract_sha, readiness, gold, index, rec
                       e["attempt_sha256"]!=links["B"].get("attempt"),"PRODUCTION_RESERVATION_ORDER")
             consumed+=1;ref["attempt"]=e["attempt_sha256"];new="RESERVED"
         elif action=="STAGE":
-            shape("reservation_sha256","observation");bound("reservation_sha256","RESERVE")
+            shape("reservation_sha256","observation","stage_evidence");bound("reservation_sha256","RESERVE")
             observation=e["observation"]
             tui.validate_paired_stage(contract,contract_sha,slot,observation)
             m.require(all(observation[k]==config[k] for k in
@@ -958,11 +963,15 @@ def paired_production_reduce(contract, contract_sha, readiness, gold, index, rec
                       "PRODUCTION_STAGE_CONFIG_MISMATCH")
             session=observation["session_sha256"]
             m.require(prior=="RESERVED" and session not in sessions,"PRODUCTION_STAGE_ORDER")
+            tui.paired_stage_binding(contract,contract_sha,slot,observation,e["stage_evidence"],
+                                     ref["RESERVE"],ref["attempt"])
             sessions.add(session);ref["session"]=session;ref["observation"]=observation;new="STAGED"
         elif action=="INTENT":
-            shape("stage_sha256","manual_confirmation");bound("stage_sha256","STAGE")
-            m.require(prior=="STAGED" and e["manual_confirmation"]=="SUBMIT ONE "+slot,
-                      "PRODUCTION_INTENT_ORDER")
+            shape("stage_sha256","attempt_sha256","session_sha256","stage_evidence_sha256",
+                  "manual_confirmation");bound("stage_sha256","STAGE")
+            m.require(prior=="STAGED" and e==auth.paired_manual_intent(
+                      contract,contract_sha,slot,ref["STAGE"],ref["observation"],ref["attempt"],
+                      e["manual_confirmation"]),"PRODUCTION_INTENT_ORDER")
             new="INTENT_RECORDED"
         elif action=="CAPTURE":
             shape("intent_sha256","session_sha256","response_hex","response_sha256",
@@ -980,10 +989,16 @@ def paired_production_reduce(contract, contract_sha, readiness, gold, index, rec
                       "PRODUCTION_CAPTURE_BYTES")
             ref["raw"]=raw;ref["response"]=e["response_sha256"];new="CAPTURED"
         elif action=="SETTLE":
-            shape("capture_sha256","session_sha256","closure_evidence_sha256","inactive_confirmed")
+            shape("capture_sha256","session_sha256","closure_evidence_sha256","closure_evidence","inactive_confirmed")
             bound("capture_sha256","CAPTURE");bound("session_sha256","session")
             hashes("closure_evidence_sha256")
             m.require(prior=="CAPTURED" and e["inactive_confirmed"] is True,"PRODUCTION_SETTLEMENT_ORDER")
+            tui.paired_evidence_bytes("CLOSURE",e["closure_evidence"],
+                     {"contract_sha256":contract_sha,"slot":slot,"attempt_sha256":ref["attempt"],
+                      "session_sha256":ref["session"],"intent_sha256":ref["INTENT"],
+                      "capture_sha256":ref["CAPTURE"],"inactive_confirmed":True})
+            m.require(m.digest(e["closure_evidence"])==e["closure_evidence_sha256"],
+                      "PRODUCTION_CLOSURE_PREIMAGE")
             # The project receipt is derived, never a caller-chosen identity.
             receipt=m.digest({"schema":"wp5_paired_project_receipt_v2",
                      "contract_sha256":contract_sha,"slot":slot,"attempt_sha256":ref["attempt"],
@@ -993,7 +1008,7 @@ def paired_production_reduce(contract, contract_sha, readiness, gold, index, rec
             m.require(receipt not in receipts,"PRODUCTION_RECEIPT_REUSE")
             receipts.add(receipt);ref["receipt"]=receipt;new="SETTLED"
         elif action=="REVIEW":
-            shape("settlement_sha256","review","operator_review");bound("settlement_sha256","SETTLE")
+            shape("settlement_sha256","review","operator_review","review_evidence");bound("settlement_sha256","SETTLE")
             m.require(prior=="SETTLED","PRODUCTION_REVIEW_ORDER")
             review=e["review"]
             m.review_binding(contract_sha,slot,ref["raw"],review)
@@ -1002,6 +1017,10 @@ def paired_production_reduce(contract, contract_sha, readiness, gold, index, rec
                       review["attachment_sha256"]==contract["source_sha256"] and
                       review["operator_review_sha256"]==m.digest(e["operator_review"]),
                       "PRODUCTION_REVIEW_BINDING")
+            tui.paired_evidence_bytes("REVIEW",e["review_evidence"],
+                     {"contract_sha256":contract_sha,"slot":slot,"settlement_sha256":ref["SETTLE"],
+                      "receipt_sha256":ref["receipt"],"response_sha256":ref["response"],
+                      "review_sha256":m.digest(review),"operator_review_sha256":m.digest(e["operator_review"])})
             try:
                 if slot=="A":
                     quality=m.evaluate_supplied(contract,contract_sha,gold,index,ref["raw"],review)
@@ -1017,11 +1036,17 @@ def paired_production_reduce(contract, contract_sha, readiness, gold, index, rec
             ref["review"]=review;ref["operator_review"]=e["operator_review"]
             ref["quality"]=quality;new="REVIEW_PASS" if passed else "REVIEW_FAIL"
         else:
-            shape("last_event_sha256","failure_review_sha256","inactive_confirmed")
+            shape("last_event_sha256","failure_review_sha256","failure_evidence","inactive_confirmed")
             hashes("failure_review_sha256")
             m.require(prior in ("APPROVED","RESERVED","STAGED","INTENT_RECORDED","CAPTURED","SETTLED") and
                       e["last_event_sha256"]==previous and e["inactive_confirmed"] is True,
                       "PRODUCTION_FAILURE_ORDER")
+            tui.paired_evidence_bytes("FAILURE",e["failure_evidence"],
+                     {"contract_sha256":contract_sha,"slot":slot,"last_event_sha256":previous,
+                      "phase":prior,"attempt_sha256":ref.get("attempt"),
+                      "session_sha256":ref.get("session"),"inactive_confirmed":True})
+            m.require(m.digest(e["failure_evidence"])==e["failure_review_sha256"],
+                      "PRODUCTION_FAILURE_PREIMAGE")
             new="STOPPED_NO_REPLAY"
         previous=m.digest(rec);ref[action]=previous;states[slot]=new
     # Reopening a production-format chain never implies permission to resume.
@@ -1062,6 +1087,19 @@ def paired_production_records(root,contract,contract_sha,readiness,gold,index):
     return records
 
 
+def paired_production_transition(contract,contract_sha,readiness,gold,index,records,
+                                 slot,action,evidence,expected_tip):
+    """Pure next-record validation. No lock, disk write, launch or authority."""
+    from . import av_speech as m
+    before=paired_production_reduce(contract,contract_sha,readiness,gold,index,records)
+    m.require(expected_tip==before["tip_sha256"],"PRODUCTION_STALE_TIP")
+    rec={"schema":PAIRED_PRODUCTION_SCHEMA,"sequence":len(records)+1,
+         "previous_sha256":expected_tip,"contract_sha256":contract_sha,
+         "readiness_sha256":m.digest(readiness),"slot":slot,"action":action,"evidence":evidence}
+    after=paired_production_reduce(contract,contract_sha,readiness,gold,index,records+[rec])
+    return rec,after
+
+
 def paired_production_append(root,av_root,source_root,job_id,contract_sha,
                              slot,action,evidence,expected_tip):
     """Dormant writer: no launch, callback, auto-submit or caller bypass.
@@ -1075,12 +1113,8 @@ def paired_production_append(root,av_root,source_root,job_id,contract_sha,
         contract,readiness,gold,index=release.paired_production_context_locked(
             root,av_root,source_root,job_id,contract_sha)
         records=paired_production_records(root,contract,contract_sha,readiness,gold,index)
-        before=paired_production_reduce(contract,contract_sha,readiness,gold,index,records)
-        m.require(expected_tip==before["tip_sha256"],"PRODUCTION_STALE_TIP")
-        rec={"schema":PAIRED_PRODUCTION_SCHEMA,"sequence":len(records)+1,
-             "previous_sha256":expected_tip,"contract_sha256":contract_sha,
-             "readiness_sha256":m.digest(readiness),"slot":slot,"action":action,"evidence":evidence}
-        after=paired_production_reduce(contract,contract_sha,readiness,gold,index,records+[rec])
+        rec,after=paired_production_transition(contract,contract_sha,readiness,gold,index,records,
+                                               slot,action,evidence,expected_tip)
         # One immutable canonical record includes all event evidence.
         b.write_once(root,PAIRED_V2/f"prod-{rec['sequence']:03d}.json",b.json_bytes(rec))
         m.require(paired_production_records(root,contract,contract_sha,readiness,gold,index)==records+[rec],

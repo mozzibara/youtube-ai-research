@@ -391,10 +391,45 @@ class PairedOfflineTests(unittest.TestCase):
 
     def test_production_format_transaction_and_hard_fence(self):
         from ytresearch import production_controller as p, wp5_authorization as auth
-        from ytresearch import wp5_release_acceptance as release
+        from ytresearch import wp5_release_acceptance as release, wp5_tui_launch as tui
+        history={"schema":"wp5_paired_legacy_history_v2","reservations":[],
+                 "claimed_batches":[{"media_sha256":"9"*64,"claim_sha256":"8"*64}]}
+        self.contract["history_sha256"]=m.digest(history)
+        scope={k:self.contract[k] for k in ("executable_sha256","source_sha256",
+                                            "source_manifest_sha256","history_sha256")}
+        def proof(kind,binding,raw=b"synthetic evidence"):
+            return {"schema":"wp5_paired_evidence_v2","kind":kind,
+                    "source":tui.PAIRED_EVIDENCE_SOURCES[kind],"binding":binding,
+                    "artifact_hex":raw.hex(),"artifact_sha256":b.digest(raw)}
         cfg=self.operational_config()
+        activation={"schema":"wp5_paired_activation_v2",
+                    "config_evidence":{k:proof(k,scope) for k in ("DISTRIBUTION","CONTAINMENT","BILLING")},
+                    "lineage":proof("LINEAGE",scope,b.json_bytes({
+                        "current_origin_sha256":"2"*64,"historical_origins":[{
+                            "history_row_sha256":m.digest(history["claimed_batches"][0]),
+                            "origin_sha256":"3"*64}]}))}
+        for kind,record in activation["config_evidence"].items():
+            cfg[kind.lower()+"_evidence_sha256"]=m.digest(record)
+        self.contract["config_sha256"]=m.digest(cfg);self.sha=m.digest(self.contract)
         ready={"contract_sha256":self.sha,"history_sha256":self.contract["history_sha256"],
-               "runtime_path_sha256":"8"*64,"transport_config":cfg}
+               "runtime_path_sha256":"8"*64,"transport_config":cfg,"history_snapshot":history}
+        bound=tui.paired_activation_binding(self.contract,self.sha,ready,activation)
+        self.assertFalse(bound["provenance_authenticated"])
+        self.assertFalse(bound["production_activation_allowed"])
+        for bad_lineage,code in (([], "LINEAGE_INCOMPLETE"),
+               ([{"history_row_sha256":m.digest(history["claimed_batches"][0]),
+                  "origin_sha256":"2"*64}],"LINEAGE_REUSE_OR_UNKNOWN")):
+            with self.assertRaisesRegex(b.BatchError,code):
+                tui.paired_activation_binding(self.contract,self.sha,ready,{**activation,
+                   "lineage":proof("LINEAGE",scope,b.json_bytes({
+                     "current_origin_sha256":"2"*64,"historical_origins":bad_lineage}))})
+        with self.assertRaisesRegex(b.BatchError,"PROVENANCE_BYTES"):
+            tui.paired_activation_binding(self.contract,self.sha,ready,{**activation,
+              "config_evidence":{**activation["config_evidence"],"BILLING":{
+                 **activation["config_evidence"]["BILLING"],"artifact_hex":"00"}}})
+        with self.assertRaisesRegex(b.BatchError,"ACTIVATION_CONFIG_PREIMAGE"):
+            tui.paired_activation_binding(self.contract,self.sha,ready,{**activation,
+              "config_evidence":{**activation["config_evidence"],"BILLING":proof("BILLING",scope,b"other")}})
         records=[]
         for bad in ({k:v for k,v in ready.items() if k!="transport_config"},
                     {**ready,"transport_config":{**cfg,"billing_evidence_sha256":"f"*64}}):
@@ -402,22 +437,20 @@ class PairedOfflineTests(unittest.TestCase):
                 p.paired_production_reduce(self.contract,self.sha,bad,self.gold,self.index,[])
         def state():return p.paired_production_reduce(self.contract,self.sha,ready,self.gold,self.index,records)
         def add(slot,action,evidence):
-            rec={"schema":p.PAIRED_PRODUCTION_SCHEMA,"sequence":len(records)+1,
-                 "previous_sha256":state()["tip_sha256"],"contract_sha256":self.sha,
-                 "readiness_sha256":m.digest(ready),"slot":slot,"action":action,"evidence":evidence}
-            result=p.paired_production_reduce(self.contract,self.sha,ready,self.gold,self.index,records+[rec])
+            rec,result=p.paired_production_transition(self.contract,self.sha,ready,self.gold,self.index,
+                                records,slot,action,evidence,state()["tip_sha256"])
             records.append(rec)
             return result["tip_sha256"]
         def run(slot,raw):
             prior=None if slot=="A" else state()["links"]["A"]["REVIEW"]
             proposal=auth.paired_production_proposal(self.contract,self.sha,m.digest(ready),
-                         state()["tip_sha256"],slot,prior)
-            approval=add(slot,"APPROVE",{"proposal":proposal,"consent":{
+                         state()["tip_sha256"],slot,prior,bound["activation_sha256"])
+            approval=add(slot,"APPROVE",{"proposal":proposal,"activation":activation,"consent":{
                          "proposal_sha256":m.digest(proposal),"actor":"fixture",
                          "reason":"Independent synthetic production format regression",
                          "confirmation":"APPROVE ONE "+slot}})
-            reserve=add(slot,"RESERVE",{"approval_sha256":approval,
-                         "attempt_sha256":m.digest({"slot":slot})})
+            attempt=m.digest({"slot":slot})
+            reserve=add(slot,"RESERVE",{"approval_sha256":approval,"attempt_sha256":attempt})
             session=("2" if slot=="A" else "3")*64
             media=[{"synthetic_fixture":"local"}]
             observation={
@@ -425,17 +458,34 @@ class PairedOfflineTests(unittest.TestCase):
                          "attachment_sha256":self.contract["source_sha256"],
                          "executable_sha256":self.contract["executable_sha256"],
                          "observed_model":m.MODEL,"observed_effort":m.EFFORT,
-                         "stage_evidence_sha256":"a"*64,"containment_evidence_sha256":"b"*64,
-                         "billing_evidence_sha256":"c"*64,
+                         "containment_evidence_sha256":cfg["containment_evidence_sha256"],
+                         "billing_evidence_sha256":cfg["billing_evidence_sha256"],
                          "media_envelope_sha256":m.digest(media),"no_substitution":True}
+            stage_proof=proof("STAGE",{"contract_sha256":self.sha,"slot":slot,
+                             "reservation_sha256":reserve,"attempt_sha256":attempt,
+                             "observation":dict(observation)})
+            observation["stage_evidence_sha256"]=m.digest(stage_proof)
             for key in ("containment_evidence_sha256","billing_evidence_sha256"):
                 with self.assertRaisesRegex(b.BatchError,"PRODUCTION_STAGE_CONFIG_MISMATCH"):
                     add(slot,"STAGE",{"reservation_sha256":reserve,
-                         "observation":{**observation,key:"f"*64}})
+                         "observation":{**observation,key:"f"*64},"stage_evidence":stage_proof})
             self.assertEqual(state()["recovery_phase"],"RESERVED")
             self.assertEqual(state()["recovery_disposition"],"STOP_REQUIRE_INACTIVE_AND_INDEPENDENT_REVIEW")
-            stage=add(slot,"STAGE",{"reservation_sha256":reserve,"observation":observation})
-            intent=add(slot,"INTENT",{"stage_sha256":stage,"manual_confirmation":"SUBMIT ONE "+slot})
+            with self.assertRaisesRegex(b.BatchError,"STAGE_PREIMAGE"):
+                add(slot,"STAGE",{"reservation_sha256":reserve,"observation":{
+                    **observation,"stage_evidence_sha256":"f"*64},"stage_evidence":stage_proof})
+            stage=add(slot,"STAGE",{"reservation_sha256":reserve,"observation":observation,
+                                   "stage_evidence":stage_proof})
+            manual=auth.paired_manual_intent(self.contract,self.sha,slot,stage,observation,attempt,
+                                             "SUBMIT ONE "+slot)
+            with self.assertRaisesRegex(b.BatchError,"PRODUCTION_INTENT_ORDER"):
+                add(slot,"INTENT",{**manual,"session_sha256":"f"*64})
+            with self.assertRaisesRegex(b.BatchError,"PRODUCTION_STALE_TIP"):
+                p.paired_production_transition(self.contract,self.sha,ready,self.gold,self.index,
+                       records,slot,"INTENT",manual,reserve)
+            intent=add(slot,"INTENT",manual)
+            with self.assertRaisesRegex(b.BatchError,"PRODUCTION_INTENT_ORDER"):
+                add(slot,"INTENT",manual)
             self.assertEqual(state()["recovery_phase"],"INTENT_RECORDED")
             self.assertFalse(state()["replay_authorized"])
             self.assertFalse(state()["refund_authorized"])
@@ -452,15 +502,41 @@ class PairedOfflineTests(unittest.TestCase):
             with self.assertRaisesRegex(b.BatchError,"PRODUCTION_CAPTURE_BYTES"):
                 add(slot,"CAPTURE",{**evidence,"alias_sha256":"d"*64})
             capture=add(slot,"CAPTURE",evidence)
-            settle=add(slot,"SETTLE",{"capture_sha256":capture,"session_sha256":session,
-                         "closure_evidence_sha256":"e"*64,"inactive_confirmed":True})
+            closure=proof("CLOSURE",{"contract_sha256":self.sha,"slot":slot,
+                          "attempt_sha256":attempt,"session_sha256":session,"intent_sha256":intent,
+                          "capture_sha256":capture,"inactive_confirmed":True})
+            settlement={"capture_sha256":capture,"session_sha256":session,
+                        "closure_evidence_sha256":m.digest(closure),"closure_evidence":closure,
+                        "inactive_confirmed":True}
+            with self.assertRaisesRegex(b.BatchError,"PRODUCTION_CLOSURE_PREIMAGE"):
+                add(slot,"SETTLE",{**settlement,"closure_evidence_sha256":"e"*64})
+            settle=add(slot,"SETTLE",settlement)
             self.assertEqual(state()["states"][slot],"SETTLED")
             review=self.review(raw,slot);operator={"synthetic_review":True}
             review.update(receipt_sha256=state()["links"][slot]["receipt"],
                           operator_review_sha256=m.digest(operator))
-            add(slot,"REVIEW",{"settlement_sha256":settle,"review":review,"operator_review":operator})
+            review_proof=proof("REVIEW",{"contract_sha256":self.sha,"slot":slot,
+                         "settlement_sha256":settle,"receipt_sha256":review["receipt_sha256"],
+                         "response_sha256":b.digest(raw),"review_sha256":m.digest(review),
+                         "operator_review_sha256":m.digest(operator)})
+            with self.assertRaisesRegex(b.BatchError,"PROVENANCE_SCOPE"):
+                add(slot,"REVIEW",{"settlement_sha256":settle,"review":review,"operator_review":operator,
+                         "review_evidence":{**review_proof,"source":"OS_ENFORCEMENT_RECORD"}})
+            add(slot,"REVIEW",{"settlement_sha256":settle,"review":review,"operator_review":operator,
+                               "review_evidence":review_proof})
         run("A",self.capture())
         self.assertEqual(state()["states"]["A"],"REVIEW_PASS")
+        changed={**activation,"lineage":proof("LINEAGE",scope,b.json_bytes({
+            "current_origin_sha256":"4"*64,"historical_origins":[{
+                "history_row_sha256":m.digest(history["claimed_batches"][0]),
+                "origin_sha256":"3"*64}]}))}
+        proposal=auth.paired_production_proposal(self.contract,self.sha,m.digest(ready),
+                    state()["tip_sha256"],"B",state()["links"]["A"]["REVIEW"],m.digest(changed))
+        with self.assertRaisesRegex(b.BatchError,"PRODUCTION_ACTIVATION_CHANGED"):
+            add("B","APPROVE",{"proposal":proposal,"activation":changed,"consent":{
+                         "proposal_sha256":m.digest(proposal),"actor":"fixture",
+                         "reason":"Independent synthetic production format regression",
+                         "confirmation":"APPROVE ONE B"}})
         run("B",self.capture("B"))
         self.assertEqual(state()["consumed_slots"],2)
         self.assertEqual(state()["states"]["B"],"REVIEW_PASS")
@@ -486,6 +562,22 @@ class PairedOfflineTests(unittest.TestCase):
         self.assertEqual(state()["recovery_disposition"],"TERMINAL_NO_REPLAY")
         with self.assertRaisesRegex(b.BatchError,"PRODUCTION_SLOT_ORDER"):
             run("B",self.capture("B"))
+        # An interrupted attempt consumes its reservation. A failure review
+        # cannot be transplanted from a different state or attempt.
+        del records[2:]
+        prior=state()["tip_sha256"]
+        attempt=state()["links"]["A"]["attempt"]
+        failure=proof("FAILURE",{"contract_sha256":self.sha,"slot":"A",
+                      "last_event_sha256":prior,"phase":"RESERVED","attempt_sha256":attempt,
+                      "session_sha256":None,"inactive_confirmed":True})
+        terminal={"last_event_sha256":prior,"failure_review_sha256":m.digest(failure),
+                  "failure_evidence":failure,"inactive_confirmed":True}
+        with self.assertRaisesRegex(b.BatchError,"PRODUCTION_FAILURE_PREIMAGE"):
+            add("A","FAIL",{**terminal,"failure_review_sha256":"f"*64})
+        add("A","FAIL",terminal)
+        self.assertEqual(state()["consumed_slots"],1)
+        self.assertEqual(state()["recovery_disposition"],"TERMINAL_NO_REPLAY")
+        self.assertFalse(state()["live_execution_authorized"])
 
     def test_workflow_pin_only(self):
         old=f"git show {fence.PREVIOUS_PIN}:tools/check_final_scope.py | python - {fence.PREVIOUS_PIN}".encode()

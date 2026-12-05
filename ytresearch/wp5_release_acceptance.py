@@ -451,12 +451,19 @@ def require_reserved_experiment(root, base, plan, job, permit, contract, native_
 PAIRED_INTEGRATION_PIN = "9aaa942c9814c50aa95c85e9dfd8474530ab762e"
 
 
-def paired_readiness(root, av_root, source_root, job_id, contract_sha):
+def paired_readiness(root, av_root, source_root, job_id, contract_sha, *, activation=None):
     from . import av_speech as m
+    from . import wp5_tui_launch as tui, wp5_authorization as auth
     with c.controller_lock(root) as root:
-        _,report,proposal=_paired_readiness_locked(root,av_root,source_root,job_id,contract_sha)
+        contract,report,proposal=_paired_readiness_locked(root,av_root,source_root,job_id,contract_sha)
+        binding=None
+        if activation is not None:
+            binding=tui.paired_activation_binding(contract,contract_sha,report,activation)
+            proposal=auth.paired_production_proposal(contract,contract_sha,m.digest(report),
+                     contract_sha,"A",None,binding["activation_sha256"])
         return {"status":"PAIRED_READINESS_BLOCKED","readiness":report,
-                "a_proposal":proposal,"readiness_sha256":m.digest(report),"authorized_submissions":0,
+                "activation_binding":binding,"a_proposal":proposal,
+                "readiness_sha256":m.digest(report),"authorized_submissions":0,
                 "live_execution_authorized":False,"model_requests":0,"release":"HOLD"}
 
 
@@ -484,7 +491,7 @@ def _paired_readiness_locked(root,av_root,source_root,job_id,contract_sha,*,exis
             "historical_raw_media_exclusion_verified":True,
             "historical_original_source_lineage_verified":False,
             "transport_candidates":candidates,"static_binding":static,
-            "transport_config":config,
+            "transport_config":config,"history_snapshot":actual,
             "runtime_path_sha256":b.digest(str(root).encode("utf-8")),
             "blockers":["HISTORICAL_ORIGINAL_SOURCE_LINEAGE_REVIEW_REQUIRED",
                         "ACTUAL_TRANSPORT_CONTAINMENT_ATTACHMENT_SESSION_UNVERIFIED",

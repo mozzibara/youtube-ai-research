@@ -5354,3 +5354,33 @@ containment, process ownership, distribution/billing and independent
 operator provenance remain blockers. No actual launch, connection,
 submission, approval/reservation, ledger write or release. New exact CI
 pending. R05 BLOCKED, R06 NOT AUTHORIZED, RELEASE HOLD.
+
+
+### 2026-12-05 — R04 bounded v2 provenance preimages and manual transaction
+
+- CI #349 (run 47469681503, attempt 1, head 3b8a4fe3def12b2afd438bd69b6668ffae10bbfe,
+  checkout e136a76c6c97141d5d6db8ba7f48cba1567d8a03): all three jobs SUCCESS;
+  Windows 905 PASS / 0 skip (920.131s), Ubuntu 895 PASS / 10 expected
+  Windows-only skips (120.080s), public audit 202 files / 0 violations,
+  FINAL_SCOPE_PASS changed=8, active pin 9aaa942c9814c50aa95c85e9dfd8474530ab762e.
+  Acceptance log SHA-256 Windows 444d64255a64e6aed972cd62362f3e1cd3c555ca9acff5339c750da4224192a6,
+  Ubuntu 273618ed33554d0d50afc5a95cbd222f09bac23892c4bb3436690aecfcf2a230.
+  Log-derived evidence; no standalone artifact was available for independent digest recomputation.
+- Primary R04 unmet criterion: prior production-format approval, stage, closure,
+  and failure accepted hash-shaped evidence without preimages; manual intent did
+  not explicitly bind attempt/session/stage evidence. Implement exact bounded
+  evidence preimages, frozen config/history validation, supplied source-lineage
+  coverage and duplicate-origin veto, activation-bound consent, reservation-bound
+  stage, one-use manual intent, closure/failure and review evidence binding.
+  Reuse pure next-record validation in the dormant locked writer; no new journal
+  or transport. Test synthetic positives and altered/missing/cross-scope inputs
+  in the existing production-format regression. No v1 changes.
+- These new versioned supplied-evidence shapes are consistency checks, NOT an
+  authenticated distribution record, OS containment observation, provider billing
+  record, independent source identity, client current-buffer/attachment proof,
+  or owned exit observation. A supplied source label or review cannot establish
+  actual provenance. No live gate removed, no launch, connection, submission,
+  actual reservation or runtime mutation. No operational use of the rehearsal
+  chain. Existing strict trace-pair capture policy unchanged. R04 remains open
+  for trusted source collection and real manual transport enforcement; R06 not
+  authorized; provider internal requests UNKNOWN; RELEASE HOLD.
