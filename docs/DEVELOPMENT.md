@@ -5529,3 +5529,105 @@ pending. R05 BLOCKED, R06 NOT AUTHORIZED, RELEASE HOLD.
   remains fail-closed. New exact CI pending. No model execution,
   AGY/ACP, private runtime writes, approval/reservation, main merge or
   release. R05 BLOCKED, R06 NOT AUTHORIZED; RELEASE HOLD.
+
+
+### 2026-12-06 KST — CI #353 — final offline code baseline and evidence-only stop
+
+Primary R05: record the consolidated R01-R04 offline engineering review
+and exact final standard CI; do not close the product exit. Owner has
+explicitly requested the code baseline freeze and cessation of development
+without actual evidence. Only this append to DEVELOPMENT.md is changed.
+No new source, test, dependency, policy, workflow or historical evidence
+changes, no new work IDs, no tag/release or main merge.
+
+Exact frozen executable/source/test baseline:
+- Repository mozzibara/youtube-ai-research, PR #31 OPEN / Draft,
+  feature/wp1-research-batch; head 1c6733c9db92d48ebe6ac9cb725143c49f1c8d13.
+  Tree 5de4d5fb49742a46d7a6ac6a21f43574be840f85; parent
+  0287fa29b482ed9edb943bc390d24f3d229c354c (CI #352).
+  Main unchanged 0b56dbec10c55c310e4e29cd357645af899c05ea.
+- CI #353, run 47537148088, attempt 1, checkout
+  c856e84f82815f7d34cfcd1c96218d03e0a1c023. All three jobs SUCCESS;
+  final updated 2026-12-05 15:52:24 UTC (2026-12-06 00:52:24 KST).
+  Windows 145727040493: 907/907 PASS, 0 skip, 877.462s.
+  Ubuntu 145727040473: 897 PASS, 10 expected Windows-native skips,
+  109.688s. Both zero failures/errors and 26/26 PairedOfflineTests.
+  New operational-stop and unmatched-visual/table-conflict regressions,
+  extended full-clip/authorization regression and existing production
+  transaction/hard-fence regression PASS on both. No error/warning
+  annotations found in the inspected logs.
+- Audit 145727001125: PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+  FINAL_SCOPE_PASS changed=9 locked_policy=9aaa942c9814c50aa95c85e9dfd8474530ab762e.
+  No policy change. Raw acceptance JSON SHA-256 independently recomputed
+  from the exact logged ASCII preimages without reserialization; known
+  answer checks for empty string and abc passed. Windows (21118 bytes):
+  6ea8a7611c931b605940c53b738828c463b8d3eda30734e71c0afc7c3441dfa7
+  Ubuntu (2470 bytes):
+  e1fcd19ad8305ff904135b5ac4bce7658eae482b355899e66c824cde74e2765a
+  Both matched logged digests, run/head/checkout/attempt, and
+  required_platform_evidence_complete=true. Run artifact list empty;
+  log-derived integrity evidence, not standalone artifact verification
+  or external attestation. Windows required Native checks 9/9 true:
+  anonymous_pipe, bounded_parent_handles, disposable_production_ledger,
+  job_attribute_failure, job_lifecycle, journal_process_kill, native_faults,
+  native_journal, native_success. Ubuntu journal_process_kill=true.
+  Both model_requests=0, actual_transport=BLOCKED,
+  LIVE_EXECUTION_AUTHORIZED=false, provider_usage=UNKNOWN, release=HOLD.
+
+Disposition against FINAL_SCOPE.md:
+- R01 CODE_BASELINE_FROZEN / ACTUAL_LOCAL_EVIDENCE_REQUIRED. Preserve
+  selected Paddle stack and pins, native evidence and specialist
+  projection. Actual selected-engine fixture outputs and required
+  visual quality targets remain unaccepted. Prior still-corpus replay
+  is development evidence, not independent representative acceptance.
+- R02 CODE_BASELINE_FROZEN / ACTUAL_LOCAL_EVIDENCE_REQUIRED. Reuse
+  existing fixture groups and evaluator. Actual three fixture groups,
+  three authorized representative lecture/coding/math-data videos with
+  independent human gold, >=600s local pause/resume/export and actual
+  resource measurements, independent speech reference as applicable,
+  and required per-type targets remain to be evidenced. No fabricated
+  quality, missing denominator pass, or unsupported throughput claim.
+- R03 CODE_BASELINE_FROZEN / ACTUAL_LOCAL_EVIDENCE_REQUIRED. Existing
+  five-command local CLI, source/checkpoint/bundle/quality/exports and
+  selected-engine binding retained. Actual local selected-engine E2E,
+  honest missing speech or verified reuse, pause/resume and validated
+  export remain to be accepted. Synthetic tests are not that evidence.
+- R04 CODE_BASELINE_FROZEN / OFFLINE_CONTRACT_CI_VERIFIED /
+  ACTUAL_BOUNDARY_UNVERIFIED. Existing bounded manual v2 contract,
+  dormant production writer, activation/intent/receipt/dual-trace
+  preservation and AV comparison retained. CI #353 verifies the four
+  latest required scoring/stop corrections. No newly confirmed
+  offline code defect in the consolidated review; not a proof of
+  absence of all defects. Carbon High is the sole conditional candidate,
+  not verified actual model; no automatic substitution. Independent
+  distribution identity, cost/billing, effective containment and
+  isolated session/media/prompt/transport/closure/settlement evidence
+  remain blocked. Actual R06 paired comparison and owner route
+  decision remain pending; no green fixture establishes provider trust.
+- R05 OFFLINE_ENGINEERING_BASELINE_FROZEN / OFFLINE_PRODUCT_EXIT_BLOCKED.
+  Exact code CI verified; actual R01-R03 evidence and R04 acceptance
+  still required. Do not override offline_product_exit=BLOCKED.
+  R06 NOT AUTHORIZED. Hard fence
+  WP5_PAIRED_V2_ACTUAL_TRANSPORT_UNVERIFIED remains in effect.
+  No final acceptance script is created or executed by this record.
+  Subsequent local evidence collection requires exact authorized inputs
+  and prepared environment; use existing CLI/evaluator, reuse sealed
+  evidence, and never implicitly download/install/connect or dispatch.
+
+Stop condition: no speculative recognition tuning, extra diagnostic
+sweeps, infrastructure, alternate engine/route, duplicated tests or
+additional product changes absent a concrete unmet existing exit
+criterion supported by evidence. If actual acceptance reveals a
+reproducible required failure, limit the correction to that criterion
+and allowed paths, preserve historical bytes and obtain exact new CI
+before re-freezing. Outside-fence changes require explicit owner approval.
+This is a documented commit pin (not Git branch protection or a tag).
+A documentation-only descendant and its CI are distinct from CI #353;
+do not attribute #353 to that descendant or require a new code baseline
+merely for this append. Previous historical freeze records remain intact.
+
+No AGY/ACP launch or connection, actual submission, acquisition,
+reservation, production runtime/ledger write, automatic retry/fallback,
+model substitution, replay, main merge or release performed or approved.
+Historical consumption retained; remaining authorized new slots 0,
+provider internal requests UNKNOWN. RELEASE HOLD.
