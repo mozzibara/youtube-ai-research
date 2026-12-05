@@ -974,20 +974,29 @@ def paired_production_reduce(contract, contract_sha, readiness, gold, index, rec
                       e["manual_confirmation"]),"PRODUCTION_INTENT_ORDER")
             new="INTENT_RECORDED"
         elif action=="CAPTURE":
-            shape("intent_sha256","session_sha256","response_hex","response_sha256",
-                  "trace_hex","trace_sha256","alias_sha256")
+            shape("intent_sha256","session_sha256","capture_source","response_hex","response_sha256",
+                  "trace_hex","trace_sha256","alias_hex","alias_sha256")
             bound("intent_sha256","INTENT");bound("session_sha256","session")
             hashes("response_sha256","trace_sha256","alias_sha256")
-            m.require(prior=="INTENT_RECORDED" and isinstance(e["response_hex"],str) and
-                      0<len(e["response_hex"])<=2*m.LIMIT and isinstance(e["trace_hex"],str) and
-                      0<len(e["trace_hex"])<=2*b.MAX_LOG,"PRODUCTION_CAPTURE_ORDER")
-            try:raw=bytes.fromhex(e["response_hex"]);trace=bytes.fromhex(e["trace_hex"])
+            m.require(prior=="INTENT_RECORDED" and
+                      all(isinstance(e[k],str) and len(e[k])>0 for k in
+                          ("response_hex","trace_hex","alias_hex")) and
+                      len(e["response_hex"])<=2*m.LIMIT and
+                      len(e["trace_hex"])+len(e["alias_hex"])<=2*b.MAX_LOG,
+                      "PRODUCTION_CAPTURE_ORDER")
+            try:
+                trace=bytes.fromhex(e["trace_hex"]);alias=bytes.fromhex(e["alias_hex"])
             except ValueError:raise b.BatchError("WP5_PAIRED_CAPTURE_ENCODING") from None
-            m.require(raw.hex()==e["response_hex"] and b.digest(raw)==e["response_sha256"] and
-                      trace.hex()==e["trace_hex"] and b.digest(trace)==e["trace_sha256"]==e["alias_sha256"] and
-                      tui.paired_trace_response(contract,contract_sha,slot,ref["observation"],trace)==raw,
+            m.require(trace.hex()==e["trace_hex"] and alias.hex()==e["alias_hex"] and
+                      b.digest(trace)==e["trace_sha256"] and b.digest(alias)==e["alias_sha256"],
                       "PRODUCTION_CAPTURE_BYTES")
-            ref["raw"]=raw;ref["response"]=e["response_sha256"];new="CAPTURED"
+            expected=tui.paired_capture_payload(contract,contract_sha,slot,ref["observation"],
+                                               ref["INTENT"],trace,alias)
+            m.require(e==expected,"PRODUCTION_CAPTURE_BYTES")
+            ref["raw"]=bytes.fromhex(expected["response_hex"])
+            ref["response"]=e["response_sha256"];ref["capture_source"]=e["capture_source"]
+            ref["trace_sha256"]=e["trace_sha256"];ref["alias_sha256"]=e["alias_sha256"]
+            new="CAPTURED"
         elif action=="SETTLE":
             shape("capture_sha256","session_sha256","closure_evidence_sha256","closure_evidence","inactive_confirmed")
             bound("capture_sha256","CAPTURE");bound("session_sha256","session")
@@ -1004,6 +1013,8 @@ def paired_production_reduce(contract, contract_sha, readiness, gold, index, rec
                      "contract_sha256":contract_sha,"slot":slot,"attempt_sha256":ref["attempt"],
                      "intent_sha256":ref["INTENT"],"capture_sha256":ref["CAPTURE"],
                      "session_sha256":ref["session"],"response_sha256":ref["response"],
+                     "capture_source":ref["capture_source"],"trace_sha256":ref["trace_sha256"],
+                     "alias_sha256":ref["alias_sha256"],
                      "closure_evidence_sha256":e["closure_evidence_sha256"]})
             m.require(receipt not in receipts,"PRODUCTION_RECEIPT_REUSE")
             receipts.add(receipt);ref["receipt"]=receipt;new="SETTLED"
@@ -1020,6 +1031,8 @@ def paired_production_reduce(contract, contract_sha, readiness, gold, index, rec
             tui.paired_evidence_bytes("REVIEW",e["review_evidence"],
                      {"contract_sha256":contract_sha,"slot":slot,"settlement_sha256":ref["SETTLE"],
                       "receipt_sha256":ref["receipt"],"response_sha256":ref["response"],
+                      "capture_source":ref["capture_source"],"trace_sha256":ref["trace_sha256"],
+                      "alias_sha256":ref["alias_sha256"],
                       "review_sha256":m.digest(review),"operator_review_sha256":m.digest(e["operator_review"])})
             try:
                 if slot=="A":

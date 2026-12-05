@@ -5384,3 +5384,46 @@ pending. R05 BLOCKED, R06 NOT AUTHORIZED, RELEASE HOLD.
   chain. Existing strict trace-pair capture policy unchanged. R04 remains open
   for trusted source collection and real manual transport enforcement; R06 not
   authorized; provider internal requests UNKNOWN; RELEASE HOLD.
+
+
+### 2026-12-05 — R04 v2 bounded full-primary capture (offline)
+
+- CI #350 (run 47477714241, attempt 1, head 7bd893044e759a35b71e3a41205de02c06f5bd57,
+  checkout c9501277f835a9b8b8a26e6f0cbb2f5def450468) all three jobs SUCCESS.
+  Windows 905 PASS / 0 skip (761.239s), Ubuntu 895 PASS / 10 expected skips
+  (198.446s); paired 24 PASS each; all existing preflights PASS; public files
+  202 / 0 violations, FINAL_SCOPE_PASS changed=8, pin 9aaa942c9814c50aa95c85e9dfd8474530ab762e.
+  Independently recomputed log JSON SHA-256 (Windows 21118 bytes)
+  e62157cff2cab2b865939171bb12e3dbe89fcd4d1690c84609e87a908b971df5;
+  Ubuntu (2470 bytes) e05793181a7e583bb5e25c4438c3669bee26336d5b214874760e7d2a53f85b35.
+- Primary R04 defect: equal-only trace pair blocks historical valid full /
+  malformed short pattern; prior v2 record retains only full bytes and alias
+  digest. WP4-J supplied 20261130-084400 diagnostic: full trace 9020 bytes
+  (106a056bd7c16e816d1fa26595f06828c0d8253ef3370873083cdca4c9a5142b),
+  short 7809 (ebedfc3bae982ac5abb99c4ab3c9b58e65473616eef54d903a84c204b9d09089),
+  full body 5362 bytes valid, short 4118 invalid JSON at character 860,
+  common prefix 860, not strict prefix, 2 DONE rows, no tool rows. Earlier
+  20261127-074926 case full 6101 / short 4118 body bytes, error/prefix 895.
+  Historical diagnostic logs only; original traces unavailable, no vendor
+  truncation limit or Carbon behavior inferred. WP4-J previously selected
+  SESSION_FULL_PRIMARY; historical v1 implementation remains frozen.
+- V2 exact two-row envelope and current prompt/media binding for both traces;
+  only named same-directory stable pair in one fresh session. Equal bytes:
+  SESSION_TRACE_AGREEING (shape only). Different bytes: require identical
+  user row and model metadata, complete schema-valid full body, shorter
+  object-shaped malformed JSON alias, interior error at common-prefix boundary
+  of at least 128 characters (not exact strict prefix). No assumed 4118 cap,
+  no repair, no valid conflicting alias preference. Combined trace bytes <=
+  existing MAX_LOG (25 MiB) to fit both hex snapshots and response in 64 MiB
+  journal record; existing per-row and response limits remain. Preserve both
+  original byte snapshots, hashes and explicit capture source; recompute on
+  replay of journal, bind both hashes and source into project receipt and
+  independent review. Degraded capture is not agreement or quality/settlement
+  attestation. Equal invalid output remains retained for failed review.
+- Synthetic regression in existing paired production test: long Korean JSON
+  body, malformed short, valid conflicting/schema-invalid alias, short prefix,
+  mismatched media/metadata, tools, partial/swapped full, hash/source tampering,
+  A equal and B full-primary, no replay and canonical round trip. No runtime
+  writes outside disposable test fixture, no AGY, no actual approval/reservation.
+  Actual capture hard fence unchanged, actual verification R06 BLOCKED,
+  provider internal requests UNKNOWN, RELEASE HOLD.

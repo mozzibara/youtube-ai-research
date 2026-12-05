@@ -441,7 +441,7 @@ class PairedOfflineTests(unittest.TestCase):
                                 records,slot,action,evidence,state()["tip_sha256"])
             records.append(rec)
             return result["tip_sha256"]
-        def run(slot,raw):
+        def run(slot,raw,*,degraded=False):
             prior=None if slot=="A" else state()["links"]["A"]["REVIEW"]
             proposal=auth.paired_production_proposal(self.contract,self.sha,m.digest(ready),
                          state()["tip_sha256"],slot,prior,bound["activation_sha256"])
@@ -491,16 +491,62 @@ class PairedOfflineTests(unittest.TestCase):
             self.assertFalse(state()["refund_authorized"])
             # JSONL rows must be single physical lines.
             import json
-            trace=b"\n".join(json.dumps(x,ensure_ascii=True,separators=(",",":")).encode("ascii")
-                for x in ({"type":"USER_INPUT","source":"USER_EXPLICIT","status":"DONE",
-                           "content":m.PROMPTS[slot],"media":media},
-                          {"type":"PLANNER_RESPONSE","source":"MODEL","status":"DONE",
-                           "content":raw.decode("utf-8")}))
-            evidence={"intent_sha256":intent,"session_sha256":session,"response_hex":raw.hex(),
-                      "response_sha256":b.digest(raw),"trace_hex":trace.hex(),
-                      "trace_sha256":b.digest(trace),"alias_sha256":b.digest(trace)}
+            user={"type":"USER_INPUT","source":"USER_EXPLICIT","status":"DONE",
+                  "content":m.PROMPTS[slot],"media":media}
+            def trace_for(content,*,user_row=None,model_extra=None):
+                return b"\n".join(json.dumps(row,ensure_ascii=False,separators=(",",":")).encode("utf-8")
+                    for row in (user if user_row is None else user_row,
+                       {"type":"PLANNER_RESPONSE","source":"MODEL","status":"DONE",
+                        "content":content,**(model_extra or {})}))
+            if degraded:
+                obj=m.parse(slot,raw)
+                # Synthetic long response. The historic raw trace bytes are
+                # not available here; reproduce the observed shape, not text.
+                obj["limitations"]=["가"*1900]
+                raw=json.dumps(obj,ensure_ascii=False,sort_keys=True,
+                               separators=(",",":")).encode("utf-8")
+                content=raw.decode("utf-8")
+                short=content[:860]+"\x01"+'x'*400+'"}'
+                trace,alias=trace_for(content),trace_for(short)
+                self.assertGreater(len(raw),4118)
+                self.assertLess(len(short.encode("utf-8")),len(raw))
+                for conflicting,code in (
+                    (trace_for(self.capture(slot).decode()),"FULL_PRIMARY_VALID_SHORT_CONFLICT"),
+                    (trace_for('{"status":"COMPLETE"}'),"FULL_PRIMARY_VALID_SHORT_CONFLICT"),
+                    (trace_for(content[:90]+"\x01"+'"}'),"FULL_PRIMARY_PREFIX_CONFLICT"),
+                    (trace_for(short,user_row={**user,"media":[{"other":"file"}]}),"PRODUCTION_TRACE_ENVELOPE"),
+                    (trace_for(short,model_extra={"tool_calls":[{"name":"tool"}]}),"PRODUCTION_TRACE_ENVELOPE"),
+                    (trace_for(short,model_extra={"other_session":"conflict"}),"FULL_PRIMARY_TURN_CONFLICT")):
+                    with self.assertRaisesRegex(b.BatchError,code):
+                        tui.paired_trace_pair(self.contract,self.sha,slot,observation,trace,conflicting)
+                strict_prefix=content[:content.index("}")+1]
+                with self.assertRaisesRegex(b.BatchError,"FULL_PRIMARY_PREFIX_CONFLICT"):
+                    tui.paired_trace_pair(self.contract,self.sha,slot,observation,trace,
+                                          trace_for(strict_prefix))
+                with self.assertRaisesRegex(b.BatchError,"PRODUCTION_TRACE_TURN_COUNT"):
+                    tui.paired_trace_pair(self.contract,self.sha,slot,observation,trace,
+                                          alias+b"\n"+alias)
+                partial=trace_for(json.dumps({**obj,"status":"PARTIAL"},ensure_ascii=False,
+                                              sort_keys=True,separators=(",",":")))
+                with self.assertRaisesRegex(b.BatchError,"FULL_PRIMARY_INCOMPLETE"):
+                    tui.paired_trace_pair(self.contract,self.sha,slot,observation,partial,alias)
+                with self.assertRaises(b.BatchError):
+                    tui.paired_trace_pair(self.contract,self.sha,slot,observation,alias,trace)
+            else:
+                trace=alias=trace_for(raw.decode("utf-8"))
+            evidence=tui.paired_capture_payload(self.contract,self.sha,slot,observation,intent,trace,alias)
+            self.assertEqual(evidence["capture_source"],tui.PAIRED_FULL_PRIMARY_SOURCE if degraded
+                             else tui.PAIRED_AGREEING_SOURCE)
+            self.assertEqual(bytes.fromhex(evidence["response_hex"]),raw)
+            self.assertEqual(bytes.fromhex(evidence["alias_hex"]),alias)
             with self.assertRaisesRegex(b.BatchError,"PRODUCTION_CAPTURE_BYTES"):
                 add(slot,"CAPTURE",{**evidence,"alias_sha256":"d"*64})
+            with self.assertRaisesRegex(b.BatchError,"PRODUCTION_CAPTURE_BYTES"):
+                add(slot,"CAPTURE",{**evidence,"capture_source":"UNVERIFIED"})
+            if degraded:
+                with self.assertRaisesRegex(b.BatchError,"PRODUCTION_CAPTURE_BYTES"):
+                    add(slot,"CAPTURE",{**evidence,"alias_hex":trace.hex(),
+                         "alias_sha256":b.digest(trace)})
             capture=add(slot,"CAPTURE",evidence)
             closure=proof("CLOSURE",{"contract_sha256":self.sha,"slot":slot,
                           "attempt_sha256":attempt,"session_sha256":session,"intent_sha256":intent,
@@ -517,8 +563,9 @@ class PairedOfflineTests(unittest.TestCase):
                           operator_review_sha256=m.digest(operator))
             review_proof=proof("REVIEW",{"contract_sha256":self.sha,"slot":slot,
                          "settlement_sha256":settle,"receipt_sha256":review["receipt_sha256"],
-                         "response_sha256":b.digest(raw),"review_sha256":m.digest(review),
-                         "operator_review_sha256":m.digest(operator)})
+                         "response_sha256":b.digest(raw),"capture_source":evidence["capture_source"],
+                         "trace_sha256":evidence["trace_sha256"],"alias_sha256":evidence["alias_sha256"],
+                         "review_sha256":m.digest(review),"operator_review_sha256":m.digest(operator)})
             with self.assertRaisesRegex(b.BatchError,"PROVENANCE_SCOPE"):
                 add(slot,"REVIEW",{"settlement_sha256":settle,"review":review,"operator_review":operator,
                          "review_evidence":{**review_proof,"source":"OS_ENFORCEMENT_RECORD"}})
@@ -537,7 +584,10 @@ class PairedOfflineTests(unittest.TestCase):
                          "proposal_sha256":m.digest(proposal),"actor":"fixture",
                          "reason":"Independent synthetic production format regression",
                          "confirmation":"APPROVE ONE B"}})
-        run("B",self.capture("B"))
+        run("B",self.capture("B"),degraded=True)
+        self.assertEqual(state()["links"]["A"]["capture_source"],tui.PAIRED_AGREEING_SOURCE)
+        self.assertEqual(state()["links"]["B"]["capture_source"],tui.PAIRED_FULL_PRIMARY_SOURCE)
+        self.assertNotEqual(state()["links"]["B"]["trace_sha256"],state()["links"]["B"]["alias_sha256"])
         self.assertEqual(state()["consumed_slots"],2)
         self.assertEqual(state()["states"]["B"],"REVIEW_PASS")
         self.assertEqual(state()["recovery_disposition"],"REVIEW_COMPLETE_NO_AUTOMATIC_NEXT_SLOT")
@@ -552,6 +602,8 @@ class PairedOfflineTests(unittest.TestCase):
                              "A","APPROVE",{},self.sha)
             with self.assertRaisesRegex(b.BatchError,"ACTUAL_TRANSPORT_UNVERIFIED"):
                 release.paired_production_compare(root,root,root,self.contract["job_id"],self.sha)
+            with self.assertRaisesRegex(b.BatchError,"ACTUAL_TRANSPORT_UNVERIFIED"):
+                tui.paired_read_session_capture(self.contract,self.sha,"A",{},None,None)
             (root/p.PAIRED_V2/"orphan").write_bytes(b"x")
             with self.assertRaisesRegex(b.BatchError,"PRODUCTION_JOURNAL_PARTIAL_OR_FOREIGN"):
                 p.paired_production_records(root,self.contract,self.sha,ready,self.gold,self.index)

@@ -1,6 +1,7 @@
 """Pinned no-submit Carbon TUI launch candidate (not verified model evidence)."""
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import re
@@ -254,12 +255,9 @@ def validate_paired_stage(contract,contract_sha,slot,observation):
               and observation["no_substitution"] is True,"PRODUCTION_STAGE_IDENTITY")
 
 
-def paired_trace_response(contract,contract_sha,slot,observation,raw):
-    """Extract the exact local response bytes from one strict two-row trace.
+def _paired_trace_rows(contract,contract_sha,slot,observation,raw):
+    """Strict two-row envelope; the response body remains unmodified."""
 
-    This validates observed local trace shape, not provider delivery or
-    provenance. No legacy prompt/parser relaxation and no response repair.
-    """
     from . import av_speech as m
     validate_paired_stage(contract,contract_sha,slot,observation)
     m.require(isinstance(raw,bytes) and 0<len(raw)<=b.MAX_LOG,"PRODUCTION_TRACE_SIZE")
@@ -274,13 +272,77 @@ def paired_trace_response(contract,contract_sha,slot,observation,raw):
               model.get("type")=="PLANNER_RESPONSE" and model.get("source")=="MODEL" and
               model.get("status")=="DONE" and isinstance(model.get("content"),str) and
               not user.get("tool_calls") and not model.get("tool_calls"),"PRODUCTION_TRACE_ENVELOPE")
-    response=model["content"].encode("utf-8")
+    try:response=model["content"].encode("utf-8","strict")
+    except UnicodeError:raise b.BatchError("AGY_V2_PRODUCTION_TRACE_RESPONSE_ENCODING") from None
     m.require(0<len(response)<=m.LIMIT,"PRODUCTION_TRACE_RESPONSE_SIZE")
-    return response
+    return user,model,response
+
+
+def paired_trace_response(contract,contract_sha,slot,observation,raw):
+    """Return exact observed local response bytes; no repair or attestation."""
+    return _paired_trace_rows(contract,contract_sha,slot,observation,raw)[2]
+
+
+PAIRED_AGREEING_SOURCE = "SESSION_TRACE_AGREEING"
+PAIRED_FULL_PRIMARY_SOURCE = "SESSION_FULL_PRIMARY"
+
+
+def paired_trace_pair(contract,contract_sha,slot,observation,full,short):
+    """Classify exactly one named pair; degraded evidence is not agreement.
+
+    Adapt the observed WP4-J malformed-short pattern conservatively to the
+    v2 schema. No assumed vendor byte cap, alias repair, or valid-conflict
+    preference. Equal malformed/partial bodies are retained for failed review.
+    """
+    from . import av_speech as m
+    # Two hex snapshots plus one response must fit the 64 MiB journal record.
+    m.require(isinstance(full,bytes) and isinstance(short,bytes) and
+              0<len(full)+len(short)<=b.MAX_LOG,"PRODUCTION_TRACE_PAIR_SIZE")
+    fu,fm,response=_paired_trace_rows(contract,contract_sha,slot,observation,full)
+    if full==short:
+        return response,PAIRED_AGREEING_SOURCE
+    su,sm,alias=_paired_trace_rows(contract,contract_sha,slot,observation,short)
+    m.require(fu==su and {k:v for k,v in fm.items() if k!="content"}==
+              {k:v for k,v in sm.items() if k!="content"},"FULL_PRIMARY_TURN_CONFLICT")
+    # A complete schema-valid full body is mandatory; syntactically valid
+    # but schema-invalid short bodies are conflicts, never eligible.
+    m.require(m.parse(slot,response)["status"]=="COMPLETE","FULL_PRIMARY_INCOMPLETE")
+    f,s=fm["content"],sm["content"]
+    m.require(len(s)<len(f) and len(alias)<len(response) and
+              s.lstrip().startswith("{") and s.rstrip().endswith("}"),
+              "FULL_PRIMARY_SHORT_SHAPE")
+    try:
+        json.loads(s)
+    except json.JSONDecodeError as exc:
+        offset=exc.pos
+    except (ValueError,RecursionError,UnicodeError):
+        raise b.BatchError("AGY_V2_FULL_PRIMARY_SHORT_NOT_SYNTAX_ERROR") from None
+    else:
+        raise b.BatchError("AGY_V2_FULL_PRIMARY_VALID_SHORT_CONFLICT")
+    prefix=0
+    for left,right in zip(f,s):
+        if left!=right:break
+        prefix+=1
+    # Both observed historical cases had an interior syntax error at the
+    # common-prefix boundary, not an exact strict-prefix truncation.
+    m.require(128<=prefix<len(s.rstrip()) and offset==prefix,
+              "FULL_PRIMARY_PREFIX_CONFLICT")
+    return response,PAIRED_FULL_PRIMARY_SOURCE
+
+
+def paired_capture_payload(contract,contract_sha,slot,observation,intent_sha,full,short):
+    """Build canonical capture bytes; this is not actual-session evidence."""
+    from . import av_speech as m
+    m.require(m.sha(intent_sha),"PRODUCTION_INTENT_HASH")
+    response,source=paired_trace_pair(contract,contract_sha,slot,observation,full,short)
+    return {"intent_sha256":intent_sha,"session_sha256":observation["session_sha256"],
+            "capture_source":source,"response_hex":response.hex(),
+            "response_sha256":b.digest(response),"trace_hex":full.hex(),
+            "trace_sha256":b.digest(full),"alias_hex":short.hex(),"alias_sha256":b.digest(short)}
 
 
 def paired_read_session_capture(contract,contract_sha,slot,observation,baseline,intent_sha):
-    """Read a uniquely fresh, stable agreeing local trace pair; no AGY call.
+    """Read a uniquely fresh, stable named local trace pair; no AGY call.
 
     Dormant until the actual transport boundary is established. A caller
     cannot use a supplied observation or baseline to activate this path.
@@ -294,13 +356,15 @@ def paired_read_session_capture(contract,contract_sha,slot,observation,baseline,
     paths=b.scoped_session_candidates(session)
     m.require(len(paths)==2 and {x.name for x in paths}=={"transcript.jsonl","transcript_full.jsonl"},
               "PRODUCTION_TRACE_PAIR_MISSING")
-    full,alias=(b.read_bytes(x,b.MAX_LOG) for x in paths)
-    m.require(full==alias and all(b.read_bytes(x,b.MAX_LOG)==full for x in paths) and
-              b.session_from_baseline(baseline)==session,"PRODUCTION_TRACE_PAIR_CHANGED")
-    response=paired_trace_response(contract,contract_sha,slot,observation,full)
-    return {"intent_sha256":intent_sha,"session_sha256":observation["session_sha256"],
-            "response_hex":response.hex(),"response_sha256":b.digest(response),
-            "trace_hex":full.hex(),"trace_sha256":b.digest(full),"alias_sha256":b.digest(alias)}
+    named={path.name:path for path in paths}
+    m.require(named["transcript_full.jsonl"].parent==named["transcript.jsonl"].parent,
+              "PRODUCTION_TRACE_PAIR_DIRECTORY")
+    snapshots={name:b.read_bytes(path,b.MAX_LOG) for name,path in named.items()}
+    m.require(all(b.read_bytes(path,b.MAX_LOG)==snapshots[name] for name,path in named.items()) and
+              b.session_from_baseline(baseline)==session and
+              b.scoped_session_candidates(session)==paths,"PRODUCTION_TRACE_PAIR_CHANGED")
+    return paired_capture_payload(contract,contract_sha,slot,observation,intent_sha,
+                                  snapshots["transcript_full.jsonl"],snapshots["transcript.jsonl"])
 
 
 def require_paired_live_transport():
