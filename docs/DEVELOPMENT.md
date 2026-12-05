@@ -5427,3 +5427,49 @@ pending. R05 BLOCKED, R06 NOT AUTHORIZED, RELEASE HOLD.
   writes outside disposable test fixture, no AGY, no actual approval/reservation.
   Actual capture hard fence unchanged, actual verification R06 BLOCKED,
   provider internal requests UNKNOWN, RELEASE HOLD.
+
+
+### 2026-12-05 — R04 CI #351 verification and production receipt AV export
+
+- CI #351 (run 47488834506, attempt 1, head 4b893a9483a4b72d1496f23e8cf218586167be80,
+  checkout 7442621db2931515453164e12a16327e5eae873b) completed SUCCESS,
+  updated 2026-12-05 06:37:48 UTC. Windows job 145576690527: 905/905 PASS
+  (663.837s); Ubuntu 145576690694: 895 PASS, 10 expected Windows-native
+  skips (123.200s). Zero failures/errors; paired 24 PASS each.
+  Audit 145576652862: PUBLIC_SNAPSHOT_PASS files=202 violations=0,
+  FINAL_SCOPE_PASS changed=8, pin 9aaa942c9814c50aa95c85e9dfd8474530ab762e.
+  Independently recomputed SHA-256 from exact logged ASCII JSON preimages
+  (not reserialized; strip only log prefix and newline), checked SHA-256
+  implementation against known-answer abc; Windows 21118 bytes
+  eea8e450508e44aaaa74bf4b2aa73f9e4e7ecbf225c698573976576b74fd355b;
+  Ubuntu 2468 bytes d1b0e9e954dedf3d63f3fffa2a7a97062689b2339e6a371bd7ccb3443cd4d02f.
+  Both match logged digests and required platform evidence complete.
+  Run artifact listing empty; log preimages, not standalone artifacts.
+  PR #31 open/draft; main unchanged 0b56dbec10c55c310e4e29cd357645af899c05ea.
+- Primary R04 unmet integration criterion: dormant paired_production_compare
+  revalidated the production-format chain and evaluated existing local AV
+  evidence but returned only a transient comparison. Add a structural
+  receipt projection from the exact reducer, requiring reviewed A pass,
+  terminal reviewed B and two consumed slots; bind each slot's immutable
+  event digests, session/attempt/response/dual trace and capture source,
+  receipt, review, frozen source/gold/frame/Paddle manifest and journal tip.
+  Reuse existing comparison artifacts and sealed sidecar mechanism in a
+  distinct internal production-compare phase, not the supplied-evidence
+  CLI phase. Preserve raw A/B responses and review evidence; original
+  trace bytes, closure and independent review evidence remain in journal.
+  Existing local typed JSON, CSV and native frames/crops stay in the
+  verified referenced local bundle. No new recognition or export framework.
+  Shared controller lock precedes local AV owner lock; re-read canonical
+  journal before no-clobber seal. Invalid response/native evidence blocks
+  export, never repairs or dispatches. All results remain review-only,
+  actual settlement/provenance false, release HOLD. No v1 changes.
+- Focused extension of existing production-format regression: terminal
+  state and chain validation, receipt/dual-trace bindings, serialization
+  with synthetic records only, distinct sidecar, no-clobber and tamper
+  rejection. Existing real-pixel fixture and comparator reused; no claim
+  of actual full product E2E or provenance. Hard fence unchanged before
+  lock/filesystem access. New exact CI pending. No AGY/ACP, live submission,
+  approval/reservation or actual runtime write. Actual local R01-R03
+  representative evidence and R04 authenticated transport/containment/
+  billing/stage/session evidence still missing. R05 BLOCKED; R06 NOT
+  AUTHORIZED; provider internal requests UNKNOWN; RELEASE HOLD.

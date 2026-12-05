@@ -558,7 +558,7 @@ class PairedOfflineTests(unittest.TestCase):
                 add(slot,"SETTLE",{**settlement,"closure_evidence_sha256":"e"*64})
             settle=add(slot,"SETTLE",settlement)
             self.assertEqual(state()["states"][slot],"SETTLED")
-            review=self.review(raw,slot);operator={"synthetic_review":True}
+            review=self.review(raw,slot);operator={"synthetic_review":True,"windows":[]}
             review.update(receipt_sha256=state()["links"][slot]["receipt"],
                           operator_review_sha256=m.digest(operator))
             review_proof=proof("REVIEW",{"contract_sha256":self.sha,"slot":slot,
@@ -592,11 +592,56 @@ class PairedOfflineTests(unittest.TestCase):
         self.assertEqual(state()["states"]["B"],"REVIEW_PASS")
         self.assertEqual(state()["recovery_disposition"],"REVIEW_COMPLETE_NO_AUTOMATIC_NEXT_SLOT")
         self.assertFalse(state()["actual_settlement_verified"])
+        # The exact reducer, not supplied receipt fields, defines the projection.
+        with self.assertRaisesRegex(b.BatchError,"PRODUCTION_PAIR_NOT_REVIEWED"):
+            release._paired_production_projection(self.contract,self.sha,ready,self.gold,self.index,records[:-1])
+        changed_records=records[:-1]+[{**records[-1],"previous_sha256":"f"*64}]
+        with self.assertRaisesRegex(b.BatchError,"PRODUCTION_RECORD_CHAIN"):
+            release._paired_production_projection(self.contract,self.sha,ready,self.gold,self.index,changed_records)
+        projected,binding=release._paired_production_projection(
+            self.contract,self.sha,ready,self.gold,self.index,records)
+        self.assertEqual(binding["journal_tip_sha256"],state()["tip_sha256"])
+        self.assertEqual(binding["paddle_manifest_sha256"],self.contract["paddle_manifest_sha256"])
+        for slot,ref in projected["links"].items():
+            link=binding["slots"][slot]
+            self.assertEqual(link["project_receipt_sha256"],ref["receipt"])
+            self.assertEqual(link["response_sha256"],b.digest(ref["raw"]))
+            self.assertEqual(link["event_sha256"]["SETTLE"],ref["SETTLE"])
+            self.assertEqual(link["event_sha256"]["REVIEW"],ref["REVIEW"])
+            self.assertEqual(link["trace_sha256"],ref["trace_sha256"])
+            self.assertEqual(link["alias_sha256"],ref["alias_sha256"])
+        self.assertEqual(binding["slots"]["B"]["capture_source"],tui.PAIRED_FULL_PRIMARY_SOURCE)
+        # Test serialization only: this journal fixture has no real native
+        # frame review or sealed local product. The bridge still requires both.
+        report={**projected["links"]["B"]["quality"],"engine_selection_candidate":"BLOCKED_VISUAL_QUALITY"}
+        result,artifacts=release._paired_production_artifacts(self.contract,projected,binding,report)
+        self.assertEqual(set(artifacts),m.PRODUCTION_COMPARE_FILES)
+        self.assertEqual(artifacts["response-a.json"],projected["links"]["A"]["raw"])
+        self.assertEqual(artifacts["response-b.json"],projected["links"]["B"]["raw"])
+        self.assertEqual(b.parse_json(artifacts["production-receipts.json"]),binding)
+        self.assertEqual(b.parse_json(artifacts["timeline.json"])["production_receipts_sha256"],
+                         m.digest(binding))
+        self.assertFalse(result["actual_settlement_verified"])
+        self.assertFalse(result["live_execution_authorized"])
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp).resolve()
             for rec in records:
                 b.write_once(root,p.PAIRED_V2/f"prod-{rec['sequence']:03d}.json",b.json_bytes(rec))
             self.assertEqual(p.paired_production_records(root,self.contract,self.sha,ready,self.gold,self.index),records)
+            side=m.seal_sidecar(root,self.contract["job_id"],self.sha,"production-compare",artifacts)
+            self.assertEqual(m.read_sidecar(root,self.contract["job_id"],self.sha,"production-compare"),artifacts)
+            self.assertEqual(m.seal_sidecar(root,self.contract["job_id"],self.sha,"production-compare",artifacts),side)
+            manifest=b.parse_json((root/side/"manifest.json").read_bytes())
+            self.assertTrue(manifest["production_format_only"])
+            self.assertFalse(manifest["actual_provenance_authenticated"])
+            self.assertEqual(manifest["production_receipts_sha256"],b.digest(artifacts["production-receipts.json"]))
+            self.assertFalse((root/m.pair_dir(self.contract["job_id"],self.sha,"compare")).exists())
+            with self.assertRaisesRegex(b.BatchError,"SIDECAR_CONFLICT"):
+                m.seal_sidecar(root,self.contract["job_id"],self.sha,"production-compare",
+                               {**artifacts,"production-receipts.json":b"{}"})
+            (root/side/"response-b.json").write_bytes(b"changed")
+            with self.assertRaisesRegex(b.BatchError,"SIDECAR_CHANGED"):
+                m.read_sidecar(root,self.contract["job_id"],self.sha,"production-compare")
             with self.assertRaisesRegex(b.BatchError,"ACTUAL_TRANSPORT_UNVERIFIED"):
                 p.paired_production_append(root,root,root,self.contract["job_id"],self.sha,
                              "A","APPROVE",{},self.sha)

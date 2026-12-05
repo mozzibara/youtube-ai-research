@@ -605,10 +605,11 @@ PREP_FILES = frozenset({"contract.json","gold.json","prepare.json","config.json"
 A_FILES = frozenset({"response-a.json","review-a.json","quality.json"})
 B_FILES = frozenset({"response-b.json","review-b.json","native-review-b.json",
                      "quality.json","timeline.json","transcript.txt","report.md"})
+PRODUCTION_COMPARE_FILES = B_FILES | {"response-a.json","review-a.json","production-receipts.json"}
 
 
 def pair_dir(job_id, contract_sha, phase):
-    require(sha(job_id) and sha(contract_sha) and phase in ("prepare","review-a","compare"),
+    require(sha(job_id) and sha(contract_sha) and phase in ("prepare","review-a","compare","production-compare"),
             "SIDECAR_SCOPE")
     return Path("av-paired") / job_id / contract_sha / phase
 
@@ -622,20 +623,25 @@ def read_evidence(root, names):
 
 
 def phase_files(phase):
-    return {"prepare":PREP_FILES,"review-a":A_FILES,"compare":B_FILES}[phase]
+    return {"prepare":PREP_FILES,"review-a":A_FILES,"compare":B_FILES,
+            "production-compare":PRODUCTION_COMPARE_FILES}[phase]
 
 
 def sidecar_manifest(job_id, contract_sha, phase, artifacts):
     require(set(artifacts)==phase_files(phase),"SIDECAR_FILE_SET")
     require(all(isinstance(raw,bytes) and len(raw)<=c.LIMIT for raw in artifacts.values()),
             "SIDECAR_SIZE")
-    return {"schema":PAIR_EXPORT_SCHEMA,"job_id":job_id,
+    manifest={"schema":PAIR_EXPORT_SCHEMA,"job_id":job_id,
             "contract_sha256":contract_sha,"phase":phase,
             "artifacts":{k:{"sha256":b.digest(v),"size_bytes":len(v)}
                          for k,v in artifacts.items()},
             "review_required":True,"actual_settlement_verified":False,
             "model_requests":0,"authorized_submissions":0,
             "live_execution_authorized":False,"release":"HOLD"}
+    if phase=="production-compare":
+        manifest.update(production_format_only=True,actual_provenance_authenticated=False,
+                        production_receipts_sha256=b.digest(artifacts["production-receipts.json"]))
+    return manifest
 
 
 def read_sidecar(root,job_id,contract_sha,phase):

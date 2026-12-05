@@ -514,25 +514,93 @@ def paired_production_context_locked(root,av_root,source_root,job_id,contract_sh
     return contract,readiness,gold,avc.read(av_root,base/"visual-index.json")
 
 
+def _paired_production_projection(contract,contract_sha,readiness,gold,index,records):
+    """Pure structural projection from a fully reduced production-format chain.
+
+    Supplied records (including fixtures) cannot establish actual settlement.
+    The live bridge reads canonical records under the shared controller lock.
+    """
+    from . import av_speech as m
+    state=p.paired_production_reduce(contract,contract_sha,readiness,gold,index,records)
+    m.require(state["states"]["A"]=="REVIEW_PASS" and
+              state["states"]["B"] in ("REVIEW_PASS","REVIEW_FAIL") and
+              state["consumed_slots"]==2,"PRODUCTION_PAIR_NOT_REVIEWED")
+    slots={}
+    for slot,ref in state["links"].items():
+        slots[slot]={"state":state["states"][slot],
+                     "attempt_sha256":ref["attempt"],"session_sha256":ref["session"],
+                     "response_sha256":ref["response"],"capture_source":ref["capture_source"],
+                     "trace_sha256":ref["trace_sha256"],"alias_sha256":ref["alias_sha256"],
+                     "project_receipt_sha256":ref["receipt"],
+                     "review_sha256":m.digest(ref["review"]),
+                     "operator_review_sha256":m.digest(ref["operator_review"]),
+                     "event_sha256":{action:ref[action] for action in
+                         ("APPROVE","RESERVE","STAGE","INTENT","CAPTURE","SETTLE","REVIEW")}}
+    binding={"schema":"wp5_paired_av_receipt_binding_v2","contract_sha256":contract_sha,
+             "job_id":contract["job_id"],"source_sha256":contract["source_sha256"],
+             "source_manifest_sha256":contract["source_manifest_sha256"],
+             "frame_index_sha256":contract["frame_index_sha256"],
+             "gold_sha256":contract["gold_sha256"],
+             "paddle_manifest_sha256":contract["paddle_manifest_sha256"],
+             "paddle_review_sha256":contract["paddle_review_sha256"],
+             "readiness_sha256":m.digest(readiness),"journal_tip_sha256":state["tip_sha256"],
+             "record_count":state["event_count"],"consumed_slots":state["consumed_slots"],
+             "slots":slots,"actual_settlement_verified":False,
+             "actual_provenance_authenticated":False,"release":"HOLD"}
+    return state,binding
+
+
+def _paired_production_artifacts(contract,state,binding,report):
+    """Assemble review-only artifacts; no filesystem or authority side effect."""
+    from . import av_speech as m
+    a,z=state["links"]["A"],state["links"]["B"]
+    result={**report,"production_journal_tip_sha256":binding["journal_tip_sha256"],
+            "project_receipt_sha256":{"A":a["receipt"],"B":z["receipt"]},
+            "production_receipts_sha256":m.digest(binding),
+            "actual_settlement_verified":False,"actual_provenance_authenticated":False,
+            "authorized_submissions":0,"live_execution_authorized":False,
+            "provider_usage":"UNKNOWN","release_ready":False,
+            "offline_product_exit":"BLOCKED","release":"HOLD"}
+    files=m.comparison_artifacts(result,contract,a["raw"],z["raw"],z["operator_review"])
+    # Generated aggregate may exceed the single-response limit.
+    timeline=b.parse_json(files["timeline.json"])
+    timeline["production_receipts_sha256"]=result["production_receipts_sha256"]
+    files.update({"timeline.json":b.json_bytes(timeline),
+                  "response-a.json":a["raw"],"review-a.json":b.json_bytes(a["review"]),
+                  "response-b.json":z["raw"],"review-b.json":b.json_bytes(z["review"]),
+                  "native-review-b.json":b.json_bytes(z["operator_review"]),
+                  "production-receipts.json":b.json_bytes(binding),
+                  "quality.json":b.json_bytes(result)})
+    return result,files
+
+
 def paired_production_compare(root,av_root,source_root,job_id,contract_sha):
-    """Dormant receipt-to-AV bridge. Never imports supplied synthetic receipts."""
-    from . import av_speech as m, wp5_tui_launch as tui
+    """Dormant receipt-to-AV bridge. Never imports supplied synthetic receipts.
+
+    Preserve the sealed local typed/CSV/frame/crop bundle. The production
+    comparison sidecar links its exact manifest and canonical journal tip;
+    the original trace bytes and settlement evidence remain in that journal.
+    An invalid response or missing evidence blocks export without repair.
+    """
+    from . import av_speech as m, wp5_tui_launch as tui, av_checkpoint as avc
     tui.require_paired_live_transport()
     with c.controller_lock(root) as root:
-        contract,readiness,gold,index=paired_production_context_locked(
-            root,av_root,source_root,job_id,contract_sha)
-        records=p.paired_production_records(root,contract,contract_sha,readiness,gold,index)
-        state=p.paired_production_reduce(contract,contract_sha,readiness,gold,index,records)
-        m.require(state["states"]["A"]=="REVIEW_PASS" and
-                  state["states"]["B"] in ("REVIEW_PASS","REVIEW_FAIL"),"PRODUCTION_PAIR_NOT_REVIEWED")
-        a,z=state["links"]["A"],state["links"]["B"]
-        _,_,paddle_review=m.load_preparation(av_root,source_root,job_id,contract_sha)
-        report=m.compare_verified_local(av_root,source_root,contract,contract_sha,gold,
-                    a["raw"],a["review"],raw_b=z["raw"],review_b=z["review"],
-                    native_review=z["operator_review"],paddle_review=paddle_review)
-        return {**report,"production_journal_tip_sha256":state["tip_sha256"],
-                "project_receipt_sha256":{"A":a["receipt"],"B":z["receipt"]},
-                "actual_settlement_verified":False,"release":"HOLD"}
+        av_root,base,_=avc.load(av_root,job_id)
+        with avc.owner(av_root,base):
+            contract,readiness,gold,index=paired_production_context_locked(
+                root,av_root,source_root,job_id,contract_sha)
+            records=p.paired_production_records(root,contract,contract_sha,readiness,gold,index)
+            state,binding=_paired_production_projection(contract,contract_sha,readiness,gold,index,records)
+            a,z=state["links"]["A"],state["links"]["B"]
+            _,_,paddle_review=m.load_preparation(av_root,source_root,job_id,contract_sha)
+            report=m.compare_verified_local(av_root,source_root,contract,contract_sha,gold,
+                        a["raw"],a["review"],raw_b=z["raw"],review_b=z["review"],
+                        native_review=z["operator_review"],paddle_review=paddle_review)
+            result,artifacts=_paired_production_artifacts(contract,state,binding,report)
+            m.require(p.paired_production_records(root,contract,contract_sha,readiness,gold,index)==records,
+                      "PRODUCTION_JOURNAL_CHANGED")
+            relative=m.seal_sidecar(av_root,job_id,contract_sha,"production-compare",artifacts)
+            return {**result,"sidecar_relative_path":relative}
 
 
 def paired_capture_evidence(contract, contract_sha, slot, raw, review, intent_sha, transport):
