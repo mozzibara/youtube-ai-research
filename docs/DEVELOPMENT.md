@@ -5933,3 +5933,81 @@ provider internal requests UNKNOWN. RELEASE HOLD.
   R04 actual boundary unverified, R05 BLOCKED, R06 NOT AUTHORIZED.
   New model submissions and reservations 0, provider usage UNKNOWN.
   RELEASE HOLD.
+
+
+### 2026-12-07 — CI #360 verified connected-local baseline and operator runner
+
+- Exact executable head be1072be80bbcac2b725eb7e93b0a9292d87eb95,
+  independently retrieved Git tree 67bbb8ac99635a3b080cea2b293893e2ed3a7980,
+  83 ytresearch blobs, no truncated tree. Scope policy pin
+  52b4e134771a41e8bcd95acd9cef7efe34fb4f48. PR #31 OPEN/DRAFT, main
+  0b56dbec10c55c310e4e29cd357645af899c05ea unchanged.
+- CI #360 run 47784898100 attempt 1, actual checkout
+  47d507b5997665c43570a910caebad435721cc70, all three jobs SUCCESS.
+  Windows job 146512635887: 910/910 PASS, 798.951s, zero skips/errors/failures.
+  Ubuntu job 146512635913: 900 PASS + 10 expected Windows-only skips,
+  160.199s, zero errors/failures. Both platforms individually pass all
+  3 PaddleFirewallContractTests, 4 SelectedIntegrationTests and
+  26 PairedOfflineTests. All existing preflight steps PASS or expected
+  OS-specific installation skip. Audit job 146512555285:
+  PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+  FINAL_SCOPE_PASS changed=8 locked_policy=52b4e134771a41e8bcd95acd9cef7efe34fb4f48.
+  No logged error/warning annotation markers in retrieved logs;
+  not a separate annotation API audit.
+- Unique exact ASCII Acceptance JSON extracted directly, no
+  reserialization, independent SHA-256 with empty/abc known-answer tests:
+  Windows 21118 bytes
+  e24510743e9114a2c3c41dcc7edf8970a4c0e0e9e164d1eddb521bfd9f05247d
+  Ubuntu 2470 bytes
+  6594e52b907e480c03ab2cd5cc2f48ada2825ff57f0108f0aaefb5ae1a7ead26
+  Both match logged digests, exact head/checkout/run/attempt, unit suite
+  counts and required_platform_evidence_complete=true. Nine Windows
+  native checks and one Ubuntu journal_process_kill true. Model requests
+  0, LIVE_EXECUTION_AUTHORIZED=false, actual_transport BLOCKED,
+  provider_usage UNKNOWN, RELEASE_READY=false, release HOLD.
+  Structural evidence only. No reproduced regression to fix.
+- Actual CI #357 v2 return JSON independently rehashed: 4592 bytes,
+  SHA-256 8a891672bcb89db65109fdc7c8684b7a6bbf305c9b43d1c2fb10267cc71c53f3.
+  Inbound RULE_ENFORCEMENT_COUNT/MULTIPLE in second sample, exit 2,
+  stderr 0, workload_started=false, cleanup REMOVED_VERIFIED. Array
+  values unknown. Firewall diagnostic v3 unnecessary under owner policy;
+  optional firewall compatibility remains unresolved and is not accepted.
+- Connected-local operator runner ytr-local-acceptance-ci360.py:
+  32632 bytes, SHA-256
+  19536ab8fe2af7fa49d5f013444634bc4ff514881a0c130885b6acc9535bfda6.
+  Derived from exact CI #357 runner (42361 bytes, SHA-256
+  894d0428e883bb257b2f35225bf27de3db22022a6bb446391074edc95c4d2f09).
+  Twenty unchanged function ASTs; only main/job_run revised, six
+  firewall mutation/query/cleanup helper functions removed, two local
+  policy/history validation functions added. No isolation/cleanup
+  argument, UAC, adapter change, network probe, firewall diagnostics
+  or rule mutation; existing fixed private YTR-local-355 root and lock
+  retained. Read-only paired owner/removal receipt check stops on
+  unresolved/malformed history; no current firewall-state assertion.
+  Explicit RUN LOCAL consent, standard user, exact pinned Git archive,
+  existing R01 ZIP and full Paddle asset verification, no inherited
+  isolation selection or automatic fallback. New jobs and bundle must
+  carry LOCAL_PINNED_MODELS_V1; historical verified reuse retains
+  original policy. Actual absence of library traffic UNVERIFIED.
+  Existing optional reviewed representative input config, fixture
+  generation/reuse, quality evaluation, pause/resume/export and private
+  return-summary contract retained. No automatic acquisition or Gold.
+- Runner focused checks 23/23 PASS (2.495s); Python 3.12 grammar and
+  compile checked on Python 3.13.5; real disposable local Git archive
+  and exact blob verification, historical receipt cases, policy conflict,
+  non-Windows rejection, mock Windows control-flow success, failure,
+  interruption, consent, administrator, missing source and recovery
+  blocks. Actual Windows execution and Paddle inference not performed
+  in authoring environment. Exit 2 on collected evidence intentionally
+  retains review required. Return only private return-summary.json;
+  prior existing code checkout is not changed. Fetch exact new code
+  objects only if absent, separately from runner; no installs/downloads
+  of packages, model assets or media.
+- Freeze executable CI #360 baseline. Documentary descendant does not
+  change verified executable pin. R01 actual fixtures and per-type
+  targets, R02 independent representative Gold and >=600s evidence,
+  R03 actual bundle/pause/resume/export, R04 actual boundary remain
+  outstanding. R05 BLOCKED, R06 NOT AUTHORIZED. No AGY/ACP launch,
+  external AI dispatch, production write/reservation, retry, replay,
+  main merge or release. Authorized new submissions/reservations 0,
+  provider internal requests UNKNOWN; RELEASE HOLD.
