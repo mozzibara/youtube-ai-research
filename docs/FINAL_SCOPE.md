@@ -1,6 +1,6 @@
-# Final product scope lock (v2, minimum integration amendment)
+# Final product scope lock (v3, local pinned-model execution amendment)
 
-Status: ACTIVE / LOCKED. Owner amendment: 2026-12-04 (KST).
+Status: ACTIVE / LOCKED. Owner amendment: 2026-12-07 (KST).
 AGY_OPERATIONAL_POLICY_V2 / AGY_AV_PAIRED_PILOT_V2 authorized for
 policy activation and offline development only; actual launch, connection,
 submission, acquisition and reservation authorization remain ZERO.
@@ -62,8 +62,9 @@ approval; do not bypass by rewriting another module.
 R01-R06 are exhaustive, not a backlog seed. No new work IDs, milestones, goals, subprojects or optional features.
 The single AGY subscription candidate may jointly extract audio and visual
 claims in the bounded R06 paired comparison; PaddleOCR remains the local
-baseline until actual evidence and owner selection. R01-R03 can proceed
-offline; R04 decision can be evaluated in parallel without connecting.
+baseline until actual evidence and owner selection. R01-R03 can proceed with local computation on a connected host; no new
+network operation or remote inference is authorized. R04 decision can be
+evaluated in parallel without connecting.
 R05 follows R01-R04; R06 follows R05 and separate actual-operation approval.
 Stop at each exit, do not expand testing after a pass without a concrete
 regression. A failed exit stays open, or becomes BLOCKED with evidence and
@@ -74,7 +75,7 @@ exists or mocks pass. Record per-ID evidence and status in DEVELOPMENT.md
 ### R01 - Close only material visual extraction gaps (P0-B/C)
 
 OPEN. Reuse av_visual, av_extract, av_structure and av_bundle. Select a
-single offline local recognition stack: benchmark the existing Tesseract
+single local recognition stack: benchmark the existing Tesseract
 baseline and one layout candidate (PaddleOCR PP-StructureV3 from the
 previous roadmap) on the same bounded held-out samples. If an engine
 cannot be installed/run or is incompatible, report the blocker; no
@@ -85,6 +86,23 @@ dependencies/weights and record engine versions; no implicit downloads,
 cloud OCR, or remote model calls. Local package/weight installation in an
 approved environment is separate from this plan; do not modify user PC
 without consent. Benchmark only what is needed for selection.
+
+Owner-approved R01 execution-policy amendment (2026-12-07):
+LOCAL_PINNED_MODELS_V1 is the default for local PaddleOCR computation on
+an internet-connected host. No adapter change, firewall mutation or UAC
+is required. Keep the exact prepared environment, model/asset hashes,
+local model binding, dependency versions, private caches, no implicit
+installation/download, no fallback and no external AI/API dispatch.
+This is not network containment or proof of zero third-party traffic.
+Use only authorized local media; actual network absence is UNVERIFIED
+in this mode. PHYSICAL_ISOLATION_SAMPLED_V4 and
+HOST_FIREWALL_DENY_ALL_SAMPLED_V1 remain explicit optional modes with
+unchanged strict predicates and distinct immutable job identities.
+Preserve historical jobs, receipts and reports; do not relabel them.
+Firewall compatibility/diagnostics are no longer required for R01-R05;
+optional modes are not additional active work. No automatic fallback
+from a selected isolation mode. R02/R03 quality thresholds and all R04/R06
+model/transport/budget/approval/production fences are unchanged.
 
 Deliverables (all required for the original content types):
 - Screen/slide: legible Korean/English text and regions, reading order,
@@ -326,7 +344,14 @@ reconstruction, and release automation. Keep legacy code/tests intact.
 Only maintain a failing prerequisite that directly blocks an existing
 criterion and is permitted by the file fence.
 
-Machine fence: owner approved AGY_V2_MINIMAL_INTEGRATION on 2026-12-04.
+Machine fence: owner approved R01 local pinned-model execution amendment
+on 2026-12-07, from exact documentation head 54d6c2f7a0e2d1fb4ea3928ee4531b99bd40fece
+and previous v2 pin 9aaa942c9814c50aa95c85e9dfd8474530ab762e. Preserve the existing exact
+mutable-path allowlist, immutable prior policy ancestry, append-only
+development history, and workflow-only pin substitution. The new policy
+commit changes only this document, AGENTS.md and the pinned checker.
+The following historical AGY_V2_MINIMAL_INTEGRATION amendment (2026-12-04)
+remains binding for R04:
 Transition from exact CI #343 head c10c25b276e272ff6cb0252cb078e568d2a39018
 and previous v2 pin 27e32494bc94ef1d64ef0634e3d24ce588de076e; preserve v1 ancestry.
 Policy commit changes only this document, AGENTS.md and pinned checker;
