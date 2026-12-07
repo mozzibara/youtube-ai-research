@@ -5844,3 +5844,58 @@ provider internal requests UNKNOWN. RELEASE HOLD.
   launch, submission, reservation, production activation, model fallback,
   retry, replay, main merge or release. New authorized submissions and
   reservations 0; provider internal requests UNKNOWN. RELEASE HOLD.
+
+
+### 2026-12-07 — R01 CI #357 actual operator gate rejection and bounded observation
+
+- Exact CI #355 runner recovered from operator attachment: 37902 bytes,
+  SHA-256 9af2abb5fa4c03703e0a72a56aa9a1a984bc4e61a4d8ea758c5326d59a3470ee.
+  CI #357 runner delivered (42361 bytes, SHA-256
+  894d0428e883bb257b2f35225bf27de3db22022a6bb446391074edc95c4d2f09).
+  Prior missing-source blocker superseded. Exact executable pin remains
+  33d26e5ba081acd620b2e538615079509f454835. Operator reports matching tree
+  78c770d96cd176bcc37ad7f59b22209b56c1063f and 83 verified blobs.
+  Documentation-only CI #358 run 47777632001 completed SUCCESS; Windows,
+  Ubuntu and public audit job conclusions success (metadata only).
+- Actual operator return JSON 4258 bytes, SHA-256
+  df15fe207370f5cbc673d3c8cc026d2b710da18e5e0f4cd3f7d05d781ee7fee4.
+  R01 ZIP, pinned Paddle assets, existing PyAV/Pillow/FFmpeg prerequisites
+  verified as reported. Standard-user read-access preflight PASS:
+  exit 0, stdout 16 bytes, stderr 0 bytes. This is not isolation evidence.
+  Product gate failed at PRODUCT_FIREWALL_GATE with
+  AV_PADDLE_FIREWALL_UNVERIFIED_EXIT, workload_started=false, results={},
+  firewall_policy_active_sampled=false, cleanup REMOVED_VERIFIED.
+  No inference, actual AGY launch, new model request/reservation/submission.
+  No continuous packet attestation. Numeric original gate exit and
+  specific rejected predicate or query exception not retained; root cause
+  remains UNDETERMINED. Do not assume permission denial, enforcement enum
+  mismatch, or progress-stream output as the new failure cause.
+- Two historical repository cache candidates located, neither validated
+  nor authorized as product Runtime. No representative groups/Gold supplied.
+  Historical repo remains forbidden as a direct Runtime; no copy,
+  acquisition or independent reference fabrication by this record.
+- Operator runner-only revision ytr-local-acceptance-ci357-v2.py:
+  52814 bytes, SHA-256
+  187decc37aa1d9c427355752d86eaa86df7c85ff5cd37850c0d5434465ae3e0c.
+  Retains exact product code/tree/CI, old private root, original gate and
+  receipt lifecycle. On the initial product EXIT failure only, observes
+  one separate read-only diagnostic sample while the owned rules remain
+  present, then rethrows the original failure and follows existing cleanup.
+  Diagnostic source extracted from the verified av_specialist.py Git blob
+  2eabb2db803424f1e5d34308304b4ed0121a0e8d; strict source/anchor checks;
+  first rejection or exception stage, direction, allowlisted value category,
+  exit and stream lengths only. No raw policy/host data, connectivity probe,
+  gate override or retry of product execution; a later diagnostic PASS
+  cannot authorize OCR. If the original gate passes, existing fixture and
+  evaluation path remains in use. Actual Windows semantics not validated.
+  Python 3.12 grammar and compile checked on Python 3.13.5; literal copied
+  from the retrieved gate tested with a test-only fixture blob pin; source
+  mismatch rejection, ten mocked response/transport cases, prior function
+  AST preservation (except main) PASS. No actual PowerShell, UAC, network
+  or OCR execution in authoring environment.
+- Preserve CI #357 executable baseline, strict firewall predicates and
+  all existing hard fences. Root cause must be established before any
+  product predicate correction. R01-R03 actual quality and independent
+  representative Gold pending, R04 boundary unverified, R05 BLOCKED,
+  R06 NOT AUTHORIZED. New authorized submissions/reservations 0; provider
+  internal requests UNKNOWN; RELEASE HOLD. No main merge or release.
