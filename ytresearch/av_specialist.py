@@ -529,6 +529,9 @@ def firewall_gate(token):
         raise ValueError("AV_PADDLE_FIREWALL_TOKEN")
     script = r"""
 $ErrorActionPreference='Stop'
+# Progress records can reach redirected stderr under Windows PowerShell.
+# Suppress only progress, not errors/warnings or the policy predicates.
+$ProgressPreference='SilentlyContinue'
 $prefix='YTR-Local-__TOKEN__'
 function Assert-Any($value) {
     if (@($value).Count -ne 1 -or [string](@($value)[0]) -ne 'Any') { throw 'SCOPE' }
@@ -583,10 +586,18 @@ if ($bypass.Count -ne 0) { exit 2 }
     try:
         result = subprocess.run([str(exe), "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
                                 stdin=subprocess.DEVNULL, capture_output=True, timeout=40, check=False)
-    except (OSError, subprocess.TimeoutExpired):
-        raise ValueError("AV_PADDLE_FIREWALL_UNVERIFIED") from None
-    if result.returncode != 0 or result.stdout.strip() != b"FIREWALL_DENY_ALL_ACTIVE" or result.stderr.strip():
-        raise ValueError("AV_PADDLE_FIREWALL_UNVERIFIED")
+    except subprocess.TimeoutExpired:
+        raise ValueError("AV_PADDLE_FIREWALL_UNVERIFIED_TIMEOUT") from None
+    except OSError:
+        raise ValueError("AV_PADDLE_FIREWALL_UNVERIFIED_LAUNCH") from None
+    # Preserve fail-closed behavior. Never accept arbitrary stderr, even
+    # when the success marker and zero exit code are present.
+    if result.returncode != 0:
+        raise ValueError("AV_PADDLE_FIREWALL_UNVERIFIED_EXIT")
+    if result.stdout.strip() != b"FIREWALL_DENY_ALL_ACTIVE":
+        raise ValueError("AV_PADDLE_FIREWALL_UNVERIFIED_MARKER")
+    if result.stderr.strip():
+        raise ValueError("AV_PADDLE_FIREWALL_UNVERIFIED_STDERR")
 
 
 def offline_gate():

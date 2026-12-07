@@ -5747,3 +5747,42 @@ provider internal requests UNKNOWN. RELEASE HOLD.
   Freeze the CI #355 executable baseline against speculative changes;
   documentation-only descendant CI is distinct and does not change that
   verified code pin. RELEASE HOLD.
+
+
+### 2026-12-07 — R01 actual firewall preflight failure: progress stream isolation
+
+- Exact CI #355 operator run returned STOPPED_OR_BLOCKED before fixture
+  inference. Return JSON 3242 bytes, SHA-256
+  df650045882673de99203ee70d15dd30276738175c25049dc05399b247b6d6f4.
+  Exact code/tree/83 blobs, R01 archive and pinned Paddle assets verified.
+  AV_PADDLE_FIREWALL_UNVERIFIED; rules created, cleanup REMOVED_VERIFIED
+  with removal receipt confirmed by operator. No results, no OCR started,
+  no AGY/ACP or submission/reservation. Representative inputs absent.
+- Bounded read-only follow-up returned READ_ACCESS_BLOCKED_NO_RULES_CREATED.
+  JSON 516 bytes, SHA-256
+  61aafb013d0ba1174dcafed3ab0c47464a17c7a9a9d616fb18a1dfec3103d6dc.
+  Exit 0, stdout 16 bytes, stderr 4073 bytes, classified
+  UNEXPECTED_POWERSHELL_OUTPUT. No rules created, no network probes,
+  no OCR. The expected success marker READ_ACCESS_OK plus CRLF is
+  16 bytes; actual stdout/stderr contents were not retained. Permission
+  denial and exact gate rejection predicate are NOT established.
+- Windows PowerShell may serialize progress records into redirected
+  stderr (see Microsoft Learn about_Preference_Variables, PowerShell 5.1).
+  Minimal correction to the failing R01 prerequisite: set
+  ProgressPreference=SilentlyContinue before the first query, retain
+  ErrorActionPreference=Stop, exact success marker, zero exit, empty
+  stderr and all effective policy predicates. No XML/diagnostic text
+  allowlist, no stderr discard, no privilege elevation of OCR. Distinct
+  fixed error codes for exit, marker, stderr, timeout and launch failure
+  allow the next actual operator attempt to distinguish the outcomes
+  without leaking raw policy/host data. Existing firewall identity and
+  physical mode unchanged. Extend existing mock regression to prove
+  progress setting is applied before querying and all remaining stderr,
+  including CLIXML, still fails closed. Progress is a plausible cause,
+  not an independently proven description of the 4073 observed bytes;
+  actual Windows policy gate remains unverified.
+- Only av_specialist.py, test_av_specialist.py and this append changed.
+  New full CI required before a revised operator runner is pinned.
+  Prior removed-rule receipt preserved; no additional user execution,
+  install, download, actual firewall mutation, AGY/ACP operation or
+  release by this record. R05 BLOCKED, R06 NOT AUTHORIZED, RELEASE HOLD.

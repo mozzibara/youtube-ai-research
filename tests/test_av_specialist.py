@@ -184,12 +184,25 @@ class PaddleFirewallContractTests(unittest.TestCase):
                              "Get-NetFirewallInterfaceFilter","Get-NetFirewallPortFilter","Inbound","Outbound"):
                 self.assertIn(required,script)
             self.assertNotIn("New-NetFirewallRule",script)
-            for rc,out,err in ((1,b"",b""),(0,b"ISOLATED",b""),(0,b"FIREWALL_DENY_ALL_ACTIVE",b"error")):
+            self.assertIn("$ErrorActionPreference='Stop'",script)
+            self.assertIn("$ProgressPreference='SilentlyContinue'",script)
+            self.assertLess(script.index("$ProgressPreference="),script.index("Get-Service"))
+            self.assertNotIn("$WarningPreference",script)
+            for rc,out,err,reason in (
+                (1,b"",b"","EXIT"),
+                (2,b"FIREWALL_DENY_ALL_ACTIVE",b"","EXIT"),
+                (0,b"ISOLATED",b"","MARKER"),
+                (0,b"FIREWALL_DENY_ALL_ACTIVE",b"error","STDERR"),
+                (0,b"FIREWALL_DENY_ALL_ACTIVE",b"#< CLIXML\\r\\n<Objs />","STDERR"),
+            ):
                 run.return_value=subprocess.CompletedProcess([],rc,out,err)
-                with self.assertRaisesRegex(ValueError,"AV_PADDLE_FIREWALL_UNVERIFIED"):
+                with self.assertRaisesRegex(ValueError,"^AV_PADDLE_FIREWALL_UNVERIFIED_"+reason+"$"):
                     s.offline_gate()
             run.side_effect=subprocess.TimeoutExpired("powershell",40)
-            with self.assertRaisesRegex(ValueError,"AV_PADDLE_FIREWALL_UNVERIFIED"):
+            with self.assertRaisesRegex(ValueError,"^AV_PADDLE_FIREWALL_UNVERIFIED_TIMEOUT$"):
+                s.offline_gate()
+            run.side_effect=OSError("synthetic launch failure")
+            with self.assertRaisesRegex(ValueError,"^AV_PADDLE_FIREWALL_UNVERIFIED_LAUNCH$"):
                 s.offline_gate()
 
 
