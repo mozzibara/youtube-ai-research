@@ -440,12 +440,38 @@ PADDLE_MODELS = frozenset({
 PADDLE_RAW_LIMIT=32*1024**2
 
 
-def paddle_identity():
+PADDLE_PHYSICAL_POLICY = "PHYSICAL_ISOLATION_SAMPLED_V4"
+PADDLE_FIREWALL_POLICY = "HOST_FIREWALL_DENY_ALL_SAMPLED_V1"
+PADDLE_FIREWALL_ENV = "YTR_PADDLE_FIREWALL_TOKEN"
+
+
+def firewall_token():
+    import os
+    token = os.environ.get(PADDLE_FIREWALL_ENV)
+    if token is not None and re.fullmatch(r"[0-9a-f]{32}", token) is None:
+        raise ValueError("AV_PADDLE_FIREWALL_TOKEN")
+    return token
+
+
+def paddle_identity(network_policy=PADDLE_PHYSICAL_POLICY):
+    if network_policy not in (PADDLE_PHYSICAL_POLICY, PADDLE_FIREWALL_POLICY):
+        raise ValueError("AV_PADDLE_NETWORK_POLICY")
     return {'engine':'PP_STRUCTURE_V3_LOCAL','versions':{'paddlepaddle':'3.2.0','paddleocr':'3.3.2','paddlex':'3.3.12'},
             'python':'3.12.10','device':'cpu','cpu_threads':4,'precision':'fp32',
             'asset_hashes':dict(PADDLE_FILES),'models':sorted(PADDLE_MODELS),
-            'projection_schema':PADDLE_PROJECTION,'network_policy':'PHYSICAL_ISOLATION_SAMPLED_V4',
+            'projection_schema':PADDLE_PROJECTION,'network_policy':network_policy,
             'chart_model_enabled':False,'automatic_fallback':False}
+
+
+def runtime_paddle_identity():
+    return paddle_identity(PADDLE_FIREWALL_POLICY if firewall_token() is not None
+                           else PADDLE_PHYSICAL_POLICY)
+
+
+def valid_paddle_identity(identity):
+    # Historical physical-isolation records remain byte-compatible and
+    # readable independently of the currently selected execution mode.
+    return identity in (paddle_identity(), paddle_identity(PADDLE_FIREWALL_POLICY))
 
 
 def file_digest(path):
@@ -489,7 +515,85 @@ def check_prepared(root, *, full=False):
     return py
 
 
+def firewall_gate(token):
+    """Read-only sampled ActiveStore validation; not continuous WFP attestation.
+
+    Only whole-host deny rules qualify. A program-path deny, disabled
+    profile, policy merge failure or authenticated bypass must stop.
+    The operator owns rule lifecycle; this function never creates rules.
+    """
+    import os, base64, subprocess
+    if os.name != "nt":
+        raise ValueError("AV_PADDLE_OFFLINE_WINDOWS_REQUIRED")
+    if re.fullmatch(r"[0-9a-f]{32}", token) is None:
+        raise ValueError("AV_PADDLE_FIREWALL_TOKEN")
+    script = r"""
+$ErrorActionPreference='Stop'
+$prefix='YTR-Local-__TOKEN__'
+function Assert-Any($value) {
+    if (@($value).Count -ne 1 -or [string](@($value)[0]) -ne 'Any') { throw 'SCOPE' }
+}
+function Assert-OptionalAny($value) {
+    if ($null -ne $value -and @($value).Count -ne 0 -and [string]$value -ne '' -and [string]$value -ne 'Any') { throw 'SCOPE' }
+}
+if (@(Get-Service -Name BFE,MpsSvc | Where-Object {$_.Status -eq 'Running'}).Count -ne 2) { exit 2 }
+$profiles=@(Get-NetFirewallProfile -PolicyStore ActiveStore)
+if ($profiles.Count -ne 3 -or @($profiles | Where-Object {$_.Enabled -ne 'True'}).Count -ne 0) { exit 2 }
+foreach ($p in $profiles) {
+    if (@($p.DisabledInterfaceAliases | Where-Object {$_ -and $_ -ne 'NotConfigured'}).Count -ne 0) { exit 2 }
+}
+foreach ($dir in @('Inbound','Outbound')) {
+    $name=$prefix+'-'+$dir
+    $r=@(Get-NetFirewallRule -PolicyStore ActiveStore -Name $name)
+    if ($r.Count -ne 1) { exit 2 }
+    $r=$r[0]
+    if ($r.Name -cne $name -or $r.Group -cne $prefix -or
+        $r.Description -cne 'YTR local OCR host-wide deny v1' -or
+        $r.Enabled -ne 'True' -or $r.Action -ne 'Block' -or $r.Direction -ne $dir -or
+        [string]$r.Profile -ne 'Any' -or [string]$r.PrimaryStatus -ne 'OK' -or
+        @($r.EnforcementStatus).Count -ne 1 -or [string]$r.EnforcementStatus -ne 'Full' -or
+        @($r.Platform | Where-Object {$_}).Count -ne 0) { exit 2 }
+    $a=$r | Get-NetFirewallAddressFilter
+    Assert-Any $a.LocalAddress; Assert-Any $a.RemoteAddress
+    $p=$r | Get-NetFirewallPortFilter
+    Assert-Any $p.Protocol; Assert-Any $p.LocalPort; Assert-Any $p.RemotePort
+    Assert-OptionalAny $p.IcmpType
+    Assert-OptionalAny $p.DynamicTarget
+    $app=$r | Get-NetFirewallApplicationFilter
+    Assert-Any $app.Program; Assert-OptionalAny $app.Package
+    $svc=$r | Get-NetFirewallServiceFilter
+    Assert-Any $svc.Service
+    $iface=$r | Get-NetFirewallInterfaceFilter
+    Assert-Any $iface.InterfaceAlias
+    $type=$r | Get-NetFirewallInterfaceTypeFilter
+    Assert-Any $type.InterfaceType
+    $sec=$r | Get-NetFirewallSecurityFilter
+    if ([string]$sec.Authentication -ne 'NotRequired' -or [string]$sec.Encryption -ne 'NotRequired' -or
+        [string]$sec.OverrideBlockRules -ne 'False') { exit 2 }
+    Assert-OptionalAny $sec.LocalUser; Assert-OptionalAny $sec.RemoteUser; Assert-OptionalAny $sec.RemoteMachine
+}
+# Authenticated allow-bypass rules may take precedence over ordinary blocks.
+$bypass=@(Get-NetFirewallRule -PolicyStore ActiveStore -Enabled True -Action Allow |
+    Get-NetFirewallSecurityFilter | Where-Object {[string]$_.OverrideBlockRules -ne 'False'})
+if ($bypass.Count -ne 0) { exit 2 }
+[Console]::WriteLine('FIREWALL_DENY_ALL_ACTIVE')
+""".replace("__TOKEN__", token)
+    exe = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
+    try:
+        result = subprocess.run([str(exe), "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
+                                stdin=subprocess.DEVNULL, capture_output=True, timeout=40, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        raise ValueError("AV_PADDLE_FIREWALL_UNVERIFIED") from None
+    if result.returncode != 0 or result.stdout.strip() != b"FIREWALL_DENY_ALL_ACTIVE" or result.stderr.strip():
+        raise ValueError("AV_PADDLE_FIREWALL_UNVERIFIED")
+
+
 def offline_gate():
+    token = firewall_token()
+    if token is not None:
+        firewall_gate(token)
+        return
     # The same physical isolation predicate proven by the R01 operator.
     # Sampled checks, not a continuous OS network security boundary.
     import os,base64,subprocess

@@ -108,7 +108,7 @@ def load(root,key):
     s.need(b.digest(raw)==key and ((obj["schema"]=="av_job_v4" and
            obj.get("structure_schema")=="av_structure_candidates_v2") or
            (obj["schema"]=="av_job_v5" and obj.get("structure_schema")=="av_structure_paddle_v1" and
-            obj.get("specialist")==sp.paddle_identity() and obj.get("ocr") is False)), "AV_JOB_CHANGED")
+            sp.valid_paddle_identity(obj.get("specialist")) and obj.get("ocr") is False)), "AV_JOB_CHANGED")
     return root,base,obj
 
 
@@ -163,7 +163,7 @@ def prepare(root,source_root,doc,*,ocr=False,language="eng",speech=None,
     if paddle_root is not None:
         s.need(not ocr,"AV_SINGLE_VISUAL_ENGINE_REQUIRED")
         sp.check_prepared(paddle_root)
-        obj.update(schema="av_job_v5",structure_schema="av_structure_paddle_v1",specialist=sp.paddle_identity())
+        obj.update(schema="av_job_v5",structure_schema="av_structure_paddle_v1",specialist=sp.runtime_paddle_identity())
     raw=b.json_bytes(obj)
     key=b.digest(raw)
     base=Path("av-jobs")/key
@@ -205,7 +205,7 @@ def extract_selected(root,base,index,j,paddle_root):
             if not previous["screen_lines"] and not previous["blocks"]:
                 missing.append({"frame_id":frame["id"],"reason":"NO_PADDLE_OBSERVATION"})
     return {"schema":"av_visual_candidates_v2","ocr_requested":True,"language":"kor+eng",
-            "engine":"PP_STRUCTURE_V3_LOCAL","engine_contract":sp.paddle_identity(),
+            "engine":"PP_STRUCTURE_V3_LOCAL","engine_contract":sp.runtime_paddle_identity(),
             "records":records,"missing":missing,"visual_completeness_verified":False}
 
 
@@ -219,7 +219,10 @@ def execute(root,source_root,key,*,resume=False,paddle_root=None):
             return progress(root,key)
         selected=job["schema"]=="av_job_v5"
         s.need((paddle_root is not None)==selected,"AV_PADDLE_ROOT_REQUIRED_OR_UNEXPECTED")
-        if selected:sp.check_prepared(paddle_root)
+        if selected:
+            s.need(job["specialist"] == sp.runtime_paddle_identity(), "AV_PADDLE_NETWORK_POLICY_MISMATCH")
+            sp.check_prepared(paddle_root)
+            if sp.firewall_token() is not None: sp.offline_gate()
         if exists(root,base/"started"):
             s.need(resume is True,"AV_EXPLICIT_LOCAL_RESUME_REQUIRED")
         else:

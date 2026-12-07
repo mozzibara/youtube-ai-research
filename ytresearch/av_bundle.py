@@ -85,7 +85,7 @@ def build(root, base, doc, index, visual, *, speech=None):
     selected=visual["schema"]=="av_visual_candidates_v2"
     if selected:
         from . import av_specialist as sp
-        s.need(visual["engine_contract"]==sp.paddle_identity() and
+        s.need(sp.valid_paddle_identity(visual["engine_contract"]) and
                [r["frame_id"] for r in visual["records"]]==list(frames),"AV_PADDLE_RECORD_COVERAGE")
         previous=None
         for record in visual["records"]:

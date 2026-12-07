@@ -5631,3 +5631,38 @@ reservation, production runtime/ledger write, automatic retry/fallback,
 model substitution, replay, main merge or release performed or approved.
 Historical consumption retained; remaining authorized new slots 0,
 provider internal requests UNKNOWN. RELEASE HOLD.
+
+
+### 2026-12-07 — R01 owner-requested adapter-preserving local firewall candidate
+
+- CI #354 (documentation-only freeze) completed success, run 47539761298
+  attempt 1, head 700916f42388fbd93b370b812e8db6c759f8be2b, checkout
+  d5380bad28f332a581aa186b70ae22e446cb444c. Windows 907/907, Ubuntu
+  897 + 10 expected skips, independently matched exact ASCII log JSON
+  hashes 01f1fb7e8df3b49e5e362ec61373a7b9d3aab98ffd8aaef730356ef91310049c
+  (21118 bytes) and 70da4ef9e07521358864425043e0249749e098593db16b4a6626027aa5fa0920
+  (2470 bytes). Public audit 202 files / 0 violations, scope changed=9.
+- Actual operator preflight: exact CI #353 commit acquired, local HEAD
+  unchanged; 83 code blobs verified, R01 V4 archive match, pinned Paddle
+  asset hashes verified, PyAV 17.1.0/Pillow 12.3.0. Interrupted at explicit
+  RUN LOCAL confirmation before isolation/fixture inference. No product
+  defect or actual OCR result observed. Representative inputs absent.
+- Owner specifically requests adapter-preserving firewall isolation and
+  integrated runner. Primary R01 local execution prerequisite. Retain
+  physical isolation as default. New versioned HOST_FIREWALL_DENY_ALL_SAMPLED_V1
+  candidate requires explicitly selected token and whole-host inbound and
+  outbound blocks on all profiles, independently observed in ActiveStore;
+  verify enabled profiles, running BFE/MpsSvc, enforcement and all scope
+  filters, reject authenticated bypass. No app-path-only rule or flag
+  bypass, no automatic fallback, no change to existing physical identity.
+  Browser/other host network connectivity is NOT preserved by this mode.
+  No claim of continuous WFP/packet attestation or malicious-code sandbox.
+  Actual Windows policy enforcement and operator review required; stop if
+  policy inspection fails. New job identity distinct; existing sealed
+  physical bundles remain readable, incomplete jobs cannot switch modes.
+  The selected-worker, parent, pre-inference and resume checks share the
+  same gate. Only explicit operator wrapper may create/remove exact
+  temporary rules; product code is read-only for firewall. No host
+  adapter/profile changes. No AGY/ACP, download/install, model submission,
+  reservation, production write or release. New exact standard CI pending;
+  no final authorized user execution script until verified. R05 BLOCKED.

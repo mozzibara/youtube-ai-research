@@ -152,5 +152,46 @@ class PaddleProjectionTests(unittest.TestCase):
             s.project_paddle(raw,im)
 
 
+class PaddleFirewallContractTests(unittest.TestCase):
+    def test_legacy_identity_and_versioned_firewall_identity(self):
+        import os
+        with patch.dict(os.environ, clear=True):
+            old=s.paddle_identity()
+            self.assertEqual(s.runtime_paddle_identity(),old)
+            self.assertEqual(old["network_policy"],"PHYSICAL_ISOLATION_SAMPLED_V4")
+            with patch.dict(os.environ,{s.PADDLE_FIREWALL_ENV:"a"*32}):
+                new=s.runtime_paddle_identity()
+                self.assertNotEqual(old,new)
+                self.assertEqual(new["network_policy"],"HOST_FIREWALL_DENY_ALL_SAMPLED_V1")
+                self.assertTrue(s.valid_paddle_identity(old))
+                self.assertTrue(s.valid_paddle_identity(new))
+                self.assertFalse(s.valid_paddle_identity({**new,"network_policy":"UNKNOWN"}))
+                self.assertEqual(s.paddle_identity(),old)
+            with patch.dict(os.environ,{s.PADDLE_FIREWALL_ENV:";not a token"}):
+                with self.assertRaisesRegex(ValueError,"AV_PADDLE_FIREWALL_TOKEN"):
+                    s.offline_gate()
+
+    def test_firewall_token_does_not_bypass_gate(self):
+        import os, subprocess, base64
+        from unittest.mock import MagicMock
+        # Only synthetic PowerShell results here; never alter host firewall.
+        with patch.dict(os.environ,{s.PADDLE_FIREWALL_ENV:"b"*32}), patch("os.name","nt"), patch("ytresearch.av_specialist.Path", return_value=MagicMock(__truediv__=MagicMock(return_value="powershell.exe"))), patch("subprocess.run") as run:
+            run.return_value=subprocess.CompletedProcess([],0,b"FIREWALL_DENY_ALL_ACTIVE\n",b"")
+            s.offline_gate()
+            script=base64.b64decode(run.call_args.args[0][-1]).decode("utf-16-le")
+            for required in ("ActiveStore","Get-NetFirewallProfile","Get-NetFirewallSecurityFilter",
+                             "EnforcementStatus","OverrideBlockRules","Get-NetFirewallApplicationFilter",
+                             "Get-NetFirewallInterfaceFilter","Get-NetFirewallPortFilter","Inbound","Outbound"):
+                self.assertIn(required,script)
+            self.assertNotIn("New-NetFirewallRule",script)
+            for rc,out,err in ((1,b"",b""),(0,b"ISOLATED",b""),(0,b"FIREWALL_DENY_ALL_ACTIVE",b"error")):
+                run.return_value=subprocess.CompletedProcess([],rc,out,err)
+                with self.assertRaisesRegex(ValueError,"AV_PADDLE_FIREWALL_UNVERIFIED"):
+                    s.offline_gate()
+            run.side_effect=subprocess.TimeoutExpired("powershell",40)
+            with self.assertRaisesRegex(ValueError,"AV_PADDLE_FIREWALL_UNVERIFIED"):
+                s.offline_gate()
+
+
 if __name__=="__main__":
     unittest.main()
