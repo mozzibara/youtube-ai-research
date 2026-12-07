@@ -5786,3 +5786,61 @@ provider internal requests UNKNOWN. RELEASE HOLD.
   Prior removed-rule receipt preserved; no additional user execution,
   install, download, actual firewall mutation, AGY/ACP operation or
   release by this record. R05 BLOCKED, R06 NOT AUTHORIZED, RELEASE HOLD.
+
+
+### 2026-12-07 — CI #357 — verified R01 progress-stream correction
+
+- Primary R01 local execution prerequisite; R05 exact offline regression
+  evidence only. PR #31 OPEN/DRAFT, development head
+  33d26e5ba081acd620b2e538615079509f454835, main unchanged
+  0b56dbec10c55c310e4e29cd357645af899c05ea. CI #357 run
+  47772669469 attempt 1, actual checkout
+  295f45c4bca85835b0fd482378171cadf39dd1da. All three jobs SUCCESS.
+  CI #356 documentation-only run 47733943228 also reports SUCCESS
+  (workflow metadata only for that run).
+- Windows job 146472599063: 909/909 PASS, 698.461s, no skips.
+  Ubuntu job 146472599097: 899 PASS + 10 expected Windows-only
+  native API/file-handle skips, 198.228s. Zero failures/errors.
+  Both PaddleFirewallContractTests (2/2) and PairedOfflineTests
+  (26/26) individually PASS on each platform. All workflow steps
+  successful or expected OS-specific skips. No error/warning annotations
+  found in the retrieved job logs (not a separate annotation API audit).
+  Audit job 146472515003: PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+  FINAL_SCOPE_PASS changed=13 locked_policy=9aaa942c9814c50aa95c85e9dfd8474530ab762e.
+- Independent SHA-256 calculation of unique exact ASCII log JSON,
+  no reserialization, empty and abc known-answer tests PASS:
+  Windows 21118 bytes:
+  76aa3a7cacd739134dbd99ecdce97b557039d22524e408243b67bf5782429d23
+  Ubuntu 2470 bytes:
+  6eb5ebf03083067e6cc5ce7dd7161b949d95d3f48ff1f9ccd1677aa09fb4e93d
+  Both match logged digests; run/head/checkout/attempt also match.
+  Windows all nine required Native checks true; Ubuntu journal_process_kill
+  true; required_platform_evidence_complete=true on both.
+  model_requests=0, LIVE_EXECUTION_AUTHORIZED=false,
+  actual_transport=BLOCKED, provider_usage=UNKNOWN, RELEASE_READY=false,
+  release=HOLD. Structural CI evidence, not external attestation.
+- Review of actual correction diff confirms progress suppression before
+  first query; all policy predicates retained, strict exit/marker/stderr
+  checks and distinct exit/marker/stderr/timeout/launch failure codes.
+  No reproduced CI regression requiring more product changes.
+  Freeze the CI #357 executable/test baseline; this append is documentary.
+  Do not infer actual firewall success from mock tests or green CI.
+  Prior Windows return reports remain preserved; searchable copies located,
+  but raw-byte materialization unavailable for independent historical hash
+  verification. Prior cleanup REMOVED_VERIFIED is historical evidence.
+  Exact stderr contents remain unknown; progress cause LIKELY_NOT_PROVEN.
+- Next operator runner must reuse the exact CI #355 script (37902 bytes,
+  SHA-256 9af2abb5fa4c03703e0a72a56aa9a1a984bc4e61a4d8ea758c5326d59a3470ee).
+  Its original bytes were not retrievable from available project/library
+  search or runtime; do not reconstruct the firewall/receipt contract
+  from descriptions or the older CI #353 runner. No CI #357 runner
+  finalized or delivered by this record. Obtain the original operator
+  script, verify its digest, update only needed pins and progress/error
+  handling, run focused offline checks before a single guarded local run.
+  Reuse existing assets and media; no new downloads/installation.
+- R01-R03 actual fixture/representative quality, independent gold and
+  long pause/resume/export evidence remain outstanding. R04 actual
+  boundary unverified, R05 BLOCKED, R06 NOT AUTHORIZED. No actual AGY/ACP
+  launch, submission, reservation, production activation, model fallback,
+  retry, replay, main merge or release. New authorized submissions and
+  reservations 0; provider internal requests UNKNOWN. RELEASE HOLD.
