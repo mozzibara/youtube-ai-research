@@ -5666,3 +5666,84 @@ provider internal requests UNKNOWN. RELEASE HOLD.
   adapter/profile changes. No AGY/ACP, download/install, model submission,
   reservation, production write or release. New exact standard CI pending;
   no final authorized user execution script until verified. R05 BLOCKED.
+
+
+### 2026-12-07 — CI #355 — verified firewall candidate and final local operator runner
+
+- Primary R01 (local execution prerequisite), R05 exact regression evidence.
+  New executable/test baseline 0457ba4fa7a801e1ce72ba70b25bdc30ec23f887,
+  tree 6af905314921ac9439fc536383281cdc0244e59a, preserves historical
+  CI #353 physical-isolation evidence. CI #355 run 47726279963 attempt 1,
+  checkout 1abbcfa7dced7db780f3fe007309f439a3644a22, all three jobs
+  SUCCESS; final updated 2026-12-07 01:14:20 UTC / 10:14:20 KST.
+  Windows job 146325225960: 909/909 PASS, 0 skipped, 668.429s.
+  Ubuntu job 146325225938: 899 PASS, 10 expected Windows-native skips,
+  200.751s. Both zero failures/errors, 26/26 PairedOfflineTests and
+  both PaddleFirewallContractTests PASS (token not a bypass; legacy and
+  versioned firewall identity). No CI error/warning annotations observed.
+  Audit job 146325182857: PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+  FINAL_SCOPE_PASS changed=13 locked_policy=9aaa942c9814c50aa95c85e9dfd8474530ab762e.
+  PR #31 open/draft; main unchanged 0b56dbec10c55c310e4e29cd357645af899c05ea.
+- Independently recomputed SHA-256 from the unique exact logged ASCII
+  acceptance JSON (no reserialization, empty/abc known-answer tests).
+  Windows 21118 bytes:
+  4778c0850e01150f8b2c0fa391ac977a97146c1c4fe739fcfb73cd200dfc577a
+  Ubuntu 2470 bytes:
+  33fc4f8bc8fbff914354aabbca8d9dffb31dbfadb4facf6d465bbc0a602158b9
+  Both match the recorded digests and run/head/checkout/attempt.
+  required_platform_evidence_complete=true on both. Windows nine
+  required Native checks true; Ubuntu journal_process_kill=true.
+  model_requests=0, LIVE_EXECUTION_AUTHORIZED=false,
+  actual_transport=BLOCKED, provider_usage=UNKNOWN, release=HOLD.
+  No standalone run artifacts. Log integrity, not external attestation.
+  No reproduced CI regression or additional product modification.
+- Final operator artifact ytr-local-acceptance-ci355.py (delivered outside
+  the repository, not a new product path), 37902 bytes, SHA-256
+  9af2abb5fa4c03703e0a72a56aa9a1a984bc4e61a4d8ea758c5326d59a3470ee.
+  Binds exact CI #355 code/tree and verified CI metadata; prior document
+  pin remains historical. Candidate digest independently matched before
+  finalization. Existing CLI, fixture generation, evaluator, sealed
+  local jobs and optional archived speech remain reused. No implicit
+  fetch, download, install, AGY/ACP or production dispatch. If exact
+  code is absent, stop; only separately permitted source synchronization
+  outside the runner may supply the missing Git objects.
+- Runner supports --run --isolation physical (default; RUN LOCAL)
+  and --run --isolation firewall (RUN FIREWALL, local console and
+  non-elevated OCR; explicit UAC for rule management). Firewall mode
+  uses two uniquely named whole-host persistent-store deny rules for
+  the duration of the run, not program-only blocks. Host network access
+  may stop; adapters and pre-existing profile settings stay unchanged.
+  Product's read-only sampled ActiveStore validation remains mandatory.
+  No automatic mode fallback or policy bypass. Only exact owned rules
+  removed after normal completion or confirmed no workload begun;
+  ambiguity retains rules and receipt for explicit recovery after ALL
+  owned workers stop. Unresolved receipt blocks either mode in the
+  same work root; failed cleanup reports STOPPED_OR_BLOCKED.
+  Recovery: --cleanup-firewall TOKEN --work <same private work root>,
+  exact receipt and operator confirmation, verified removal only.
+  Do not run through remote access; persistent rules can survive crash
+  or reboot. Not a continuous packet, WFP, or adversarial containment
+  attestation; actual Windows policy/API compatibility and rule cleanup
+  remain to be observed. No outbound connectivity probe is authorized.
+- Final runner focused offline checks 16/16 PASS (1.599s), Python 3.12
+  grammar/compile checked on available Python 3.13.5, actual disposable
+  local Git archive/tree/blob checks, synthetic CI and UAC/error
+  conditions, token validation, exact rule creation/removal script
+  scope, immutable receipts, inherited-mode rejection, recovery guards
+  and non-Windows fail-closed CLI. PowerShell rule semantics and actual
+  UAC/Windows policy enforcement NOT tested in this environment.
+  This is the final script for a guarded operator acceptance attempt,
+  not a claim of actual firewall acceptance or product readiness.
+- Previous CI #353 operator preflight passed source acquisition/83
+  blobs, R01 archive and pinned Paddle hashes; interrupted at explicit
+  confirmation without fixture inference. Recheck exact new code and
+  assets before use, reuse existing prepared environment, no new
+  dependencies/weights/media. Missing representative inputs and
+  independent gold remain blockers. Actual R01-R03 evidence and
+  semantic review, R04 boundary and owner decision, R05 acceptance
+  remain outstanding. Hard fence WP5_PAIRED_V2_ACTUAL_TRANSPORT_UNVERIFIED
+  unchanged; R06 NOT AUTHORIZED, new authorized submissions/reservations
+  0, provider internal requests UNKNOWN. No main merge or release.
+  Freeze the CI #355 executable baseline against speculative changes;
+  documentation-only descendant CI is distinct and does not change that
+  verified code pin. RELEASE HOLD.
