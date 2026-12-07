@@ -440,6 +440,8 @@ PADDLE_MODELS = frozenset({
 PADDLE_RAW_LIMIT=32*1024**2
 
 
+PADDLE_LOCAL_POLICY = "LOCAL_PINNED_MODELS_V1"
+PADDLE_POLICY_ENV = "YTR_PADDLE_NETWORK_POLICY"
 PADDLE_PHYSICAL_POLICY = "PHYSICAL_ISOLATION_SAMPLED_V4"
 PADDLE_FIREWALL_POLICY = "HOST_FIREWALL_DENY_ALL_SAMPLED_V1"
 PADDLE_FIREWALL_ENV = "YTR_PADDLE_FIREWALL_TOKEN"
@@ -453,8 +455,21 @@ def firewall_token():
     return token
 
 
-def paddle_identity(network_policy=PADDLE_PHYSICAL_POLICY):
-    if network_policy not in (PADDLE_PHYSICAL_POLICY, PADDLE_FIREWALL_POLICY):
+def paddle_network_policy():
+    """Default connected local inference, explicit optional strict isolation."""
+    import os
+    token = firewall_token()
+    policy = os.environ.get(PADDLE_POLICY_ENV,
+                            PADDLE_FIREWALL_POLICY if token is not None else PADDLE_LOCAL_POLICY)
+    if policy not in (PADDLE_LOCAL_POLICY, PADDLE_PHYSICAL_POLICY, PADDLE_FIREWALL_POLICY):
+        raise ValueError("AV_PADDLE_NETWORK_POLICY")
+    if (policy == PADDLE_FIREWALL_POLICY) != (token is not None):
+        raise ValueError("AV_PADDLE_NETWORK_POLICY_CONFLICT")
+    return policy
+
+
+def paddle_identity(network_policy=PADDLE_LOCAL_POLICY):
+    if network_policy not in (PADDLE_LOCAL_POLICY, PADDLE_PHYSICAL_POLICY, PADDLE_FIREWALL_POLICY):
         raise ValueError("AV_PADDLE_NETWORK_POLICY")
     return {'engine':'PP_STRUCTURE_V3_LOCAL','versions':{'paddlepaddle':'3.2.0','paddleocr':'3.3.2','paddlex':'3.3.12'},
             'python':'3.12.10','device':'cpu','cpu_threads':4,'precision':'fp32',
@@ -464,14 +479,15 @@ def paddle_identity(network_policy=PADDLE_PHYSICAL_POLICY):
 
 
 def runtime_paddle_identity():
-    return paddle_identity(PADDLE_FIREWALL_POLICY if firewall_token() is not None
-                           else PADDLE_PHYSICAL_POLICY)
+    return paddle_identity(paddle_network_policy())
 
 
 def valid_paddle_identity(identity):
     # Historical physical-isolation records remain byte-compatible and
     # readable independently of the currently selected execution mode.
-    return identity in (paddle_identity(), paddle_identity(PADDLE_FIREWALL_POLICY))
+    return identity in (paddle_identity(PADDLE_LOCAL_POLICY),
+                        paddle_identity(PADDLE_PHYSICAL_POLICY),
+                        paddle_identity(PADDLE_FIREWALL_POLICY))
 
 
 def file_digest(path):
@@ -601,9 +617,14 @@ if ($bypass.Count -ne 0) { exit 2 }
 
 
 def offline_gate():
-    token = firewall_token()
-    if token is not None:
-        firewall_gate(token)
+    # Historical entry point: enforce the selected local execution policy.
+    # Connected local mode is not a claim of network isolation. Pinned
+    # assets, dependency validation and the worker model guards still apply.
+    policy = paddle_network_policy()
+    if policy == PADDLE_LOCAL_POLICY:
+        return
+    if policy == PADDLE_FIREWALL_POLICY:
+        firewall_gate(firewall_token())
         return
     # The same physical isolation predicate proven by the R01 operator.
     # Sampled checks, not a continuous OS network security boundary.

@@ -156,9 +156,15 @@ class PaddleFirewallContractTests(unittest.TestCase):
     def test_legacy_identity_and_versioned_firewall_identity(self):
         import os
         with patch.dict(os.environ, clear=True):
-            old=s.paddle_identity()
-            self.assertEqual(s.runtime_paddle_identity(),old)
+            local=s.paddle_identity()
+            old=s.paddle_identity(s.PADDLE_PHYSICAL_POLICY)
+            self.assertEqual(s.runtime_paddle_identity(),local)
+            self.assertEqual(local["network_policy"],"LOCAL_PINNED_MODELS_V1")
             self.assertEqual(old["network_policy"],"PHYSICAL_ISOLATION_SAMPLED_V4")
+            self.assertNotEqual(old,local)
+            self.assertTrue(s.valid_paddle_identity(local))
+            with patch.dict(os.environ,{s.PADDLE_POLICY_ENV:s.PADDLE_PHYSICAL_POLICY}):
+                self.assertEqual(s.runtime_paddle_identity(),old)
             with patch.dict(os.environ,{s.PADDLE_FIREWALL_ENV:"a"*32}):
                 new=s.runtime_paddle_identity()
                 self.assertNotEqual(old,new)
@@ -166,10 +172,36 @@ class PaddleFirewallContractTests(unittest.TestCase):
                 self.assertTrue(s.valid_paddle_identity(old))
                 self.assertTrue(s.valid_paddle_identity(new))
                 self.assertFalse(s.valid_paddle_identity({**new,"network_policy":"UNKNOWN"}))
-                self.assertEqual(s.paddle_identity(),old)
+                self.assertEqual(s.paddle_identity(),local)
             with patch.dict(os.environ,{s.PADDLE_FIREWALL_ENV:";not a token"}):
                 with self.assertRaisesRegex(ValueError,"AV_PADDLE_FIREWALL_TOKEN"):
                     s.offline_gate()
+
+    def test_connected_default_and_explicit_policy_fail_closed(self):
+        import os, subprocess
+        with patch.dict(os.environ, clear=True), patch("subprocess.run") as run:
+            s.offline_gate()
+            run.assert_not_called()
+            with patch.dict(os.environ,{s.PADDLE_POLICY_ENV:s.PADDLE_LOCAL_POLICY}):
+                s.offline_gate()
+                run.assert_not_called()
+            for env,code in (
+                ({s.PADDLE_POLICY_ENV:"UNKNOWN"},"AV_PADDLE_NETWORK_POLICY"),
+                ({s.PADDLE_POLICY_ENV:""},"AV_PADDLE_NETWORK_POLICY"),
+                ({s.PADDLE_POLICY_ENV:s.PADDLE_FIREWALL_POLICY},"AV_PADDLE_NETWORK_POLICY_CONFLICT"),
+                ({s.PADDLE_POLICY_ENV:s.PADDLE_LOCAL_POLICY,s.PADDLE_FIREWALL_ENV:"a"*32},"AV_PADDLE_NETWORK_POLICY_CONFLICT"),
+                ({s.PADDLE_POLICY_ENV:s.PADDLE_PHYSICAL_POLICY,s.PADDLE_FIREWALL_ENV:"a"*32},"AV_PADDLE_NETWORK_POLICY_CONFLICT"),
+            ):
+                with patch.dict(os.environ,env,clear=True):
+                    with self.assertRaisesRegex(ValueError,"^"+code+"$"):
+                        s.offline_gate()
+            run.assert_not_called()
+            with patch.dict(os.environ,{s.PADDLE_POLICY_ENV:s.PADDLE_PHYSICAL_POLICY}), patch("os.name","nt"):
+                run.return_value=subprocess.CompletedProcess([],2,b"",b"")
+                with self.assertRaisesRegex(ValueError,"AV_PADDLE_NETWORK_NOT_ISOLATED"):
+                    s.offline_gate()
+                run.return_value=subprocess.CompletedProcess([],0,b"ISOLATED\n",b"")
+                s.offline_gate()
 
     def test_firewall_token_does_not_bypass_gate(self):
         import os, subprocess, base64

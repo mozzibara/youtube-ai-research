@@ -22,6 +22,26 @@ python -m ytresearch phase5d-stress --workers 12 --rounds 3
 
 **These commands are designed for synthetic fixtures and are not permission to run production video ingestion or paid AI model calls.** CI runs entirely offline after installing dependencies.
 
+## Local visual extraction policy
+
+With the existing prepared R01 PaddleOCR environment, the default
+`LOCAL_PINNED_MODELS_V1` uses only pinned local model paths and the
+existing dependency/asset checks. The host may remain connected; no
+network adapter change, firewall mutation or elevation is needed.
+This mode does not attest absence of library traffic or grant permission
+for downloads, external AI APIs, AGY/ACP, or production dispatch.
+
+For optional strict physical isolation set the environment variable
+`YTR_PADDLE_NETWORK_POLICY=PHYSICAL_ISOLATION_SAMPLED_V4` before
+preparing/resuming a job. The original firewall mode remains opt-in
+via the exact owned `YTR_PADDLE_FIREWALL_TOKEN` (or explicit
+`HOST_FIREWALL_DENY_ALL_SAMPLED_V1` with a valid token); the strict
+gate is unchanged and its actual Windows compatibility is unresolved.
+Clear the optional variables for default local mode. Invalid/conflicting
+settings fail closed; no automatic fallback. Historical sealed jobs
+remain readable; uncompleted jobs require the same policy on resume.
+The connected default is not a substitute for an offline isolation claim.
+
 ## Data separation
 
 - `research/`, `data/`, `cache/` and `sources.csv` hold private runtime material and are not included in the public source tree.

@@ -46,9 +46,11 @@ def start(args):
     key=c.prepare(root,source,doc,ocr=args.ocr,language=args.language,speech=speech,
                   sample_ms=args.sample_ms,max_frames=args.max_frames,
                   max_evidence_bytes=args.max_evidence_bytes,scan_timeout=args.scan_timeout,paddle_root=args.paddle_root)
-    policy=c.load(root,key)[2]["policy"]
+    job=c.load(root,key)[2]
+    policy=job["policy"]
     preview={"job_id":key,"duration_ms":doc["duration_ms"],
              "visual_sampling_policy":policy,
+             "visual_network_policy":job["specialist"]["network_policy"] if args.paddle_root else None,
              "coverage_status":"PLANNED_NOT_MEASURED",
              "resolution":[doc["visual"]["metadata"]["width"],doc["visual"]["metadata"]["height"]],
              "speech_status":"ARCHIVED" if speech else doc["audio_status"],
@@ -74,7 +76,7 @@ def add_parsers(sub):
     start.add_argument("--confirm-download",action="store_true")
     start.add_argument("--run-local",action="store_true")
     start.add_argument("--ocr",action="store_true",help="Legacy explicit Tesseract only; not a fallback")
-    start.add_argument("--paddle-root",help="Exact prepared local R01 environment; isolate network before execution")
+    start.add_argument("--paddle-root",help="Exact prepared local R01 environment; connected local models by default; optional explicit YTR_PADDLE_NETWORK_POLICY")
     start.add_argument("--language",default="eng")
     start.add_argument("--sample-ms",type=int,default=1000)
     start.add_argument("--max-frames",type=int,default=3000)

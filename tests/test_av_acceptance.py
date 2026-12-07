@@ -46,6 +46,14 @@ class SelectedIntegrationTests(unittest.TestCase):
             with patch.object(sp,"check_prepared"),patch.object(sp,"PaddleWorker",return_value=fake),patch.object(e,"tesseract",side_effect=AssertionError("fallback")):
                 key=c.prepare(out,src,doc,paddle_root=root)
                 self.assertEqual(c.load(out,key)[2]["schema"],"av_job_v5")
+                self.assertEqual(c.load(out,key)[2]["specialist"]["network_policy"],sp.PADDLE_LOCAL_POLICY)
+                with patch.dict(os.environ,{sp.PADDLE_POLICY_ENV:sp.PADDLE_PHYSICAL_POLICY}):
+                    legacy=c.prepare(out,src,doc,paddle_root=root)
+                    self.assertNotEqual(key,legacy)
+                with self.assertRaisesRegex(b.BatchError,"AV_PADDLE_NETWORK_POLICY_MISMATCH"):
+                    c.execute(out,src,legacy,paddle_root=root)
+                self.assertFalse((out/"av-jobs"/legacy/"started").exists())
+                fake.predict.assert_not_called()
                 def pause_after_prediction(*args):
                     c.pause(out,key)
                     return raw
@@ -59,6 +67,8 @@ class SelectedIntegrationTests(unittest.TestCase):
                 self.assertEqual(fake.predict.call_count,1)
                 base=Path("av-jobs")/key
                 self.assertEqual(c.verify(out,key)["visual_engine_contract"],sp.paddle_identity())
+                with patch.dict(os.environ,{sp.PADDLE_POLICY_ENV:sp.PADDLE_PHYSICAL_POLICY}):
+                    self.assertEqual(c.verify(out,key)["visual_engine_contract"],sp.paddle_identity(sp.PADDLE_LOCAL_POLICY))
                 self.assertEqual(c.read(out,base/"structure.json")["schema"],"av_structure_paddle_v1")
                 self.assertEqual(c.execute(out,src,key,resume=True)["status"],"REVIEW_REQUIRED_COMPLETE")
                 self.assertEqual(fake.predict.call_count,1)

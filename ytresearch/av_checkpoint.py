@@ -222,7 +222,7 @@ def execute(root,source_root,key,*,resume=False,paddle_root=None):
         if selected:
             s.need(job["specialist"] == sp.runtime_paddle_identity(), "AV_PADDLE_NETWORK_POLICY_MISMATCH")
             sp.check_prepared(paddle_root)
-            if sp.firewall_token() is not None: sp.offline_gate()
+            sp.offline_gate()
         if exists(root,base/"started"):
             s.need(resume is True,"AV_EXPLICIT_LOCAL_RESUME_REQUIRED")
         else:

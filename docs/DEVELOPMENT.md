@@ -5899,3 +5899,37 @@ provider internal requests UNKNOWN. RELEASE HOLD.
   representative Gold pending, R04 boundary unverified, R05 BLOCKED,
   R06 NOT AUTHORIZED. New authorized submissions/reservations 0; provider
   internal requests UNKNOWN; RELEASE HOLD. No main merge or release.
+
+
+### 2026-12-07 — R01 owner-approved connected local pinned-model default
+
+- CI #359 run 47782366867 reports completed SUCCESS (workflow metadata).
+  CI #357 v2 actual diagnostic identified RULE_ENFORCEMENT_COUNT,
+  Inbound, MULTIPLE, exit 2, empty stderr; sampled policy rejected,
+  no OCR started, cleanup REMOVED_VERIFIED. Actual array values unknown.
+  The remaining firewall diagnostic/compatibility work is now outside
+  mandatory R01-R05 by explicit owner approval; no predicate relaxation
+  or claim of actual firewall acceptance. Prior reports remain valid.
+- Owner explicitly approved default LOCAL_PINNED_MODELS_V1, host network
+  connected, no UAC or host adapter/firewall changes. Amend locked scope
+  narrowly using the existing policy-transition mechanism and unchanged
+  path allowlist. Local pinned assets, dependencies, model-directory
+  guards, private caches, no download/fallback/remote dispatch unchanged.
+  Connected mode cannot attest zero external traffic; no isolation claim.
+- Three distinct policy identities remain valid for immutable job and
+  bundle verification. New jobs default local; unfinished old jobs need
+  original explicit policy. Invalid/conflicting policy/token fails closed;
+  legacy valid token selects strict firewall mode. No auto fallback.
+  Selected job execution checks policy/gate before started receipt.
+  CLI preview records selected policy. Existing strict gate bodies
+  retained. Tests exercise default/no PowerShell, explicit physical,
+  token conflict/unknown, strict firewall failure, distinct job identity,
+  resume mismatch and cross-policy sealed verification.
+- Standard full Windows/Ubuntu CI required before pinning a revised
+  operator runner or claiming engineering regression pass. No actual
+  inference, AGY/ACP connection, acquisition, package/model installation,
+  production write/reservation/submission or release by this change.
+  R01-R03 actual applicable quality and independent Gold pending,
+  R04 actual boundary unverified, R05 BLOCKED, R06 NOT AUTHORIZED.
+  New model submissions and reservations 0, provider usage UNKNOWN.
+  RELEASE HOLD.
