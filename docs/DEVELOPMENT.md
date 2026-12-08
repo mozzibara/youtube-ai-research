@@ -6215,3 +6215,51 @@ unchanged. CI #363 documentation-only run 47999611565 completed SUCCESS
   production modification, merge or release. R01-R03 actual quality
   pending, R04 actual boundary unverified, R05 BLOCKED,
   R06 NOT AUTHORIZED. RELEASE HOLD.
+
+
+### 2026-12-08 — R01 CI #365 verified deferred-model lifecycle baseline
+
+- Exact executable head 23a81fb8217a9c6b9894c44c361de7aa2e042bf2,
+  Git tree 395addad1aff8dc57975ffe6d8b184ba3dd8f68b, 83 ytresearch
+  blobs, untruncated tree. Product av_specialist.py blob
+  4d21801660b33ea33b7d524ce214e729e2632e65 unchanged from R01 fix.
+  Scope pin 52b4e134771a41e8bcd95acd9cef7efe34fb4f48 unchanged.
+  PR #31 OPEN/DRAFT; main 0b56dbec10c55c310e4e29cd357645af899c05ea.
+- CI #365 run 48003168737 attempt 1, actual merge checkout
+  3665822a28b1e37e7dfe4119966d7cdcf2b9ff31, all three jobs SUCCESS.
+  Windows job 147262996122: 914/914 PASS, 885.087s, zero skips,
+  failures or errors. Ubuntu job 147262995921: 904 PASS + 10
+  expected platform skips, 124.461s, zero failures/errors.
+  Both platforms PASS all four PaddleLoadingLifecycleTests,
+  three PaddleFirewallContractTests, four SelectedIntegrationTests
+  and 26 PairedOfflineTests. Compilation and all existing WP4/WP5
+  preflights PASS. CI #364 syntax regression resolved. Audit job
+  147262943343: PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+  FINAL_SCOPE_PASS changed=8 locked_policy=52b4e134771a41e8bcd95acd9cef7efe34fb4f48.
+  No error/warning annotation markers in retrieved logs; not a
+  separate annotation API audit.
+- Unique exact ASCII WP5_OFFLINE_ACCEPTANCE JSON independently
+  SHA-256 hashed without reserialization (empty and abc known-answer
+  tests passed). Windows 21118 bytes:
+  f7b72cfa73ef23e2cdb2f49ce02271d50811799a88c4ff4b69206ad3edb9ac9b
+  Ubuntu 2470 bytes:
+  ec1792a6a35c72741ff2ab2a0894a6cc1d119a995fdaba0213c2ce8040ca2ae6
+  Both match logged digests, run/attempt/head/checkout, unit counts,
+  required_platform_evidence_complete=true. Windows nine required
+  native checks true; Ubuntu journal_process_kill=true.
+  model_requests=0, LIVE_EXECUTION_AUTHORIZED=false,
+  actual_transport=BLOCKED, provider_usage=UNKNOWN,
+  RELEASE_READY=false, release=HOLD. Structural evidence only.
+- No new observed regression requiring source or test changes.
+  Freeze executable CI #365 baseline; this append-only documentation
+  descendant does not change it. The deferred-model correction is
+  verified in synthetic regression, not yet actual Windows Paddle
+  inference. Existing CI #360 v3 runner remains pinned to old code;
+  revise and verify its pins before any separately approved local
+  continuation. Preserve Lecture scan and nine checkpoints; do not
+  redo selection, acquire assets, or reset existing evidence.
+  R01-R03 actual applicable quality pending, representative groups
+  and independent Gold missing, R04 actual boundary unverified,
+  R05 BLOCKED, R06 NOT AUTHORIZED. No actual OCR, AGY/ACP launch,
+  provider dispatch, reservation, production write, merge or release
+  performed by this verification. RELEASE HOLD.
