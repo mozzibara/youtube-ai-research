@@ -437,6 +437,7 @@ PADDLE_MODELS = frozenset({
     'SLANet_plus','RT-DETR-L_wired_table_cell_det','RT-DETR-L_wireless_table_cell_det',
     'PP-FormulaNet_plus-L','PP-LCNet_x1_0_doc_ori',
 })
+PADDLE_TABLE_ORIENTATION_MODEL = 'PP-LCNet_x1_0_doc_ori'
 PADDLE_RAW_LIMIT=32*1024**2
 
 
@@ -650,6 +651,16 @@ if($ip.Count -ne 0 -or $defaults.Count -ne 0){exit 2}
     if r.returncode!=0 or r.stdout.strip()!=b'ISOLATED':raise ValueError('AV_PADDLE_NETWORK_NOT_ISOLATED')
 
 
+def validate_paddle_loaded(loaded, skipped, *, table_observed=False):
+    # PaddleX 3.3.12 TableRecognitionV2 constructs its orientation model
+    # on the first table predict, not at pipeline construction. All eleven
+    # assets are still pinned; only this known model may be deferred.
+    actual=set(loaded)
+    required=PADDLE_MODELS if table_observed else PADDLE_MODELS-{PADDLE_TABLE_ORIENTATION_MODEL}
+    if not required<=actual<=PADDLE_MODELS or skipped!=['PP-Chart2Table']:
+        raise ValueError('AV_PADDLE_LOADED_MODELS')
+
+
 def selected_worker(asset_root, exchange):
     """One owned interpreter in the existing isolated R01 venv; local JSON only."""
     import sys,json,os,platform,struct,importlib.metadata as md
@@ -700,13 +711,16 @@ def selected_worker(asset_root, exchange):
             skipped.append(name);return None
         if name not in PADDLE_MODELS or not isinstance(directory,str) or Path(directory)!=root/'models'/name or config.get('genai_config'):
             raise ValueError('AV_PADDLE_UNBOUND_MODEL')
+        if name==PADDLE_TABLE_ORIENTATION_MODEL and type(self).__name__!='_TableRecognitionPipelineV2':
+            raise ValueError('AV_PADDLE_UNBOUND_MODEL')
+        checked_path(root,'models/'+name)
         model=original(self,config,**kwargs);loaded.append(name);return model
     def forbidden(self,name):raise ValueError('AV_PADDLE_FALLBACK_BLOCKED')
     BasePipeline.create_model=guarded;manager.__getitem__=forbidden
     pipeline=None
     try:
         pipeline=PPStructureV3(paddlex_config=cfg,device='cpu',cpu_threads=4,enable_hpi=False,enable_mkldnn=False,enable_cinn=False,precision='fp32')
-        if set(loaded)!=PADDLE_MODELS or skipped!=['PP-Chart2Table']:raise ValueError('AV_PADDLE_LOADED_MODELS')
+        validate_paddle_loaded(loaded,skipped)
         offline_gate()
         (exchange/'ready').write_text('READY',encoding='ascii')
         for i,line in enumerate(sys.stdin,1):
@@ -714,8 +728,9 @@ def selected_worker(asset_root, exchange):
             p=Path(req['frame'])
             if not p.is_file() or p.is_symlink() or file_digest(p)!=req['sha256']:raise ValueError('AV_PADDLE_FRAME_CHANGED')
             offline_gate()
-            results=pipeline.predict(str(p),use_doc_orientation_classify=False,use_doc_unwarping=False,use_textline_orientation=False,use_seal_recognition=False,use_table_recognition=True,use_formula_recognition=True,use_chart_recognition=False,use_region_detection=True)
+            results=pipeline.predict(str(p),use_doc_orientation_classify=False,use_doc_unwarping=False,use_textline_orientation=False,use_seal_recognition=False,use_table_recognition=True,use_formula_recognition=True,use_chart_recognition=False,use_region_detection=True,use_table_orientation_classify=True)
             if len(results)!=1:raise ValueError('AV_PADDLE_RESULT_COUNT')
+            validate_paddle_loaded(loaded,skipped,table_observed=bool(results[0]['table_res_list']))
             path=exchange/('%06d.json'%i)
             results[0].save_to_json(str(path))
             if not path.is_file() or path.stat().st_size>PADDLE_RAW_LIMIT or file_digest(p)!=req['sha256']:raise ValueError('AV_PADDLE_OUTPUT_INVALID')

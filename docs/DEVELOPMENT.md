@@ -6109,3 +6109,67 @@ provider internal requests UNKNOWN. RELEASE HOLD.
   and quality pending; R02 representative Gold/long run missing;
   R03 actual bundle pending; R04 actual boundary unverified;
   R05 BLOCKED, R06 NOT AUTHORIZED. RELEASE HOLD.
+
+
+### 2026-12-08 — R01 correct version-specific Paddle model initialization lifecycle
+
+Primary R01; actual fixture-lecture blocked before first OCR persistence.
+Minimum allowed files: av_specialist.py, test_av_specialist.py and this
+append-only record. Scope lock, CI wiring and asset/engine identity
+unchanged. CI #363 documentation-only run 47999611565 completed SUCCESS
+(metadata only); previous executable baseline CI #360 remains verified.
+
+- Actual v3 return-summary: 6089 bytes SHA-256
+  99197717c1ab743206c0f1b6f042e88b30846f70c90a39545f31eb163580816f.
+  Existing scan SHA-256
+  2efc826d057b564ba1c25e7adf97215c5b7141e24771c360b4f97f4a7c4676c9
+  and all 9 preexisting checkpoints reported preserved. Elapsed 47.109s,
+  CLI exit 1 ValueError, parent AV_PADDLE_WORKER_STOPPED during __enter__,
+  worker log observed AV_PADDLE_LOADED_MODELS, exit 1, READY absent,
+  zero parent frame requests. Full private tail 2972 bytes SHA-256
+  bf768289ff270b88427c38d15612cb5a56e8aa23854072a3056ad99f3ebf6210
+  remains on operator PC; creation-name counts not directly acquired.
+- Recovered exact embedded Python source from historical V4 PowerShell
+  script text in Library (decoded 15197 bytes); same PPStructureV3
+  constructor and pinned guarded model creation. V4 checks chart skip
+  immediately but records loaded models in finally after warm-up and
+  12 frame predictions. Prior independently verified V4 report records
+  11 distinct models / 13 creation entries, not the constructor-time set.
+  Original ZIP located but raw-byte access unavailable this turn.
+- Version-matched vendor source PaddleX v3.3.12
+  paddlex/inference/pipelines/table_recognition/pipeline_v2.py lines
+  150-153 sets table_orientation_classify_model=None; lines 1159-1165
+  creates it inside predict, and 1207-1217 may lazily create a duplicate
+  OCR pipeline. Layout parsing pipeline_v2.py lines 1185-1206 calls
+  table recognition with orientation flag forwarded; result key
+  table_res_list at 1302. PaddleOCR v3.3.2 PPStructureV3 predict defaults
+  to use_table_orientation_classify=True. The product's constructor-time
+  equality of all 11 is incompatible with this lifecycle; it rejects a
+  valid 10-eager-model startup. Actual per-name creation log unavailable,
+  so additional runtime mismatch is not ruled out.
+- Fix: require all ten eager models and allow only the single known
+  deferred PP-LCNet_x1_0_doc_ori before READY; require all eleven when
+  a frame produces table results before sealing raw output. Explicitly
+  retain table orientation=True. Deferred model creation is restricted
+  to _TableRecognitionPipelineV2; exact local paths, approved model set,
+  no genai config, fallback rejection, reparse validation and full
+  before/after asset hash checks preserved. Duplicate approved OCR
+  constructors remain valid. No extra warm-up or model acquisition.
+  No change to projection schema, immutable Job Identity, network
+  policy, asset hashes, existing scan or checkpoint contract.
+- Added four worker-lifecycle regression tests (ten synthetic cases):
+  lecture without unused orientation, second-frame table with all 11
+  and 13 constructor calls, missing eager/chart/lazy model rejection,
+  wrong owner/path, remote config, unknown model and fallback rejection.
+  In a local Python harness containing the corrected worker source,
+  mocked prepared-asset/environment and vendor modules, 4/4 tests passed
+  (0.057s). Standard Windows/Ubuntu full CI required for exact committed
+  code. Actual Windows Paddle inference not performed in this turn.
+  No relaxation of quality threshold or requirement to demonstrate
+  actual table recognition, and no claim of current real model loading.
+- Preserve the existing Lecture job and nine checkpoints; use only
+  exact newly verified code after CI and explicit operator approval.
+  R01-R03 actual quality pending, representative groups/Gold missing;
+  R04 actual boundary unverified; R05 BLOCKED; R06 NOT AUTHORIZED.
+  AGY/ACP launches, external AI dispatch, downloads, installation,
+  production reservation/submission all zero. RELEASE HOLD.

@@ -238,5 +238,106 @@ class PaddleFirewallContractTests(unittest.TestCase):
                 s.offline_gate()
 
 
+class PaddleLoadingLifecycleTests(unittest.TestCase):
+    def run_worker_case(self, case, expected=None):
+        # Exact version-specific lifecycle, synthetic models only. No Paddle imports,
+        # model weights, network or user environment are used by standard CI.
+        import importlib.metadata, io, json, os, sys
+        from types import SimpleNamespace
+        lazy='PP-LCNet_x1_0_doc_ori'
+        eager=s.PADDLE_MODELS-{lazy}
+        self.assertEqual(len(eager),10)
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve();exchange=root/'exchange';exchange.mkdir()
+            (root/'requirements.lock').write_text('',encoding='ascii')
+            (root/'effective-pipeline-v4.yaml').write_text('synthetic',encoding='ascii')
+            models={n:{'model_name':n,'model_dir':'placeholder'} for n in s.PADDLE_MODELS}
+            for name in models:(root/'models'/name).mkdir(parents=True)
+            cfg={'use_chart_recognition':False,'models':models}
+            frame=root/'frame.png';frame.write_bytes(b'synthetic frame')
+            count=2 if case=='table' else 1
+            request=json.dumps({'frame':str(frame),'sha256':s.file_digest(frame)})+'\n'
+            created=[];predictions=[]
+            class BasePipeline:
+                def create_model(self,config,**kwargs):
+                    created.append(config['model_name']);return object()
+            class _LayoutParsingPipelineV2(BasePipeline):
+                use_chart_recognition=False
+            class _TableRecognitionPipelineV2(BasePipeline):pass
+            class Manager:
+                def __getitem__(self,name):raise AssertionError('unprotected lookup')
+            manager=Manager()
+            original=BasePipeline.create_model;lookup=Manager.__getitem__
+            class Result(dict):
+                def save_to_json(self,path):Path(path).write_text(json.dumps(self),encoding='ascii')
+            test=self
+            class Pipeline:
+                def __init__(self,**kwargs):
+                    self.layout=_LayoutParsingPipelineV2();self.table=_TableRecognitionPipelineV2()
+                    for name in sorted(eager):
+                        if case=='missing_eager' and name=='PP-DocBlockLayout':continue
+                        self.layout.create_model(models[name])
+                    if case!='missing_chart':
+                        self.layout.create_model({'model_name':'PP-Chart2Table','model_dir':None})
+                def predict(self,path,**kwargs):
+                    test.assertTrue((exchange/'ready').is_file())
+                    test.assertIs(kwargs['use_table_orientation_classify'],True)
+                    predictions.append(path)
+                    if case=='fallback':manager[lazy]
+                    if case=='bad_owner':self.layout.create_model(models[lazy])
+                    if case=='bad_dir':self.table.create_model({**models[lazy],'model_dir':str(root/'wrong')})
+                    if case=='remote':self.table.create_model({**models[lazy],'genai_config':{'api':'forbidden'}})
+                    if case=='unknown':self.table.create_model({'model_name':'not-pinned','model_dir':str(root/'wrong')})
+                    if case=='table' and len(predictions)==2:
+                        self.table.create_model(models[lazy])
+                        # PaddleX may also lazily construct a second OCR subpipeline.
+                        for name in ('PP-OCRv5_server_det','korean_PP-OCRv5_mobile_rec'):
+                            self.table.create_model(models[name])
+                    table=(case=='missing_lazy' or (case=='table' and len(predictions)==2))
+                    return [Result(table_res_list=[{}] if table else [])]
+                def close(self):pass
+            modules={'yaml':SimpleNamespace(safe_load=lambda _:cfg),
+                     'paddleocr':SimpleNamespace(PPStructureV3=Pipeline),
+                     'paddlex.inference.pipelines.base':SimpleNamespace(BasePipeline=BasePipeline),
+                     'paddlex.inference.utils.official_models':SimpleNamespace(official_models=manager)}
+            with patch.dict(sys.modules,modules),patch.dict(os.environ,clear=True), \
+                 patch.object(sys,'version_info',(3,12,10)),patch('platform.machine',return_value='AMD64'), \
+                 patch.object(sys,'stdin',io.StringIO(request*count)),patch.object(s,'offline_gate'), \
+                 patch.object(s,'check_prepared',return_value=Path(sys.executable)) as assets:
+                if expected:
+                    with self.assertRaisesRegex(ValueError,'^'+expected+'
+):s.selected_worker(root,exchange)
+                else:
+                    s.selected_worker(root,exchange)
+                    self.assertEqual(assets.call_count,2)
+                    self.assertTrue(all(c.kwargs=={'full':True} for c in assets.call_args_list))
+            self.assertIs(BasePipeline.create_model,original)
+            self.assertIs(Manager.__getitem__,lookup)
+            self.assertEqual(len(list(exchange.glob('*.done'))),0 if expected else count)
+            self.assertEqual((exchange/'ready').is_file(),case not in ('missing_eager','missing_chart'))
+            if expected:self.assertNotIn(lazy,created)
+            return created,predictions
+
+    def test_lecture_needs_no_unused_lazy_model(self):
+        created,predictions=self.run_worker_case('lecture')
+        self.assertEqual(set(created),s.PADDLE_MODELS-{'PP-LCNet_x1_0_doc_ori'})
+        self.assertEqual(len(predictions),1)
+
+    def test_table_late_initialization_and_repeated_ocr(self):
+        created,predictions=self.run_worker_case('table')
+        self.assertEqual(set(created),s.PADDLE_MODELS)
+        self.assertEqual(len(created),13)
+        self.assertEqual(len(predictions),2)
+
+    def test_missing_required_models_or_chart_rejected(self):
+        for case in ('missing_eager','missing_chart','missing_lazy'):
+            with self.subTest(case=case):self.run_worker_case(case,'AV_PADDLE_LOADED_MODELS')
+
+    def test_deferred_model_guard_remains_fail_closed(self):
+        for case in ('bad_owner','bad_dir','remote','unknown','fallback'):
+            with self.subTest(case=case):
+                self.run_worker_case(case,'AV_PADDLE_FALLBACK_BLOCKED' if case=='fallback' else 'AV_PADDLE_UNBOUND_MODEL')
+
+
 if __name__=="__main__":
     unittest.main()
