@@ -305,8 +305,9 @@ class PaddleLoadingLifecycleTests(unittest.TestCase):
                  patch.object(sys,'stdin',io.StringIO(request*count)),patch.object(s,'offline_gate'), \
                  patch.object(s,'check_prepared',return_value=Path(sys.executable)) as assets:
                 if expected:
-                    with self.assertRaisesRegex(ValueError,'^'+expected+'
-):s.selected_worker(root,exchange)
+                    with self.assertRaises(ValueError) as caught:
+                        s.selected_worker(root,exchange)
+                    self.assertEqual(str(caught.exception),expected)
                 else:
                     s.selected_worker(root,exchange)
                     self.assertEqual(assets.call_count,2)

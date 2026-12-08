@@ -6173,3 +6173,45 @@ unchanged. CI #363 documentation-only run 47999611565 completed SUCCESS
   R04 actual boundary unverified; R05 BLOCKED; R06 NOT AUTHORIZED.
   AGY/ACP launches, external AI dispatch, downloads, installation,
   production reservation/submission all zero. RELEASE HOLD.
+
+
+### 2026-12-08 — R01 CI #364 committed test syntax correction
+
+- Exact CI #364 run 48002480824, head
+  994c93eb02b3bd7ea49f7b9c94d69dfaf9cb8693, merge checkout
+  87130e5743907cd99774e6790c1cf27e2f3d1af9, completed FAILURE.
+  Windows job 147260757576 and Ubuntu job 147260757578 both fail
+  Compile source and tests: tests/test_av_specialist.py line 308,
+  SyntaxError: unterminated string literal. Unit suite, all preflights,
+  and safe Acceptance summary skipped. No new test counts or
+  Acceptance hash exist for this failed run. Audit job 147260701803
+  SUCCESS: PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+  FINAL_SCOPE_PASS changed=8 locked_policy=52b4e134771a41e8bcd95acd9cef7efe34fb4f48.
+- The committed added test class contained a broken regex assertion
+  across lines 308-309, unlike the separately tested local harness.
+  Reproduced that exact syntax failure in the extracted class.
+  Fix only the two broken lines: assertRaises(ValueError) followed by
+  exact exception-message equality. This retains error-class and
+  exact-code assertions without regex replacement ambiguity.
+  Existing test scenarios, production av_specialist.py, pinned assets,
+  scope policy and workflow untouched. Use literal split/join for the
+  single exact edit, not replacement-string interpolation.
+- Corrected added class (6383 ASCII bytes, FNV-1a 74ef2503) and
+  unchanged worker excerpt (5828 ASCII bytes, FNV-1a 1e4d469b)
+  matched the local focused harness's corresponding source fragments
+  after trimming trailing whitespace and adding LF (worker excerpt
+  excludes the initial def validate_paddle_loaded token). Python 3.12
+  grammar parse and compile passed on local Python 3.13.5 for the
+  harness files; all four lifecycle tests / ten subcases passed in
+  0.046s. This is a focused synthetic test, not full repository
+  compilation or real Paddle/Windows verification. FNV comparison
+  is a non-cryptographic consistency check, not acceptance evidence.
+  Full exact-commit Windows/Ubuntu CI still required.
+- CI #360 remains last independently verified executable baseline.
+  CI #364 is not usable as a new baseline. Preserve the existing
+  Lecture scan and nine checkpoints. No operator rerun before a
+  successful new CI baseline and revised runner; no AGY/ACP launch,
+  model requests, new reservation, download of weights/dependencies,
+  production modification, merge or release. R01-R03 actual quality
+  pending, R04 actual boundary unverified, R05 BLOCKED,
+  R06 NOT AUTHORIZED. RELEASE HOLD.
