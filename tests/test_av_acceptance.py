@@ -72,9 +72,26 @@ class SelectedIntegrationTests(unittest.TestCase):
                 self.assertEqual(c.read(out,base/"structure.json")["schema"],"av_structure_paddle_v1")
                 self.assertEqual(c.execute(out,src,key,resume=True)["status"],"REVIEW_REQUIRED_COMPLETE")
                 self.assertEqual(fake.predict.call_count,1)
+                from ytresearch import av_quality as q
+                manifest_before=(out/base/"manifest.json").read_bytes()
+                gold={"schema":"av_gold_v1","corpus":"synthetic","source_sha256":doc["visual"]["sha256"],
+                      "duration_ms":doc["duration_ms"],"speech_applicability":"NO_AUDIO_STREAM","speech":[],
+                      "windows":[{"id":"all","start_ms":0,"end_ms":doc["duration_ms"],
+                                  "text":"Lecture\nExample","salient_text":["Lecture","Example"],
+                                  "expected":{"slide":["Lecture","Example"]}}]}
+                original=q.evaluate(out,key,gold)
+                reviewed=q.evaluate(out,key,gold,review_projection_v2=True)
+                self.assertTrue(original["fixture_thresholds_met"])
+                self.assertTrue(reviewed["projection_review"]["candidate_thresholds_met"])
+                self.assertTrue(reviewed["projection_review"]["candidate_only"])
+                self.assertFalse(reviewed["fixture_thresholds_met"])
+                self.assertEqual(reviewed["screen_text"],original["screen_text"])
+                self.assertEqual((out/base/"manifest.json").read_bytes(),manifest_before)
+                self.assertEqual(fake.predict.call_count,1)
                 record=c.read(out,base/"visual.json")["records"][0]
                 (out/base/record["raw_path"]).write_bytes(b"{}")
                 with self.assertRaises(b.BatchError):c.verify(out,key)
+                with self.assertRaises(b.BatchError):q.evaluate(out,key,gold,review_projection_v2=True)
 
     def test_paired_cli_real_local_bundle_supplied_capture_only(self):
         # Exact 300s native source, mock OCR and synthetic claimed speech:

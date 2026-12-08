@@ -423,6 +423,146 @@ def diagram_geometry(image,labels,roi):
     return links
 
 
+PADDLE_REVIEW_PROJECTION = 'av_paddle_projection_review_v2'
+
+
+def screen_rows_review(words, formulas):
+    """Candidate physical rows from OCR boxes, never Gold or inferred glyphs."""
+    def inside(word, region):
+        x,y,w,h=word['bbox'];a,b,c,d=region['bbox']
+        return a<=x+w/2<=a+c and b<=y+h/2<=b+d
+    literal=[];math_observations=[]
+    for word in words:
+        if any(inside(word,r) and word['text'].strip()==r['raw_text'].strip() for r in formulas):
+            math_observations.append({**word,'literal_text':None,'reason':'FORMULA_ENGINE_LATEX_NOT_LITERAL_OCR'})
+        else:literal.append(word)
+    missing=[{'bbox':r['bbox'],'reason':'NO_INDEPENDENT_LITERAL_FORMULA_OCR'} for r in formulas
+             if not any(inside(w,r) for w in literal)]
+    groups=[];active=[]
+    max_height=max((w['bbox'][3] for w in literal),default=0)
+    def cy(w):return w['bbox'][1]+w['bbox'][3]/2
+    for word in sorted(literal,key=lambda w:(cy(w),w['bbox'][0])):
+        x,y,w,h=word['bbox'];center=cy(word)
+        active=[g for g in active if center-cy(g[0])<=max_height]
+        if len(active)>128:raise ValueError('AV_PADDLE_ROW_COMPLEXITY')
+        matches=[]
+        for g in active:
+            a,b,c,d=g[0]['bbox']
+            if min(y+h,b+d)-max(y,b)>=min(h,d)/2 and abs(center-cy(g[0]))<=max(h,d)/2:
+                matches.append(g)
+        if len(matches)==1:matches[0].append(word)
+        else:
+            group=[word];groups.append(group);active.append(group)
+    rows=[]
+    for g in groups:
+        g=sorted(g,key=lambda w:(w['bbox'][0],w['bbox'][1]))
+        x=min(w['bbox'][0] for w in g);y=min(w['bbox'][1] for w in g)
+        r=max(w['bbox'][0]+w['bbox'][2] for w in g);b=max(w['bbox'][1]+w['bbox'][3] for w in g)
+        rows.append({'text':' '.join(w['text'] for w in g),'bbox':[x,y,r-x,b-y],
+                     'words':g,'reading_order_verified':False,'whitespace_exact':False})
+    rows.sort(key=lambda w:(w['bbox'][1],w['bbox'][0]))
+    return rows,math_observations,missing
+
+
+def review_chart_calibration(image, plot):
+    """Re-anchor candidate axes on pixels; never fit from reference values."""
+    import copy
+    image=image.convert('RGB');pixels=image.load();width,height=image.size
+    result=copy.deepcopy(plot)
+    result['calibration_review']='RETAINED_V1_UNRESOLVED'
+    result['spatial_assignment_verified']=False
+    x,top,w,h=plot['bbox'];right=x+w-1;bottom=top+h-1
+    if not (12<=x<right<width-5 and 5<=top<bottom<height-12 and w>=100 and h>=100):return result
+    def dark(a,b):return max(pixels[a,b])<80
+    def runs(values):
+        groups=[]
+        for v in values:
+            if groups and v==groups[-1][-1]+1:groups[-1].append(v)
+            else:groups.append([v])
+        return groups
+    def center(values,max_width=7):
+        groups=runs(values)
+        return median(groups[0]) if len(groups)==1 and len(groups[0])<=max_width else None
+    ys=range(top+10,bottom-10);xs=range(x+10,right-10)
+    origin_x=center([a for a in range(x-4,x+5) if sum(dark(a,b) for b in ys)>=.9*len(ys)])
+    origin_y=center([b for b in range(bottom-4,bottom+5) if sum(dark(a,b) for a in xs)>=.9*len(xs)])
+    if origin_x is None or origin_y is None:return result
+    xt=[];yt=[];explicit=[]
+    for label in plot['y_ticks']:
+        a,b,c,d=label['bbox'];ax=round(origin_x)
+        rows=[i for i in range(max(top,b-4),min(height,b+d+5,round(origin_y)+5))
+              if all(dark(j,i) for j in range(ax-8,ax-3))]
+        tick=center(rows)
+        if tick is None:return result
+        yt.append((tick,float(label['text'])))
+    for label in plot['x_ticks']:
+        a,b,c,d=label['bbox'];cx=a+c/2;ay=round(origin_y)
+        cols=[i for i in range(max(0,a-2),min(width,a+c+3))
+              if sum(dark(i,j) for j in range(ay+3,ay+9))>=4]
+        xt.append((cx,float(label['text']),label))
+        tick=center(cols)
+        if cols and tick is None:return result
+        explicit.append(tick)
+    xt.sort(key=lambda r:r[0]);yt.sort()
+    # The original x_ticks are already sorted; refuse ambiguous ordering.
+    if len(xt)<3 or len(yt)<3 or len(plot['series'])!=len(xt) or [r[2] for r in xt]!=plot['x_ticks']:return result
+    if all(v is not None for v in explicit):
+        xanchors=list(zip(explicit,[r[1] for r in xt]));method='VISIBLE_X_AND_Y_TICKS'
+    elif all(v is None for v in explicit):
+        a,_,c,_=xt[0][2]['bbox'];offset=xt[0][0]-origin_x
+        if not a<=origin_x<=a+c or abs(offset)>min(12,c/2):return result
+        xanchors=[(cx-offset,value) for cx,value,_ in xt];method='ORIGIN_ALIGNED_X_LABEL_CANDIDATE'
+    else:return result
+    def fit(rows,log=False):
+        if len(rows)<3 or any(rows[i][0]>=rows[i+1][0] for i in range(len(rows)-1)):return None
+        if log and any(v<=0 for _,v in rows):return None
+        vals=[math.log10(v) if log else v for _,v in rows]
+        slope=(vals[-1]-vals[0])/(rows[-1][0]-rows[0][0]);inter=vals[0]-slope*rows[0][0]
+        if slope==0 or not math.isfinite(slope) or any(abs((v-inter)/slope-p)>2 for v,(p,_) in zip(vals,rows)):return None
+        return slope,inter
+    if plot['scale'] not in ('linear','log10'):return result
+    log=plot['scale']=='log10'
+    xf=fit(xanchors);yf=fit(yt,log)
+    if xf is None or yf is None:return result
+    points=[]
+    for (_,val,_),old in zip(xt,plot['series']):
+        if old['x_label']!=val:return result
+        px=round((val-xf[1])/xf[0])
+        if not round(origin_x)<=px<=right:return result
+        blue=[]
+        for py in range(top,min(height,round(origin_y)+3)):
+            r,g,b=pixels[px,py]
+            if b>150 and b>r+70 and b>g+70:blue.append(py)
+        py=center(blue,8)
+        if py is None:return result
+        estimate=yf[0]*py+yf[1];delta=abs(yf[0])*old['pixel_tolerance']
+        if log and max(abs(estimate-delta),abs(estimate+delta))>300:return result
+        points.append({**old,'pixel':[px,py],'y_estimate':10**estimate if log else estimate,
+                       'y_interval':[10**(estimate-delta),10**(estimate+delta)] if log else [estimate-delta,estimate+delta]})
+    if len(points)!=len(xt):return result
+    result.update(x_fit=list(xf),y_fit=list(yf),series=points,calibration_review=method,
+                  calibration=method,axis_origin_pixel=[origin_x,origin_y],
+                  x_anchor_pixels=[a for a,_ in xanchors],y_tick_pixels=[a for a,_ in yt])
+    return result
+
+
+def reproject_paddle_review_v2(projection,image):
+    """Separate read-only candidate from the immutable v1 projection."""
+    import copy
+    if projection.get('schema')!=PADDLE_PROJECTION:raise ValueError('AV_PADDLE_REVIEW_SOURCE_SCHEMA')
+    out=copy.deepcopy(projection)
+    out['schema']=PADDLE_REVIEW_PROJECTION
+    out['screen_observations']=out['screen_lines']
+    rows,math_observations,missing=screen_rows_review(out['screen_observations'],out['formula'])
+    out['screen_lines']=rows
+    out['formula_screen_observations']=math_observations
+    out['screen_literal_missing_regions']=missing
+    for chart in out['chart']:
+        chart['plots']=[review_chart_calibration(image,plot) for plot in chart['plots']]
+    out['review_required']=True
+    return out
+
+
 # Selected local execution contract: exactly the previously reviewed R01
 # asset set, not a model name resolved from a provider or a mutable cache.
 PADDLE_FILES = {

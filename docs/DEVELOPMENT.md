@@ -6427,3 +6427,64 @@ threshold alteration. Existing CI #365 remains executable baseline.
   or provider call this turn. All remaining R01/R02/R03 exits
   OPEN, R04 actual boundary unverified, R05 BLOCKED,
   R06 NOT AUTHORIZED, RELEASE HOLD.
+
+
+### 2026-12-08 — R01 read-only versioned projection review on actual retained evidence
+
+Primary R01: physical row reconstruction, separate literal vs formula
+observations, and chart pixel calibration. Concrete unmet fixture targets.
+Allowed specialist/evaluator modules and their existing tests only, plus
+this append-only record. New review candidate schema, NOT a replacement
+for immutable v1 job identity, projection, checkpoints or manifest.
+
+- Exact previous uploaded ZIP and existing CI #365 retained projections,
+  PNGs and Gold reused; no new OCR or inference. Eight first-window
+  native images examined; candidate function receives no Gold.
+  7143 ASCII byte specialist helper SHA-256
+  b3c755c33b22a864501d7b9358e6f15b72fde6e4f59bcb94f779950fbf2b5d1b
+  in local source; consistency check FNV-1a 489f5df9.
+  Nine focused local tests PASS including actual chart and synthetic
+  rows/formula/ticks/ambiguous/absent trace and no mutation; Python
+  3.12 grammar and compile PASS on authoring interpreter. Existing
+  projection v1 implementation unchanged.
+- Row review groups overlapping vertical OCR boxes with fixed anchor,
+  original member words/confidences and candidate-only reading order.
+  Formula engine LaTeX duplicates with matching region geometry are
+  separated from literal screen OCR; two missing literal formula
+  regions in first formula observation explicitly recorded. No
+  guessed glyph, matrix cells, spelling or whitespace correction.
+  Pixel calibration re-centers visible dark axis strokes and y ticks;
+  x ticks preferred, else origin-aligned label candidate only, partial
+  or ambiguous ticks or missing trace retain unresolved v1 candidate.
+  Same existing scoring tolerance; no fit to Gold.
+- Independent first-window replay of submitted actual evidence:
+  Coding CER 2/170=1.176% and salient 2/4 unchanged. Math/data
+  CER 20/123=16.260% (prior 87/123=70.732%), salient 2/4 (prior 0/4).
+  Chart label content 16/16 (R02 correction); all six point candidates
+  within 2px under the candidate fit, errors 0.5..1.5px versus
+  4.5..7.25px before. Both actual plots lack explicit x ticks;
+  origin-aligned label estimate only, not independently verified
+  numeric/plot accuracy. Formula, code, terminal, table raw errors
+  remain. This is partial read-only replay, not a full sealed-bundle
+  evaluator invocation on the incomplete ZIP or general acceptance.
+- Existing av_quality CLI --review-projection-v2 explicitly opts in:
+  verify original v1 bundle, rehash exact PNG, in-memory review only,
+  score same first observation / Gold / thresholds. Report distinct
+  candidate_thresholds_met; fixture_thresholds_met is always false
+  in review mode, exit 2 even if candidate scores pass. Old default
+  evaluation unchanged except earlier R02 metric correction. New
+  specialist tests and existing synthetic selected-bundle integration
+  assertions cover no-clobber and tamper. Full exact CI pending;
+  integration assertions not executed on authoring host. No new
+  CLI command or automatic promotion. No actual user PC work this turn.
+- Discuss AGY only: local candidate remains below locked visual
+  targets. Existing R06 maximum two separately approved manual
+  attempt slots, same 300s A speech-only then B joint AV only after
+  A settles and passes independent review. Do not use extra attempts,
+  per-region remote retries or automatic fallback. If owner wishes
+  to permit a joint feasibility experiment before local quality
+  exit, explicitly amend the R05/R06 prerequisite without waiving
+  actual transport, Gold, fidelity, budget or release constraints.
+  No scope amendment or launch/connection/submission authorized
+  by this discussion. R01-R03 OPEN, R04 actual boundary unverified,
+  R05 BLOCKED, R06 NOT AUTHORIZED. RELEASE HOLD.

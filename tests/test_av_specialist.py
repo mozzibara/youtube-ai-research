@@ -340,5 +340,77 @@ class PaddleLoadingLifecycleTests(unittest.TestCase):
                 self.run_worker_case(case,'AV_PADDLE_FALLBACK_BLOCKED' if case=='fallback' else 'AV_PADDLE_UNBOUND_MODEL')
 
 
+class PaddleReviewProjectionTests(unittest.TestCase):
+    @staticmethod
+    def word(text,x,y,w=20,h=20):
+        return {'text':text,'bbox':[x,y,w,h],'confidence':.9}
+
+    def test_rows_preserve_glyphs_and_words(self):
+        a=[self.word('B',70,12),self.word('A',10,10),self.word('C',10,60)]
+        rows,maths,missing=s.screen_rows_review(a,[])
+        self.assertEqual([r['text'] for r in rows],['A B','C'])
+        self.assertEqual(rows[0]['words'],[a[1],a[0]])
+        self.assertFalse(rows[0]['reading_order_verified'])
+        self.assertEqual(maths,[]);self.assertEqual(missing,[])
+
+    def test_formula_latex_not_literal_and_no_fake_text(self):
+        a=self.word(r'\frac{3}{7}',10,10,60,60);b=self.word('value',10,100)
+        region={'bbox':[10,10,60,60],'raw_text':a['text']}
+        rows,maths,missing=s.screen_rows_review([a,b],[region])
+        self.assertEqual([r['text'] for r in rows],['value'])
+        self.assertIsNone(maths[0]['literal_text']);self.assertEqual(len(missing),1)
+        a=self.word(r'\frac{3}{7}',100,100)
+        rows,maths,missing=s.screen_rows_review([a],[region])
+        self.assertEqual(rows[0]['text'],a['text'])
+        self.assertEqual(maths,[]);self.assertEqual(len(missing),1)
+
+    def plot(self,explicit=False):
+        from PIL import Image,ImageDraw
+        im=Image.new('RGB',(400,400),'white');d=ImageDraw.Draw(im)
+        d.line((60,30,60,300),fill='black',width=3)
+        d.line((60,300,350,300),fill='black',width=3)
+        xt=[self.word(str(i),60+i*120-3,320,20,20) for i in range(3)]
+        yt=[self.word(str(i),20,290-i*120,20,20) for i in (2,1,0)]
+        for i in range(3):
+            d.line((50,300-i*120,60,300-i*120),fill='black',width=3)
+            if explicit:d.line((60+i*120,300,60+i*120,311),fill='black',width=3)
+        d.line((60,300,300,60),fill='blue',width=3)
+        p={'bbox':[59,30,292,270],'scale':'linear','x_ticks':xt,'y_ticks':yt,
+           'series':[{'x_label':float(i),'pixel_tolerance':10,'pixel':[67+120*i,293-120*i],
+                      'y_estimate':i,'y_interval':[i-.1,i+.1]} for i in range(3)],
+           'x_fit':[1/120,-67/120],'y_fit':[-1/120,2.5]}
+        return im,p
+
+    def test_visible_ticks_and_origin_candidate(self):
+        im,p=self.plot(True);out=s.review_chart_calibration(im,p)
+        self.assertEqual(out['calibration_review'],'VISIBLE_X_AND_Y_TICKS')
+        self.assertEqual(out['x_anchor_pixels'],[60,180,300])
+        self.assertFalse(out['spatial_assignment_verified'])
+        im,p=self.plot();out=s.review_chart_calibration(im,p)
+        self.assertEqual(out['calibration_review'],'ORIGIN_ALIGNED_X_LABEL_CANDIDATE')
+        self.assertEqual(out['x_anchor_pixels'],[60,180,300])
+        self.assertEqual(out['axis_origin_pixel'],[60,300])
+
+    def test_partial_ticks_and_missing_trace_abstain(self):
+        from PIL import ImageDraw
+        im,p=self.plot();ImageDraw.Draw(im).line((180,300,180,311),fill='black',width=3)
+        out=s.review_chart_calibration(im,p)
+        self.assertEqual(out['calibration_review'],'RETAINED_V1_UNRESOLVED')
+        self.assertEqual(out['series'],p['series'])
+        im,p=self.plot();ImageDraw.Draw(im).rectangle((170,40,190,280),fill='white')
+        self.assertEqual(s.review_chart_calibration(im,p)['calibration_review'],'RETAINED_V1_UNRESOLVED')
+
+    def test_reproject_preserves_source(self):
+        import copy
+        im,p=self.plot()
+        old={'schema':s.PADDLE_PROJECTION,'screen_lines':[self.word('a',10,10)],
+             'formula':[],'chart':[{'plots':[p]}],'code':[{'visible_line':'    x = theta'}]}
+        before=copy.deepcopy(old);out=s.reproject_paddle_review_v2(old,im)
+        self.assertEqual(old,before);self.assertEqual(out['code'],old['code'])
+        self.assertEqual(out['schema'],s.PADDLE_REVIEW_PROJECTION)
+        self.assertNotEqual(out['chart'],old['chart'])
+        self.assertEqual(out['screen_observations'],old['screen_lines'])
+
+
 if __name__=="__main__":
     unittest.main()

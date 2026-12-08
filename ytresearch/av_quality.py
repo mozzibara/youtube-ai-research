@@ -347,7 +347,34 @@ def marker(root,base,frame,rgb):
     return max(abs(a-z) for a,z in zip(actual,rgb))<=12
 
 
-def evaluate(root,key,gold):
+def review_selected_projection(root,base,index,side):
+    # Caller has already verified the original sealed bundle, including
+    # the v1 projection against raw OCR and its native PNG. No Gold input.
+    import io
+    from PIL import Image
+    from . import av_specialist as sp
+    s.need(side.get("schema")=="av_structure_paddle_v1","AV_PADDLE_REVIEW_SOURCE_SCHEMA")
+    rows=side["frames"];frames=index["frames"]
+    s.need([r["frame_id"] for r in rows]==[f["id"] for f in frames],"AV_PADDLE_REVIEW_FRAME_COVERAGE")
+    output=[];methods=Counter();missing=0
+    for row,frame in zip(rows,frames):
+        raw=b.read_bytes(b.safe_path(root,base/frame["path"]),limit=frame["size_bytes"])
+        s.need(len(raw)==frame["size_bytes"] and b.digest(raw)==frame["sha256"]==row["frame_sha256"],
+               "AV_PADDLE_REVIEW_FRAME_CHANGED")
+        with Image.open(io.BytesIO(raw)) as image:
+            s.need(image.size==(frame["width"],frame["height"]),"AV_PADDLE_REVIEW_FRAME_SIZE")
+            candidate=sp.reproject_paddle_review_v2(row["projection"],image)
+        output.append({**row,"projection":candidate})
+        missing+=len(candidate["screen_literal_missing_regions"])
+        methods.update(plot["calibration_review"] for chart in candidate["chart"] for plot in chart["plots"])
+    return {**side,"frames":output},{"schema":sp.PADDLE_REVIEW_PROJECTION,
+        "candidate_only":True,"original_bundle_unchanged":True,
+        "missing_literal_formula_regions_all_retained_frames":missing,
+        "chart_calibration_methods_all_retained_frames":dict(methods),
+        "chart_spatial_assignment_verified":False}
+
+
+def evaluate(root,key,gold,*,review_projection_v2=False):
     root,base,job=c.load(root,key)
     # Verifies original evidence hashes, canonical derived products and
     # immutable job contract. Does not run OCR, decoder or external tools.
@@ -360,6 +387,10 @@ def evaluate(root,key,gold):
     quality=c.read(root,base/"quality.json")
     frames=index["frames"]
     text_by_frame={x["frame_id"]:x["raw_content"] for x in timeline if x["type"]=="SCREEN_TEXT"}
+    projection_review=None
+    if review_projection_v2:
+        side,projection_review=review_selected_projection(root,base,index,side)
+        text_by_frame={r["frame_id"]:"\n".join(w["text"] for w in r["projection"]["screen_lines"]) for r in side["frames"]}
     pairs=[];typed={k:[] for k in KINDS};details=[];state_total=state_hit=0
     extra={k:[] for k in SPECIALIST_KINDS};salient_total=salient_hit=brief_total=brief_hit=0
     selected=side.get("schema")=="av_structure_paddle_v1"
@@ -454,7 +485,8 @@ def evaluate(root,key,gold):
                               "semantic_recall_verified":False},
             "windows":details,"threshold_checks":checks,"failed_thresholds":failures,
             "fixture_not_applicable":sorted(set(not_applicable)),"fixture_failed_thresholds":fixture_failures,
-            "fixture_thresholds_met":not fixture_failures,"offline_exit_blockers":blockers,
+            "fixture_thresholds_met":not fixture_failures and not review_projection_v2,"offline_exit_blockers":blockers,
+            **({"projection_review":{**projection_review,"candidate_thresholds_met":not fixture_failures}} if review_projection_v2 else {}),
             "offline_product_exit":"BLOCKED","release":"HOLD","release_ready":False,
             "model_requests":0,"provider_usage":"UNKNOWN","live_execution_authorized":False}
 
@@ -465,11 +497,12 @@ def main(argv=None):
     parser.add_argument("--job-id",required=True)
     parser.add_argument("--gold-root",required=True)
     parser.add_argument("--gold",default="gold.json")
+    parser.add_argument("--review-projection-v2",action="store_true",help="Read-only candidate evaluation; never accepts or rewrites the sealed bundle")
     args=parser.parse_args(argv)
     try:
         root=b.safe_root(args.gold_root)
         gold=b.parse_json(b.read_bytes(b.safe_path(root,args.gold),limit=LIMIT))
-        result=evaluate(args.root,args.job_id,gold)
+        result=evaluate(args.root,args.job_id,gold,review_projection_v2=args.review_projection_v2)
     except Exception as exc:
         result={"status":"BLOCKED","failure_code":b.public_error_code(exc),
                 "offline_product_exit":"BLOCKED","model_requests":0,"release":"HOLD"}
