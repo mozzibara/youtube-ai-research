@@ -6312,3 +6312,63 @@ unchanged. CI #363 documentation-only run 47999611565 completed SUCCESS
   write, main merge or release. R01-R03 actual applicable quality
   pending, R04 boundary unverified, R05 BLOCKED, R06 NOT AUTHORIZED.
   RELEASE HOLD.
+
+
+### 2026-12-08 — R01-R03 actual CI #365 fixture completion, quality remains open
+
+- Owner return-summary(6).json, 22273 bytes, independent SHA-256
+  2b5d98b26a71fb3c487eff98cde9a7e28dcc5d6ae977df55061f62e2767a34a7.
+  Schema ytr_local_acceptance_ci365_v1, exact CI #365 pins, 83 blobs,
+  pinned assets and local policy verified as reported. Status
+  LOCAL_EVIDENCE_COLLECTED_REVIEW_REQUIRED. All three actual local
+  Paddle fixture jobs completed with verified export. Previous
+  AV_PADDLE_LOADED_MODELS startup blocker no longer observed.
+  Lecture exact existing job resumed, same pinned scan and nine
+  preexisting checkpoint files preserved as reported. No observed
+  timing gaps over policy, no audio streams; not actual long
+  pause/resume or speech quality evidence. Model requests and AGY
+  launches 0; provider internal requests UNKNOWN; actual network
+  absence UNVERIFIED.
+- Lecture 8440ms, 216.594s elapsed, 18 decoded frames/5 unique PNGs,
+  manifest caf68ce00e35fb14e12a1f8113e9f1238356a0923500f6ba768a7b3436c86a4a.
+  No applicable fixture threshold failure: raw/normalized CER 0,
+  slide 18/18, salient text states 4/4, brief 1/1. Not independent
+  semantic review or generalizable representative quality acceptance.
+- Coding 8040ms, 164.563s, 17 decoded frames/4 unique PNGs,
+  job 84e4ea9804938c8f51135fe6179415dbc122324f8b8ed0b9e21c9f3384f4d8c3,
+  manifest 6c12f86ec324b922ef0f4d59d8449f4d6ddb7747b5fe0c0c1cda5d2c831b5088.
+  Normalized CER 2/170=1.176%, raw 50/218=22.936%.
+  Code 9/10, terminal 2/3, salient text states 2/4.
+  Failed code_exact, terminal_required, salient_text_state_recall.
+- Math/data 8040ms, 191.000s, 17 decoded frames/4 unique PNGs,
+  job aeffcd8a373d0d8080c61f598dc0e4e0e83b32a4514915c9f5230468822b4cc6,
+  manifest 0727bff303846a08c775199e29500ffb68d51e2f3131203edff3b08def050f91.
+  Normalized CER 87/123=70.732%, raw 105/123=85.366%.
+  Formula exact 2/3; formula tokens 31 correct of 41 expected and
+  61 predicted; table cells 11/12, spans 9/10; chart labels 2/16,
+  axis labels 12/12, calibrated chart points 0/6 (pixel errors
+  4.5..7.25), chart series 0/6; diagram 1/1; salient states 0/4.
+  Seven reported fixture failures. Table cell and chart-series
+  numbers also below locked target, even if not separately listed
+  by applicable evaluator; do not declare PASS or alter denominators.
+- Total three execute elapsed 572.157s; not whole-run wall time or
+  resource benchmark. No peak memory or actual long-run evidence.
+  R01 initialization defect resolved on actual fixture execution;
+  R01 quality exit OPEN, R02 OPEN, R03 short synthetic bundle/export
+  evidenced but exit OPEN. Three representative human-Gold groups
+  and >=600s pause/resume missing, independent semantic review pending.
+- Do not rerun OCR merely to diagnose quality. Need only the two
+  failed synthetic fixtures' exact sealed raw OCR, frame PNGs,
+  projections, timeline and Gold to distinguish engine error from
+  projection/evaluator defects. Local read-only collector
+  ytr-ci365-quality-evidence.py, 7477 bytes, SHA-256
+  f700cc7945d9ceff1a443ab26da9e9a13fd948300577a2e21bbe7be97bba1f9e.
+  Fixed job/manifest/Gold/source identities; verify all manifest
+  artifacts, export narrow subset plus index, maximum 8 MiB;
+  no full media or representative videos included. Raw JSON can
+  retain local paths: owner reviews before upload. Seven synthetic
+  collector tests PASS; Python 3.12 grammar/compile PASS on authoring
+  interpreter; real Windows collector not yet executed.
+  No product modifications without actual discrepancy evidence;
+  retain immutable completed jobs. R04 actual boundary unverified,
+  R05 BLOCKED, R06 NOT AUTHORIZED. RELEASE HOLD.
