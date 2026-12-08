@@ -224,6 +224,14 @@ def multiset_stats(pairs):
     return counts(n,m,hits)
 
 
+def chart_label_stats(pairs, *, selected):
+    # Selected Gold chart labels are unlocated strings; extraction enumerates
+    # OCR boxes in screen order, not plot-major order. Compare exact text and
+    # multiplicity within each window; retain ordered scores separately.
+    # Axis/plot binding is still evaluated by chart_axis_labels and points.
+    return multiset_stats(pairs) if selected else exact_stats(pairs)
+
+
 def latex_tokens(value):
     # Keep structural controls, braces, separators and matrix shape.
     # Only presentation whitespace is ignored; no semantic rewrite.
@@ -388,6 +396,8 @@ def evaluate(root,key,gold):
                         "typed_predicted_counts":{k:len(observed[k]) for k in KINDS}})
     screen=text_stats(pairs)
     types={k:exact_stats(z) for k,z in typed.items()}
+    chart_labels_ordered=types["chart_labels"]
+    types["chart_labels"]=chart_label_stats(typed["chart_labels"],selected=selected)
     table_rows=types["table"]
     types["table"]=table_stats(typed["table"])
     specialist_metrics={}
@@ -437,6 +447,9 @@ def evaluate(root,key,gold):
             "bundle_manifest_sha256":b.digest(b.json_bytes(sealed)),
             "corpus":gold["corpus"],"evaluation_scope":"FIRST_RETAINED_FRAME_PER_GOLD_WINDOW",
             "screen_text":screen,"typed":types,"table_exact_rows":table_rows,"speech":speech,
+            **({"chart_label_matching":"EXACT_TEXT_MULTISET_PER_WINDOW",
+                "chart_labels_ordered":chart_labels_ordered,
+                "chart_label_spatial_assignment_verified":False} if selected else {}),
             "fixture_marker":{"expected":state_total,"matched":state_hit,"recall":state_recall,
                               "semantic_recall_verified":False},
             "windows":details,"threshold_checks":checks,"failed_thresholds":failures,

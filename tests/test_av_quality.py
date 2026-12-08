@@ -14,6 +14,18 @@ from ytresearch import av_source as s,research_batch as b,av_extract as e
 class MetricTests(unittest.TestCase):
 
 
+    def test_selected_chart_label_order_and_legacy_order(self):
+        gold=['Linear','2','1','0','0','1','2','Step','Log','100','10','1','0','1','2','Step']
+        actual=['Linear','Log','2','100','1','10','0','1','0','1','2','0','1','2','Step','Step']
+        self.assertEqual(q.chart_label_stats([(gold,actual)],selected=True),q.counts(16,16,16))
+        self.assertEqual(q.chart_label_stats([(gold,actual)],selected=False),q.counts(16,16,2))
+
+    def test_selected_chart_label_duplicates_and_wrong_text(self):
+        result=q.chart_label_stats([(['x','x','y'],['x','y','y','Y'])],selected=True)
+        self.assertEqual(result,q.counts(3,4,2))
+        self.assertEqual(q.chart_label_stats([(['x'],[]),([],['x'])],selected=True),q.counts(1,1,0))
+        self.assertEqual(q.chart_label_stats([([],[])],selected=True),q.counts(0,0,0))
+
     def test_paddle_projection_and_span_metrics(self):
         p={"slide":[],"code":[{"visible_line":None}],"terminal":[{"text":"Done"}],
            "formula":[{"latex_candidates":[r"\frac{3}{7}"]}],

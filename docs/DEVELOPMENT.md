@@ -6372,3 +6372,58 @@ unchanged. CI #363 documentation-only run 47999611565 completed SUCCESS
   No product modifications without actual discrepancy evidence;
   retain immutable completed jobs. R04 actual boundary unverified,
   R05 BLOCKED, R06 NOT AUTHORIZED. RELEASE HOLD.
+
+
+### 2026-12-08 — R02 actual failed-fixture evidence and chart label metric fix
+
+Primary R02: exact visible chart label evaluation, concrete false
+negative caused by comparing unlocated strings in incompatible orders.
+Only av_quality.py, test_av_quality.py, and append-only DEVELOPMENT.md
+changed; no projection, raw OCR, job, manifest, Gold, policy or
+threshold alteration. Existing CI #365 remains executable baseline.
+
+- Owner ZIP ci365-quality-evidence-d2a20c8c742a.zip, 142957 bytes,
+  SHA-256 3edf80dcd28b309cc14680a10708fa16d8011fd91938017ec2d1452e3bcaebfd.
+  45 ZIP entries, 668036 uncompressed bytes; CRC PASS, all 44 indexed
+  entry hashes/sizes match. Independently checked both pinned Gold
+  and Manifest and job hashes; 19/30 and 19/36 included manifest
+  artifacts independently match. Omitted artifacts only attested
+  by the owner collector, not independently rechecked. Inspected
+  eight unique PNGs and 18 stored raw OCR JSONs.
+- Coding: raw value = theta vs visible zero; raw demo. py vs
+  visible demo.py. Existing code scroll indentation geometry works.
+  Math/data: raw ltem vs visible Item; matrix adds empty cells and
+  array controls. Do not replace ambiguous characters or matrix
+  cells by Gold, lexical guessing or unverified semantic repair.
+  Table cells and spans share the header error. Formula fraction
+  and superscript already correctly recognized. Diagram link correct.
+- Chart frame f000005: 16 raw OCR labels and projected label texts
+  all equal Gold multiset, but reference enumerates by plot while
+  observations enumerate by screen row. Old positional score 2/16;
+  exact text multiset 16/16. Reference lacks label coordinates or
+  plot IDs for this list; content-only match is distinct from spatial
+  assignment. Retain exact per-window multiplicity/case, axis/plot
+  metric and chart point tolerance unchanged. Legacy evaluator
+  keeps positional metric. Selected report retains old ordered
+  score as chart_labels_ordered, declares chart_label_matching and
+  chart_label_spatial_assignment_verified=false; no semantic pass.
+  No change to 95% targets, denominator, first observation rule,
+  missing/duplicate/wrong label penalties or other scores.
+- Focused standalone Python excerpt tests 3/3 PASS (0.003s):
+  actual submitted sealed chart, order contrast, duplicates/wrong
+  labels, cross-window and empty reference. Python 3.12 grammar
+  and compile PASS for excerpt. Two corresponding source tests
+  added; exact full CI pending. Recalculated only chart-label
+  content metric, not full evaluator or complete acceptance.
+- Existing SCREEN_TEXT concatenates OCR boxes, not visual rows;
+  actual table/diagram/chart row grouping and math LaTeX versus
+  literal screen text require representation-aware projection
+  design preserving sealed v1 evidence. Chart point sampling uses
+  OCR label center as x anchor and saturated blue column, not
+  independently visible x tick; observed errors 4.5..7.25px remain
+  above locked 2px fixture tolerance. No calibration fit to Gold
+  or tolerance expansion. Remaining OCR errors need justified
+  pixel-based local recognition, not text substitutions. No OCR
+  or provider call this turn. All remaining R01/R02/R03 exits
+  OPEN, R04 actual boundary unverified, R05 BLOCKED,
+  R06 NOT AUTHORIZED, RELEASE HOLD.
