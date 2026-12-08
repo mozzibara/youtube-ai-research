@@ -48,6 +48,135 @@ class PairedOfflineTests(unittest.TestCase):
     def evaluate(self,a,ra,**kw):
         return m.evaluate_supplied(self.contract,self.sha,self.gold,self.index,a,ra,**kw)
 
+
+    def test_architecture_contract_preserves_base_and_budget(self):
+        local=[{"frame_id":"f","frame_sha256":"a"*64,"time_ms":1000,
+                "text":"example","expected":{"slide":["example"]}}]
+        old=m.digest(self.contract)
+        ext=m.architecture_contract(self.contract,self.sha,local)
+        self.assertEqual(m.digest(self.contract),old)
+        self.assertEqual(ext["base_contract_sha256"],old)
+        self.assertEqual(ext["max_new_slots"],2)
+        self.assertEqual(ext["additional_hybrid_slots"],0)
+        self.assertEqual(ext["authorized_submissions"],0)
+        self.assertEqual(ext["authorized_reservations"],0)
+        self.assertFalse(ext["live_execution_authorized"])
+        self.assertEqual(ext["local_observations_sha256"],m.digest(local))
+        self.assertNotEqual(m.digest(ext),m.digest(m.architecture_contract(
+            self.contract,self.sha,[{**local[0],"text":"changed"}])))
+
+    def test_architecture_merge_is_gold_free_and_atomic(self):
+        local=[{"frame_id":"f","frame_sha256":"a"*64,"time_ms":1000,
+                "text":"wrong","expected":{"slide":["example"],"code":["local"],
+                    "table":[["a"]],"table_spans":[[0,0,1,1,"a"]]}}]
+        obj=m.parse("B",self.capture("B"))
+        obj["visual_events"][0]["expected"].update(
+            terminal=["command"],table=[["b"]],table_spans=[[0,0,1,1,"b"]])
+        before=m.digest(local);other=m.digest(obj)
+        out=m.architecture_merge(local,obj)[0]
+        self.assertEqual(out["text"],"")
+        self.assertEqual(out["expected"]["slide"],["example"])
+        self.assertEqual(out["expected"]["code"],["local"])
+        self.assertEqual(out["expected"]["terminal"],["command"])
+        self.assertEqual(out["expected"]["table"],[])
+        self.assertEqual(out["expected"]["table_spans"],[])
+        self.assertEqual(out["decisions"]["screen"],"CONFLICT_UNKNOWN")
+        self.assertEqual(out["decisions"]["table+table_spans"],"CONFLICT_UNKNOWN")
+        self.assertEqual(m.digest(local),before);self.assertEqual(m.digest(obj),other)
+        obj["visual_events"][0]["start_ms"]=1001
+        out=m.architecture_merge(local,obj)[0]
+        self.assertIsNone(out["b_event_index"])
+        self.assertEqual(out["expected"]["terminal"],[])
+        obj["status"]="PARTIAL"
+        with self.assertRaises(b.BatchError):m.architecture_merge(local,obj)
+
+    def test_architecture_common_label_and_cell_metrics(self):
+        z=m.parse("B",self.capture("B"))
+        self.gold["windows"][0]["expected"].update(chart_labels=["x","y","x"],
+             table=[["a",None]],table_spans=[[0,0,1,2,"a"]])
+        z["visual_events"][0]["expected"].update(chart_labels=["x","x","y"],
+             table=[["a",None]],table_spans=[[0,0,1,2,"a"]])
+        legacy=m.score_visual(z,self.gold,self.index)
+        common=m.score_visual(z,self.gold,self.index,common_metrics=True)
+        self.assertEqual(legacy["typed"]["chart_labels"]["correct"],1)
+        self.assertEqual(common["typed"]["chart_labels"]["correct"],3)
+        self.assertEqual(common["typed"]["visible_table_cells"],m.q.counts(1,1,1))
+        z["visual_events"][0]["expected"]["table"]=[["a","fabricated"]]
+        common=m.score_visual(z,self.gold,self.index,common_metrics=True)
+        self.assertEqual(common["typed"]["visible_table_cells"],m.q.counts(1,2,1))
+
+    def test_architecture_review_exact_candidate_binding(self):
+        local=[];obj=m.parse("B",self.capture("B"));hybrid=[]
+        ext=m.architecture_contract(self.contract,self.sha,local)
+        review={"schema":"av_architecture_native_review_v1",
+                "architecture_contract_sha256":m.digest(ext),"gold_blind":True,
+                "reviewer_identity_sha256":"8"*64,
+                "candidates":{k:{"candidate_sha256":m.digest(v),"native_claims_reviewed":True,
+                                  "semantic_review_pass":True,"critical_fabrication_count":0}
+                              for k,v in (("P",local),("B",obj),("H",hybrid))}}
+        self.assertEqual(m.architecture_review(ext,local,obj,hybrid,review),{"P":True,"B":True,"H":True})
+        review["candidates"]["H"]["critical_fabrication_count"]=1
+        self.assertFalse(m.architecture_review(ext,local,obj,hybrid,review)["H"])
+        review["gold_blind"]=False
+        with self.assertRaises(b.BatchError):m.architecture_review(ext,local,obj,hybrid,review)
+        review["gold_blind"]=True
+        with self.assertRaises(b.BatchError):m.architecture_review(ext,local,obj,[{}],review)
+
+    def test_architecture_route_hybrid_can_pass_both_baselines_fail(self):
+        kw={"operational":True,"a_speech":True,"b_speech":True,
+            "p_visual":False,"b_visual":False,"h_visual":True}
+        passes,choice=m.architecture_route_candidates(**kw)
+        self.assertEqual(passes,{"SEPARATED":False,"JOINT_AGY":False,"HYBRID_AGY_PADDLE":True})
+        self.assertEqual(choice,"HYBRID_AGY_PADDLE")
+        for overrides in ({"operational":False},{"a_speech":False},{"b_speech":False},{"h_visual":False}):
+            passes,choice=m.architecture_route_candidates(**{**kw,**overrides})
+            self.assertFalse(any(passes.values()))
+            self.assertTrue(choice.startswith("BLOCKED_"))
+        self.assertEqual(m.architecture_route_candidates(**{**kw,"p_visual":True,"b_visual":True})[1],
+                         "JOINT_AGY")
+
+    def test_architecture_sample_retains_unmatched_claim_penalty(self):
+        index={"frames":[{"id":"f","sha256":"a"*64,"time_ms":1000}]}
+        local=[{"frame_id":"f","frame_sha256":"a"*64,"time_ms":1000,
+                "text":"example","expected":{"slide":["example"]}}]
+        # Original B claim outside the one predeclared first observation.
+        extra={"start_ms":2000,"end_ms":3000,"precision_ms":1000,"text":"extra",
+               "expected":{"slide":["extra"]}}
+        obj=m.architecture_sample(local,self.gold,index,unmatched_b=[extra])
+        score=m.score_visual(obj,self.gold,index,common_metrics=True)
+        self.assertEqual(score["typed"]["slide"]["precision"],.5)
+        self.assertEqual(score["unmatched_visual_event_indices"],[1])
+        local[0]["frame_sha256"]="b"*64
+        with self.assertRaises(b.BatchError):m.architecture_sample(local,self.gold,index)
+
+    def test_architecture_readiness_requires_frozen_extension(self):
+        from unittest.mock import patch
+        from ytresearch import wp5_release_acceptance as release
+        basic={"status":"PAIRED_READINESS_BLOCKED","readiness":{},
+               "authorized_submissions":0,"live_execution_authorized":False}
+        with patch.object(release,"paired_readiness",return_value=basic):
+            with self.assertRaisesRegex(b.BatchError,"ARCHITECTURE_PREPARATION_REQUIRED"):
+                release.architecture_readiness("p","a","s",self.contract["job_id"],self.sha)
+        bound={**basic,"readiness":{"architecture_contract_sha256":"8"*64}}
+        with patch.object(release,"paired_readiness",return_value=bound):
+            report=release.architecture_readiness("p","a","s",self.contract["job_id"],self.sha)
+        self.assertEqual(report["status"],"PAIRED_EARLY_FEASIBILITY_BLOCKED")
+        self.assertEqual(report["authorized_submissions"],0)
+        self.assertFalse(report["live_execution_authorized"])
+
+    def test_architecture_sidecar_no_clobber(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            artifacts={k:b"{}" for k in m.ARCH_PREP_FILES}
+            folder=m.seal_sidecar(root,self.contract["job_id"],self.sha,"architecture-prepare",artifacts)
+            self.assertEqual(m.read_sidecar(root,self.contract["job_id"],self.sha,"architecture-prepare"),artifacts)
+            with self.assertRaises(b.BatchError):
+                m.seal_sidecar(root,self.contract["job_id"],self.sha,"architecture-prepare",
+                               {**artifacts,"local-observations.json":b"[]"})
+            (root/folder/"local-observations.json").write_bytes(b"[]")
+            with self.assertRaises(b.BatchError):
+                m.read_sidecar(root,self.contract["job_id"],self.sha,"architecture-prepare")
+
     def test_pair_is_never_authorization(self):
         a=self.capture();z=self.capture("B")
         r=self.evaluate(a,self.review(a),raw_b=z,review_b=self.review(z,"B"))

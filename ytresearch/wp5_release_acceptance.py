@@ -467,6 +467,14 @@ def paired_readiness(root, av_root, source_root, job_id, contract_sha, *, activa
                 "live_execution_authorized":False,"model_requests":0,"release":"HOLD"}
 
 
+def architecture_readiness(root,av_root,source_root,job_id,contract_sha):
+    """Explicit early comparison readiness: still no actual authority."""
+    result=paired_readiness(root,av_root,source_root,job_id,contract_sha)
+    if result["readiness"].get("architecture_contract_sha256") is None:
+        raise b.BatchError("WP5_PAIRED_ARCHITECTURE_PREPARATION_REQUIRED")
+    return {**result,"status":"PAIRED_EARLY_FEASIBILITY_BLOCKED"}
+
+
 def _paired_readiness_locked(root,av_root,source_root,job_id,contract_sha,*,existing=False):
     from . import av_speech as m
     from . import wp5_tui_launch as tui
@@ -499,6 +507,18 @@ def _paired_readiness_locked(root,av_root,source_root,job_id,contract_sha,*,exis
                         "ACTUAL_PRODUCTION_RECEIPT_AND_OWNER_SLOT_APPROVAL_REQUIRED"],
             "authorized_submissions":0,"live_execution_authorized":False,
             "model_requests":0,"provider_usage":"UNKNOWN","release":"HOLD"}
+    # Bind the optional immutable pre-A extension to the SAME readiness
+    # digest consumed by existing proposals and the production reducer.
+    # Absent extension preserves historical V2 readiness bytes.
+    if b.safe_path(av_root,m.pair_dir(job_id,contract_sha,"architecture-prepare")).exists():
+        _,_,_,extension,_=m.load_architecture_preparation(av_root,source_root,job_id,contract_sha)
+        if not existing:
+            m.require(not any(b.safe_path(av_root,m.pair_dir(job_id,contract_sha,phase)).exists()
+                              for phase in ("review-a","compare","architecture-merge","architecture-compare",
+                                            "production-compare")),"ARCH_READINESS_AFTER_A")
+        report.update(architecture_contract_sha256=m.digest(extension),
+                      early_feasibility_candidate_only=True,
+                      architecture_actual_authority=False)
     from . import wp5_authorization as auth
     proposal=auth.paired_proposal(contract,contract_sha,[],"A",m.digest(report),
                                   domain="PRODUCTION")
@@ -596,6 +616,14 @@ def paired_production_compare(root,av_root,source_root,job_id,contract_sha):
             report=m.compare_verified_local(av_root,source_root,contract,contract_sha,gold,
                         a["raw"],a["review"],raw_b=z["raw"],review_b=z["review"],
                         native_review=z["operator_review"],paddle_review=paddle_review)
+            if readiness.get("architecture_contract_sha256"):
+                architecture=m.architecture_canonical_comparison(
+                    av_root,source_root,job_id,contract_sha,a["raw"],a["review"],
+                    z["raw"],z["review"],z["operator_review"])
+                m.require(architecture["architecture_contract_sha256"]==
+                          readiness["architecture_contract_sha256"],"ARCH_PRODUCTION_BINDING")
+                report.update(architecture_comparison=architecture,
+                              engine_selection_candidate=architecture["engine_selection_candidate"])
             result,artifacts=_paired_production_artifacts(contract,state,binding,report)
             m.require(p.paired_production_records(root,contract,contract_sha,readiness,gold,index)==records,
                       "PRODUCTION_JOURNAL_CHANGED")

@@ -173,6 +173,15 @@ class SelectedIntegrationTests(unittest.TestCase):
             self.assertEqual(preview["status"],"OFFLINE_PAIR_PREVIEW_NOT_APPROVAL")
             self.assertEqual(run("prepare")["contract_sha256"],sha)
             self.assertEqual(run("compare",sha,ok=False)["status"],"BLOCKED")
+            prepared=run("architecture-prepare",sha)
+            extension_sha=prepared["architecture_contract_sha256"]
+            frozen=m.read_sidecar(out,key,sha,"architecture-prepare")
+            extension=m.strict_json(frozen["architecture-contract.json"])
+            local=b.parse_json(frozen["local-observations.json"])
+            self.assertEqual(extension_sha,m.digest(extension))
+            self.assertEqual(extension["local_observations_sha256"],m.digest(local))
+            self.assertEqual(run("architecture-prepare",sha),prepared)
+            self.assertEqual(run("architecture-merge",sha,ok=False)["status"],"BLOCKED")
             def capture(slot):
                 return {"status":"COMPLETE","limitations":[],
                         "speech_events":[{"start_ms":0,"end_ms":300000,
@@ -213,9 +222,40 @@ class SelectedIntegrationTests(unittest.TestCase):
             self.assertEqual((out/base/"manifest.json").read_bytes(),original)
             self.assertEqual(c.verify(out,key),sealed)
             self.assertEqual(run("compare",sha),final)
+            merged=run("architecture-merge",sha)
+            merge=m.read_sidecar(out,key,sha,"architecture-merge")
+            hybrid=b.parse_json(merge["hybrid-observations.json"])
+            self.assertEqual(merged["hybrid_sha256"],m.digest(hybrid))
+            self.assertEqual(merge["response-b.json"],bb)
+            arch_review={"schema":"av_architecture_native_review_v1",
+                         "architecture_contract_sha256":extension_sha,"gold_blind":True,
+                         "reviewer_identity_sha256":"9"*64,
+                         "candidates":{k:{"candidate_sha256":m.digest(v),
+                                          "native_claims_reviewed":True,
+                                          "semantic_review_pass":True,
+                                          "critical_fabrication_count":0}
+                                       for k,v in (("P",local),("B",m.parse("B",bb)),("H",hybrid))}}
+            put("architecture-review.json",arch_review)
+            comparison=run("architecture-compare",sha)
+            self.assertEqual(comparison["engine_selection_candidate"],"BLOCKED_QUALITY")
+            self.assertFalse(any(comparison["route_supplied_checks_pass"].values()))
+            self.assertEqual(comparison["speech_delta"],0)
+            self.assertEqual(set(comparison["common_scores"]),{"P","B","H"})
+            self.assertEqual(run("architecture-compare",sha),comparison)
+            self.assertFalse(comparison["actual_provenance_authenticated"])
+            self.assertEqual(m.architecture_canonical_comparison(
+                out,src,key,sha,a,review("A",a,"6"*64),bb,review("B",bb,m.digest(native)),native
+                ),b.parse_json(m.read_sidecar(out,key,sha,"architecture-compare")["quality.json"]))
+            with self.assertRaises(b.BatchError):
+                m.architecture_canonical_comparison(
+                    out,src,key,sha,b"changed",review("A",a,"6"*64),bb,review("B",bb,m.digest(native)),native)
+            self.assertEqual((out/base/"manifest.json").read_bytes(),original)
+            self.assertEqual(c.verify(out,key),sealed)
+            self.assertEqual(fake.predict.call_count,1)
             # Reused A capture changed on disk: reject, never repair or replay.
             (out/m.pair_dir(key,sha,"review-a")/"response-a.json").write_bytes(b"changed")
             self.assertEqual(run("compare",sha,ok=False)["status"],"BLOCKED")
+            self.assertEqual(run("architecture-compare",sha,ok=False)["status"],"BLOCKED")
 
     def test_selected_and_legacy_ocr_mutually_exclusive(self):
         with tempfile.TemporaryDirectory() as temp:

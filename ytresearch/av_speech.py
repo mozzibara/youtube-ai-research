@@ -294,7 +294,7 @@ def speech_metrics(obj, gold):
     return result
 
 
-def score_visual(obj, gold, index):
+def score_visual(obj, gold, index, *, common_metrics=False):
     # Select the same first retained observation as av_quality.evaluate.
     # Model interval claims are not evidence; independent review still needed.
     typed={k:[] for k in KEYS}
@@ -337,6 +337,11 @@ def score_visual(obj, gold, index):
     metrics={k:(q.table_stats(v) if k=="table" else q.multiset_stats(v)
                 if k in ("table_spans","chart_axis_labels") else q.exact_stats(v))
              for k,v in typed.items()}
+    if common_metrics:
+        metrics["chart_labels"]=q.chart_label_stats(typed["chart_labels"],selected=True)
+        cells=[([[i,j,v] for i,j,v in q.table_units(g) if v is not None],
+                [[i,j,v] for i,j,v in q.table_units(p) if v is not None]) for g,p in typed["table"]]
+        metrics["visible_table_cells"]=q.multiset_stats(cells)
     metrics["formula_tokens"]=q.formula_token_stats(typed["formula"])
     # Numeric equality is reported, not treated as calibrated pixel proof.
     metrics["chart_series"]["calibration_verified"]=False
@@ -661,10 +666,15 @@ A_FILES = frozenset({"response-a.json","review-a.json","quality.json"})
 B_FILES = frozenset({"response-b.json","review-b.json","native-review-b.json",
                      "quality.json","timeline.json","transcript.txt","report.md"})
 PRODUCTION_COMPARE_FILES = B_FILES | {"response-a.json","review-a.json","production-receipts.json"}
+ARCH_PREP_FILES = frozenset({"architecture-contract.json","local-observations.json"})
+ARCH_MERGE_FILES = frozenset({"response-b.json","review-b.json","native-review-b.json",
+                             "hybrid-observations.json","merge-binding.json"})
+ARCH_COMPARE_FILES = frozenset({"architecture-review.json","quality.json"})
+ARCH_PHASES = ("architecture-prepare","architecture-merge","architecture-compare")
 
 
 def pair_dir(job_id, contract_sha, phase):
-    require(sha(job_id) and sha(contract_sha) and phase in ("prepare","review-a","compare","production-compare"),
+    require(sha(job_id) and sha(contract_sha) and phase in ("prepare","review-a","compare","production-compare")+ARCH_PHASES,
             "SIDECAR_SCOPE")
     return Path("av-paired") / job_id / contract_sha / phase
 
@@ -679,7 +689,9 @@ def read_evidence(root, names):
 
 def phase_files(phase):
     return {"prepare":PREP_FILES,"review-a":A_FILES,"compare":B_FILES,
-            "production-compare":PRODUCTION_COMPARE_FILES}[phase]
+            "production-compare":PRODUCTION_COMPARE_FILES,
+            "architecture-prepare":ARCH_PREP_FILES,"architecture-merge":ARCH_MERGE_FILES,
+            "architecture-compare":ARCH_COMPARE_FILES}[phase]
 
 
 def sidecar_manifest(job_id, contract_sha, phase, artifacts):
@@ -829,6 +841,276 @@ def comparison_artifacts(report,contract,raw_a,raw_b,native_review):
             "report.md":report_md.encode("utf-8")}
 
 
+
+# Scope v4: separate comparison extension. V2 submission identities and
+# history remain immutable. No function here grants actual authority.
+ARCH_SCOPE_PIN = '0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1'
+ARCH_FAMILIES = (('slide',),('code',),('terminal',),('formula',),
+                 ('table','table_spans'),
+                 ('chart_labels','chart_axis_labels','chart_series'),('diagram',))
+
+
+def architecture_contract(contract,contract_sha,local):
+    validate(contract,contract_sha)
+    return {"schema":"AGY_ARCHITECTURE_COMPARISON_V1",
+            "policy":"AGY_EARLY_FEASIBILITY_AMENDMENT_V1","scope_pin":ARCH_SCOPE_PIN,
+            "base_contract_sha256":contract_sha,"source_sha256":contract["source_sha256"],
+            "gold_sha256":contract["gold_sha256"],"frame_index_sha256":contract["frame_index_sha256"],
+            "paddle_manifest_sha256":contract["paddle_manifest_sha256"],
+            "code_head":contract["code_head"],"ci_run_id":contract["ci_run_id"],
+            "local_projection":"av_paddle_projection_review_v2",
+            "local_observations_sha256":digest(local),
+            "merge":"AV_HYBRID_MERGE_V1",
+            "merge_rules":{"alignment":"EXACT_RETAINED_FRAME_AND_CONTAINING_B_EVENT",
+                           "families":[list(v) for v in ARCH_FAMILIES],
+                           "screen":"EXACT_WHOLE_FRAME_TEXT",
+                           "agreement":"DEDUPLICATE","one_source":"CANDIDATE_REVIEW_REQUIRED",
+                           "conflict":"ABSTAIN_WHOLE_FAMILY","gold_access":False,
+                           "human_conflict_override":False},
+            "routes":{"SEPARATED":"A+P","JOINT_AGY":"B","HYBRID_AGY_PADDLE":"B+P"},
+            "metrics":"COMMON_FIRST_RETAINED_FRAME_V1",
+            "budget_unit":"PROJECT_AGY_ATTEMPT_SLOT","max_new_slots":2,"retry_slots":0,
+            "concurrency":1,"mode":"MANUAL","additional_hybrid_slots":0,
+            "authorized_submissions":0,"authorized_reservations":0,
+            "live_execution_authorized":False,"release":"HOLD"}
+
+
+def architecture_local(root,job_id,contract,contract_sha):
+    # Original v1 job is verified before deriving the in-memory v2 review.
+    # No Gold is passed to this function; no OCR or write is performed.
+    validate(contract,contract_sha)
+    root,base,_=c.load(root,job_id)
+    require(job_id==contract["job_id"] and digest(c.verify(root,job_id))==
+            contract["paddle_manifest_sha256"],"ARCH_LOCAL_MANIFEST")
+    index=c.read(root,base/"visual-index.json")
+    require(digest(index)==contract["frame_index_sha256"],"ARCH_LOCAL_INDEX")
+    side=c.read(root,base/"structure.json")
+    side,review=q.review_selected_projection(root,base,index,side)
+    local=[]
+    for row,frame in zip(side["frames"],index["frames"]):
+        p=row["projection"];units=q.paddle_units(p)
+        local.append({"frame_id":frame["id"],"frame_sha256":frame["sha256"],
+                      "time_ms":frame["time_ms"],
+                      "text":"\n".join(w["text"] for w in p["screen_lines"]),
+                      "expected":{k:units[k] for k in KEYS}})
+    require(len(local)==len(index["frames"]) and bool(local),"ARCH_LOCAL_COVERAGE")
+    return local
+
+
+def load_architecture_preparation(root,source_root,job_id,contract_sha):
+    contract,gold,paddle_review=load_preparation(root,source_root,job_id,contract_sha)
+    local=architecture_local(root,job_id,contract,contract_sha)
+    extension=architecture_contract(contract,contract_sha,local)
+    artifacts=read_sidecar(root,job_id,contract_sha,"architecture-prepare")
+    require(artifacts=={"architecture-contract.json":b.json_bytes(extension),
+                        "local-observations.json":b.json_bytes(local)},"ARCH_PREPARATION_CHANGED")
+    return contract,gold,paddle_review,extension,local
+
+
+def architecture_merge(local,obj):
+    """Gold-free conservative frame/family merge; never manufactures text."""
+    require(obj["status"]=="COMPLETE","ARCH_B_INCOMPLETE")
+    out=[];pos=0;events=obj["visual_events"]
+    for row in local:
+        t=row["time_ms"]
+        while pos<len(events) and events[pos]["end_ms"]<=t:pos+=1
+        event=events[pos] if pos<len(events) and events[pos]["start_ms"]<=t<events[pos]["end_ms"] else None
+        observed=event["expected"] if event else {}
+        def select(p,z):
+            if p==z:return p,"AGREEMENT" if p else "EMPTY"
+            if not p:return z,"B_ONLY_REVIEW_REQUIRED"
+            if not z:return p,"P_ONLY_REVIEW_REQUIRED"
+            return None,"CONFLICT_UNKNOWN"
+        text,choice=select(row["text"],event["text"] if event else "")
+        decisions={"screen":choice};units={}
+        for family in ARCH_FAMILIES:
+            p=[row["expected"].get(k,[]) for k in family]
+            z=[observed.get(k,[]) for k in family]
+            # Keep table grid/spans and chart labels/axes/series atomic.
+            selected,choice=select(p if any(p) else [],z if any(z) else [])
+            decisions["+".join(family)]=choice
+            for i,k in enumerate(family):units[k]=selected[i] if selected else []
+        out.append({"frame_id":row["frame_id"],"frame_sha256":row["frame_sha256"],
+                    "time_ms":t,"b_event_index":pos if event else None,
+                    "text":text if text is not None else "","expected":units,
+                    "decisions":decisions,"review_required":True})
+    return out
+
+
+def architecture_sample(rows,gold,index,*,unmatched_b=()):
+    # Gold is used ONLY for evaluation sampling, never to create/merge claims.
+    # One millisecond records are scoring adapters, not asserted event times.
+    by_id={r["frame_id"]:r for r in rows}
+    require(len(by_id)==len(rows)==len(index["frames"]),"ARCH_SAMPLE_COVERAGE")
+    events=[]
+    for g in gold["windows"]:
+        frame=first_frame(index,g)
+        if frame is None:continue
+        r=by_id.get(frame["id"])
+        require(r is not None and r["frame_sha256"]==frame["sha256"] and
+                r["time_ms"]==frame["time_ms"],"ARCH_SAMPLE_BINDING")
+        t=frame["time_ms"]
+        events.append({"start_ms":t,"end_ms":t+1,"precision_ms":1,
+                       "text":r["text"],"expected":r["expected"]})
+    # B claims outside the sampled windows remain precision/CER penalties.
+    events.extend(unmatched_b)
+    return {"visual_events":sorted(events,key=lambda x:x["start_ms"])}
+
+
+def architecture_review(extension,local,obj,hybrid,review):
+    fields(review,("schema","architecture_contract_sha256","gold_blind",
+                   "reviewer_identity_sha256","candidates"),"ARCH_REVIEW_FIELDS")
+    require(review["schema"]=="av_architecture_native_review_v1" and
+            review["architecture_contract_sha256"]==digest(extension) and
+            review["gold_blind"] is True and sha(review["reviewer_identity_sha256"]),
+            "ARCH_REVIEW_SCOPE")
+    fields(review["candidates"],("P","B","H"),"ARCH_REVIEW_CANDIDATES")
+    for key,value in (("P",local),("B",obj),("H",hybrid)):
+        row=review["candidates"][key]
+        fields(row,("candidate_sha256","native_claims_reviewed",
+                    "semantic_review_pass","critical_fabrication_count"),"ARCH_REVIEW_ROW")
+        require(row["candidate_sha256"]==digest(value) and
+                type(row["native_claims_reviewed"]) is bool and
+                type(row["semantic_review_pass"]) is bool and
+                type(row["critical_fabrication_count"]) is int and
+                row["critical_fabrication_count"]>=0,"ARCH_REVIEW_BINDING")
+    return {k:(v["native_claims_reviewed"] and v["semantic_review_pass"] and
+               v["critical_fabrication_count"]==0) for k,v in review["candidates"].items()}
+
+
+def architecture_route_candidates(*,operational,a_speech,b_speech,p_visual,b_visual,h_visual):
+    passes={"SEPARATED":bool(operational and a_speech and p_visual),
+            "JOINT_AGY":bool(operational and a_speech and b_speech and b_visual),
+            "HYBRID_AGY_PADDLE":bool(operational and a_speech and b_speech and h_visual)}
+    preferred=next((k for k in ("JOINT_AGY","SEPARATED","HYBRID_AGY_PADDLE") if passes[k]),
+                   "BLOCKED_QUALITY" if operational else "BLOCKED_OPERATIONAL_EVIDENCE")
+    return passes,preferred
+
+
+def architecture_merge_artifacts(root,source_root,job_id,contract_sha,supplied):
+    contract,gold,_,extension,local=load_architecture_preparation(
+        root,source_root,job_id,contract_sha)
+    root,base,_=c.load(root,job_id)
+    index=c.read(root,base/"visual-index.json")
+    prior=read_sidecar(root,job_id,contract_sha,"review-a")
+    a=prior["response-a.json"];ra=strict_json(prior["review-a.json"])
+    first=evaluate_supplied(contract,contract_sha,gold,index,a,ra)
+    require(prior["quality.json"]==b.json_bytes(first) and first["a_supplied_checks_pass"],
+            "ARCH_A_BEFORE_B")
+    z=supplied["response-b.json"];rb=strict_json(supplied["review-b.json"])
+    native=strict_json(supplied["native-review-b.json"])
+    pair=evaluate_supplied(contract,contract_sha,gold,index,a,ra,raw_b=z,review_b=rb)
+    obj=parse("B",z)
+    require(obj["status"]=="COMPLETE" and review_binding(contract_sha,"B",z,rb),
+            "ARCH_B_OPERATIONAL_STOP")
+    require(rb["operator_review_sha256"]==digest(native),"ARCH_NATIVE_REVIEW_HASH")
+    links=native_links(root,base,obj,gold,index,native,contract_sha,b.digest(z))
+    hybrid=architecture_merge(local,obj)
+    binding={"schema":"av_architecture_merge_binding_v1",
+             "architecture_contract_sha256":digest(extension),
+             "a_response_sha256":b.digest(a),"a_review_sha256":digest(ra),
+             "b_response_sha256":b.digest(z),"b_review_sha256":digest(rb),
+             "native_review_sha256":digest(native),"hybrid_sha256":digest(hybrid),
+             "native_links":links,"candidate_only":True,"model_requests":0,
+             "authorized_submissions":0,"release":"HOLD"}
+    artifacts={**supplied,"hybrid-observations.json":b.json_bytes(hybrid),
+               "merge-binding.json":b.json_bytes(binding)}
+    return contract,gold,index,extension,local,obj,hybrid,pair,links,artifacts
+
+
+def architecture_comparison(root,source_root,job_id,contract_sha,review):
+    sealed=read_sidecar(root,job_id,contract_sha,"architecture-merge")
+    supplied={k:sealed[k] for k in ("response-b.json","review-b.json","native-review-b.json")}
+    contract,gold,index,extension,local,obj,hybrid,pair,links,expected=architecture_merge_artifacts(
+        root,source_root,job_id,contract_sha,supplied)
+    require(sealed==expected,"ARCH_MERGE_CHANGED")
+    reviewed=architecture_review(extension,local,obj,hybrid,review)
+    bscore=score_visual(obj,gold,index,common_metrics=True)
+    unmatched=[obj["visual_events"][i] for i in bscore["unmatched_visual_event_indices"]]
+    scores={};visual_pass={}
+    for key,candidate in (("P",architecture_sample(local,gold,index)),("B",obj),
+                          ("H",architecture_sample(hybrid,gold,index,unmatched_b=unmatched))):
+        score=score_visual(candidate,gold,index,common_metrics=True)
+        charts=calibrated_scores(candidate,gold,index)
+        native_ok=reviewed[key] and (key=="P" or links["all_claims_linked_and_supplied_reviewed"])
+        passed=(not index["timing_gaps_over_policy"] and not score["missing_frame_windows"] and
+                not q.selected_reference_gaps(gold["windows"]) and
+                paired_visual_pass(score,charts,{"all_claims_linked_and_supplied_reviewed":native_ok}))
+        scores[key]={"visual":score,"charts":charts,"supplied_native_review_pass":native_ok,
+                     "candidate_visual_pass":passed}
+        visual_pass[key]=passed
+    # Critical fabrication in either remote response blocks the whole pair.
+    # A/B operating evidence was validated above; no quality-based retry.
+    operational=review["candidates"]["B"]["critical_fabrication_count"]==0
+    routes,preferred=architecture_route_candidates(
+        operational=operational,a_speech=pair["a_supplied_checks_pass"],
+        b_speech=pair["b_supplied_checks_pass"],p_visual=visual_pass["P"],
+        b_visual=visual_pass["B"],h_visual=visual_pass["H"])
+    return {"schema":"av_architecture_comparison_report_v1",
+            "architecture_contract_sha256":digest(extension),
+            "merge_binding_sha256":b.digest(sealed["merge-binding.json"]),
+            "architecture_review_sha256":digest(review),
+            "speech_a":pair["speech_a"],"speech_b":pair["speech_b"],"speech_delta":pair["speech_delta"],
+            "common_scores":scores,"route_supplied_checks_pass":routes,
+            "engine_selection_candidate":preferred,"engine_selection":"OWNER_REVIEW_REQUIRED",
+            "candidate_only":True,"human_conflict_override":False,
+            "actual_settlement_verified":False,"actual_provenance_authenticated":False,
+            "authorized_submissions":0,"authorized_reservations":0,"model_requests":0,
+            "live_execution_authorized":False,"provider_usage":"UNKNOWN",
+            "offline_product_exit":"BLOCKED","release_ready":False,"release":"HOLD"}
+
+
+def architecture_export_locked(root,source_root,evidence_root,job_id,phase,contract_sha):
+    if phase=="architecture-prepare":
+        contract,_,_=load_preparation(root,source_root,job_id,contract_sha)
+        folder=b.safe_path(root,pair_dir(job_id,contract_sha,phase))
+        if not folder.exists():
+            require(not any(b.safe_path(root,pair_dir(job_id,contract_sha,p)).exists()
+                            for p in ("review-a","compare","production-compare",
+                                      "architecture-merge","architecture-compare")),
+                    "ARCH_PREPARE_AFTER_A")
+        local=architecture_local(root,job_id,contract,contract_sha)
+        extension=architecture_contract(contract,contract_sha,local)
+        artifacts={"architecture-contract.json":b.json_bytes(extension),
+                   "local-observations.json":b.json_bytes(local)}
+        result={"architecture_contract_sha256":digest(extension)}
+    elif phase=="architecture-merge":
+        supplied=read_evidence(evidence_root,{"response-b.json","review-b.json","native-review-b.json"})
+        _,_,_,extension,_,_,hybrid,_,_,artifacts=architecture_merge_artifacts(
+            root,source_root,job_id,contract_sha,supplied)
+        result={"architecture_contract_sha256":digest(extension),"hybrid_sha256":digest(hybrid)}
+    else:
+        supplied=read_evidence(evidence_root,{"architecture-review.json"})
+        result=architecture_comparison(root,source_root,job_id,contract_sha,
+                                       strict_json(supplied["architecture-review.json"]))
+        artifacts={**supplied,"quality.json":b.json_bytes(result)}
+    relative=seal_sidecar(root,job_id,contract_sha,phase,artifacts)
+    return {**result,"status":"ARCHITECTURE_REVIEW_ONLY","job_id":job_id,
+            "contract_sha256":contract_sha,"sidecar_relative_path":relative,
+            "actual_settlement_verified":False,"model_requests":0,
+            "authorized_submissions":0,"authorized_reservations":0,
+            "live_execution_authorized":False,"offline_product_exit":"BLOCKED",
+            "release_ready":False,"release":"HOLD"}
+
+
+def architecture_canonical_comparison(root,source_root,job_id,contract_sha,raw_a,review_a,
+                                      raw_b,review_b,native_review):
+    # Only exact canonical preimages may be associated with a future
+    # production comparison; never promote supplied receipts to authority.
+    prior=read_sidecar(root,job_id,contract_sha,"review-a")
+    require(prior["response-a.json"]==raw_a and
+            strict_json(prior["review-a.json"])==review_a,"ARCH_CANONICAL_A")
+    merged=read_sidecar(root,job_id,contract_sha,"architecture-merge")
+    require(merged["response-b.json"]==raw_b and
+            strict_json(merged["review-b.json"])==review_b and
+            strict_json(merged["native-review-b.json"])==native_review,"ARCH_CANONICAL_B")
+    scored=read_sidecar(root,job_id,contract_sha,"architecture-compare")
+    report=architecture_comparison(root,source_root,job_id,contract_sha,
+                                   strict_json(scored["architecture-review.json"]))
+    require(scored["quality.json"]==b.json_bytes(report),"ARCH_CANONICAL_SCORE")
+    return report
+
+
 def product_export(root,source_root,evidence_root,job_id,phase,contract_sha=None):
     """Existing extract-export entrypoint, explicit supplied evidence only."""
     root,base,job=c.load(root,job_id)
@@ -837,10 +1119,12 @@ def product_export(root,source_root,evidence_root,job_id,phase,contract_sha=None
     # Evidence is separate from the source/job roots and never staged for AGY.
     require(all(not evidence_root.is_relative_to(p) and not p.is_relative_to(evidence_root)
                 for p in (root,source_root)),"EVIDENCE_ROOT_SEPARATION")
-    require(phase in ("prepare","review-a","compare"),"PRODUCT_PHASE")
+    require(phase in ("prepare","review-a","compare")+ARCH_PHASES,"PRODUCT_PHASE")
     require((phase=="prepare" and contract_sha is None) or
             (phase!="prepare" and sha(contract_sha)),"PRODUCT_CONTRACT")
     with c.owner(root,base):
+        if phase in ARCH_PHASES:
+            return architecture_export_locked(root,source_root,evidence_root,job_id,phase,contract_sha)
         if phase=="prepare":
             names=PREP_FILES-{"contract.json","paddle-quality.json","prompt-a.txt","prompt-b.txt"}
             proposal,artifacts=prepare_artifacts(root,source_root,job_id,

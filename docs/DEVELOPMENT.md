@@ -6541,3 +6541,63 @@ for immutable v1 job identity, projection, checkpoints or manifest.
   amendment: early paired feasibility requires separate owner
   decision; existing max two manual slots and all hard fences remain.
   RELEASE HOLD.
+
+
+### 2026-12-08 — Owner-approved FINAL_SCOPE_V4 early feasibility and offline architecture contract
+
+Primary R04; actual local visual quality failure despite CI #370; owner
+explicitly approved scope v4 and offline implementation only. Exact
+transition base ecf0f4f1c0e8b1cdc44868bedbf9b5512e8c246a; policy pin 0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1.
+Policy commit changes only FINAL_SCOPE.md, AGENTS.md, checker; mutable
+path allowlist unchanged; existing workflow two pin literals only.
+Historical v1/v2/v3 ancestry, development history and live hard fence
+unchanged. No added budget, model, replay route or ledger.
+
+- Existing A SPEECH_ONLY and B JOINT_AV exact 300s V2 submission contract
+  unchanged, max two PROJECT_AGY_ATTEMPT_SLOT, A review PASS before B,
+  manual, no retries/substitution, actual authority zero. R06 may precede
+  R05 solely for the bounded early feasibility exception, after actual
+  R04 and independent Gold/native evidence gates and separate approvals.
+- AGY_ARCHITECTURE_COMPARISON_V1 binds exact existing V2 contract, source,
+  Gold, frame index, Paddle manifest, code/CI, policy, and pre-A local
+  observations derived from CI #370 v2 review projection. New immutable
+  architecture-prepare, architecture-merge, architecture-compare sidecars
+  use existing AV owner lock, safe paths and no-clobber verification.
+  No new CLI command, dependency, OCR, network or provider call.
+- AV_HYBRID_MERGE_V1 is conservative automatic candidate only:
+  same retained frame/containing B interval; exact agreement deduplicates;
+  single-source requires review; incompatible whole text or typed
+  family abstains. Tables and charts kept atomic. No Gold passed to
+  merge, no human conflict override or guessed repair. Independent
+  supplied blind native review binds P/B/H candidate hashes. A supplied
+  review boolean is not authenticated provenance. All candidates and
+  raw evidence remain distinct; no automatic selection/acceptance.
+- Common first-retained-frame metrics use exact chart-label multiset,
+  explicit visible table cells and spans, exact other types and
+  identical independent calibrated chart-value tolerance; unmatched B
+  claims retained as hybrid penalties. Existing historical V2 scoring
+  default unchanged. P+A, B, H+B compared, B speech gates for B/H,
+  operational failure/critical fabrication stops. Hybrid can be
+  candidate even when P and B individual visual scores fail. A/B
+  review and native links checked; all comparison reports HOLD.
+- Existing readiness digest incorporates verified pre-A extension hash
+  when present, so existing production proposals/records bind it
+  without a new ledger or changing V2 contract fields. Explicit
+  architecture-readiness rejects absent extension and checks canonical
+  history; no actual authority. Existing dormant production compare
+  requires exact canonical A/B/review matches to new sidecars for an
+  extension-bound pair; existing unconditional actual transport fence
+  stays first. Actual provenance, attachment/session, billing,
+  containment and original-source lineage remain unverified.
+- Added eight focused synthetic architecture tests in existing
+  test_av_speech.py and extended the existing exact 300s mocked-OCR
+  CLI integration test through pre-A freeze, supplied A/B merge,
+  common comparison, canonical input binding, idempotence and tamper
+  rejection. Corrected a nonexistent helper call before publication.
+  These tests are authored, not yet run; exact full CI pending; no local full
+  repository execution in this turn (container GitHub DNS unavailable).
+  Coarse whole-frame/family conflict abstention may limit quality;
+  no claim of actual hybrid accuracy or human-assisted automation.
+  R01-R03 OPEN, R04 actual transport BLOCKED, R05 BLOCKED,
+  R06 NOT AUTHORIZED. Representative Gold, exact fresh 300s input and
+  >=600s acceptance missing. New submissions/reservations 0, RELEASE HOLD.
