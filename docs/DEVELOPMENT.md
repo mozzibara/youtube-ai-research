@@ -6055,3 +6055,57 @@ provider internal requests UNKNOWN. RELEASE HOLD.
   retry of consumed AGY slots or release. Representative groups/Gold
   absent; R01-R03 actual quality still pending, R04 actual boundary
   unverified, R05 BLOCKED, R06 NOT AUTHORIZED. RELEASE HOLD.
+
+
+### 2026-12-08 — R01 actual connected-local lecture failure and evidence preservation
+
+- CI #362 documentation-only run 47954497275 completed SUCCESS
+  (workflow metadata, not independently rehashed). Executable pin
+  remains CI #360 be1072be80bbcac2b725eb7e93b0a9292d87eb95.
+- Actual v2 return-summary JSON 4334 bytes, SHA-256
+  4f10509ced96c42e000c9dc703455dd47241700b42dfe5126d52d1550ae77e23
+  from attached bytes. Actual historical receipt classifier PASS:
+  3 owner / 3 removal / 1 non-receipt diagnostic, no current firewall
+  query, local policy verified. Workload started, fixture-lecture
+  FIXTURE_EXECUTION stopped with generic Stop, no completed results.
+- Subsequent owner read-only console evidence for the existing run:
+  CLI returncode 1, status BLOCKED, failure_code ValueError, elapsed
+  67.563s, stdout 129 bytes, stderr 0, pause_requested=false.
+  Matching local job
+  8a49dbe52443ed8e853df8171086cb4d707b292f2901b13ffe613499f2be1214
+  started=true, scan.json present, 9 checkpoints, 0 OCR JSON files,
+  visual.json and manifest.json absent. This proves observed scan
+  completion and no persisted OCR result, not successful inference or
+  a particular worker failure. Do not reset the job or redo the scan.
+- Source review: av_cli.dispatch catches exceptions and
+  research_batch.public_error_code returns generic ValueError for
+  product ValueError; runner Stop(ValueError) loses the class again.
+  PaddleWorker.close cleans temporary exchange including worker.log.
+  Underlying exception is unknown; no speculative model/product fix.
+- Runner-only correction ytr-local-acceptance-ci360-v3.py, 40245 bytes,
+  SHA-256 5ab757c3a918ffa9e457307afee92fb2d3fdb8abebdbbb8f88986852cbcb9c43.
+  Preserve original CLI result and explicit generic error class;
+  observe original public_error_code and PaddleWorker.close in
+  the archived child CLI without changing its return, exception,
+  inference or cleanup behavior. Observation is best effort, not
+  product acceptance. Only exact AV codes found in verified source,
+  allowed exception classes, product module/function/line and bounded
+  worker state/log metadata enter failure summary; retain up to 64 KiB
+  raw worker tail privately if available before cleanup, never upload
+  it automatically. Successful execution emits no failure diagnostic.
+  Preserve existing scan/checkpoints and compare preexisting hashes
+  around resume; no automatic retry of failed work. Explicit RUN LOCAL
+  remains required. No product source alteration. Seven focused tests
+  PASS (4.250s): actual subprocess using synthetic fake CLI/worker,
+  generic/worker/projection error, success, bounded tail, code and
+  function preservation; Python 3.12 grammar/compile checked. Twenty
+  unchanged function ASTs; four modified, one added. No actual Windows
+  or Paddle inference tested during runner authoring.
+- Next local invocation resumes existing exact job via original
+  extract-resume contract and returns summary including safe observation
+  if failure recurs. Prior execution/receipts retained; no model or
+  dependency installation, network isolation, AGY/ACP launch, provider
+  request, reservation, production write or release. R01 actual OCR
+  and quality pending; R02 representative Gold/long run missing;
+  R03 actual bundle pending; R04 actual boundary unverified;
+  R05 BLOCKED, R06 NOT AUTHORIZED. RELEASE HOLD.
