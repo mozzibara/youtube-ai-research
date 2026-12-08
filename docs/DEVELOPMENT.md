@@ -6263,3 +6263,52 @@ unchanged. CI #363 documentation-only run 47999611565 completed SUCCESS
   R05 BLOCKED, R06 NOT AUTHORIZED. No actual OCR, AGY/ACP launch,
   provider dispatch, reservation, production write, merge or release
   performed by this verification. RELEASE HOLD.
+
+
+### 2026-12-08 — R01 exact CI #365 operator continuation runner
+
+- Operator runner ytr-local-acceptance-ci365.py: 42493 bytes, 643 lines,
+  SHA-256 cb3eab1ae9597721694ca5591e6754acf47621089446ddd099274e684505972f.
+  Derived from rehashed CI #360 v3 runner (40245 bytes, SHA-256
+  5ab757c3a918ffa9e457307afee92fb2d3fdb8abebdbbb8f88986852cbcb9c43).
+  Exact verified CI #365 executable pin/tree/checkout/run/digests/counts,
+  83 product blobs, unchanged scope pin and prior documentation pin
+  7d2eec7502b07d34dcb9f867581323faa48d3c29. Schema
+  ytr_local_acceptance_ci365_v1. No product source or test change.
+- Existing private YTR-local-355 root, lock, historical receipt check,
+  fixture inputs and existing prepared assets retained. Refuse to
+  regenerate missing fixture inputs. Bind fixture-lecture directly to
+  the exact previously observed job
+  8a49dbe52443ed8e853df8171086cb4d707b292f2901b13ffe613499f2be1214,
+  using product load/digest, source, selected-engine identity, no speech,
+  started receipt presence and pinned scan SHA-256
+  2efc826d057b564ba1c25e7adf97215c5b7141e24771c360b4f97f4a7c4676c9.
+  Require nine existing bNNNNNN.json bucket files (inferred from
+  previously observed nine checkpoints and zero persisted OCR; actual
+  bucket filenames not yet independently observed). Stop on mismatch,
+  never create a replacement Lecture job or redo its completed scan.
+  Prior individual bucket hashes are not available in returned evidence;
+  compare all current existing checkpoint hashes before/after resume.
+  Original product verifies scan/index/source/PNG and OCR reuse; preserve
+  completed verified bundles. Existing later fixture/representative
+  paths and optional independent Gold config unchanged. No forced
+  retry on failure. Original bounded private worker tail observation
+  retained. Report actual network absence UNVERIFIED.
+- Runner focused 18/18 PASS (4.754s) in Python 3.13.5 with Python 3.12
+  grammar/compile. Six previous observation tests including real child
+  processes with synthetic worker, nine resume tests including missing
+  or changed scan/bucket, source/identity mismatch, exact existing job
+  and simulated failure/mutation, three baseline/receipt/archive tests
+  including real disposable local Git archive without checkout change.
+  23 unchanged function ASTs; only job_run/main modified, one helper
+  added. Actual Windows execution and Paddle inference still pending.
+- Run under existing standard-user Python 3.12.10 -I -B, verify runner
+  SHA and exact CI #365 tree; fetch only missing exact Git objects
+  separately. Explicit RUN LOCAL consent. Return only return-summary.json;
+  no raw private worker log submission. CI #366 documentation-only
+  run 48006489354 last observed IN_PROGRESS; executable pin remains
+  independently verified CI #365. No new AGY/ACP connection, model
+  submission, reservation, asset download, installation, production
+  write, main merge or release. R01-R03 actual applicable quality
+  pending, R04 boundary unverified, R05 BLOCKED, R06 NOT AUTHORIZED.
+  RELEASE HOLD.
