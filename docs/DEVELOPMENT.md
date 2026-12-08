@@ -6011,3 +6011,47 @@ provider internal requests UNKNOWN. RELEASE HOLD.
   external AI dispatch, production write/reservation, retry, replay,
   main merge or release. Authorized new submissions/reservations 0,
   provider internal requests UNKNOWN; RELEASE HOLD.
+
+
+### 2026-12-08 — R01 connected-local historical receipt classifier correction
+
+- CI #361 documentation-only run 47829529513 completed SUCCESS
+  (workflow metadata only). Executable baseline remains verified CI #360
+  be1072be80bbcac2b725eb7e93b0a9292d87eb95. User fetched exact objects,
+  verified runner SHA and tree, preserved existing local checkout.
+  First invocation stopped OPERATOR_NOT_APPROVED, no work started.
+  Subsequent RUN LOCAL approval accepted; actual return JSON 4113 bytes,
+  SHA-256 f34c337c095c3e1d61533fb4be48cb538f31fb0d32f27978c06926d8ad8c1803
+  independently computed from attached bytes. 83 blobs and prepared
+  assets verified as reported; LOCAL_PINNED_MODELS_V1 identity correct.
+  HISTORICAL_RECEIPT_CHECK rejected HISTORICAL_RECEIPT_NAME_INVALID,
+  workload_started=false, results={}, no network adapter/firewall change,
+  host diagnostics, AGY launch or new model requests.
+- Runner defect: firewall-*.json glob also captures the historical
+  read-only failure-check report namespace. Reproduced original rejection
+  in a disposable directory using the previously recorded
+  firewall-failure-check-<12 lowercase hex>.json naming format and
+  synthetic paired receipts. Actual offending filename was not recorded
+  in the latest report; this explains a concrete false-rejection path,
+  not proof of the exact local directory contents.
+- Corrected runner ytr-local-acceptance-ci360-v2.py, 33145 bytes,
+  SHA-256 69477e98f527a42dd3c2f51c30d86f9369c80fbfacfedce0331084b4545558b3.
+  Classify only the exact diagnostic namespace as non-receipt regular
+  files, still reject links and malformed/unknown names. Diagnostic
+  content cannot satisfy either ownership/removal pairing side.
+  Report non_receipt_diagnostic_count; no host query or file mutation.
+  Owner/removal schema and token pairing checks unchanged, unresolved
+  pairs still block. Exact CI pins, fixed work root, consent, assets,
+  existing fixture and quality contracts unchanged.
+  Focused tests 15/15 PASS (0.020s), Python 3.12 grammar and compile
+  PASS on authoring Python; 22 other function ASTs unchanged. Only
+  receipt classifier and main report schema changed. Actual Windows
+  execution not tested in authoring environment. No product code change,
+  no new full product regression needed solely for this runner revision.
+  Do not delete or rename old diagnostic reports or receipts.
+- Reuse already fetched Git objects and prepared assets for the next
+  authorized connected-local run. No new downloads, installations,
+  isolation, actual AGY/ACP, production writes/reservations/submissions,
+  retry of consumed AGY slots or release. Representative groups/Gold
+  absent; R01-R03 actual quality still pending, R04 actual boundary
+  unverified, R05 BLOCKED, R06 NOT AUTHORIZED. RELEASE HOLD.
