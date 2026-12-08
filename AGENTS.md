@@ -1,9 +1,10 @@
 # Mandatory project scope (PR #31)
 
 Read [docs/FINAL_SCOPE.md](docs/FINAL_SCOPE.md) before any development,
-test changes, or next-step recommendation. It is the authoritative v3
-remaining-scope contract (owner-approved local pinned-model default;
-optional strict isolation; AGY paired candidate, offline development only); earlier roadmaps and agent profiles are historical
+test changes, or next-step recommendation. It is the authoritative v4
+remaining-scope contract (local pinned-model default, optional strict
+isolation; owner-approved early paired feasibility and architecture
+comparison; offline development only until separate actual approval); earlier roadmaps and agent profiles are historical
 where they conflict. The CI #319 verified baseline is maintenance-only.
 Only R01-R06 are active; no new goals or optional tasks. State the primary
 work ID, unmet exit criterion or reproduced defect, minimum affected files

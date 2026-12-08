@@ -1,6 +1,6 @@
-# Final product scope lock (v3, local pinned-model execution amendment)
+# Final product scope lock (v4, AGY early feasibility and architecture comparison)
 
-Status: ACTIVE / LOCKED. Owner amendment: 2026-12-07 (KST).
+Status: ACTIVE / LOCKED. Owner amendment: 2026-12-08 (KST).
 AGY_OPERATIONAL_POLICY_V2 / AGY_AV_PAIRED_PILOT_V2 authorized for
 policy activation and offline development only; actual launch, connection,
 submission, acquisition and reservation authorization remain ZERO.
@@ -65,7 +65,36 @@ claims in the bounded R06 paired comparison; PaddleOCR remains the local
 baseline until actual evidence and owner selection. R01-R03 can proceed with local computation on a connected host; no new
 network operation or remote inference is authorized. R04 decision can be
 evaluated in parallel without connecting.
-R05 follows R01-R04; R06 follows R05 and separate actual-operation approval.
+R05 follows R01-R04. R06 normally follows R05 and separate actual-operation
+approval. The owner-approved AGY_EARLY_FEASIBILITY_AMENDMENT_V1 below permits
+only the existing bounded R06 pair before R05 exit; no new attempt budget.
+
+### Owner-approved early feasibility exception (2026-12-08)
+
+The CI #370 verified regression baseline and CI #365 actual local fixtures
+establish a functioning local baseline with unmet visual quality. Local
+quality PASS is not a prerequisite for this one early comparison. Before
+any actual A action, require actual local execution/failure evidence,
+exact current Windows/Ubuntu CI and audit PASS, preserved native evidence,
+one fresh lawful exact 300s MP4 with embedded audio, independent frozen
+human-reviewed Gold and calibrated scoring, same-input sealed Paddle
+baseline, pre-A sealed architecture/merge contract, actual R04 boundary,
+distribution, billing, containment, attachment/session and historical
+lineage evidence, and separate explicit A consent. Freeze exact code,
+policy, inputs, prompts, model, effort and all binding hashes. No gate
+may be satisfied solely by supplied booleans, synthetic records or green
+CI. Any readiness action capable of dispatch consumes authorized budget
+or is blocked. A review PASS and separate B approval remain mandatory.
+
+R05 remains BLOCKED until actual selected-route requirements are accepted.
+The exception is not a release, a reservation, a connection, a submission
+or an R01-R05 exit. Current authorizations are zero. If selected-route
+quality ultimately meets all requirements, retain failed local baseline
+scores as historical failures; do not require a losing baseline to
+separately pass. All three representative groups, independent human Gold,
+contiguous >=600s run, integration and safety conditions remain required.
+Any later remote acceptance beyond this pair requires separate owner
+approval; no additional submission authority is created here.
 Stop at each exit, do not expand testing after a pass without a concrete
 regression. A failed exit stays open, or becomes BLOCKED with evidence and
 the exact owner decision needed. A task is not DONE merely because code
@@ -130,11 +159,13 @@ paired contract. Keep the selected local stack and deterministic native
 source/frame/crop evidence intact. No extra engine sweep or remote visual
 calls; final selection is evidence-based, not assumed.
 
-Exit: each required type has a functioning local path with actual engine
-output on R02 fixtures, not just a declared type, mock, heuristic label or
-placeholder. Record actual missing/unsupported items. Meet R02 applicable
-targets, or record specific failure and fix only that failure. No extra
-general-purpose recognition features.
+Exit: preserve actual local engine output on R02 fixtures and functioning
+native evidence paths for each required type, not just mock or placeholder.
+Record actual missing/unsupported items. The owner-selected route must meet
+all R02 applicable targets; local-only quality failure can remain a recorded
+baseline failure if an alternative route is independently accepted under
+the early feasibility exception. No extra general-purpose recognition
+features.
 
 ### R02 - Minimum objective quality and performance evidence (P2-H offline)
 
@@ -155,6 +186,17 @@ private media without separate approval. Gold remains out of extraction.
 
 Use existing evaluator v2/v3; allow one sealed paired comparison on the
 same exact 300s source with common independent gold and denominators.
+AGY_ARCHITECTURE_COMPARISON_V1 and AV_HYBRID_MERGE_V1 extend the v2 pair
+with a separately sealed pre-A contract, without changing historical v2
+records. Compare SEPARATED (A speech + P visual), JOINT_AGY (B speech and
+visual), HYBRID_AGY_PADDLE (B speech + B/P visual). Same native sample
+partition, metric semantics, calibrated tolerance, penalties and per-class
+thresholds. Freeze the local projection version and merge before A; never
+use Gold or scores to select claims. Merge only same frame/time and typed
+families; agreement deduplicated, single-source candidate requires native
+review, conflict remains UNKNOWN absent independently reviewed native
+evidence. Human-assisted resolution, if later supported, must be reported
+separately from automation. Preserve raw sources and claim provenance.
 An AGY projection is a claim, not original evidence. Require actual
 local frame/crop binding and independent review; no gold-guided selection.
 Reuse exact sealed Paddle outputs or one matched-input local run.
@@ -218,10 +260,12 @@ immutable previous jobs. The current read-only evaluator has explicit
 exit blockers: bind eventual acceptance to evidence and owner review,
 not a hardcoded PASS or removal of blockers.
 
-Exit: one local run with actual selected visual engine, validated source,
-explicit speech reuse or honest missing status, complete reviewable bundle
-and quality evaluation; pause/resume/export tested. Actual speech
-connection only in selected R04 route. No refactor unrelated to this
+Exit: one actual native/local baseline run and accepted selected-route
+integration with validated source, explicit speech reuse or honest missing
+status, complete reviewable bundle and quality evaluation; pause/resume/
+export tested. Alternative or hybrid claims remain versioned, distinct
+from original local evidence. Actual speech connection only in selected
+R04 route. No refactor unrelated to this
 end-to-end path; reuse prior tests rather than duplicating them.
 
 ### R04 - AGY subscription candidate and bounded submission contract
@@ -275,9 +319,10 @@ scope. The code's current offline_product_exit=BLOCKED cannot be
 overridden by documentation or green tests. To transition, use explicit
 evidence/owner decision, distinguish offline engineering readiness from
 live acceptance, and keep provider/release blockers intact.
-Exit: R01-R03 actual applicable evidence accepted, R04 owner decision/
-offline implementation accepted, exact full CI PASS, no unresolved
-offline must-have defect. If actual representative evidence is unavailable,
+Exit: R01-R03 actual applicable selected-route evidence accepted, R04 owner
+decision/offline implementation accepted, exact full CI PASS, no unresolved
+offline must-have defect. The narrow R06 early feasibility exception may
+precede this exit; it never makes R05 PASS. If actual representative evidence is unavailable,
 do not close this stage. No more offline development after PASS unless a
 specific acceptance failure maps to an existing ID.
 
@@ -306,15 +351,17 @@ result access. Exact retained Paddle result on the same source/config or
 one separately approved local run. No fabricated precision or hidden
 source reconstruction. Speech both <=10% normalized CER, complete
 windows and zero critical fabrication; B increase <=2 percentage points
-(engineering threshold, not statistical noninferiority). Visual B and
-Paddle independently meet unchanged R02 per-class thresholds and native
-evidence linkage. Missing/unknown is not correct. Compare observed time,
-resource and quota evidence, not assumed provider cost. Actual provider
-count UNKNOWN. Prefer simpler passing architecture for tested scope;
-if joint fails but A and Paddle pass retain separated route. Hybrid only
-if predefined evidence-based conflict rules and merged actual results
-pass, never gold oracle. Both visual fail => BLOCKED. No new remote
-route selected automatically. The single pair is feasibility only;
+(engineering threshold, not statistical noninferiority). All selected-route visual results must meet unchanged R02 per-class
+thresholds and native evidence linkage. Score B, P and the frozen merged
+candidate independently; a losing baseline need not pass. Missing/unknown
+is not correct. Compare observed time, resource and quota evidence, not
+assumed provider cost. Actual provider count UNKNOWN. Prefer simpler
+passing architecture for tested scope; if joint fails but A and P pass,
+retain separated candidate. Hybrid may be eligible even if both individual
+visual scores fail, only if its own merged result meets every applicable
+threshold and B passes speech and operational gates. No hybrid eligibility
+after operational failure, incomplete capture or critical fabrication.
+If no route meets all criteria, BLOCKED. No route selected automatically. The single pair is feasibility only;
 three representative videos and contiguous >=600s, longer URL-to-bundle
 acceptance and release still require separate approval/evidence. No
 further submission under this pair contract. Preserve prior failure,
@@ -344,7 +391,14 @@ reconstruction, and release automation. Keep legacy code/tests intact.
 Only maintain a failing prerequisite that directly blocks an existing
 criterion and is permitted by the file fence.
 
-Machine fence: owner approved R01 local pinned-model execution amendment
+Machine fence: owner approved AGY early feasibility and architecture
+comparison amendment on 2026-12-08, from exact documentation head
+ecf0f4f1c0e8b1cdc44868bedbf9b5512e8c246a
+and previous v3 pin 52b4e134771a41e8bcd95acd9cef7efe34fb4f48. Preserve
+all prior ancestry, exact mutable-path allowlist, append-only development
+history and workflow-only pin substitution. Policy commit changes only
+this document, AGENTS.md and the pinned checker; no actual authority.
+The historical owner-approved R01 local pinned-model execution amendment
 on 2026-12-07, from exact documentation head 54d6c2f7a0e2d1fb4ea3928ee4531b99bd40fece
 and previous v2 pin 9aaa942c9814c50aa95c85e9dfd8474530ab762e. Preserve the existing exact
 mutable-path allowlist, immutable prior policy ancestry, append-only
