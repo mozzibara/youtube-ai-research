@@ -6488,3 +6488,56 @@ for immutable v1 job identity, projection, checkpoints or manifest.
   No scope amendment or launch/connection/submission authorized
   by this discussion. R01-R03 OPEN, R04 actual boundary unverified,
   R05 BLOCKED, R06 NOT AUTHORIZED. RELEASE HOLD.
+
+
+### 2026-12-08 — R01 CI #370 verified projection-review regression baseline
+
+- Exact executable head 23d7a50030d948a58bdcbdc20c951b71e1071231,
+  tree 23bcdc218bb4a7fbbb5e7d7579f66aa56dbcefd6, 83 ytresearch
+  blobs in untruncated tree. av_specialist.py blob
+  cbc83099701287604c2f4eed77001137f2150614; av_quality.py blob
+  a711991db4aec136c369045111d746d9118e2f52.
+  Scope pin 52b4e134771a41e8bcd95acd9cef7efe34fb4f48 unchanged.
+  PR #31 OPEN/DRAFT; main 0b56dbec10c55c310e4e29cd357645af899c05ea.
+- CI #370 run 48015192765 attempt 1, merge checkout
+  3478d63f2da54f6a65436a6f5028f552a4d8a6bb; all three jobs SUCCESS.
+  Windows job 147302567868: 921/921 PASS, 963.525s, zero skips.
+  Ubuntu job 147302567788: 911 PASS + 10 expected Windows-specific
+  skips (nine native API, one native file handle), 200.793s.
+  Zero failures/errors on both. Both pass all five
+  PaddleReviewProjectionTests, two selected chart-label MetricTests,
+  four SelectedIntegrationTests (including extended sealed-bundle
+  review/no-clobber/tamper assertions), four PaddleLoadingLifecycleTests,
+  three PaddleFirewallContractTests and 26 PairedOfflineTests.
+  Compilation and all existing WP4/WP5 preflights PASS.
+  Audit job 147302490357: PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+  FINAL_SCOPE_PASS changed=10 locked_policy=52b4e134771a41e8bcd95acd9cef7efe34fb4f48.
+  No error/warning annotation markers in retrieved logs; not a
+  separate annotation API audit.
+- Unique exact ASCII WP5_OFFLINE_ACCEPTANCE JSON independently
+  SHA-256 hashed without reserialization (empty and abc known-answer
+  tests passed). Windows 21118 bytes:
+  3be42019e91c4fb3a24d9706e7b91703701ee24e2b735a9517b6f1f4955f2e63
+  Ubuntu 2470 bytes:
+  55411506e4c7b7505b87b576747891994c8e142bbd12cf19d3686969faca6662
+  Both match logged digests, exact head/checkout/run/attempt, unit
+  counts and required_platform_evidence_complete=true. Windows nine
+  native checks true; Ubuntu journal_process_kill=true.
+  model_requests=0, LIVE_EXECUTION_AUTHORIZED=false,
+  actual_transport=BLOCKED, provider_usage=UNKNOWN,
+  RELEASE_READY=false, release=HOLD. Structural evidence only.
+- No observed regression requires further source/test changes.
+  Freeze CI #370 code baseline for read-only projection review;
+  CI #365 remains provenance of actual sealed fixture jobs. No
+  promotion of review-v2 candidates to actual product results.
+  Prior partial actual-evidence replay remains Math/data CER
+  20/123=16.260% vs locked <=5%, salient 2/4; chart point candidate
+  6/6 is not independent spatial calibration. Raw OCR errors
+  unresolved. Full actual sealed-bundle v2 review not performed
+  this turn. Representative independent Gold and >=600s run missing.
+  No new OCR, AGY/ACP launch, provider dispatch, reservation,
+  production write, merge or release. R01-R03 OPEN, R04 actual
+  boundary unverified, R05 BLOCKED, R06 NOT AUTHORIZED. No scope
+  amendment: early paired feasibility requires separate owner
+  decision; existing max two manual slots and all hard fences remain.
+  RELEASE HOLD.
