@@ -957,6 +957,62 @@ def architecture_sample(rows,gold,index,*,unmatched_b=()):
     return {"visual_events":sorted(events,key=lambda x:x["start_ms"])}
 
 
+def architecture_input_preflight(local,gold,index):
+    """Check that the frozen comparison can be scored before consuming A.
+
+    Structural input readiness is deliberately independent of recognition
+    quality. No claim about actual authority, rights or provider behavior.
+    """
+    frames=index["frames"]
+    missing=[g["id"] for g in gold["windows"] if first_frame(index,g) is None]
+    def valid_units(k,values):
+        try:
+            return isinstance(values,list) and all(unit_shape(k,v) for v in values)
+        except (ValueError,TypeError,OverflowError):
+            return False
+    reference_errors=[{"window_id":g["id"],"kind":k} for g in gold["windows"]
+                      for k,values in g["expected"].items()
+                      if k in KEYS and not valid_units(k,values)]
+    local_errors=[{"frame_id":row["frame_id"],"kind":k} for row in local
+                  for k in KEYS if not valid_units(k,row["expected"].get(k))]
+    identity=([ (r["frame_id"],r["frame_sha256"],r["time_ms"]) for r in local ]==
+              [ (f["id"],f["sha256"],f["time_ms"]) for f in frames ])
+    blockers=[]
+    if not frames or not identity:blockers.append("LOCAL_FRAME_BINDING")
+    if index["timing_gaps_over_policy"]:blockers.append("NATIVE_TIMING_GAPS")
+    if missing:blockers.append("MISSING_EVALUATION_FRAMES")
+    if reference_errors:blockers.append("REFERENCE_UNIT_SCHEMA")
+    if local_errors:blockers.append("LOCAL_UNIT_SCHEMA")
+    outside=[];empty_metrics=[];score_sha=None;cer=None
+    if not blockers:
+        fits=calibrations(gold,index)
+        for g in gold["windows"]:
+            for plot,x,y in g["expected"].get("chart_points",[]):
+                if chart_pixel(fits[g["id"]][plot],x,y) is None:
+                    outside.append(g["id"])
+        if outside:blockers.append("REFERENCE_POINT_OUTSIDE_CALIBRATION")
+        if not blockers:
+            candidate=architecture_sample(local,gold,index)
+            score=score_visual(candidate,gold,index,common_metrics=True)
+            charts=calibrated_scores(candidate,gold,index)
+            score_sha=digest({"visual":score,"charts":charts})
+            cer=score["screen"]["normalized_cer"]
+            empty_metrics=[k for k,v in score["typed"].items()
+                           if k not in ("table","chart_series") and not v["expected"]]
+            if not charts["expected"]:empty_metrics.append("chart_points")
+            if cer is None:empty_metrics.append("screen")
+            if not score["salient_expected"]:empty_metrics.append("salient")
+            if empty_metrics:blockers.append("EMPTY_REFERENCE_DENOMINATOR")
+    return {"schema":"av_architecture_input_preflight_v1","ready":not blockers,
+            "blockers":blockers,"missing_frame_windows":missing,
+            "reference_unit_errors":reference_errors,"local_unit_errors":local_errors,
+            "chart_reference_outside_windows":sorted(set(outside)),
+            "empty_reference_metrics":sorted(empty_metrics),
+            "local_common_scores_sha256":score_sha,"local_normalized_cer":cer,
+            "local_quality_pass_required":False,"actual_authority_verified":False,
+            "model_requests":0,"authorized_submissions":0,"authorized_reservations":0}
+
+
 def architecture_review(extension,local,obj,hybrid,review):
     fields(review,("schema","architecture_contract_sha256","gold_blind",
                    "reviewer_identity_sha256","candidates"),"ARCH_REVIEW_FIELDS")
@@ -1062,7 +1118,7 @@ def architecture_comparison(root,source_root,job_id,contract_sha,review):
 
 def architecture_export_locked(root,source_root,evidence_root,job_id,phase,contract_sha):
     if phase=="architecture-prepare":
-        contract,_,_=load_preparation(root,source_root,job_id,contract_sha)
+        contract,gold,_=load_preparation(root,source_root,job_id,contract_sha)
         folder=b.safe_path(root,pair_dir(job_id,contract_sha,phase))
         if not folder.exists():
             require(not any(b.safe_path(root,pair_dir(job_id,contract_sha,p)).exists()
@@ -1073,7 +1129,10 @@ def architecture_export_locked(root,source_root,evidence_root,job_id,phase,contr
         extension=architecture_contract(contract,contract_sha,local)
         artifacts={"architecture-contract.json":b.json_bytes(extension),
                    "local-observations.json":b.json_bytes(local)}
-        result={"architecture_contract_sha256":digest(extension)}
+        root,base,_=c.load(root,job_id)
+        preflight=architecture_input_preflight(local,gold,c.read(root,base/"visual-index.json"))
+        result={"architecture_contract_sha256":digest(extension),
+                "input_preflight":preflight}
     elif phase=="architecture-merge":
         supplied=read_evidence(evidence_root,{"response-b.json","review-b.json","native-review-b.json"})
         _,_,_,extension,_,_,hybrid,_,_,artifacts=architecture_merge_artifacts(

@@ -180,6 +180,9 @@ class SelectedIntegrationTests(unittest.TestCase):
             local=b.parse_json(frozen["local-observations.json"])
             self.assertEqual(extension_sha,m.digest(extension))
             self.assertEqual(extension["local_observations_sha256"],m.digest(local))
+            self.assertEqual(prepared["input_preflight"],m.architecture_input_preflight(local,gold,index))
+            self.assertFalse(prepared["input_preflight"]["local_quality_pass_required"])
+            self.assertFalse(prepared["input_preflight"]["actual_authority_verified"])
             self.assertEqual(run("architecture-prepare",sha),prepared)
             self.assertEqual(run("architecture-merge",sha,ok=False)["status"],"BLOCKED")
             def capture(slot):

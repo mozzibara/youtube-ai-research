@@ -49,6 +49,72 @@ class PairedOfflineTests(unittest.TestCase):
         return m.evaluate_supplied(self.contract,self.sha,self.gold,self.index,a,ra,**kw)
 
 
+    def architecture_preflight_inputs(self):
+        frame={"id":"f","sha256":"a"*64,"time_ms":1000,"width":100,"height":100}
+        index={"frames":[frame],"timing_gaps_over_policy":[]}
+        gold={"windows":[{"id":"w","start_ms":0,"end_ms":300000,
+             "text":"example","salient_text":["example"],
+             "expected":{"slide":["example"],"code":["x"],"terminal":["ok"],
+                 "formula":["x^2"],"table":[["item"]],"table_spans":[[0,0,1,1,"item"]],
+                 "chart_labels":["x"],"chart_axis_labels":[[0,"x","0"]],
+                 "chart_series":[[0,5,5]],"chart_points":[[0,5,5]],
+                 "diagram":[["X","to","Y"]]},
+             "chart_pixel_tolerance":2,
+             "chart_calibration":[{"plot":0,"frame_id":"f","frame_sha256":"a"*64,
+                 "bbox":[0,0,100,100],"scale":"linear",
+                 "x_ticks":[[0,0],[100,10]],"y_ticks":[[100,0],[0,10]]}]}]}
+        local=[{"frame_id":"f","frame_sha256":"a"*64,"time_ms":1000,
+                "text":"","expected":{k:[] for k in m.KEYS}}]
+        return local,gold,index
+
+    def test_architecture_input_preflight_allows_failed_local_quality(self):
+        local,gold,index=self.architecture_preflight_inputs()
+        before=m.digest([local,gold,index])
+        report=m.architecture_input_preflight(local,gold,index)
+        self.assertTrue(report["ready"])
+        self.assertEqual(report["local_normalized_cer"],1.0)
+        self.assertTrue(m.sha(report["local_common_scores_sha256"]))
+        self.assertFalse(report["local_quality_pass_required"])
+        self.assertFalse(report["actual_authority_verified"])
+        self.assertEqual(report["authorized_reservations"],0)
+        self.assertEqual(m.digest([local,gold,index]),before)
+
+    def test_architecture_input_preflight_missing_frame_and_gap(self):
+        local,gold,index=self.architecture_preflight_inputs()
+        gold["windows"][0]["start_ms"]=2000
+        index["timing_gaps_over_policy"]=[{}]
+        local[0]["frame_sha256"]="b"*64
+        report=m.architecture_input_preflight(local,gold,index)
+        self.assertFalse(report["ready"])
+        self.assertEqual(report["blockers"],["LOCAL_FRAME_BINDING","NATIVE_TIMING_GAPS",
+                                             "MISSING_EVALUATION_FRAMES"])
+        self.assertIsNone(report["local_common_scores_sha256"])
+
+    def test_architecture_input_preflight_invalid_units(self):
+        local,gold,index=self.architecture_preflight_inputs()
+        gold["windows"][0]["expected"]["code"]=[{}]
+        local[0]["expected"]["formula"]=[[]]
+        report=m.architecture_input_preflight(local,gold,index)
+        self.assertEqual(report["blockers"],["REFERENCE_UNIT_SCHEMA","LOCAL_UNIT_SCHEMA"])
+        self.assertEqual(report["reference_unit_errors"],[{"window_id":"w","kind":"code"}])
+        self.assertEqual(report["local_unit_errors"],[{"frame_id":"f","kind":"formula"}])
+
+    def test_architecture_input_preflight_reference_outside_plot(self):
+        local,gold,index=self.architecture_preflight_inputs()
+        gold["windows"][0]["expected"]["chart_points"]=[[0,50,5]]
+        gold["windows"][0]["expected"]["chart_series"]=[[0,50,5]]
+        report=m.architecture_input_preflight(local,gold,index)
+        self.assertEqual(report["blockers"],["REFERENCE_POINT_OUTSIDE_CALIBRATION"])
+        self.assertEqual(report["chart_reference_outside_windows"],["w"])
+        self.assertIsNone(report["local_common_scores_sha256"])
+
+    def test_architecture_input_preflight_empty_denominator(self):
+        local,gold,index=self.architecture_preflight_inputs()
+        gold["windows"][0]["expected"]["code"]=[]
+        report=m.architecture_input_preflight(local,gold,index)
+        self.assertEqual(report["blockers"],["EMPTY_REFERENCE_DENOMINATOR"])
+        self.assertIn("code",report["empty_reference_metrics"])
+
     def test_architecture_contract_preserves_base_and_budget(self):
         local=[{"frame_id":"f","frame_sha256":"a"*64,"time_ms":1000,
                 "text":"example","expected":{"slide":["example"]}}]

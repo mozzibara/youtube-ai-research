@@ -6655,3 +6655,62 @@ unchanged. No added budget, model, replay route or ledger.
   or connections in this verification. R01-R04 OPEN, R05 BLOCKED,
   R06 NOT AUTHORIZED. No actual OCR, production write, main merge
   or release. RELEASE HOLD.
+
+
+### 2026-12-09 — R04 pre-A scoring readiness closure and remaining-scope classification
+
+Primary R04: the v4 early feasibility gate requires a frozen evaluable
+same-input baseline before the first attempt. Static review of CI #372
+found that preview calibrates Gold ticks but does not check every
+reference point is inside that calibration until calibrated_scores,
+and first-frame coverage, native timing gaps and common evaluator
+denominators are otherwise checked only at comparison. This can consume
+a scarce A/B slot on an input that cannot be evaluated. Minimal change
+within already mutable av_speech, release acceptance and existing tests.
+No new phase, transport, diagnostics series, policy, ledger or workflow.
+
+- architecture_input_preflight checks exact retained frame correspondence,
+  timing gaps, every Gold evaluation window, actual local and reference
+  typed-unit schemas, Gold point bounds in frozen calibration, and
+  nonempty common reference denominators. Reuses architecture_sample,
+  score_visual(common_metrics=True) and calibrated_scores on the
+  existing local projection; reports score digest and CER, not accepted
+  recognition. Poor local quality is explicitly NOT a readiness blocker.
+  Candidate result is exposed by existing architecture-prepare and
+  recomputed before any extension-bound readiness proposal; a blocked
+  input produces AGY_V2_ARCH_INPUT_PREFLIGHT_BLOCKED. Preflight report
+  is bound in readiness digest. No mutation of V2 contract, original
+  Bundle or prepared sidecar artifact set; no historical V2 gate change.
+- Exact 3226 ASCII-byte new helper SHA-256
+  83dad130087e3683c07d063f9194354dbe0045cfd35e7d9daf8c2bafd2c9e838,
+  FNV-1a 4369e538 matched locally authored fragment. Python 3.12 grammar
+  and compile PASS under Python 3.13.5; six isolated helper tests using
+  stub metrics PASS (including zero authority and no mutation).
+  Added five full-module regression tests and extended existing CLI
+  integration assertion, authored but not yet executed on exact repo.
+  Full Windows/Ubuntu CI required; no actual user-PC run in this turn.
+- Consolidated remaining classification against FINAL_SCOPE_V4:
+  R01 local fixture engine path evidenced; selection-dependent quality
+  remains OPEN, no further blind OCR tuning. R02 actual 300s fresh
+  lawful source, independent human Gold, retained same-input local run,
+  three representative groups and >=600s long run unavailable.
+  R03 short actual local exports evidenced, actual selected route and
+  long pause/resume/export remain OPEN. R04 offline candidate contracts
+  and CI #372 regression evidence exist; this concrete pre-A gap fixed,
+  exact new CI pending. Actual executable/distribution, historical
+  original-source lineage, enforced containment, actual attachment and
+  session correlation, billing, authenticated operational evidence and
+  real transport cannot be inferred from code or supplied hashes.
+  Existing hard fence remains. R05 BLOCKED on actual selected-route
+  quality and explicit owner acceptance; R06 NOT AUTHORIZED.
+- Next owner inputs: an authorized fresh original source (not merely a
+  re-encoded historically reserved source), exact 300s MP4 with audible
+  speech and required visible types, independent human-reviewed speech/
+  visual Gold including brief states and native chart tick calibration,
+  matching local sealed Paddle bundle, real history and required local
+  executable/config evidence. Existing prepare/architecture-prepare/
+  architecture-readiness cover structural checks; missing real evidence
+  must be supplied, not simulated. No new diagnostic sweep or speculative
+  product enhancement. No actual OCR, download, AGY/ACP launch or
+  connection, new reservation/submission, private runtime/production
+  write, main merge or release. Current authorizations zero. RELEASE HOLD.

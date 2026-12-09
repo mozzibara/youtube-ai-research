@@ -511,12 +511,15 @@ def _paired_readiness_locked(root,av_root,source_root,job_id,contract_sha,*,exis
     # digest consumed by existing proposals and the production reducer.
     # Absent extension preserves historical V2 readiness bytes.
     if b.safe_path(av_root,m.pair_dir(job_id,contract_sha,"architecture-prepare")).exists():
-        _,_,_,extension,_=m.load_architecture_preparation(av_root,source_root,job_id,contract_sha)
+        _,gold,_,extension,local=m.load_architecture_preparation(av_root,source_root,job_id,contract_sha)
         if not existing:
             m.require(not any(b.safe_path(av_root,m.pair_dir(job_id,contract_sha,phase)).exists()
                               for phase in ("review-a","compare","architecture-merge","architecture-compare",
                                             "production-compare")),"ARCH_READINESS_AFTER_A")
+        preflight=m.architecture_input_preflight(local,gold,avc.read(av_root,base/"visual-index.json"))
+        m.require(preflight["ready"],"ARCH_INPUT_PREFLIGHT_BLOCKED")
         report.update(architecture_contract_sha256=m.digest(extension),
+                      architecture_input_preflight=preflight,authorized_reservations=0,
                       early_feasibility_candidate_only=True,
                       architecture_actual_authority=False)
     from . import wp5_authorization as auth
