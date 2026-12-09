@@ -6601,3 +6601,57 @@ unchanged. No added budget, model, replay route or ledger.
   R01-R03 OPEN, R04 actual transport BLOCKED, R05 BLOCKED,
   R06 NOT AUTHORIZED. Representative Gold, exact fresh 300s input and
   >=600s acceptance missing. New submissions/reservations 0, RELEASE HOLD.
+
+
+### 2026-12-09 — R04 CI #372 verified scope-v4 architecture regression baseline
+
+- Exact executable head 7af5b469975bf51a13a6ea0fafe4f994e4a9fdde,
+  tree 86fe9863be7187e4b0cb7af7c91ef35c5f88c5b3, 83 ytresearch
+  blobs in untruncated tree. Scope v4 pin
+  0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1, transition parent
+  ecf0f4f1c0e8b1cdc44868bedbf9b5512e8c246a. PR #31 OPEN/DRAFT,
+  main 0b56dbec10c55c310e4e29cd357645af899c05ea.
+- CI #372 run 48022578299 attempt 1, actual merge checkout
+  0d0409511009e7d8cc121b7db050a230fa1655c8. All three jobs SUCCESS.
+  Windows job 147327161687: 929/929 PASS, 905.893s, zero skips.
+  Ubuntu job 147327161595: 919 PASS plus 10 expected Windows-only
+  skips (nine native API, one native file handle), 205.488s.
+  Zero errors/failures. Both pass all 34 PairedOfflineTests including
+  eight newly added architecture tests, and expanded
+  test_paired_cli_real_local_bundle_supplied_capture_only.
+  Compilation and all existing WP4/WP5 preflights PASS.
+  Audit job 147327089877: PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+  FINAL_SCOPE_PASS changed=7 locked_policy=0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1.
+  No error/warning annotation markers in retrieved logs; not an
+  independent annotation API audit.
+- Unique exact ASCII WP5_OFFLINE_ACCEPTANCE JSON independently
+  SHA-256 hashed without reserialization (empty and abc known-answer
+  tests passed). Windows 21118 bytes:
+  c026f852672f29f82080c52ea3bf2acbb9c46d6eae46448bc6b4687b13fc7c61
+  Ubuntu 2470 bytes:
+  4b7bf066b2c43b79b1ce1f583a805617c4c9c80ad9682de9a5ad8c2df57df398
+  Both match logged digest, exact head/checkout/run/attempt, unit
+  counts and required_platform_evidence_complete=true. Windows nine
+  checks true, Ubuntu journal_process_kill=true. model_requests=0,
+  LIVE_EXECUTION_AUTHORIZED=false, actual_transport=BLOCKED,
+  provider_usage=UNKNOWN, RELEASE_READY=false, release=HOLD.
+  Structural evidence, not actual provider operation or quality.
+- Protected production_controller.py blob
+  32bb540d1703bae6b30be1afd4eed432a923806e,
+  wp5_authorization.py abe4b008016f6aaf2f9421d5175b716844969438,
+  wp5_tui_launch.py 6b4c9a688c07b64ca8372ebffb098b6ec82cc2df
+  remain identical to pre-amendment baseline. No observed regression
+  requires a code/test fix. Freeze CI #372 as current verified code
+  baseline; this append-only documentation update is not a new
+  executable baseline. CI #365 remains actual fixture provenance,
+  CI #370 projection review provenance. No actual hybrid result or
+  source-lineage/transport proof established by synthetic tests.
+- Early feasibility policy is active, not actual execution authority.
+  Same fresh lawful 300s embedded-audio source, independent Gold,
+  same-input local baseline, pre-A comparison freeze and real R04
+  provenance/containment/billing/attachment/session gates still pending.
+  Existing hard fence remains. Maximum two manual attempt slots A/B,
+  zero new submissions/reservations authorized, zero AGY/ACP launches
+  or connections in this verification. R01-R04 OPEN, R05 BLOCKED,
+  R06 NOT AUTHORIZED. No actual OCR, production write, main merge
+  or release. RELEASE HOLD.
