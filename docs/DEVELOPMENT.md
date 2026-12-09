@@ -6714,3 +6714,81 @@ No new phase, transport, diagnostics series, policy, ledger or workflow.
   product enhancement. No actual OCR, download, AGY/ACP launch or
   connection, new reservation/submission, private runtime/production
   write, main merge or release. Current authorizations zero. RELEASE HOLD.
+
+
+### 2026-12-09 — R04 CI #374 final offline regression acceptance and baseline freeze
+
+Owner authorized the append-only official development record and offline
+baseline freeze after exact CI #374 review. This is a code/regression
+baseline, not actual R01-R06 closure, provider attestation or release.
+
+- Frozen executable head 64fd1c48a07a50e4f4efc30fefc7503ceff951c8,
+  tree 91a14b76d75ee8f8531950eda053f5f9e9241ba4, untruncated tree
+  with 202 tracked blobs and 83 ytresearch blobs. PR #31 OPEN/DRAFT,
+  main 0b56dbec10c55c310e4e29cd357645af899c05ea. Scope FINAL_SCOPE_V4,
+  policy pin 0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1.
+  av_speech.py blob 7c6fcb1b9ba3730b55376699dd9a8e905187adc2;
+  wp5_release_acceptance.py blob 285f2d18ba4cca0da313a6cb1e148f6a6f49b9f2.
+- CI #374 run 48246860235 attempt 1, merge checkout
+  bfd3e8454f1486c4e4cd58ec2bf8fe2d528929f9, completed SUCCESS
+  2026-12-09T07:05:16Z (last run update). All three jobs SUCCESS.
+  Windows job 148107531554: 934/934 PASS, 814.241s, zero skips.
+  Ubuntu job 148107531576: 924 PASS + 10 expected Windows-specific
+  skips, 208.859s. Zero failures/errors. Both pass all 39
+  PairedOfflineTests, all five new architecture_input_preflight tests
+  (poor local quality allowed, empty denominator, invalid typed units,
+  missing frame/timing gap, out-of-plot reference), and extended
+  test_paired_cli_real_local_bundle_supplied_capture_only.
+  Compilation and existing WP4/WP5 preflights PASS.
+  Audit job 148107431568: PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+  FINAL_SCOPE_PASS changed=7 locked_policy=0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1.
+  CI #373 was cancelled, not a verified executable baseline.
+- Exact logged ASCII WP5_OFFLINE_ACCEPTANCE JSON independently SHA-256
+  hashed without reserialization (abc known-answer test passed).
+  Windows 21118 bytes:
+  b9c92b857468b2623c6c68a0384d1457a087139d206450c8ef540b77e0f02fd8
+  Ubuntu 2470 bytes:
+  ca477d9937221d0fb4e194e851992e04e963cd41889394fa99c533206057413a
+  Both match logged digests, independently extracted raw evidence,
+  unit summaries, exact head/checkout/run/attempt and all required
+  platform checks. Windows nine checks true; Ubuntu one true.
+  Six Windows ConPTY fault scenarios verified, all remain
+  SYNTHETIC_TRANSPORT_UNKNOWN; parent handles 231 before and all
+  eight samples, delta 0. Journal crash evidence four Windows/one
+  Ubuntu independently checked for expected phase/receipt counts
+  and no replay. Native journal first/final/reopen reserved 2/5/5,
+  settled 2/4/4, new native attempts 2/3/0; disposable synthetic
+  ledger attempts 2, reopen 0. No actual provider work inferred.
+  No artifact ZIP published; evidence source is CI job logs.
+  Full Python reducer not independently rerun; no external signature,
+  independent annotation API audit or actual PC validation. Keep
+  original report fields VERIFY_EXTERNALLY and PENDING_EXACT_FULL_CI
+  unchanged; external workflow metadata supplies the SUCCESS result.
+- No confirmed regression requiring a code/test fix. Freeze CI #374
+  head above as current verified offline executable baseline. This
+  documentation-only append is not a new executable baseline; any
+  resulting documentation CI is separately identified. Preserve
+  historical CI #365 actual fixture provenance, CI #370 projection
+  review provenance and CI #372 scope-v4 architecture provenance.
+  Protected production_controller.py, wp5_authorization.py,
+  wp5_tui_launch.py, scope policy, checker and workflow remain outside
+  this change. No speculative product enhancement or blind OCR tuning.
+- Next stage: fresh lawful original-source lineage, exact 300s MP4,
+  independent human-reviewed Gold, matching sealed local Paddle
+  observations and pre-A evaluation readiness. Prior local visual
+  quality failure is not waived for release; no actual selected-route
+  quality or hybrid accuracy claim. Representative groups, >=600s
+  run, selected-route pause/resume/export and actual R04 executable,
+  distribution, containment, session/attachment, cost and transport
+  evidence remain outstanding. R01-R04 OPEN, R05 BLOCKED,
+  R06 NOT AUTHORIZED, RELEASE HOLD.
+- Preserve actual transport hard fence and all manual A/B constraints:
+  maximum two PROJECT_AGY_ATTEMPT_SLOT, A speech-only then B joint AV
+  after A settlement and independent review PASS, no extra hybrid
+  submission, retries, replay, fallback or substitution. Current new
+  reservations/submissions authorized=0. CI model_requests=0;
+  LIVE_EXECUTION_AUTHORIZED=false, actual_transport=BLOCKED,
+  provider_usage=UNKNOWN, RELEASE_READY=false, release=HOLD.
+  No new actual OCR, AGY/ACP launch/connection, model request,
+  reservation/submission, production write, main merge or release
+  in this verification and documentation freeze.
