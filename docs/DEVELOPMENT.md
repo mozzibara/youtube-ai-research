@@ -6792,3 +6792,73 @@ baseline, not actual R01-R06 closure, provider attestation or release.
   No new actual OCR, AGY/ACP launch/connection, model request,
   reservation/submission, production write, main merge or release
   in this verification and documentation freeze.
+
+### 2026-12-09 — R04 cached media exclusion and independent synthetic input strategy
+
+Owner approved recording the existing-cache exclusion and switching input
+preparation to a new independently generated synthetic AV candidate.
+This is preparation under the existing FINAL_SCOPE_V4 early feasibility
+exception, not a scope change, live authorization, or R05/R06 exit.
+
+- Frozen executable remains CI #374 head
+  64fd1c48a07a50e4f4efc30fefc7503ceff951c8. Documentation CI #375
+  run 48250174639 SUCCESS on 9845173a8b3a1c07b6eec8c817aa79a4b9576c1c:
+  Windows 934 PASS; Ubuntu 924 PASS + 10 expected skips; public
+  audit and scope PASS. The 83 product blobs remained unchanged.
+- Owner-returned read-only survey report, independently parsed and
+  hashed: 65923 bytes, SHA-256
+  7e74281fbabefbf40ff06253c68c9a7bba7b2ecd1414c323bc2880968ce412d9.
+  Schema ytr_media_selection_report_v1; pinned 83 blobs verified.
+  Four observed roots, 60 directories, 98 observed records; 23 unique
+  media assets at 49 locations, all REJECTED_HISTORICAL_USE.
+  Two original YouTube sources account for 17 and 5 assets,
+  respectively; one previously claimed 30s asset has unresolved
+  original lineage. Four original cache renditions lack embedded
+  audio; 19 historical derivatives have audio, including two exact
+  300s derivatives. Distinct raw hashes do not establish freshness.
+  No eligible or conditional shortlist, no selected candidate.
+- Actual prior production root observed PASS_UNLOCKED_OBSERVATION:
+  two generations, two consumed or reserved production slots,
+  38 individual claim observations; returned deduplicated records
+  contain 25 batch/media claim entries and 2 reservation entries,
+  19 unique historical media hashes. History digest
+  b6721721a8f010461331fb64aa6467e0ea8e2e211a3640e9ff348c62daf056dd.
+  Two existing derived reports verified. No production lock taken;
+  observation is not atomic and not the final canonical verification.
+  Provider usage UNKNOWN; claim/reservation counts are not provider
+  execution counts. Keep all previous attempts consumed as recorded.
+- Remaining evidence: unresolved claimed media SHA-256
+  e978c15432741bf76ac0353b13bc0043a8a649e4e4f99fb51443b45a6fab22f4
+  and PATH_OUTSIDE_ROOT at one legacy manifest in the observed private
+  source root. Prior archived synthetic comparison may provide the
+  exact lineage; verify original bytes, archive manifest and batch
+  links locally, do not presume identity or repair the old manifest.
+  Inventory_complete and historical_lineage_verified remain false.
+  Preserve all prior inputs and evidence; stop repeating broad surveys.
+- Prepare one newly authored synthetic 300000ms local MP4 with embedded
+  speech (local Korean/English TTS if already available), legible
+  slide/code/formula/table/chart/diagram, terminal, explicit spans,
+  axes/points, sustained and brief salient states, and silence.
+  Local tool may generate media, authored reference candidates and
+  render provenance, and perform targeted read-only lineage checks
+  outside production. No download, package/model installation or
+  provider call. No historical footage, audio, claims or captions as
+  new source. Retain exact new source bytes/hash and creation evidence.
+  Gold remains candidate-only until independent human review of actual
+  rendered video and audible speech, actual retained frame binding
+  and calibrated chart scoring. Keep Gold out of extraction/AGY.
+  If local voices/fonts/encoders or required lineage evidence are
+  unavailable, report the exact blockers; no hidden substitution.
+- A synthetic candidate is a controlled feasibility input, not evidence
+  of three authorized representative videos or >=600s actual local
+  run, nor a guarantee of actual selected-route quality. Final
+  eligibility requires rights, historical completeness, same-source
+  sealed Paddle baseline, architecture input preflight, exact CI,
+  operational gates and separate owner consent under current scope.
+  R01-R04 OPEN; R05 BLOCKED; R06 NOT_AUTHORIZED; RELEASE HOLD.
+- This append changes documentation only. One-off local preparation
+  tool stays outside the product/repository. No product/test/workflow
+  or policy mutation, no main merge, no actual AGY/ACP launch,
+  connection, model request, new approval, reservation or submission.
+  Maximum two prospective paired slots, no additional hybrid slot,
+  no retry/replay/fallback; actual new authorization remains zero.
