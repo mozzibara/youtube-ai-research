@@ -7061,3 +7061,73 @@ until exact new full Windows/Ubuntu CI is independently reviewed.
   unverified. New authorization zero, maximum two prospective slots,
   provider usage UNKNOWN. R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED,
   RELEASE HOLD.
+
+### 2026-12-11 — CI #378 independently verified executable baseline freeze
+
+- Freeze executable HEAD 634accc9ae811f0997c2b14b7fc924d0672c161e,
+  tree 0116f66e8d2a264befee0dde2a12d54e091e0540, PR #31 OPEN Draft.
+  Run 48698474135, attempt 1, completed SUCCESS 2026-12-11T02:40:23Z.
+  Checkout eab9d139fab3859ee5cca6d91575ead18f67d809 has parents
+  main 0b56dbec10c55c310e4e29cd357645af899c05ea and executable HEAD;
+  untruncated recursive tree comparison: 202 tracked blobs, 83 product
+  blobs, zero path/mode/blob differences. No main merge.
+- Jobs: public-source-audit 149691720619 SUCCESS, Windows 149691794222
+  SUCCESS, Ubuntu 149691794311 SUCCESS. Public snapshot 202 files,
+  zero violations; FINAL_SCOPE_PASS changed=10 (cumulative);
+  locked policy 0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1 unchanged.
+  Windows 937/937 passed, no skip/error/fail, 588.306s. Ubuntu
+  927 passed, ten expected Windows-only skips, no error/fail,
+  178.033s. Exact 937 unique test identifiers on each platform;
+  compared with executable CI #374: 934 retained, three additions,
+  zero removals or duplicate identifiers, unchanged skip set.
+  PairedOfflineTests 39/39 each. Phase 5E 16/16 and 5F 7/7 each;
+  remaining standalone synthetic preflights and all required jobs
+  successful. The three profile-specific additions plus the selected
+  integration and CLI tests passed on both platforms.
+- Acceptance schema wp5_v9_ci_acceptance_v1, evidence_origin
+  CI_JOB_LOG_STRUCTURAL_EVIDENCE. Exact ASCII log payloads (no
+  reserialization): Windows 21118 bytes, SHA-256
+  a898e99e5584a1e47995a8e358773fb06fadb60c256c4978930eea0e53b07be8;
+  Ubuntu 2470 bytes, SHA-256
+  88dcf44cc45d06eed8d9751cf9349fc3de7106f92d0690726db5b6b0adfc76a3.
+  Independent SHA-256 calculation matches both unique declared hashes;
+  all context and suite fields match actual logs and run metadata.
+  All 20 Windows and one Linux raw records match nested evidence;
+  independently reimplemented structural predicates match nine
+  Windows checks and one Linux check, all true. Windows six fault
+  scenarios pass; four journal kill stages pass (Linux before_worker);
+  owned parent handle baseline 231, eight samples all 231, delta 0;
+  disposable ledger consumed/reserved 2, remaining 1, reopen attempts 0.
+  No unsafe affirmative live/approval/reservation/replay or model
+  request fields found. These are synthetic fixture records, not actual
+  AGY transport, external attestation or kernel-wide cleanup.
+  No downloadable CI artifacts; evidence was retrieved from job logs.
+  Independent re-evaluation did not rerun Native tests or the complete
+  Python reducer. OFFLINE_REGRESSION_VERIFIED=UNIT_SUITE_PASS_ONLY,
+  OFFLINE_IMPLEMENTATION_COMPLETE=REQUIRED_SCOPE_IMPLEMENTED_UNVERIFIED,
+  offline_scope_exit=PENDING_EXACT_FULL_CI, FULL_WORKFLOW_CONCLUSION
+  and PUBLIC_SOURCE_AUDIT=VERIFY_EXTERNALLY are intentionally
+  non-promoting internal labels; this external review confirms exact
+  full workflow and audit success. No regression correction needed.
+- Executable baseline frozen at CI #378, not the subsequent
+  documentation-only commit. TEXT_DET_MAX640_V1 is the selected
+  explicit local acceptance profile; legacy identities remain intact.
+  Local integration script ytr-ci378-max640-local-av-acceptance.py,
+  64149 bytes, SHA-256
+  c8e8c97ea578582d68e6f8cedbb1bbd68d02b3cc53313769ef1bbd594443bced,
+  18/18 targeted tests (synthetic/fixture and returned report binding);
+  local execution must remain pinned to the above executable tree.
+  No additional diagnostic sweep required.
+- Subsequent owner console reports actual max640 product OCR completed
+  and reached semantic review after sealed bundle verification and
+  evaluation/preflight calculation. This is preliminary local evidence,
+  not final local acceptance: final report, independent quality and
+  preflight disposition, semantic review and rights/lineage are pending.
+  No inferred zero critical fabrication count or semantic PASS.
+  Actual R04 distribution/billing/containment/attachment/session and
+  current locked history remain required. No source, model, policy,
+  workflow, production or main changes in this freeze record.
+  New AGY launches/connections/requests/reservations/submissions 0
+  in this documentation operation; authorized new slots 0,
+  prospective maximum 2, provider usage UNKNOWN, actual transport
+  BLOCKED. R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED, RELEASE HOLD.
