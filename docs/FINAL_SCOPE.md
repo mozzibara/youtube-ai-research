@@ -1,439 +1,257 @@
-# Final product scope lock (v4, AGY early feasibility and architecture comparison)
+# Final product scope lock (v5, personal source-faithful video extraction)
 
-Status: ACTIVE / LOCKED. Owner amendment: 2026-12-08 (KST).
-AGY_OPERATIONAL_POLICY_V2 / AGY_AV_PAIRED_PILOT_V2 authorized for
-policy activation and offline development only; actual launch, connection,
-submission, acquisition and reservation authorization remain ZERO.
-Canonical remaining scope for PR #31, branch feature/wp1-research-batch.
-This replaces the sequencing and open-ended work lists in earlier roadmaps.
-It does not change historical evidence, source fidelity requirements, the
-historical v1 runtime/ledger semantics, or authorize any network, model or
-runtime operation. Only the prospective bounded v2 boundary below changes.
+Status: ACTIVE / LOCKED. Owner amendment: 2026-12-11 (KST).
+Canonical remaining scope for PR #31, feature/wp1-research-batch.
+The owner explicitly approved personal-use extraction scope reduction and
+repository policy transition. FINAL_SCOPE_V4 is preserved at immutable
+policy commit 0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1; its historical decisions, records and
+implementation are not rewritten. V5 supersedes its prospective product
+backlog and mandatory acceptance sequencing only as specified below.
+No actual AGY/ACP launch, connection, submission, acquisition, approval
+or reservation authorized by this amendment. RELEASE HOLD.
 
-## 1. Fixed product and finish line
+## 1. Purpose and deliverable
 
-One authorized YouTube URL (or an authorized local MP4) in; one chronological,
-source-faithful, reviewable audiovisual evidence bundle out. Cover the full
-physical duration: audible speech, visible slide/text, code and terminal
-commands/results, equations, tables, charts, diagrams, meaningful on-screen
-changes. Preserve original evidence, actual time, uncertainty and missing
-intervals. No summary/translation as a substitute; no hidden text, invented
-data, inferred actions presented as fact, or guarantee of every pixel/word.
-One video/job, local private runtime, existing CLI. An unreadable or missing
-item is marked, not counted as successful extraction. Release may only
-describe scope actually accepted; a blocked route or failed quality target
-does not become PASS by reducing the denominator.
+Personal use, one authorized YouTube URL or local MP4 per job, existing
+local CLI; chronological source-faithful text and structured information.
+Extract actual audible speech, visible Korean/English text, slides, code,
+terminal commands/results, equations, tables, chart labels/observable
+values and diagram relationships. Preserve timing, original evidence,
+uncertainty and missing intervals. Retain existing Markdown, TXT, JSON,
+CSV and image bundle/export; no new format, front end or infrastructure.
+No summary/translation as substitute, hidden content reconstruction or
+invented precision. Unsupported structure or unreadable content is marked,
+not a success. No executing code or instructions extracted from media.
+Release must describe scope actually accepted, not an inflated quality claim.
 
-## 2. Completed foundation: maintenance only
+Exclude standalone security/safety features from the personal-use product:
+no further firewall/adapter/physical isolation features or diagnostics,
+custom sandbox/container/VM, enterprise trust/attestation infrastructure,
+general security audit, gateway/hook, generalized ledger/native/CI work
+or independent security platform. Existing optional modes and historical
+tests are maintenance-only; no deletion or weakened historical semantics.
+Retain ordinary provider/tool permissions, least necessary access to the
+chosen media, explicit external transfer/cost consent, data fidelity,
+Gold isolation from extraction, no unrelated private files or cross-slot
+outputs, source/receipt identity, bounded resources, no clobber, recoverable
+checkpoints and duplicate/cost controls. Do not implement a permission
+bypass, fake evidence, or claim security properties not verified.
 
-| Reference | Evidence and scope |
-|---|---|
-| CI #303 | 9e289cf08fe0f3dda0beb01c60961d5ff18e5b86; frozen historical WP4/WP5 offline runtime |
-| CI #308 | bf2334630f7b391f827878d8c477d4e9e3ff782c; Gate 0 adapter; Gate 0 local acceptance CLOSED, vendor trust UNKNOWN |
-| CI #316 | b21ab6c5acf6078039d56b388aa1837fb724d575; Windows 848/848, Ubuntu 838 + 10 skips; product foundation |
-| CI #319 | c67cde7105b057371a443cd70202feba10f3a10a; run 47035884605, attempt 1, checkout f3194681d7a0b6f3100b1fdb7634b5f78053f75b; latest verified quality evaluator v2 |
+## 2. Verified baseline and completed work (do not repeat)
 
-CI #319: all three jobs SUCCESS, Windows 860/860 (694.423s),
-Ubuntu 850 PASS + 10 expected Windows-only skips (113.368s), 46 AV
-and 12 quality tests including both fixes PASS on each platform, 194
-public files/0 violations, all existing preflights PASS, no logged warning.
-Raw acceptance JSON digests independently recomputed:
-Windows (21118 bytes)
-6ced25455b3c198c9faf63f52af86de945ed8a5595c937cdad081f94f890a1dd
-Ubuntu (2470 bytes)
-e5520a249e60730dadca3614d2677174367946c85a1cee89d9cc83700adcf982
+Executable CI #378 HEAD 634accc9ae811f0997c2b14b7fc924d0672c161e,
+tree 0116f66e8d2a264befee0dde2a12d54e091e0540; run 48698474135
+attempt 1. Windows 937 PASS, Ubuntu 927 PASS + 10 expected skips,
+39/39 paired offline tests each, public audit 202/0, prior scope PASS,
+21 raw Acceptance evidence records independently matched and checked.
+See append-only DEVELOPMENT.md for full hashes and limitations.
+CI #374 remains historical. Prior CI #303/308/316/319 and WP1-WP5
+foundations, all earlier tests, ledger and old jobs are maintenance-only.
+No new tests or code unless necessary for a concrete remaining criterion.
 
-Do not redevelop: URL/ID and local/cache input, acquisition contract/receipt
-and local stream-copy mux, source hash/PTS checks, adaptive frame index,
-exact PNG reuse, local OCR TSV/geometry interface, bounded jobs, checkpoint/
-pause/resume and cooperative lock, chronological Markdown/TXT/JSON/CSV
-bundle and no-clobber manifest, basic extract-video/status/pause/resume/export
-CLI, gold fixture and evaluator v2 (including table cell coordinates and
-incomplete speech rejection), WP4 windows and WP5 approval/ledger/failure
-preservation. These are offline-foundation passes, not actual site, OCR,
-specialist, long-video or speech acceptance. Preserve all old tests and
-historical evidence. No extra foundation work unless a concrete failure
-blocks one of R01-R06 below; only the smallest affected fix and regression
-test, within allowed paths. A defect outside allowed paths requires owner
-approval; do not bypass by rewriting another module.
+Actual CI #378 local report SHA-256
+d913efa837325d7c7272bd2f4ec871686fbe85560315e873fb0ca008b3eb1b65:
+one fresh synthetic 300s MP4 SHA-256
+251a255998db93255da7635005b2cf48c697034357d269443347729be043a98a;
+sealed job 56618b85f03aabcfacc3a342b5a43152e700ebb365a7cb2eb1aea1d5002532f1,
+bundle manifest 9ce6241463701e7ac8ade54335963254568a1d8fcd09ba620bbf66783546bb08.
+TEXT_DET_MAX640_V1 actual worker exit 0, 26 unique requests, 382 sealed
+records, 9000 decoded frames, 375 buckets, no timing gaps. Preserve
+native scan, Gold operator attestation, 8 chart anchors and failed
+quality result (normalized CER 16.387337%, salient 3/6, brief 0/1,
+table and spans 100%, calibrated chart points 0/6). Preflight ready,
+no blockers, actual authority false. Native crash mitigation verified
+for tested input only. No claim of independent underlying bundle byte
+validation or authenticated reviewer. Semantic review and rights
+remain unrecorded. No further cache survey, media generation, full
+OCR replay, model/parameter sweep, scan, Gold re-review or native
+diagnostic absent changed evidence or specific reproduced defect.
+Local P baseline is usable for comparison preparation; not a selected
+or accepted extraction route.
 
-## 3. The only remaining work IDs
+## 3. Only remaining work IDs and shortest sequence
 
-R01-R06 are exhaustive, not a backlog seed. No new work IDs, milestones, goals, subprojects or optional features.
-The single AGY subscription candidate may jointly extract audio and visual
-claims in the bounded R06 paired comparison; PaddleOCR remains the local
-baseline until actual evidence and owner selection. R01-R03 can proceed with local computation on a connected host; no new
-network operation or remote inference is authorized. R04 decision can be
-evaluated in parallel without connecting.
-R05 follows R01-R04. R06 normally follows R05 and separate actual-operation
-approval. The owner-approved AGY_EARLY_FEASIBILITY_AMENDMENT_V1 below permits
-only the existing bounded R06 pair before R05 exit; no new attempt budget.
+R01-R06 remain exhaustive. No new project, work ID or optional task.
+First complete minimum R04 manual comparison readiness (offline and
+no-submit), then R06 bounded early A/B feasibility, then select a route
+and complete only its actual deficiencies under R01-R03 and R05.
+R06 final release is distinct from R06 early feasibility. No need
+to make the losing P baseline pass before A or before selecting B/hybrid.
 
-### Owner-approved early feasibility exception (2026-12-08)
+### R04 - Minimum personal-use manual AGY comparison readiness
 
-The CI #370 verified regression baseline and CI #365 actual local fixtures
-establish a functioning local baseline with unmet visual quality. Local
-quality PASS is not a prerequisite for this one early comparison. Before
-any actual A action, require actual local execution/failure evidence,
-exact current Windows/Ubuntu CI and audit PASS, preserved native evidence,
-one fresh lawful exact 300s MP4 with embedded audio, independent frozen
-human-reviewed Gold and calibrated scoring, same-input sealed Paddle
-baseline, pre-A sealed architecture/merge contract, actual R04 boundary,
-distribution, billing, containment, attachment/session and historical
-lineage evidence, and separate explicit A consent. Freeze exact code,
-policy, inputs, prompts, model, effort and all binding hashes. No gate
-may be satisfied solely by supplied booleans, synthetic records or green
-CI. Any readiness action capable of dispatch consumes authorized budget
-or is blocked. A review PASS and separate B approval remain mandatory.
+OPEN. Reuse existing AGY candidate, session capture and paired scoring.
+Retire prospective requirements for separate enterprise-style
+distribution/containment/billing attestation subsystems, OS enforcement
+receipts, independent vendor supply-chain audits, exhaustive historical
+source discovery, extra containment experiments and security readiness
+series. These are not remaining product deliverables. Do not relabel
+unverified historical facts as verified. Preserve exact v1/v2 validation,
+old policy/approval/ledger semantics and the current V2 hard fence
+WP5_PAIRED_V2_ACTUAL_TRANSPORT_UNVERIFIED. No bypass of that fence,
+forged V2 evidence, parallel independent attempt counter, or activation
+by supplied boolean.
 
-R05 remains BLOCKED until actual selected-route requirements are accepted.
-The exception is not a release, a reservation, a connection, a submission
-or an R01-R05 exit. Current authorizations are zero. If selected-route
-quality ultimately meets all requirements, retain failed local baseline
-scores as historical failures; do not require a losing baseline to
-separately pass. All three representative groups, independent human Gold,
-contiguous >=600s run, integration and safety conditions remain required.
-Any later remote acceptance beyond this pair requires separate owner
-approval; no additional submission authority is created here.
-Stop at each exit, do not expand testing after a pass without a concrete
-regression. A failed exit stays open, or becomes BLOCKED with evidence and
-the exact owner decision needed. A task is not DONE merely because code
-exists or mocks pass. Record per-ID evidence and status in DEVELOPMENT.md
-(append only); the canonical scope below stays unchanged.
+For the prospective personal-use path only, design a distinct versioned
+manual contract integrated with existing lock, shared budget,
+immutable reservation/intent/capture/settlement/review and history
+checks. Reuse current preparation, capture and architecture evaluation
+where compatible; keep legacy schemas valid and immutable. Minimum
+actual readiness evidence is:
+- exact current CI and public source/scope audit PASS, source/media,
+  source duration, native frames, frozen reviewed Gold, P bundle,
+  semantic review, exact prompts, common metrics and pre-A architecture
+  merge contract;
+- owner confirmation of authorized media use/transfer and actual source
+  provenance for this new synthetic input; prior known inventory checked
+  under the existing lock, exclude historical source/media reuse and
+  reconcile any relevant ambiguity, no exhaustive archive re-survey;
+- existing installed AGY executable identity/hash and actual requested
+  model/effort/config, ordinary supported client permission settings,
+  fresh session and only the intended media/prompt exposed to analysis;
+  no Gold, other results or unrelated private data. Do not claim OS
+  isolation; use a supported access boundary and stop if it cannot
+  limit access as required. No permission bypass;
+- owner confirmation of subscription/cost setting, no extra paid use,
+  exact manual submission boundary, actual attachment/session
+  correlation and preserved original response/capture. Internal
+  provider model/media receipt, retries/count and cost remain UNKNOWN
+  unless supported by actual observations; don't invent proof;
+- explicit separate A approval and durable one-use reservation/intent
+  before submission-capable action. No automatic clicks, replay,
+  fallback, retry, unexpected tools, concurrent submission or extra
+  credit. Ambiguous dispatch consumes slot and stops.
 
-### R01 - Close only material visual extraction gaps (P0-B/C)
+Implement only the necessary versioned readiness/dispatch integration in
+existing allowed R04/AV modules and affected existing tests. New live
+entry must actually enforce the above, share current ledger lock and
+budget, and be independently reviewed against exact full CI before
+separate actual approval. Existing hard fence stays closed; a policy
+revision alone cannot make current code runnable. If a supported manual
+boundary cannot be established without disproportionate new development,
+report BLOCKED, not a workaround or fake PASS. No AGY/ACP launch or
+connection in offline implementation. No extra live diagnostic or model
+sweep. Combine remaining local semantic/rights review and read-only
+environment/history preparation in one tool where possible; do not
+re-run OCR. If a readiness action itself can dispatch, block until
+separately approved/reserved within the existing budget.
 
-OPEN. Reuse av_visual, av_extract, av_structure and av_bundle. Select a
-single local recognition stack: benchmark the existing Tesseract
-baseline and one layout candidate (PaddleOCR PP-StructureV3 from the
-previous roadmap) on the same bounded held-out samples. If an engine
-cannot be installed/run or is incompatible, report the blocker; no
-unbounded alternative search. Add only the missing specialist component
-for a required type if the selected stack cannot meet the target.
-Prefer built-in/local deterministic geometry when sufficient. Pin
-dependencies/weights and record engine versions; no implicit downloads,
-cloud OCR, or remote model calls. Local package/weight installation in an
-approved environment is separate from this plan; do not modify user PC
-without consent. Benchmark only what is needed for selection.
+Exit for early comparison: actual minimum readiness accepted and the
+new versioned contract validated, exact CI verified, separate A consent.
+Offline readiness and actual submission/acceptance are distinct.
 
-Owner-approved R01 execution-policy amendment (2026-12-07):
-LOCAL_PINNED_MODELS_V1 is the default for local PaddleOCR computation on
-an internet-connected host. No adapter change, firewall mutation or UAC
-is required. Keep the exact prepared environment, model/asset hashes,
-local model binding, dependency versions, private caches, no implicit
-installation/download, no fallback and no external AI/API dispatch.
-This is not network containment or proof of zero third-party traffic.
-Use only authorized local media; actual network absence is UNVERIFIED
-in this mode. PHYSICAL_ISOLATION_SAMPLED_V4 and
-HOST_FIREWALL_DENY_ALL_SAMPLED_V1 remain explicit optional modes with
-unchanged strict predicates and distinct immutable job identities.
-Preserve historical jobs, receipts and reports; do not relabel them.
-Firewall compatibility/diagnostics are no longer required for R01-R05;
-optional modes are not additional active work. No automatic fallback
-from a selected isolation mode. R02/R03 quality thresholds and all R04/R06
-model/transport/budget/approval/production fences are unchanged.
+### R06 - Bounded early comparison and eventual actual acceptance
 
-Deliverables (all required for the original content types):
-- Screen/slide: legible Korean/English text and regions, reading order,
-  title/body and visible reveal/revision linked to original frame/crop.
-- Code/terminal: exact legible lines, visible indentation/file/line labels
-  when present, unique scroll/edit overlap, commands and outputs separated;
-  no executing code or reconstructing hidden lines.
-- Formula: region and original image, visible symbols and LaTeX candidate
-  for fraction/script/matrix/linear math when supported, ambiguity explicit.
-- Table: cell coordinates, header/units and visible spans, missing cells,
-  CSV/JSON and image; do not guess cell values.
-- Chart: type, observed axes/scale/legend/labels/numbers. Digitize only
-  supported calibrated visible series with uncertainty, not invisible raw
-  source data. For uncalibrated chart, retain image/labels and mark unknown.
-- Diagram/UI: visible elements and observed links, meaningful before/after
-  changes and timestamp/evidence. No general action-understanding engine
-  or inferred operator intention. Unknown semantics stay unknown.
-- Add native-resolution crop reference, transform/bbox, extractor version,
-  raw/normalized content and uncertainty only where missing. Address
-  brief/localized changes or VFR only if the required fixture/benchmark
-  exposes missed evidence; no new scene-detection research sweep.
+OPEN / NOT_AUTHORIZED. Preserve AGY_OPERATIONAL_POLICY_V2 and
+AGY_AV_PAIRED_PILOT_V2 historical semantics and use the existing
+owner-approved early feasibility allowance, maximum two prospective
+project attempt slots total (not provider internal calls), sequential
+one at a time, manual, retry zero. No new budget. One exact fresh
+authorized 300s MP4 with embedded audio; both slots same media,
+0..300000ms, requested model gemini-4-carbon, effort high, same
+configuration and frozen common Gold/metrics, distinct prompt/purpose/
+session. If candidate is unavailable, stop; no substitution.
+A SPEECH_ONLY; after its settled independent REVIEW_PASS and separate
+B approval, B JOINT_AV. Each slot reserves before submission-capable
+action; record one-use intent, capture original bytes, settle; ambiguity
+consumes and stops. Preserve Full/Short traces and strict Full Primary
+Capture v2, no repair or replay. No third attempt or extra hybrid call.
+No actual readiness that can dispatch outside the two slots.
 
-The approved single AGY challenger may be compared only under the R06
-paired contract. Keep the selected local stack and deterministic native
-source/frame/crop evidence intact. No extra engine sweep or remote visual
-calls; final selection is evidence-based, not assumed.
+Compare SEPARATED (A+P), JOINT_AGY (B) and HYBRID_AGY_PADDLE (B+P)
+with existing AGY_ARCHITECTURE_COMPARISON_V1 / AV_HYBRID_MERGE_V1.
+Freeze architecture before A. Same native sample/partition, typed
+families, chart calibration and scoring. Preserve original claims,
+deduplicate agreement, native-review single-source candidate, conflicts
+UNKNOWN; no Gold-guided merge. Both speech CER <=10%, complete windows,
+zero critical fabricated content, B increase <=2 percentage points.
+Selected route meets R02 applicable visual thresholds. No hybrid
+eligibility after operational failure, incomplete capture or critical
+fabrication. Choose simplest passing route only by owner decision.
+If none meets criteria, BLOCKED; targeted offline fixes only where
+justified by existing evidence. No third attempt; additional remote
+acceptance requires separate explicit authorization outside this pair.
 
-Exit: preserve actual local engine output on R02 fixtures and functioning
-native evidence paths for each required type, not just mock or placeholder.
-Record actual missing/unsupported items. The owner-selected route must meet
-all R02 applicable targets; local-only quality failure can remain a recorded
-baseline failure if an alternative route is independently accepted under
-the early feasibility exception. No extra general-purpose recognition
-features.
+### R01 - Close only selected-route visual extraction deficiencies
 
-### R02 - Minimum objective quality and performance evidence (P2-H offline)
+OPEN. P actual baseline retained; max640 crash resolved for tested input.
+No additional local engine sweep or pre-pair quality repair; only revisit
+a reproduced defect that blocks the comparison or selected route.
+Reuse existing local/Paddle modules and exact prepared CPU4/FP32 stack.
+LOCAL_PINNED_MODELS_V1 default connected local compute, no implicit
+installation/download or fallback; optional strict modes historical.
+Cover visible slide/text/reading order and actual reveals, exact code
+lines/indentation, terminal separation, formula symbols/regions, table
+cells/spans, chart visible labels and supported calibrated points,
+diagram nodes/links, native frame/region/time binding. Don't guess
+hidden values. Accept only actual selected-route extraction and record
+unsupported content; losing baseline remains historical failure.
 
-OPEN. Extend the existing av_fixture/av_quality, not a new evaluation
-framework. Minimum corpus: three compact generated fixture groups
-(lecture/reveal with Korean and English; coding/terminal scroll and edit;
-math/data with fraction/script/matrix, merged table, linear/log chart,
-diagram), including brief overlay, no-audio and irregular PTS/boundary
-case; reuse existing corrupt-input and injection-as-data checks where
-sufficient. Include a short independent known-speech reference (local
-recorded/synthetic speech only if authorized and identified as such).
-Use existing 16s fixture for regression; do not multiply similar cases.
-Three authorized representative videos (lecture, coding, math/data)
-with independently human-reviewed held-out samples; mixed Korean/English.
-Reuse one of these for a long local performance run and any later actual
-acceptance where identity and scope match. No downloading or obtaining
-private media without separate approval. Gold remains out of extraction.
+### R02 - Minimum objective extraction quality and performance
 
-Use existing evaluator v2/v3; allow one sealed paired comparison on the
-same exact 300s source with common independent gold and denominators.
-AGY_ARCHITECTURE_COMPARISON_V1 and AV_HYBRID_MERGE_V1 extend the v2 pair
-with a separately sealed pre-A contract, without changing historical v2
-records. Compare SEPARATED (A speech + P visual), JOINT_AGY (B speech and
-visual), HYBRID_AGY_PADDLE (B speech + B/P visual). Same native sample
-partition, metric semantics, calibrated tolerance, penalties and per-class
-thresholds. Freeze the local projection version and merge before A; never
-use Gold or scores to select claims. Merge only same frame/time and typed
-families; agreement deduplicated, single-source candidate requires native
-review, conflict remains UNKNOWN absent independently reviewed native
-evidence. Human-assisted resolution, if later supported, must be reported
-separately from automation. Preserve raw sources and claim provenance.
-An AGY projection is a claim, not original evidence. Require actual
-local frame/crop binding and independent review; no gold-guided selection.
-Reuse exact sealed Paddle outputs or one matched-input local run.
-Extend only required missing metrics: actual
-salient-state recall (not color marker), legible region text, code lines,
-formula symbol/token, explicit table cell/spans, chart labels and calibrated
-numeric tolerance, observed diagram links; distinguish precision, recall,
-unknowns and abstentions. Evaluate each video/type, not pooled-only.
-Choose calibrated chart tolerance from measured tick/pixel resolution
-before scoring (record method; uncalibrated numbers not accepted). Check
-zero critical invented content by independent review. Retain source hashes,
-denominators, raw CER/WER and actual measurements (elapsed, peak memory
-if available, disk, retained gaps); do not invent a throughput SLA.
+OPEN. Keep established evaluator and exact thresholds; no threshold or
+denominator reduction. Source/physical partition/evidence integrity
+100%; no unmarked missing intervals or critical fabricated content;
+normalized screen CER <=5%, speech CER <=10% on actual reviewed
+windows; raw CER/WER reported. Salient >=1s recall >=95%, shorter
+separately reported. Code lines, formula symbols/tokens, table cells,
+chart axis/legend/labels >=95%; applicable typed class precision and
+recall >=95% separately. Calibrated visible chart points use predeclared
+pixel tolerance, not inaccessible underlying data. Empty applicable
+denominators or missing claims cannot PASS. Keep existing three
+representative groups (mixed Korean/English lecture, coding, math/data),
+independently reviewed held-out Gold and one actual contiguous >=600s
+run including two 300s speech windows, bounded resources, pause/resume,
+verified export. Reuse earlier applicable actual evidence and the same
+video where valid; do not multiply fixtures or create redundant corpus.
+No extra remote runs authorized by these requirements; separately
+approve any necessary post-pair actual acceptance. If missing, BLOCKED.
 
-Locked minimum targets from existing roadmap:
-- Physical partition and evidence-link/hash integrity 100%; zero unmarked
-  decode/missing intervals, zero unauthorized dispatch/replay; zero critical
-  fabricated content in reviewed sample.
-- Screen normalized CER <=5% on legible gold; speech normalized CER <=10%
-  on reviewed exact windows (plus complete states, no missing/unmatched);
-  report raw CER/WER. Speech target only scored on audio sources.
-- Salient visual state recall >=95% for defined states visible >=1s;
-  shorter separately reported. Exact visible code line, formula symbol/
-  token, table cell, chart axis/legend/visible label >=95%; report precision
-  and recall separately. Retain existing 95% precision/recall per applicable
-  typed evaluator class (slide, code, formula, table, chart, diagram);
-  specialist chart coordinate scoring is calibrated tolerance, not exact
-  invisible raw points. No empty applicable denominator passes.
-- One actual local representative long video covering at least two
-  contiguous 300s speech windows (>=600s); verify bounded resources,
-  no unmarked gaps, pause/resume and verified export. This is not proof
-  of 24h/4K maximum capacity. Report actual parameters; fix only failures
-  that prevent this required run.
+### R03 - Minimal single-video integration and output
 
-Exit: generated fixtures and actual local engine tests plus three
-representative human-gold evaluations for applicable visual targets and
-the one long local run are evidenced. Speech scores require R04/R06 as
-applicable; keep them explicitly pending rather than faking a pass.
-No real benchmark can be replaced by a mock or a green test count.
-If inputs/engine weights or human gold unavailable, BLOCKED and request
-only the missing input/approval.
+OPEN. Reuse current URL/local MP4 acquisition and source/receipt/
+checkpoint/bundle, existing five CLI commands, 300s default, 120s
+quality speech profile, zero overlap. Bind selected route/config and
+source evidence, chronological speech and visible text, typed structure,
+explicit missing/uncertain content, existing Markdown/TXT/JSON/CSV and
+image export, pause/resume, no-clobber. Preserve original raw and
+normalized outputs. No additional application, security platform,
+automatic submissions on resume/export or new formats. Actual selected
+route end-to-end including authorized input/acquisition and long run;
+reuse compatible earlier evidence, verify actual exports.
 
-### R03 - Finish single-video integration (P1-E/F/G offline)
+### R05 - Final extraction-focused offline and local integration exit
 
-OPEN, limited integration delta. Reuse the five existing CLI commands,
-existing source/receipt/job/checkpoint and bundle schemas, 300s default
-and 120s quality speech profiles, zero overlap; reuse compatible verified
-archived speech without altering old bytes. Bind selected local extractor
-identity/weights and per-type evidence into job/manifest and reuse checks.
-Keep speech vs visible content vs inference separate; align actual windows
-and PTS, explicit missing regions and review queue. Provide existing
-report.md, transcript.txt, timeline.json, structure/type JSON, table CSV,
-calibrated chart CSV if available, images, quality and manifest. No new
-output formats or front end. Fix only user-blocking CLI defects, including
-a real python -m ytresearch subprocess test, and an end-to-end local
-authorized/synthetic run; one preview shows resolution/resource/coverage
-and planned speech slots, separate network/model consent. No interactive
-automation or prompt submission from resume/export. No mandatory new
-CLI commands. If needed, use a versioned sidecar without breaking
-immutable previous jobs. The current read-only evaluator has explicit
-exit blockers: bind eventual acceptance to evidence and owner review,
-not a hardcoded PASS or removal of blockers.
+OPEN / BLOCKED until selected-route evidence. One consolidated
+R01-R04 review after pair and required fixes: exact full standard CI,
+actual quality/performance and representative/long-run evidence,
+selected route and working export, remaining actual limitations.
+No separate enterprise security exit, new security audit or repeated
+synthetic infrastructure acceptance. Existing standard CI remains,
+including legacy tests. No hardcoded PASS, no waiver of unknowns,
+no regression masking. Record exact evidence/commit and explicit
+owner selection and acceptance. Then R06 eventual actual release
+review with separate approval for any required remaining actual
+operation. Do not equate the two-slot feasibility run with release.
+RELEASE HOLD until actual accepted scope and explicit owner decision.
 
-Exit: one actual native/local baseline run and accepted selected-route
-integration with validated source, explicit speech reuse or honest missing
-status, complete reviewable bundle and quality evaluation; pause/resume/
-export tested. Alternative or hybrid claims remain versioned, distinct
-from original local evidence. Actual speech connection only in selected
-R04 route. No refactor unrelated to this
-end-to-end path; reuse prior tests rather than duplicating them.
+## 4. Change control and policy transition
 
-### R04 - AGY subscription candidate and bounded submission contract
+Owner-approved FINAL_SCOPE_V5 / PERSONAL_EXTRACTION_SCOPE_V1
+transition from exact parent cadce1ce797b36cdc06f19b68b7687090da1a259,
+previous V4 pin 0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1. All older ancestry and
+historical policy contracts remain immutable. Policy commit changes only
+docs/FINAL_SCOPE.md, AGENTS.md and tools/check_final_scope.py. Next commit
+substitutes exactly the two previous workflow pin literals and appends
+DEVELOPMENT.md. Preserve existing exact mutable-path allowlist, no wider
+paths, no file deletion, no main merge, no other workflow changes.
+V4 checker and historical policy are retained at previous pin.
 
-OPEN for offline implementation; actual transport BLOCKED. AGY subscription
-is the single approved candidate for speech and joint audiovisual analysis.
-The v1 infeasibility decision remains valid under its historical boundary.
-Budget unit: one project AGY submission/attempt slot, not an internal
-provider request. Vendor internal retries, executions and effective
-provider model/media receipt remain UNKNOWN unless independently verified.
-No claim of absolute provider count or cost. Project retries/substitution,
-unapproved billable credits, duplicate dispatch and concurrent submissions
-remain forbidden. Stop on observed model/effort mismatch, refusal, partial
-capture, ambiguous submission, rate limit, unexpected tool/agent use,
-unsafe containment or missing required observable evidence.
-
-Require official distribution provenance, pinned executable, exact requested
-and observable model/effort, local MP4 and prompt binding, fresh isolated
-session, actual attachment evidence and enforced least privilege. A sandbox
-flag alone is not containment; permission-bypass is forbidden without
-verified effective containment. Gold/other result/private files inaccessible
-to the analysis agent except required vendor auth. Do not assume headless
-or ACP supports native media. Reuse existing TUI candidate and historical
-evidence; no new diagnostic series, gateway, hook or transport sweep.
-Manual only initially. No automatic submission from AV CLI, resume/export
-or staging. No actual launch/connection/submission authorized here.
-
-Use a separate versioned offline paired contract and projection; preserve
-v1 ledger, failed slots, duplicate checks and hard fences verbatim.
-Any future live integration must pass existing reservation/lock protection
-and a separately reviewed v2-specific dispatch fence before submission;
-no legacy bypass or reinterpretation. No direct API or ASR parallel
-development. Normal per-video authorization and sequential automation
-require actual acceptance and separate owner decision.
-
-Exit: one bounded approved candidate, offline contract/validation and
-integration with tests, explicit residual risks and actual verification
-plan. Actual transport and quality remain R06. No green test can certify
-actual provider behavior or release.
-
-### R05 - Offline development exit (no additional features)
-
-OPEN. Perform one consolidated review against R01-R04 and exact final
-Windows/Ubuntu standard CI. Check actual local evidence from R02/R03,
-accepted targets, explicit gaps, selected route and documented remaining
-live-only gates. Run affected tests plus existing standard CI; no new
-workflow, generic audit, stress matrix, architecture review or repetition
-without a reproducible product defect. Only fix failing required criteria.
-Record evidence hashes, exact commit/CI, blocked reasons and acceptance
-scope. The code's current offline_product_exit=BLOCKED cannot be
-overridden by documentation or green tests. To transition, use explicit
-evidence/owner decision, distinguish offline engineering readiness from
-live acceptance, and keep provider/release blockers intact.
-Exit: R01-R03 actual applicable selected-route evidence accepted, R04 owner
-decision/offline implementation accepted, exact full CI PASS, no unresolved
-offline must-have defect. The narrow R06 early feasibility exception may
-precede this exit; it never makes R05 PASS. If actual representative evidence is unavailable,
-do not close this stage. No more offline development after PASS unless a
-specific acceptance failure maps to an existing ID.
-
-### R06 - Actual product acceptance and stop (not authorized)
-
-OPEN / BLOCKED. Only AGY_AV_PAIRED_PILOT_V2 may use the bounded paired
-experiment: maximum two new attempt/submission slots on ONE fresh lawful
-exact 300s MP4, same source/media/window/model/effort/config, distinct
-purpose/plan/prompt/session. A speech-only; B same speech instruction plus
-visual extraction. Same-input exposure is a narrowly scoped prospective
-exception, not replay, and never applies to previously reserved inputs.
-A must be settled and independently reviewed with all speech gates passed
-before separately approving B. Each slot separately authorized; reserve
-durably before submission-capable action, record one-use intent before
-one manual submission; ambiguity consumes and stops, never refund/replay.
-No third attempt, retry, fallback, automatic clicks, additional calibration
-or extra actual connection. A failure/inconclusive result is a valid stop.
-Any readiness action capable of dispatch is not free; block until its
-boundary is established. Current live approvals remain zero.
-
-Freeze exact source, physical 0..300000ms and native frame evidence,
-independent human-reviewed gold, common scoring partition, both prompts,
-schemas, model/effort/config, binary identity, cost setting, rights and
-historical inventory before A. Fresh sessions, no gold or cross-slot
-result access. Exact retained Paddle result on the same source/config or
-one separately approved local run. No fabricated precision or hidden
-source reconstruction. Speech both <=10% normalized CER, complete
-windows and zero critical fabrication; B increase <=2 percentage points
-(engineering threshold, not statistical noninferiority). All selected-route visual results must meet unchanged R02 per-class
-thresholds and native evidence linkage. Score B, P and the frozen merged
-candidate independently; a losing baseline need not pass. Missing/unknown
-is not correct. Compare observed time, resource and quota evidence, not
-assumed provider cost. Actual provider count UNKNOWN. Prefer simpler
-passing architecture for tested scope; if joint fails but A and P pass,
-retain separated candidate. Hybrid may be eligible even if both individual
-visual scores fail, only if its own merged result meets every applicable
-threshold and B passes speech and operational gates. No hybrid eligibility
-after operational failure, incomplete capture or critical fabrication.
-If no route meets all criteria, BLOCKED. No route selected automatically. The single pair is feasibility only;
-three representative videos and contiguous >=600s, longer URL-to-bundle
-acceptance and release still require separate approval/evidence. No
-further submission under this pair contract. Preserve prior failure,
-Gate 0 local CLOSED and provider usage UNKNOWN. RELEASE HOLD.
-
-## 4. Scope and change control (mandatory)
-
-Every proposed change must cite exactly one primary R01-R06 ID, the
-specific unmet criterion or reproducible defect, the minimum affected
-files/tests, and evidence for closure. Changes may touch multiple already
-allowed files to meet that criterion, not create a new work package.
-Do not turn a limitation, warning, test count or speculative idea into a
-new goal. No opportunistic refactor, generic diagnostics, dependency
-upgrade unrelated to acceptance, or extra experiments. Report optional
-ideas only as OUT OF SCOPE, not tasks. No repeated work after pass except
-reproducible product defect. If a request conflicts with this contract,
-stop and obtain explicit owner change approval; a general "continue",
-"complete all" or "improve" is not scope-change approval.
-
-Out of scope, even if convenient: further Gate 0 / executable / transport
-diagnostic series, WP1-WP3 parameter/model sweeps, generalized ledger/
-Native/CI feature development, alternative simultaneous speech routes,
-project automatic retries/fallbacks, multi-video live queues, multi-account,
-distributed/cloud hosting, GUI/web dashboard, summary/translation,
-search/vector DB, document beautification, unsupported hidden-content
-reconstruction, and release automation. Keep legacy code/tests intact.
-Only maintain a failing prerequisite that directly blocks an existing
-criterion and is permitted by the file fence.
-
-Machine fence: owner approved AGY early feasibility and architecture
-comparison amendment on 2026-12-08, from exact documentation head
-ecf0f4f1c0e8b1cdc44868bedbf9b5512e8c246a
-and previous v3 pin 52b4e134771a41e8bcd95acd9cef7efe34fb4f48. Preserve
-all prior ancestry, exact mutable-path allowlist, append-only development
-history and workflow-only pin substitution. Policy commit changes only
-this document, AGENTS.md and the pinned checker; no actual authority.
-The historical owner-approved R01 local pinned-model execution amendment
-on 2026-12-07, from exact documentation head 54d6c2f7a0e2d1fb4ea3928ee4531b99bd40fece
-and previous v2 pin 9aaa942c9814c50aa95c85e9dfd8474530ab762e. Preserve the existing exact
-mutable-path allowlist, immutable prior policy ancestry, append-only
-development history, and workflow-only pin substitution. The new policy
-commit changes only this document, AGENTS.md and the pinned checker.
-The following historical AGY_V2_MINIMAL_INTEGRATION amendment (2026-12-04)
-remains binding for R04:
-Transition from exact CI #343 head c10c25b276e272ff6cb0252cb078e568d2a39018
-and previous v2 pin 27e32494bc94ef1d64ef0634e3d24ce588de076e; preserve v1 ancestry.
-Policy commit changes only this document, AGENTS.md and pinned checker;
-existing workflow may change only the two previous pin literals.
-Append-only development history preserved from exact transition base.
-In addition to the existing AV allowlist, ONLY these paths are mutable
-for primary R04's bounded paired integration:
-- ytresearch/wp5_release_acceptance.py
-- ytresearch/wp5_authorization.py
-- ytresearch/production_controller.py
-- ytresearch/wp5_tui_launch.py
-
-Preserve v1 behavior and historical records. Versioned v2 paired journal
-and approval/intent/capture/settlement contracts share the existing
-controller lock and validate actual old ledger history. Compare raw
-media SHA independent of prompt/model; explicitly resolve historical
-source lineage, never infer freshness from different encodings. No
-parallel independent production counter, no legacy authority during v2
-reservation/approval and no cross-version replay. Offline rehearsal
-only in disposable synthetic roots, never promoted to production.
-Unknown effective containment, actual media delivery and session
-correlation block live dispatch. Do not implement an observation
-bypass or unconditional permission-bypass flag. Actual execution,
-connection, approval, reservation and submission remain unauthorized.
-Existing v1 hard fences, prompt/parser and old observation contracts stay
-unchanged; no wider path additions. The checker is cooperative, not OS
-containment or branch protection. No deletion or automatic merge.
-
-No new target, approval, AGY/ACP connection, provider call, real media
-download, private runtime change, production reservation, release or main
-merge is authorized by this document. RELEASE HOLD.
+Every later change cites exactly one primary R01-R06 ID, concrete
+unmet criterion or reproduced defect, minimum affected files/tests,
+closure evidence. No generic "finish" expansion, separate security
+development, new framework, refactor, dependency or model sweep,
+additional comparison or release automation. Stop when criterion passes.
+If scope changes again require explicit owner approval. No actual
+operation authority in this transition. All new actual approvals zero;
+provider usage UNKNOWN. RELEASE HOLD.
