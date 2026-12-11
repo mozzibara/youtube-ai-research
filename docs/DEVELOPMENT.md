@@ -7571,3 +7571,58 @@ new provider submission path, diagnostics or extra infrastructure.
 Actual AGY/ACP launches/connections/reservations/submissions/model requests
 0, new actual authority 0, provider usage UNKNOWN. R01-R04 OPEN,
 R05 BLOCKED, R06 NOT_AUTHORIZED, RELEASE HOLD. No main merge.
+
+
+### 2026-12-11 — R04 CI #387 independent failure review and fixture correction
+
+CI #387 run 48745908184 attempt 1 completed FAILURE at
+2026-12-11T08:47:45Z. Exact HEAD 8e2b9b9868a5b5bfa9d8004f8bcbda02c4f1071f,
+checkout 592095c008e22b943057b96c926f608650931885; both trees
+eb899983a8d09015456aff625a4c85c9469efe11, 202 identical path/mode/blob
+entries, untruncated. Public audit job 149849323553 SUCCESS.
+Windows job 149849419878: 947 tests, 946 passed, one error, 777.738s.
+Ubuntu job 149849419902: 947 tests, 936 passed, one error, 10 expected
+skips, 213.398s. Same error in both: test_paired_cli_real_local_bundle_supplied_capture_only
+at real personal_manual_readiness, AGY_V2_PERSONAL_INPUT_PREFLIGHT.
+All 946 previous identifiers retained (CI #385 and #386 both independently
+re-extracted); exact 947 cross-platform identifiers, unchanged Ubuntu
+skip set, one addition test_personal_pre_a_checkout_unavailable_is_not_ci_proof.
+48 PairedOfflineTests and ten test_personal_* tests each passed.
+Standalone preflights after the unit suite skipped. No artifacts.
+
+Independent SHA-256 of exact ASCII Acceptance payloads matches declarations:
+Windows 21041 bytes,
+fb650bd1d144060676984e4473e9f0fdfccd292462cc9dfbd44c1d92038809f2;
+Ubuntu 2392 bytes,
+716a6cae8af04d58f456d740b88828f0491f18d858f05f63be878594243e2edb.
+20+1 original evidence records exactly match nested records. Context
+matches. All reported nine Windows and one Ubuntu checks true;
+six fault records, four Windows/one Ubuntu crash stages, no replay,
+eight parent handle samples all 231 (initial 231, delta 0), disposable
+legacy ledger attempts/consumed 2/2, remaining 1, reopen attempts 0.
+No unsafe affirmative execution, approval, reservation, replay or
+fallback flags or nonzero model request fields found. Both unit_suite
+null and OFFLINE_REGRESSION_VERIFIED FAILED_OR_UNKNOWN correctly preserved.
+This is log evidence comparison and targeted structural review, not
+an independent full native rerun or provider attestation.
+
+Primary R04 correction: the existing synthetic integration video is
+300s at 1 fps, hence its final decoded timestamp is 299000ms, but the
+original brief Gold window starts at 299500ms. The actual Pre-A input
+gate requires a retained frame in every reference window. This is a
+fixture mismatch, not justification to loosen readiness. The precise
+inner blocker was not printed in the failed job; source analysis
+predicts MISSING_EVALUATION_FRAMES for w2. Keep the original fixture
+and assert the negative real readiness/CLI rejection and absence of
+proposal/journal. For the positive path, use a separate synthetic
+Gold partition with the 500ms brief window beginning at the retained
+10000ms periodic frame and a remaining long window; bind its new Gold
+review and recomputed quality to a new contract. Assert all windows
+have frames and the actual preflight is ready before the positive
+CLI assertions. Reuse the sealed bundle, no additional OCR, preserve
+old test assertions and test count. No production code changed.
+Minimum files tests/test_av_acceptance.py and this append.
+Closure requires new exact full CI and Acceptance review; local
+execution not performed. No real AGY/ACP launch, connection, approval,
+reservation, submission or model request. Actual client boundary still
+unverified, no new authority, provider usage UNKNOWN. RELEASE HOLD.

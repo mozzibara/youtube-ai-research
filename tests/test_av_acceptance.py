@@ -322,8 +322,14 @@ class SelectedIntegrationTests(unittest.TestCase):
                 "source_provenance_note":"synthetic test","cost_setting_note":"subscription only",
                 "access_scope_note":"ordinary permissions","manual_submission":True,
                 "sandbox":True,"permission_bypass":False,"no_extra_paid_usage":True})
+            # The original 1 fps fixture has no frame in [299500,300000).
+            # Keep its failure path: architecture preparation can report a
+            # blocker, but actual Pre-A must not create a proposal from it.
             personal_sha=run("prepare")["contract_sha256"]
-            run("architecture-prepare",personal_sha)
+            blocked=run("architecture-prepare",personal_sha)["input_preflight"]
+            self.assertFalse(blocked["ready"],blocked)
+            self.assertIn("MISSING_EVALUATION_FRAMES",blocked["blockers"])
+            self.assertIn("w2",blocked["missing_frame_windows"])
             argv=["extract-export",key,"--root",str(out),"--source-root",str(src),
                   "--paired-production-root",str(production),"--paired-contract-sha256",personal_sha,
                   "--paired-phase","personal-pre-a"]
@@ -336,6 +342,37 @@ class SelectedIntegrationTests(unittest.TestCase):
                     self.assertEqual(av_cli.main(argv),expected)
                 return json.loads(stream.getvalue())
             with patch.object(tui.shutil,"which",side_effect=which):
+                with self.assertRaisesRegex(b.BatchError,"AGY_V2_PERSONAL_INPUT_PREFLIGHT"):
+                    release.personal_manual_readiness(production,out,src,key,personal_sha)
+                rejected=cli(1)
+                self.assertEqual(rejected["failure_code"],"AGY_V2_PERSONAL_INPUT_PREFLIGHT")
+                self.assertNotIn("proposal",rejected)
+                self.assertFalse((production/prod.PAIRED_V2).exists())
+
+            # Positive structural path: same sealed video/index/OCR, a
+            # distinct synthetic Gold partition with the brief interval
+            # starting at an actual periodic sample. No real Gold is edited.
+            brief_start=index["frames"][1]["time_ms"]
+            self.assertEqual(brief_start,10000)
+            personal_gold={**gold,"windows":[
+                {**gold["windows"][0],"end_ms":brief_start},
+                {**gold["windows"][1],"start_ms":brief_start,"end_ms":brief_start+500},
+                {"id":"w3","start_ms":brief_start+500,"end_ms":300000,
+                 "text":"Example","expected":{}}]}
+            self.assertTrue(all(m.first_frame(index,row) is not None
+                                for row in personal_gold["windows"]))
+            personal_quality=q.evaluate(out,key,personal_gold)
+            put("gold.json",personal_gold)
+            put("gold-review.json",{**data["gold-review.json"],"gold_sha256":m.digest(personal_gold)})
+            put("paddle-review.json",{**data["paddle-review.json"],
+                "gold_sha256":m.digest(personal_gold),"quality_sha256":m.digest(personal_quality)})
+            valid_sha=run("prepare")["contract_sha256"]
+            self.assertNotEqual(valid_sha,personal_sha)
+            personal_sha=valid_sha
+            valid=run("architecture-prepare",personal_sha)["input_preflight"]
+            self.assertTrue(valid["ready"],valid)
+            argv[argv.index("--paired-contract-sha256")+1]=personal_sha
+            with patch.object(tui.shutil,"which",side_effect=which):
                 ready=release.personal_manual_readiness(production,out,src,key,personal_sha)
                 report=cli(0);obs=report["pre_a_observations"]
                 self.assertEqual(report["proposal"]["readiness_sha256"],m.digest(ready))
@@ -344,7 +381,7 @@ class SelectedIntegrationTests(unittest.TestCase):
                 self.assertEqual(obs["status"],"BLOCKED_NOT_ACTUAL_READY")
                 self.assertEqual(obs["executable_sha256"],exe_sha)
                 self.assertEqual(obs["source_sha256"],source_sha)
-                self.assertEqual(obs["gold_sha256"],m.digest(gold))
+                self.assertEqual(obs["gold_sha256"],m.digest(personal_gold))
                 self.assertEqual(obs["duration_ms"],300000)
                 self.assertFalse(obs["local_quality_pass_required"])
                 self.assertFalse(obs["supplied_paddle_semantic_review_pass"])
