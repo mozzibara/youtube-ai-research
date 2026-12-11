@@ -284,6 +284,95 @@ class SelectedIntegrationTests(unittest.TestCase):
             self.assertEqual(run("compare",sha,ok=False)["status"],"BLOCKED")
             self.assertEqual(run("architecture-compare",sha,ok=False)["status"],"BLOCKED")
 
+            # Reuse this exact sealed local bundle. A separate personal
+            # preparation is synthetic, but exercises the real history,
+            # Pre-A, and CLI rather than mocking the readiness function.
+            from contextlib import redirect_stdout
+            from io import StringIO
+            from ytresearch import production_controller as prod,transcript_workflow as w
+            from ytresearch import av_cli,wp5_tui_launch as tui,wp5_release_acceptance as release
+            production=root/"p";production.mkdir()
+            plan=w.make_plan("8"*64,300000,300000,"efficiency",b.LENGTH_MODEL,1)
+            pid=w.plan_id(plan);legacy=w.base_for(pid);win=plan["chunks"][0]
+            folder=w.chunk_folder(legacy,win)
+            historical=b"synthetic historical fixture bytes"
+            media=b.digest(historical)
+            b.write_once(production,legacy/"plan.json",b.json_bytes(plan))
+            b.write_once(production,folder/"sample.mp4",historical)
+            with patch.object(b,"check_media",return_value={"duration_seconds":300.0,"bytes":len(historical)}):
+                bid=b.prepare(production,folder/"sample.mp4",models=[b.LENGTH_MODEL],trial=w.trial_for(pid,1))
+            b.write_once(production,folder/"clip.json",b.json_bytes(
+                {"plan_id":pid,"window":win,"media_sha256":media}))
+            b.write_once(production,folder/"binding.json",b.json_bytes(
+                {"plan_id":pid,"window":win,"batch_id":bid,"media_sha256":media}))
+            with patch.object(b,"validate_live_proofs",return_value={}):
+                policy=prod.configure(production,[pid],1,{b.LENGTH_MODEL:1},
+                       "batch-"+"a"*24,"batch-"+"b"*24)["policy_sha256"]
+            prod.close_approval(production,policy,actor="fixture",
+                                reason="Synthetic unused approval closed",confirmed=True)
+            history=prod.paired_history(production)
+            before=prod.inspect(production)
+            exe=root/("agy.exe" if os.name=="nt" else "agy")
+            exe.write_bytes(b"not a real client; synthetic hash fixture")
+            exe_sha=b.sha(exe)
+            put("prepare.json",{**data["prepare.json"],"executable_sha256":exe_sha})
+            put("history.json",history)
+            put("config.json",{"schema":m.PERSONAL_CONFIG_SCHEMA,"source_sha256":source_sha,
+                "executable_sha256":exe_sha,"history_sha256":m.digest(history),"owner":"fixture",
+                "source_provenance_note":"synthetic test","cost_setting_note":"subscription only",
+                "access_scope_note":"ordinary permissions","manual_submission":True,
+                "sandbox":True,"permission_bypass":False,"no_extra_paid_usage":True})
+            personal_sha=run("prepare")["contract_sha256"]
+            run("architecture-prepare",personal_sha)
+            argv=["extract-export",key,"--root",str(out),"--source-root",str(src),
+                  "--paired-production-root",str(production),"--paired-contract-sha256",personal_sha,
+                  "--paired-phase","personal-pre-a"]
+            real_which=shutil.which
+            def which(name,*args,**kwargs):
+                return str(exe) if name=="agy" else real_which(name,*args,**kwargs)
+            def cli(expected):
+                stream=StringIO()
+                with redirect_stdout(stream):
+                    self.assertEqual(av_cli.main(argv),expected)
+                return json.loads(stream.getvalue())
+            with patch.object(tui.shutil,"which",side_effect=which):
+                ready=release.personal_manual_readiness(production,out,src,key,personal_sha)
+                report=cli(0);obs=report["pre_a_observations"]
+                self.assertEqual(report["proposal"]["readiness_sha256"],m.digest(ready))
+                self.assertTrue(report["local_bytes_verified"])
+                self.assertTrue(report["historical_raw_media_exclusion_verified"])
+                self.assertEqual(obs["status"],"BLOCKED_NOT_ACTUAL_READY")
+                self.assertEqual(obs["executable_sha256"],exe_sha)
+                self.assertEqual(obs["source_sha256"],source_sha)
+                self.assertEqual(obs["gold_sha256"],m.digest(gold))
+                self.assertEqual(obs["duration_ms"],300000)
+                self.assertFalse(obs["local_quality_pass_required"])
+                self.assertFalse(obs["supplied_paddle_semantic_review_pass"])
+                self.assertIn("PADDLE_SEMANTIC_REVIEW_NOT_ACCEPTED",obs["blockers"])
+                self.assertIn("EXACT_REMOTE_CI_AND_SCOPE_REVIEW_REQUIRED",obs["blockers"])
+                self.assertFalse(obs["code_checkout"]["remote_ci_verified"])
+                self.assertFalse(obs["supported_client_boundary_verified"])
+                self.assertFalse(obs["actual_settlement_verified"])
+                self.assertFalse(report["live_execution_authorized"])
+                self.assertEqual(report["authorized_reservations"],0)
+                self.assertEqual(report["model_requests"],0)
+                self.assertNotIn("--dangerously-skip-permissions",obs["requested_arguments"])
+                exe.write_bytes(b"changed executable")
+                self.assertEqual(cli(1)["failure_code"],"WP5_TUI_EXECUTABLE_CHANGED")
+            self.assertEqual(prod.inspect(production),before)
+            self.assertFalse((production/prod.PAIRED_V2).exists())
+            self.assertEqual((out/base/"manifest.json").read_bytes(),original)
+            self.assertEqual(fake.predict.call_count,1)
+
+    def test_personal_pre_a_checkout_unavailable_is_not_ci_proof(self):
+        from ytresearch import wp5_release_acceptance as release
+        with patch("subprocess.run",side_effect=FileNotFoundError):
+            report=release.personal_pre_a_checkout("a"*40)
+        self.assertEqual(report["status"],"UNAVAILABLE")
+        self.assertIsNone(report["observed_head"])
+        self.assertIsNone(report["tracked_clean"])
+        self.assertFalse(report["remote_ci_verified"])
+
     def test_selected_and_legacy_ocr_mutually_exclusive(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)

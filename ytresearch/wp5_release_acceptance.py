@@ -782,13 +782,71 @@ def personal_manual_readiness(root,av_root,source_root,job_id,contract_sha):
         return readiness
 
 
+def personal_pre_a_checkout(expected_head):
+    """Local tracked checkout observation, not a GitHub CI attestation."""
+    from pathlib import Path
+    import subprocess
+    repo=Path(__file__).resolve().parents[1]
+    report={"expected_head":expected_head,"observed_head":None,
+            "tracked_clean":None,"status":"UNAVAILABLE","remote_ci_verified":False}
+    def git(*args):
+        return subprocess.run(["git","--no-optional-locks","-c","core.fsmonitor=false",
+                               "-C",str(repo),*args],check=True,capture_output=True,
+                              timeout=15).stdout
+    try:
+        top=Path(git("rev-parse","--show-toplevel").decode("utf-8").strip()).resolve()
+        if top!=repo:return report
+        head=git("rev-parse","HEAD").decode("ascii").strip()
+        if not re.fullmatch(r"[0-9a-f]{40}",head):return report
+        clean=not git("status","--porcelain","--untracked-files=no")
+        if git("rev-parse","HEAD").decode("ascii").strip()!=head:return report
+    except (OSError,ValueError,subprocess.SubprocessError):
+        return report
+    return {**report,"observed_head":head,"tracked_clean":clean,
+            "status":"MATCH" if head==expected_head and clean else "MISMATCH"}
+
+
 def personal_manual_pre_a(root,av_root,source_root,job_id,contract_sha):
-    """Single no-submit Pre-A check and exact A proposal, never consent."""
-    from . import wp5_authorization as auth
+    """Single no-submit Pre-A check; observations and proposals are not authority."""
+    from . import wp5_authorization as auth, av_speech as m
     with c.controller_lock(root) as root:
         contract,readiness,_,_=personal_manual_context_locked(root,av_root,source_root,job_id,contract_sha)
         proposal=auth.personal_manual_proposal(contract,contract_sha,readiness)
+        # Keep the historical readiness/proposal digest unchanged. Report the
+        # additional current local observations separately, never as a receipt.
+        artifacts=m.read_sidecar(av_root,job_id,contract_sha,"prepare")
+        review=m.strict_json(artifacts["paddle-review.json"])
+        m.require(m.digest(review)==contract["paddle_review_sha256"],
+                  "PERSONAL_PRE_A_REVIEW_CHANGED")
+        checkout=personal_pre_a_checkout(contract["code_head"])
+        blockers=[*readiness["blockers"],"EXACT_REMOTE_CI_AND_SCOPE_REVIEW_REQUIRED",
+                  "OWNER_SOURCE_RIGHTS_AND_GOLD_REVIEW_REQUIRED",
+                  "ACTUAL_COST_ACCESS_AND_SESSION_BOUNDARY_REQUIRED"]
+        if checkout["status"]!="MATCH":blockers.append("EXACT_LOCAL_CHECKOUT_REQUIRED")
+        if not review["semantic_review_pass"]:blockers.append("PADDLE_SEMANTIC_REVIEW_NOT_ACCEPTED")
+        details={"schema":"wp5_personal_pre_a_observations_v1",
+                 "status":"BLOCKED_NOT_ACTUAL_READY","code_checkout":checkout,
+                 "ci_run_id_candidate":contract["ci_run_id"],
+                 "source_sha256":contract["source_sha256"],
+                 "source_manifest_sha256":contract["source_manifest_sha256"],
+                 "duration_ms":m.DURATION,"gold_sha256":contract["gold_sha256"],
+                 "frame_index_sha256":contract["frame_index_sha256"],
+                 "paddle_manifest_sha256":contract["paddle_manifest_sha256"],
+                 "rights_record_sha256":contract["rights_sha256"],
+                 "gold_review_record_sha256":contract["human_gold_review_sha256"],
+                 "paddle_review_sha256":contract["paddle_review_sha256"],
+                 "supplied_paddle_semantic_review_pass":review["semantic_review_pass"],
+                 "supplied_paddle_critical_fabrication_count":review["critical_fabrication_count"],
+                 "owner_notes_are_not_authenticated_evidence":True,
+                 "local_quality_pass_required":False,
+                 "executable_sha256":contract["executable_sha256"],
+                 "requested_arguments":["--model",m.MODEL,"--effort",m.EFFORT,"--sandbox"],
+                 "prompt_sha256":{v["id"]:v["prompt_sha256"] for v in contract["slots"]},
+                 "supported_client_boundary_verified":False,
+                 "actual_settlement_verified":False,"provider_usage":"UNKNOWN",
+                 "blockers":blockers}
         return {**readiness,"proposal":proposal,"proposal_is_not_consent":True,
+                "pre_a_observations":details,
                 "next_action":"VERIFY_ACTUAL_SUPPORTED_BOUNDARY_AND_SEPARATE_A_APPROVAL"}
 
 

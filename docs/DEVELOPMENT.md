@@ -7527,3 +7527,47 @@ security subsystem, OCR rerun, dependency sweep or new work ID.
 New actual launches/connections/reservations/submissions/model requests 0,
 new actual authority 0, provider usage UNKNOWN. R01-R04 OPEN,
 R05 BLOCKED, R06 NOT_AUTHORIZED, RELEASE HOLD. No main merge.
+
+
+### 2026-12-11 — R04 consolidated no-submit Pre-A observations
+
+Primary R04 unmet criterion: the existing Pre-A CLI routes to the real
+local preparation but CI #385 only tested its mocked routing. The report
+also did not distinguish an exact frozen CI reference from the current
+local checkout or explicitly list the actual evidence still missing.
+Add a separate read-only Pre-A observation projection, without changing
+the frozen readiness/proposal hash or any historical record schema.
+Recheck the tracked checkout HEAD and cleanliness with local Git only
+(no fetch, no AGY/ACP); report mismatch or unavailable, never remote CI
+proof. Existing frozen preparation revalidation, source bytes, history,
+P bundle, native index, Gold, rights and exact requested prompt/executable
+identities remain bound. Report the supplied P semantic review separately
+from local quality (passing P quality is not required before A).
+Owner notes and supplied reviews are not authenticated receipts. Report
+the actual client boundary, remote CI/scope review, rights/Gold and
+cost/access/session obligations explicitly as unresolved, and the actual
+readiness as BLOCKED_NOT_ACTUAL_READY. No change to the V2 or personal
+live fence, existing shared journal, budget or capture/settlement rules.
+
+Minimum files: wp5_release_acceptance.py, tests/test_av_acceptance.py,
+this append. Extend the existing actual local synthetic MP4/bundle test
+to exercise the real legacy inventory, frozen personal preparation,
+actual Pre-A CLI and local executable hash check (fake executable bytes,
+no client invocation); verify the proposal digest, no ledger mutation,
+no additional OCR inference, and changed-executable rejection. Add one
+unavailable-Git observation regression. Existing tests retained. Exact
+new full CI and independent Acceptance review required; no local test
+execution or actual user-PC readiness claimed by this commit.
+
+At initial and repeat remote check CI #386, run 48743831343 for frozen
+doc HEAD d8d623cffd9a9ffd0da68e326eccab4d0d4a7fd9, public audit and Ubuntu
+jobs SUCCESS; Windows still in progress. No final CI #386 verdict here.
+Historical media experiments and TUI/ACP candidate code do not establish
+a currently installed supported manual attachment/session boundary.
+Do not reuse permission-bypass arguments or infer effective access from
+the sandbox label. The personal Writer remains BLOCKED until actual
+supported boundary evidence and separate approval. No separate ledger,
+new provider submission path, diagnostics or extra infrastructure.
+Actual AGY/ACP launches/connections/reservations/submissions/model requests
+0, new actual authority 0, provider usage UNKNOWN. R01-R04 OPEN,
+R05 BLOCKED, R06 NOT_AUTHORIZED, RELEASE HOLD. No main merge.
