@@ -7393,3 +7393,47 @@ personal_manual_comparison_rehearsal binds the completed structural
 pair to existing common comparison scoring. Added six targeted tests
 total, including full-primary positive/negative trace and both complete
 and failed-A transaction. Production controller legacy functions untouched.
+
+### 2026-12-11 — R04 CI #383 failed consent fixture and exact correction
+
+CI #383 run 48733960058 attempt 1, HEAD
+12094014065420421b3a145835b3142f76323734, checkout
+7a3c5783d335bd5c00f786736847cf76b0f6e2e5, completed FAILURE
+2026-12-11T07:25:57Z. Exact recursive tree comparison 202 blobs,
+zero checkout differences. Public audit job 149809756372 PASS
+202 files/0 violations; FINAL_SCOPE_PASS changed=8, V5 pin
+333b21c5bf6d71151c696d7375d7493287c0dae3 unchanged.
+Windows job 149809836544: 942 passed, one error, 927.150s.
+Ubuntu job 149809836447: 932 passed, one error, ten expected skips,
+162.998s. Both ran 943 tests; 943 unique identifiers each, identical
+sets, all 937 previous CI #381 identifiers retained plus six new,
+unchanged skip set. Five of six personal tests passed on both.
+
+Only observed error: test_personal_transaction_reuses_budget_and_stops_failed_a
+at APPROVE, auth.validate_paired_production_consent -> shared
+transcript_controller.review_digest -> WP4_CONTROLLER_REVIEW_ATTESTATION_REQUIRED.
+Exact fixture reason "synthetic only" is 14 characters, below the
+existing 25-character stripped minimum. Correct only the fixture
+to a descriptive synthetic reason; add explicit negative 14/24-character
+cases and unchanged state assertions within the same test. Preserve
+the actual validation, all product code, test count and assertions.
+The original failure occurred before reservation; downstream parts of
+the failed test were not reached. New full CI is required to verify
+the fix and remaining state transitions. No local execution claimed.
+
+Failure Acceptance payloads, independently recomputed exact ASCII hashes:
+Windows 21041 bytes,
+66bbeada61d3b2668fff15070947787494544808475c32737d2dc7e038a9a70c;
+Ubuntu 2392 bytes,
+c655a01969a0cddf76ef548c0d0b4ea106146741a338229bf2b9bfe63ac044f5.
+Unique payloads and declarations match; 20+1 raw evidence records
+match nested records. Independent structural predicates match all nine
+Windows and one Ubuntu checks. No nonzero model request or unsafe
+affirmative live/approval/reservation/replay fields in checked records.
+Both correctly report unit_suite=null and OFFLINE_REGRESSION_VERIFIED
+=FAILED_OR_UNKNOWN despite required_platform_evidence_complete=true.
+Standalone preflights after unit suite skipped, no downloadable artifacts.
+No false PASS or promotion. Independent log review is not a native
+rerun. CI #381 remains verified policy baseline; CI #378 actual OCR
+baseline unchanged. No actual AGY/ACP operation, approval, reservation,
+submission, OCR or main merge; new authority zero, RELEASE HOLD.

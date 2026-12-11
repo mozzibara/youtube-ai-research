@@ -1058,8 +1058,17 @@ class PairedOfflineTests(unittest.TestCase):
             before=state()
             proposal=auth._personal_manual_proposal(self.contract,self.sha,ready,slot,before["tip_sha256"],
                                 None if slot=="A" else before["links"]["A"]["REVIEW"])
-            approved=add(slot,"APPROVE",{"proposal":proposal,"consent":{"proposal_sha256":m.digest(proposal),
-                         "actor":"fixture","reason":"synthetic only","confirmation":"APPROVE ONE "+slot}})
+            consent={"proposal_sha256":m.digest(proposal),"actor":"fixture",
+                     "reason":"Synthetic personal manual transaction regression",
+                     "confirmation":"APPROVE ONE "+slot}
+            # Preserve the shared 25-character minimum; the rejected
+            # rehearsal record must not advance the chain or consume a slot.
+            if before["states"][slot]=="NEW" and (slot=="A" or before["states"]["A"]=="REVIEW_PASS"):
+                for reason in ("synthetic only","x"*24):
+                    with self.assertRaisesRegex(b.BatchError,"WP4_CONTROLLER_REVIEW_ATTESTATION_REQUIRED"):
+                        add(slot,"APPROVE",{"proposal":proposal,"consent":{**consent,"reason":reason}})
+                    self.assertEqual(state(),before)
+            approved=add(slot,"APPROVE",{"proposal":proposal,"consent":consent})
             attempt=("a" if slot=="A" else "b")*64
             reserved=add(slot,"RESERVE",{"approval_sha256":approved,"attempt_sha256":attempt})
             raw=self.capture(slot,text)
