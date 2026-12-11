@@ -258,8 +258,12 @@ def validate_paired_stage(contract,contract_sha,slot,observation):
 def _paired_trace_rows(contract,contract_sha,slot,observation,raw):
     """Strict two-row envelope; the response body remains unmodified."""
 
-    from . import av_speech as m
     validate_paired_stage(contract,contract_sha,slot,observation)
+    return _trace_rows(slot,observation,raw)
+
+
+def _trace_rows(slot,observation,raw):
+    from . import av_speech as m
     m.require(isinstance(raw,bytes) and 0<len(raw)<=b.MAX_LOG,"PRODUCTION_TRACE_SIZE")
     lines=[line for line in raw.splitlines() if line.strip()]
     m.require(len(lines)==2,"PRODUCTION_TRACE_TURN_COUNT")
@@ -294,14 +298,19 @@ def paired_trace_pair(contract,contract_sha,slot,observation,full,short):
     v2 schema. No assumed vendor byte cap, alias repair, or valid-conflict
     preference. Equal malformed/partial bodies are retained for failed review.
     """
+    validate_paired_stage(contract,contract_sha,slot,observation)
+    return _trace_pair(slot,observation,full,short)
+
+
+def _trace_pair(slot,observation,full,short):
     from . import av_speech as m
     # Two hex snapshots plus one response must fit the 64 MiB journal record.
     m.require(isinstance(full,bytes) and isinstance(short,bytes) and
               0<len(full)+len(short)<=b.MAX_LOG,"PRODUCTION_TRACE_PAIR_SIZE")
-    fu,fm,response=_paired_trace_rows(contract,contract_sha,slot,observation,full)
+    fu,fm,response=_trace_rows(slot,observation,full)
     if full==short:
         return response,PAIRED_AGREEING_SOURCE
-    su,sm,alias=_paired_trace_rows(contract,contract_sha,slot,observation,short)
+    su,sm,alias=_trace_rows(slot,observation,short)
     m.require(fu==su and {k:v for k,v in fm.items() if k!="content"}==
               {k:v for k,v in sm.items() if k!="content"},"FULL_PRIMARY_TURN_CONFLICT")
     # A complete schema-valid full body is mandatory; syntactically valid
@@ -372,3 +381,64 @@ def require_paired_live_transport():
     # Actual client boundary evidence and separately approved implementation
     # must precede any production launch or reservation.
     raise b.BatchError("WP5_PAIRED_V2_ACTUAL_TRANSPORT_UNVERIFIED")
+
+
+def personal_stage(contract,contract_sha,slot,observation):
+    """Minimum observed input binding, not an assertion of OS isolation."""
+    from . import av_speech as m
+    m.validate(contract,contract_sha)
+    m.fields(observation,("schema","session_sha256","prompt_sha256","attachment_sha256",
+             "executable_sha256","observed_model","observed_effort","media_envelope_sha256",
+             "access_scope_review_pass","cost_review_pass","no_substitution"),
+             "PERSONAL_STAGE_FIELDS")
+    m.require(slot in ("A","B") and observation["schema"]=="wp5_personal_manual_stage_v1" and
+              all(m.sha(observation[k]) for k in ("session_sha256","media_envelope_sha256")) and
+              observation["prompt_sha256"]==next(x["prompt_sha256"] for x in contract["slots"] if x["id"]==slot) and
+              observation["attachment_sha256"]==contract["source_sha256"] and
+              observation["executable_sha256"]==contract["executable_sha256"] and
+              observation["observed_model"]==m.MODEL and observation["observed_effort"]==m.EFFORT and
+              all(observation[k] is True for k in
+                  ("access_scope_review_pass","cost_review_pass","no_substitution")),
+              "PERSONAL_STAGE_IDENTITY")
+
+
+def personal_capture_payload(contract,contract_sha,slot,observation,intent_sha,full,short):
+    """Canonical supplied capture; never dispatch, read live session or settle."""
+    from . import av_speech as m
+    personal_stage(contract,contract_sha,slot,observation)
+    m.require(m.sha(intent_sha),"PERSONAL_INTENT_HASH")
+    response,source=_trace_pair(slot,observation,full,short)
+    return {"schema":"wp5_personal_manual_capture_v1","contract_sha256":contract_sha,
+            "slot":slot,"observation":observation,"intent_sha256":intent_sha,
+            "capture_source":source,"response_hex":response.hex(),"response_sha256":b.digest(response),
+            "trace_hex":full.hex(),"trace_sha256":b.digest(full),
+            "alias_hex":short.hex(),"alias_sha256":b.digest(short)}
+
+
+def personal_capture_bytes(contract,contract_sha,slot,capture):
+    """Validate the exact supplied raw trace pair before settlement/review."""
+    from . import av_speech as m
+    m.fields(capture,("schema","contract_sha256","slot","observation","intent_sha256",
+              "capture_source","response_hex","response_sha256","trace_hex","trace_sha256",
+              "alias_hex","alias_sha256"),"PERSONAL_CAPTURE_FIELDS")
+    m.require(all(isinstance(capture[k],str) for k in ("trace_hex","alias_hex","response_hex")) and
+              0<len(capture["trace_hex"])+len(capture["alias_hex"])<=2*b.MAX_LOG and
+              len(capture["response_hex"])<=2*m.LIMIT,"PERSONAL_CAPTURE_SIZE")
+    try:
+        full,short=(bytes.fromhex(capture[k]) for k in ("trace_hex","alias_hex"))
+    except ValueError:raise b.BatchError("AGY_V2_PERSONAL_CAPTURE_ENCODING") from None
+    expected=personal_capture_payload(contract,contract_sha,slot,capture["observation"],
+                                     capture["intent_sha256"],full,short)
+    m.require(capture==expected,"PERSONAL_CAPTURE_CHANGED")
+    return bytes.fromhex(expected["response_hex"])
+
+
+def personal_capture_review(contract,contract_sha,slot,capture,review):
+    """Check both raw traces, stage and result review before candidate scoring."""
+    from . import av_speech as m
+    raw=personal_capture_bytes(contract,contract_sha,slot,capture)
+    m.personal_review_binding(contract_sha,slot,raw,review)
+    m.require(review["session_sha256"]==capture["observation"]["session_sha256"] and
+              review["attachment_sha256"]==contract["source_sha256"],
+              "PERSONAL_CAPTURE_REVIEW_BINDING")
+    return raw,review

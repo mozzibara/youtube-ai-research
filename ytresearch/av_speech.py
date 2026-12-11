@@ -386,11 +386,17 @@ def review_binding(contract_sha, slot, raw, review):
 def evaluate_supplied(contract, expected_sha, gold, index, raw_a, review_a,
                       *, raw_b=None, review_b=None):
     """Read-only research scoring. Cannot authorize B or settle a real slot."""
+    return _evaluate_reviewed(contract,expected_sha,gold,index,raw_a,review_a,
+                              raw_b=raw_b,review_b=review_b,reviewer=review_binding)
+
+
+def _evaluate_reviewed(contract,expected_sha,gold,index,raw_a,review_a,
+                       *,raw_b=None,review_b=None,reviewer):
     validate(contract,expected_sha)
     require(digest(gold)==contract["gold_sha256"] and
             digest(index)==contract["frame_index_sha256"],"EVALUATION_INPUT_CHANGED")
     a=parse("A",raw_a)
-    observed=review_binding(expected_sha,"A",raw_a,review_a)
+    observed=reviewer(expected_sha,"A",raw_a,review_a)
     require(review_a["attachment_sha256"]==contract["source_sha256"],"ATTACHMENT")
     ma=speech_metrics(a,gold)
     def speech_pass(obj, m, reviewed):
@@ -408,7 +414,7 @@ def evaluate_supplied(contract, expected_sha, gold, index, raw_a, review_a,
         return result
     require(ap,"B_BEFORE_A_PASS")
     bb=parse("B",raw_b)
-    observed=review_binding(expected_sha,"B",raw_b,review_b)
+    observed=reviewer(expected_sha,"B",raw_b,review_b)
     require(review_b["attachment_sha256"]==contract["source_sha256"] and
             review_b["session_sha256"]!=review_a["session_sha256"] and
             review_b["receipt_sha256"]!=review_a["receipt_sha256"],"B_IDENTITY")
@@ -1080,6 +1086,11 @@ def architecture_comparison(root,source_root,job_id,contract_sha,review):
     contract,gold,index,extension,local,obj,hybrid,pair,links,expected=architecture_merge_artifacts(
         root,source_root,job_id,contract_sha,supplied)
     require(sealed==expected,"ARCH_MERGE_CHANGED")
+    return _architecture_score(gold,index,extension,local,obj,hybrid,pair,links,review,
+                               b.digest(sealed["merge-binding.json"]))
+
+
+def _architecture_score(gold,index,extension,local,obj,hybrid,pair,links,review,merge_sha):
     reviewed=architecture_review(extension,local,obj,hybrid,review)
     bscore=score_visual(obj,gold,index,common_metrics=True)
     unmatched=[obj["visual_events"][i] for i in bscore["unmatched_visual_event_indices"]]
@@ -1104,7 +1115,7 @@ def architecture_comparison(root,source_root,job_id,contract_sha,review):
         b_visual=visual_pass["B"],h_visual=visual_pass["H"])
     return {"schema":"av_architecture_comparison_report_v1",
             "architecture_contract_sha256":digest(extension),
-            "merge_binding_sha256":b.digest(sealed["merge-binding.json"]),
+            "merge_binding_sha256":merge_sha,
             "architecture_review_sha256":digest(review),
             "speech_a":pair["speech_a"],"speech_b":pair["speech_b"],"speech_delta":pair["speech_delta"],
             "common_scores":scores,"route_supplied_checks_pass":routes,
@@ -1227,3 +1238,110 @@ def product_export(root,source_root,evidence_root,job_id,phase,contract_sha=None
                 "actual_settlement_verified":False,"model_requests":0,
                 "authorized_submissions":0,"live_execution_authorized":False,
                 "offline_product_exit":"BLOCKED","release":"HOLD"}
+
+
+# V5 personal-use observations. These are distinct from historical V2
+# containment attestations. They are review-only until the supported
+# actual client boundary and shared durable writer have been accepted.
+PERSONAL_CONFIG_SCHEMA = "wp5_personal_manual_config_v1"
+PERSONAL_REVIEW_SCHEMA = "wp5_personal_manual_review_v1"
+
+
+def personal_config(contract,contract_sha,config):
+    validate(contract,contract_sha)
+    fields(config,("schema","source_sha256","executable_sha256","history_sha256",
+                   "owner","source_provenance_note","cost_setting_note","access_scope_note",
+                   "manual_submission","sandbox","permission_bypass","no_extra_paid_usage"),
+           "PERSONAL_CONFIG_FIELDS")
+    require(config["schema"]==PERSONAL_CONFIG_SCHEMA and
+            digest(config)==contract["config_sha256"] and
+            all(config[k]==contract[k] for k in
+                ("source_sha256","executable_sha256","history_sha256")) and
+            config["manual_submission"] is True and config["sandbox"] is True and
+            config["permission_bypass"] is False and config["no_extra_paid_usage"] is True,
+            "PERSONAL_CONFIG_BINDING")
+    for k in ("owner","source_provenance_note","cost_setting_note","access_scope_note"):
+        v=config[k]
+        require(isinstance(v,str) and 0<len(v.strip())<=1024 and len(v)<=1024 and
+                not any(ord(ch)<32 for ch in v),"PERSONAL_CONFIG_NOTE")
+    return {"schema":"wp5_personal_manual_config_review_v1",
+            "config_sha256":digest(config),"owner_observation_only":True,
+            "effective_access_verified":False,"actual_cost_verified":False,
+            "authorized_submissions":0,"authorized_reservations":0,
+            "live_execution_authorized":False,"model_requests":0,"release":"HOLD"}
+
+
+def personal_review_binding(contract_sha,slot,raw,review):
+    fields(review,("schema","contract_sha256","slot","response_sha256","session_sha256",
+                   "receipt_sha256","settled","model","effort","attachment_sha256",
+                   "operator_review_sha256","critical_fabrication_count",
+                   "timing_review_pass","no_unexpected_tools","no_substitution",
+                   "capture_complete","access_scope_review_pass","cost_review_pass"),
+           "PERSONAL_REVIEW_FIELDS")
+    require(review["schema"]==PERSONAL_REVIEW_SCHEMA and
+            review["contract_sha256"]==contract_sha and review["slot"]==slot and
+            review["response_sha256"]==b.digest(raw) and review["model"]==MODEL and
+            review["effort"]==EFFORT,"PERSONAL_REVIEW_IDENTITY")
+    require(all(sha(review[k]) for k in ("session_sha256","receipt_sha256",
+                                        "operator_review_sha256","attachment_sha256")),
+            "PERSONAL_REVIEW_HASH")
+    require(type(review["critical_fabrication_count"]) is int and
+            review["critical_fabrication_count"]>=0,"PERSONAL_REVIEW_COUNT")
+    keys=("settled","timing_review_pass","no_unexpected_tools","no_substitution",
+          "capture_complete","access_scope_review_pass","cost_review_pass")
+    require(all(type(review[k]) is bool for k in keys),"PERSONAL_REVIEW_BOOL")
+    return all(review[k] for k in keys) and review["critical_fabrication_count"]==0
+
+
+def evaluate_personal_supplied(contract,contract_sha,gold,index,raw_a,review_a,
+                               *,raw_b=None,review_b=None):
+    """Same speech and visual metrics, personal observations, no authority."""
+    report=_evaluate_reviewed(contract,contract_sha,gold,index,raw_a,review_a,
+                     raw_b=raw_b,review_b=review_b,reviewer=personal_review_binding)
+    return {**report,"review_schema":PERSONAL_REVIEW_SCHEMA,
+            "candidate_only":True,"actual_access_boundary_verified":False,
+            "actual_settlement_verified":False,"authorized_reservations":0,
+            "model_requests":0}
+
+
+def personal_comparison_review(root,source_root,job_id,contract_sha,*,capture_a,capture_b,
+                               review_a,review_b,native_review,architecture_review_record):
+    """Read-only scoring from exact supplied trace pairs, not live receipts.
+
+    Both stages and raw trace preimages are validated; no V2 review flags
+    are fabricated. This never selects a route or authorizes a submission.
+    """
+    from . import wp5_tui_launch as tui
+    contract,gold,_,extension,local=load_architecture_preparation(
+        root,source_root,job_id,contract_sha)
+    root,base,_=c.load(root,job_id)
+    index=c.read(root,base/"visual-index.json")
+    config=strict_json(read_sidecar(root,job_id,contract_sha,"prepare")["config.json"])
+    personal_config(contract,contract_sha,config)
+    preflight=architecture_input_preflight(local,gold,index)
+    require(preflight["ready"],"PERSONAL_INPUT_PREFLIGHT")
+    a,ar=tui.personal_capture_review(contract,contract_sha,"A",capture_a,review_a)
+    z,zr=tui.personal_capture_review(contract,contract_sha,"B",capture_b,review_b)
+    require(capture_a["intent_sha256"]!=capture_b["intent_sha256"],"PERSONAL_INTENT_REUSE")
+    pair=evaluate_personal_supplied(contract,contract_sha,gold,index,a,ar,raw_b=z,review_b=zr)
+    # An incomplete or operationally failed B is a terminal stop, not
+    # eligibility for an alternative architecture.
+    obj=parse("B",z)
+    require(obj["status"]=="COMPLETE" and personal_review_binding(contract_sha,"B",z,zr),
+            "PERSONAL_B_OPERATIONAL_STOP")
+    require(zr["operator_review_sha256"]==digest(native_review),"PERSONAL_NATIVE_REVIEW_HASH")
+    links=native_links(root,base,obj,gold,index,native_review,contract_sha,b.digest(z))
+    hybrid=architecture_merge(local,obj)
+    binding={"schema":"av_personal_manual_merge_binding_v1",
+             "architecture_contract_sha256":digest(extension),
+             "a_capture_sha256":digest(capture_a),"b_capture_sha256":digest(capture_b),
+             "a_review_sha256":digest(ar),"b_review_sha256":digest(zr),
+             "native_review_sha256":digest(native_review),"hybrid_sha256":digest(hybrid),
+             "native_links":links}
+    report=_architecture_score(gold,index,extension,local,obj,hybrid,pair,links,
+                               architecture_review_record,digest(binding))
+    c.verify(root,job_id)
+    return {**report,"schema":"av_personal_manual_comparison_review_v1",
+            "merge_binding":binding,"actual_access_boundary_verified":False,
+            "candidate_only":True,"actual_settlement_verified":False,
+            "actual_provenance_authenticated":False}

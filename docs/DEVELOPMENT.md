@@ -7350,3 +7350,46 @@ separate explicit slot approval and real evidence, not supplied flags.
 New actual launches/connections/requests/reservations/submissions 0,
 new authority 0, prospective max 2; provider usage UNKNOWN.
 R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED, RELEASE HOLD.
+
+### 2026-12-11 — R04 V5 personal manual preparation and supplied comparison integration
+
+Primary R04; minimum distinct personal-use offline review contract.
+No additional enterprise containment/billing/distribution attestation
+subsystem. Existing V2 hard fence, old ledger semantics and two-slot
+limit unchanged. Added personal configuration and owner notes, strict
+source/executable/current locked history and frozen architecture
+readiness, A-only candidate proposal (no B shortcut), personal stage,
+strict shared Full/Short capture classifier and trace preimage validation,
+separate personal observation review without fabricated V2 containment
+fields. Common speech metrics and architecture score/merge reused;
+personal review-only comparison preserves actual source and Gold binding,
+native review and unchanged thresholds. Failed operational B blocks
+route scoring, not a fallback. All supplied results are candidates,
+not real receipts or dispatch authority.
+
+Files: av_speech.py, wp5_tui_launch.py, wp5_release_acceptance.py,
+wp5_authorization.py, test_av_speech.py, append-only DEVELOPMENT.md.
+Targeted tests cover distinct config and review schemas, no permission
+bypass, identical metrics, stage and trace tamper rejection, strict
+Full Primary conflict rejection, A-only proposal and old hard fence.
+Actual supported client boundary and durable shared writer still BLOCKED:
+no caller flag or supplied capture can enable actual production writes.
+No new parallel journal or budget. No actual launch, connection,
+submission, reservation, model call, installation or OCR. Exact new CI
+pending; no claim of offline or actual acceptance before verified
+results. Remaining minimum actual readiness and live writer integration
+must be based on supported client boundary evidence and separately
+approved operation, not dummy evidence or unbounded security research.
+R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED, RELEASE HOLD.
+
+Additional offline integration: production_controller.personal_manual_reduce
+uses the existing paired_replay/paired_event synthetic state machine as
+the single in-memory budget/order reducer. Exact personal record chain,
+slot-specific proposal/consent, reservation, stage, intent, raw capture,
+derived receipt, inactive settlement, result review and failed-A stop
+are validated. No persistent personal ledger or production writer exists;
+supplied rehearsal records cannot grant live authority. Read-only
+personal_manual_comparison_rehearsal binds the completed structural
+pair to existing common comparison scoring. Added six targeted tests
+total, including full-primary positive/negative trace and both complete
+and failed-A transaction. Production controller legacy functions untouched.

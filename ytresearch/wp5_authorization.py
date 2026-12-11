@@ -217,3 +217,40 @@ def paired_consent_payload(contract, contract_sha, events, slot, readiness_sha,
             "consent_sha256":m.digest({"proposal_sha256":proposal_sha,"review_sha256":review,
                                         "domain":domain,"slot":slot}),
             "prior_review_sha256":None if slot=="A" else state["refs"]["A"]["REVIEW"]}
+
+
+def personal_manual_proposal(contract,contract_sha,readiness):
+    """A-only candidate proposal, not consent or reservation.
+
+    B proposal and live intent require a canonical settled A review and
+    the actual shared writer; no caller-supplied PASS opens that boundary.
+    """
+    from . import av_speech as m
+    m.validate(contract,contract_sha)
+    m.require(isinstance(readiness,dict) and
+              readiness.get("schema")=="wp5_personal_manual_readiness_v1" and
+              readiness.get("contract_sha256")==contract_sha and
+              readiness.get("history_sha256")==contract["history_sha256"] and
+              m.sha(readiness.get("architecture_contract_sha256")) and
+              readiness.get("status")=="PERSONAL_MANUAL_PREPARED_NOT_AUTHORIZED" and
+              readiness.get("actual_authority_verified") is False and
+              readiness.get("live_execution_authorized") is False and
+              readiness.get("authorized_submissions")==0 and
+              readiness.get("authorized_reservations")==0,"PERSONAL_PROPOSAL_SCOPE")
+    return _personal_manual_proposal(contract,contract_sha,readiness,"A",contract_sha,None)
+
+
+def _personal_manual_proposal(contract,contract_sha,readiness,slot,tip,prior_review):
+    from . import av_speech as m
+    m.require(slot in ("A","B") and m.sha(tip) and
+              (prior_review is None if slot=="A" else m.sha(prior_review)),
+              "PERSONAL_PROPOSAL_ORDER")
+    return {"schema":"wp5_personal_manual_proposal_v1","slot":slot,
+            "contract_sha256":contract_sha,"readiness_sha256":m.digest(readiness),
+            "previous_sha256":tip,"prior_review_sha256":prior_review,
+            "prompt_sha256":next(x["prompt_sha256"] for x in contract["slots"] if x["id"]==slot),
+            "history_sha256":contract["history_sha256"],
+            "budget_unit":"PROJECT_AGY_ATTEMPT_SLOT","max_new_slots":1,
+            "retry_slots":0,"mode":"MANUAL","confirmation_required":"APPROVE ONE "+slot,
+            "status":"CANDIDATE_NOT_APPROVAL","authorized_submissions":0,
+            "authorized_reservations":0,"live_execution_authorized":False,"release":"HOLD"}

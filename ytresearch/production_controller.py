@@ -1825,3 +1825,125 @@ def main(argv=None):
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+# Personal-use structural rehearsal. The existing synthetic reducer is the
+# only state/budget counter used here. No second persistent journal, real
+# reservation, actual settlement or writer is created or exposed.
+PERSONAL_RECORD_SCHEMA = "wp5_personal_manual_record_v1"
+
+
+def personal_manual_reduce(contract,contract_sha,readiness,gold,index,records):
+    from . import av_speech as m, wp5_authorization as auth, wp5_tui_launch as tui
+    m.validate(contract,contract_sha)
+    m.require(m.digest(gold)==contract["gold_sha256"] and
+              m.digest(index)==contract["frame_index_sha256"],"PERSONAL_EVALUATION_INPUT")
+    # Validate even an empty rehearsal. A proposal remains a candidate.
+    auth.personal_manual_proposal(contract,contract_sha,readiness)
+    m.require(isinstance(records,list) and len(records)<=16,"PERSONAL_RECORD_LIMIT")
+    previous=contract_sha
+    projected=[]
+    links={"A":{},"B":{}}
+    ready_sha=m.digest(readiness)
+    for seq,rec in enumerate(records,1):
+        m.fields(rec,("schema","sequence","previous_sha256","contract_sha256",
+                      "readiness_sha256","slot","action","evidence"),"PERSONAL_RECORD_FIELDS")
+        slot,action,e=rec["slot"],rec["action"],rec["evidence"]
+        m.require(rec["schema"]==PERSONAL_RECORD_SCHEMA and type(rec["sequence"]) is int and
+                  rec["sequence"]==seq and rec["previous_sha256"]==previous and
+                  rec["contract_sha256"]==contract_sha and rec["readiness_sha256"]==ready_sha and
+                  slot in ("A","B") and action in PAIRED_ACTIONS,"PERSONAL_RECORD_CHAIN")
+        state=paired_replay(contract,contract_sha,projected,domain="SYNTHETIC")
+        m.require((slot=="A" and state["states"]["B"]=="NEW") or
+                  (slot=="B" and state["states"]["A"]=="REVIEW_PASS"),"PERSONAL_SLOT_ORDER")
+        prior=state["states"][slot]
+        ref=links[slot]; synthetic=state["refs"][slot]
+        def shape(*names):m.fields(e,names,"PERSONAL_EVENT_FIELDS")
+        def bound(k,old):m.require(m.sha(e.get(k)) and e[k]==ref.get(old),"PERSONAL_EVENT_BINDING")
+        if action=="APPROVE":
+            shape("proposal","consent")
+            m.require(prior=="NEW","PERSONAL_APPROVAL_ORDER")
+            proposal=auth._personal_manual_proposal(contract,contract_sha,readiness,slot,previous,
+                          None if slot=="A" else links["A"].get("REVIEW"))
+            m.require(e["proposal"]==proposal,"PERSONAL_PROPOSAL_CHANGED")
+            auth.validate_paired_production_consent(proposal,e["consent"])
+            payload={"proposal_sha256":m.digest(proposal),"consent_sha256":m.digest(e["consent"]),
+                     "prior_review_sha256":None if slot=="A" else state["refs"]["A"]["REVIEW"]}
+        elif action=="RESERVE":
+            shape("approval_sha256","attempt_sha256");bound("approval_sha256","APPROVE")
+            m.require(prior=="APPROVED" and m.sha(e["attempt_sha256"]),"PERSONAL_RESERVE_ORDER")
+            ref["attempt"]=e["attempt_sha256"]
+            payload={"approval_sha256":synthetic["APPROVE"],"attempt_sha256":ref["attempt"]}
+        elif action=="STAGE":
+            shape("reservation_sha256","attempt_sha256","observation")
+            bound("reservation_sha256","RESERVE");bound("attempt_sha256","attempt")
+            m.require(prior=="RESERVED","PERSONAL_STAGE_ORDER")
+            tui.personal_stage(contract,contract_sha,slot,e["observation"])
+            ref["observation"]=e["observation"];ref["session"]=e["observation"]["session_sha256"]
+            payload={"reservation_sha256":synthetic["RESERVE"],"transport_sha256":m.digest(e["observation"]),
+                     "session_sha256":ref["session"]}
+        elif action=="INTENT":
+            shape("stage_sha256","attempt_sha256","session_sha256","manual_confirmation")
+            bound("stage_sha256","STAGE");bound("attempt_sha256","attempt");bound("session_sha256","session")
+            m.require(prior=="STAGED" and e["manual_confirmation"]=="SUBMIT ONE "+slot,"PERSONAL_INTENT_ORDER")
+            payload={"stage_sha256":synthetic["STAGE"],"manual_only":True}
+        elif action=="CAPTURE":
+            shape("capture")
+            cap=e["capture"]
+            m.require(prior=="INTENT_RECORDED" and isinstance(cap,dict) and
+                      cap.get("intent_sha256")==ref.get("INTENT") and
+                      cap.get("observation")==ref.get("observation"),"PERSONAL_CAPTURE_ORDER")
+            raw=tui.personal_capture_bytes(contract,contract_sha,slot,cap)
+            ref["capture"]=cap;ref["raw"]=raw
+            ref["receipt"]=m.digest({"schema":"wp5_personal_manual_receipt_v1",
+                 "contract_sha256":contract_sha,"slot":slot,"attempt_sha256":ref["attempt"],
+                 "intent_sha256":ref["INTENT"],"capture_sha256":m.digest(cap)})
+            payload={"intent_sha256":synthetic["INTENT"],"response_sha256":b.digest(raw),
+                     "receipt_sha256":ref["receipt"],"session_sha256":ref["session"]}
+        elif action=="SETTLE":
+            shape("capture_sha256","receipt_sha256","inactive_confirmed")
+            bound("capture_sha256","CAPTURE");bound("receipt_sha256","receipt")
+            m.require(prior=="CAPTURED" and e["inactive_confirmed"] is True,"PERSONAL_SETTLEMENT_ORDER")
+            payload={"capture_sha256":synthetic["CAPTURE"],"receipt_sha256":ref["receipt"]}
+        elif action=="REVIEW":
+            shape("settlement_sha256","review","operator_review")
+            bound("settlement_sha256","SETTLE")
+            m.require(prior=="SETTLED","PERSONAL_REVIEW_ORDER")
+            raw,review=tui.personal_capture_review(contract,contract_sha,slot,ref["capture"],e["review"])
+            m.require(review["receipt_sha256"]==ref["receipt"] and
+                      review["operator_review_sha256"]==m.digest(e["operator_review"]),
+                      "PERSONAL_REVIEW_RECEIPT")
+            try:
+                if slot=="A":
+                    quality=m.evaluate_personal_supplied(contract,contract_sha,gold,index,raw,review)
+                else:
+                    a=links["A"]
+                    quality=m.evaluate_personal_supplied(contract,contract_sha,gold,index,a["raw"],a["review"],
+                                                       raw_b=raw,review_b=review)
+                passed=quality["a_supplied_checks_pass" if slot=="A" else "b_supplied_checks_pass"]
+            except b.BatchError:
+                quality={"status":"INVALID_OR_UNSCORABLE_RESPONSE","release":"HOLD"}
+                passed=False
+            ref.update(review=review,operator_review=e["operator_review"],quality=quality)
+            payload={"settlement_sha256":synthetic["SETTLE"],"review_sha256":m.digest(review),
+                     "quality_sha256":m.digest(quality),"passed":passed}
+        else:
+            shape("last_event_sha256","reason","inactive_confirmed")
+            m.require(e["last_event_sha256"]==previous and e["inactive_confirmed"] is True and
+                      isinstance(e["reason"],str) and 0<len(e["reason"].strip())<=1024 and
+                      len(e["reason"])<=1024,"PERSONAL_FAILURE_ORDER")
+            payload={"last_event_sha256":state["tip_sha256"],"failure_review_sha256":m.digest(e),
+                     "inactive_confirmed":True}
+        # Enforce existing order, global two-slot cap, distinct attempts,
+        # sessions and receipts, no replay, via the existing reducer.
+        projected.append(paired_event(contract,contract_sha,projected,slot,action,payload,domain="SYNTHETIC"))
+        previous=m.digest(rec);ref[action]=previous
+    state=paired_replay(contract,contract_sha,projected,domain="SYNTHETIC")
+    recovery=paired_recovery_disposition(contract,contract_sha,projected,domain="SYNTHETIC")
+    return {"schema":"wp5_personal_manual_rehearsal_v1","states":state["states"],
+            "links":links,"tip_sha256":previous,"consumed_slots":state["consumed_slots"],
+            "event_count":len(records),"recovery_disposition":recovery["disposition"],
+            "structural_rehearsal_only":True,"actual_settlement_verified":False,
+            "refund_authorized":False,"replay_authorized":False,"authorized_submissions":0,
+            "authorized_reservations":0,"live_execution_authorized":False,
+            "model_requests":0,"provider_usage":"UNKNOWN","release":"HOLD"}

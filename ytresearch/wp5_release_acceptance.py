@@ -725,3 +725,72 @@ def paired_rehearsal(contract, contract_sha, config, gold, index, raw_a, review_
                 "production_ledger_modified":False,"actual_settlement_verified":False,
                 "live_execution_authorized":False,"authorized_submissions":0,
                 "provider_usage":"UNKNOWN","release":"HOLD"}
+
+
+def personal_manual_readiness(root,av_root,source_root,job_id,contract_sha):
+    """Read-only V5 candidate readiness under the existing shared lock.
+
+    A checked contract and supplied owner notes do not establish actual
+    access/attachment/session/cost or authorize the still-dormant writer.
+    No V2 activation preimage is constructed or weakened.
+    """
+    from . import av_speech as m, av_checkpoint as avc, av_source as avs
+    from . import wp5_tui_launch as tui
+    with c.controller_lock(root) as root:
+        av_root,base,_=avc.load(av_root,job_id)
+        with avc.owner(av_root,base):
+            contract,gold,paddle_review,extension,local=m.load_architecture_preparation(
+                av_root,source_root,job_id,contract_sha)
+            artifacts=m.read_sidecar(av_root,job_id,contract_sha,"prepare")
+            history=p.paired_history_locked(root)
+            m.require(m.strict_json(artifacts["history.json"])==history and
+                      m.digest(history)==contract["history_sha256"],"PERSONAL_HISTORY_CHANGED")
+            prior={x["media_sha256"] for x in history["reservations"]+history["claimed_batches"]}
+            m.require(contract["source_sha256"] not in prior,"HISTORICAL_MEDIA_REUSE")
+            config=m.strict_json(artifacts["config.json"])
+            checked=m.personal_config(contract,contract_sha,config)
+            source=avc.read(av_root,base/"source.json")
+            avs.recheck(source_root,source)
+            tui.resolve(contract["executable_sha256"])
+            for slot,name in (("A","prompt-a.txt"),("B","prompt-b.txt")):
+                m.require(artifacts[name]==m.PROMPTS[slot].encode("utf-8"),"PERSONAL_PROMPT_CHANGED")
+            preflight=m.architecture_input_preflight(local,gold,avc.read(av_root,base/"visual-index.json"))
+            m.require(preflight["ready"],"PERSONAL_INPUT_PREFLIGHT")
+            m.require(not any(b.safe_path(av_root,m.pair_dir(job_id,contract_sha,phase)).exists()
+                          for phase in ("review-a","compare","production-compare",
+                                        "architecture-merge","architecture-compare")),
+                      "PERSONAL_READINESS_AFTER_A")
+            return {"schema":"wp5_personal_manual_readiness_v1",
+                    "contract_sha256":contract_sha,"history_sha256":m.digest(history),
+                    "architecture_contract_sha256":m.digest(extension),"input_preflight":preflight,
+                    "paddle_review_sha256":m.digest(paddle_review),
+                    "config_review":checked,"runtime_path_sha256":b.digest(str(root).encode("utf-8")),
+                    "local_bytes_verified":True,"historical_raw_media_exclusion_verified":True,
+                    "historical_origin_owner_note_only":True,"actual_authority_verified":False,
+                    "status":"PERSONAL_MANUAL_PREPARED_NOT_AUTHORIZED",
+                    "blockers":["SUPPORTED_ACTUAL_CLIENT_BOUNDARY_UNVERIFIED",
+                                "SHARED_DURABLE_WRITER_NOT_ENABLED","SEPARATE_SLOT_A_APPROVAL_REQUIRED"],
+                    "authorized_submissions":0,"authorized_reservations":0,
+                    "live_execution_authorized":False,"model_requests":0,
+                    "provider_usage":"UNKNOWN","release":"HOLD"}
+
+
+def personal_manual_comparison_rehearsal(root,source_root,job_id,contract_sha,
+                                        readiness,records,architecture_review_record):
+    """Connect only a structurally settled rehearsal pair to common scoring."""
+    from . import av_speech as m, av_checkpoint as avc
+    contract,gold,_,extension,_=m.load_architecture_preparation(root,source_root,job_id,contract_sha)
+    root,base,_=avc.load(root,job_id)
+    m.require(readiness.get("architecture_contract_sha256")==m.digest(extension),
+              "PERSONAL_ARCHITECTURE_BINDING")
+    state=p.personal_manual_reduce(contract,contract_sha,readiness,gold,
+                                    avc.read(root,base/"visual-index.json"),records)
+    m.require(state["states"]["A"]=="REVIEW_PASS" and
+              state["states"]["B"] in ("REVIEW_PASS","REVIEW_FAIL") and
+              state["consumed_slots"]==2,"PERSONAL_PAIR_NOT_REVIEWED")
+    a,z=state["links"]["A"],state["links"]["B"]
+    report=m.personal_comparison_review(root,source_root,job_id,contract_sha,
+                capture_a=a["capture"],capture_b=z["capture"],review_a=a["review"],review_b=z["review"],
+                native_review=z["operator_review"],architecture_review_record=architecture_review_record)
+    return {**report,"rehearsal_journal_tip_sha256":state["tip_sha256"],
+            "structural_rehearsal_only":True,"actual_settlement_verified":False}

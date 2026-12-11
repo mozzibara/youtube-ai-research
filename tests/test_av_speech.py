@@ -929,6 +929,168 @@ class PairedOfflineTests(unittest.TestCase):
         self.assertEqual(state()["recovery_disposition"],"TERMINAL_NO_REPLAY")
         self.assertFalse(state()["live_execution_authorized"])
 
+    def personal_review(self,raw,slot="A"):
+        review=self.review(raw,slot)
+        review.pop("containment_review_pass")
+        return {**review,"schema":m.PERSONAL_REVIEW_SCHEMA,"access_scope_review_pass":True}
+
+    def personal_trace(self,slot,raw):
+        media=[{"name":"experiment.mp4"}]
+        observation={"schema":"wp5_personal_manual_stage_v1",
+                     "session_sha256":("2" if slot=="A" else "3")*64,
+                     "prompt_sha256":b.digest(m.PROMPTS[slot].encode()),
+                     "attachment_sha256":self.contract["source_sha256"],
+                     "executable_sha256":self.contract["executable_sha256"],
+                     "observed_model":m.MODEL,"observed_effort":m.EFFORT,
+                     "media_envelope_sha256":m.digest(media),"access_scope_review_pass":True,
+                     "cost_review_pass":True,"no_substitution":True}
+        import json
+        full=b"\n".join(json.dumps(row,ensure_ascii=False,separators=(",",":")).encode("utf-8")
+                        for row in ({"type":"USER_INPUT","source":"USER_EXPLICIT","status":"DONE",
+                                     "content":m.PROMPTS[slot],"media":media},
+                                    {"type":"PLANNER_RESPONSE","source":"MODEL","status":"DONE",
+                                     "content":raw.decode("utf-8")}))
+        return observation,full
+
+    def test_personal_config_exact_binding_no_authority(self):
+        config={"schema":m.PERSONAL_CONFIG_SCHEMA,"source_sha256":self.contract["source_sha256"],
+                "executable_sha256":self.contract["executable_sha256"],
+                "history_sha256":self.contract["history_sha256"],"owner":"fixture",
+                "source_provenance_note":"synthetic","cost_setting_note":"subscription only",
+                "access_scope_note":"ordinary supported permissions","manual_submission":True,
+                "sandbox":True,"permission_bypass":False,"no_extra_paid_usage":True}
+        self.contract["config_sha256"]=m.digest(config)
+        self.sha=m.digest(self.contract)
+        result=m.personal_config(self.contract,self.sha,config)
+        self.assertFalse(result["live_execution_authorized"])
+        self.assertFalse(result["effective_access_verified"])
+        self.assertEqual(result["authorized_reservations"],0)
+        for changed in ({**config,"permission_bypass":True},{**config,"owner":""},
+                        {**config,"source_sha256":"f"*64}):
+            self.contract["config_sha256"]=m.digest(changed)
+            with self.assertRaises(b.BatchError):
+                m.personal_config(self.contract,m.digest(self.contract),changed)
+
+    def test_personal_scoring_reuses_exact_metrics_and_is_not_v2(self):
+        a,z=self.capture(),self.capture("B")
+        old=self.evaluate(a,self.review(a),raw_b=z,review_b=self.review(z,"B"))
+        ra,rb=self.personal_review(a),self.personal_review(z,"B")
+        result=m.evaluate_personal_supplied(self.contract,self.sha,self.gold,self.index,a,ra,
+                                            raw_b=z,review_b=rb)
+        for k,v in old.items():self.assertEqual(result[k],v)
+        self.assertFalse(result["actual_access_boundary_verified"])
+        with self.assertRaises(b.BatchError):self.evaluate(a,ra)
+        with self.assertRaises(b.BatchError):
+            m.evaluate_personal_supplied(self.contract,self.sha,self.gold,self.index,a,self.review(a))
+        ra["access_scope_review_pass"]=False
+        self.assertFalse(m.evaluate_personal_supplied(self.contract,self.sha,self.gold,self.index,a,ra)
+                         ["a_supplied_checks_pass"])
+        with self.assertRaises(b.BatchError):
+            m.evaluate_personal_supplied(self.contract,self.sha,self.gold,self.index,a,ra,raw_b=z,review_b=rb)
+
+    def test_personal_capture_exact_trace_and_stage_binding(self):
+        from ytresearch import wp5_tui_launch as tui
+        raw=self.capture()
+        observation,full=self.personal_trace("A",raw)
+        capture=tui.personal_capture_payload(self.contract,self.sha,"A",observation,"9"*64,full,full)
+        review=self.personal_review(raw)
+        self.assertEqual(tui.personal_capture_review(self.contract,self.sha,"A",capture,review)[0],raw)
+        for changed in ({**capture,"alias_sha256":"f"*64},{**capture,"trace_hex":full.hex()+"00"},
+                        {**capture,"observation":{**observation,"access_scope_review_pass":False}}):
+            with self.assertRaises(b.BatchError):
+                tui.personal_capture_review(self.contract,self.sha,"A",changed,review)
+        with self.assertRaises(b.BatchError):
+            tui.personal_capture_review(self.contract,self.sha,"A",capture,
+                                        {**review,"session_sha256":"f"*64})
+        with self.assertRaisesRegex(b.BatchError,"ACTUAL_TRANSPORT_UNVERIFIED"):
+            tui.require_paired_live_transport()
+
+    def test_personal_full_primary_reuses_strict_alias_rule(self):
+        from ytresearch import wp5_tui_launch as tui
+        raw=b.json_bytes({"status":"COMPLETE","limitations":["x"*300],
+                           "speech_events":[{"start_ms":0,"end_ms":300000,"precision_ms":1000,
+                                             "state":"SPEECH","text":"alpha beta"}],"visual_events":[]})
+        observation,full=self.personal_trace("A",raw)
+        # Reproduce the observed strict interior syntax-error pattern.
+        prefix=raw.decode("utf-8")[:180]
+        _,degraded=self.personal_trace("A",(prefix+"\x01"+'"}').encode("utf-8"))
+        classified=tui.personal_capture_payload(self.contract,self.sha,"A",observation,"9"*64,full,degraded)
+        self.assertEqual(classified["capture_source"],tui.PAIRED_FULL_PRIMARY_SOURCE)
+        self.assertEqual(bytes.fromhex(classified["response_hex"]),raw)
+        self.assertEqual(bytes.fromhex(classified["alias_hex"]),degraded)
+        # A valid conflicting body must still be rejected.
+        other=b.json_bytes({"status":"COMPLETE","limitations":[],
+                           "speech_events":[{"start_ms":0,"end_ms":300000,"precision_ms":1000,
+                                             "state":"SPEECH","text":"other"}],"visual_events":[]})
+        _,short=self.personal_trace("A",other)
+        with self.assertRaises(b.BatchError):
+            tui.personal_capture_payload(self.contract,self.sha,"A",observation,"9"*64,full,short)
+
+    def test_personal_proposal_has_no_authority_or_b_shortcut(self):
+        from ytresearch import wp5_authorization as auth
+        readiness={"schema":"wp5_personal_manual_readiness_v1","contract_sha256":self.sha,
+                   "history_sha256":self.contract["history_sha256"],"architecture_contract_sha256":"e"*64,
+                   "status":"PERSONAL_MANUAL_PREPARED_NOT_AUTHORIZED","actual_authority_verified":False,
+                   "live_execution_authorized":False,"authorized_submissions":0,"authorized_reservations":0}
+        proposal=auth.personal_manual_proposal(self.contract,self.sha,readiness)
+        self.assertEqual(proposal["slot"],"A")
+        self.assertEqual(proposal["max_new_slots"],1)
+        self.assertFalse(proposal["live_execution_authorized"])
+        with self.assertRaises(b.BatchError):
+            auth.personal_manual_proposal(self.contract,self.sha,{**readiness,"authorized_submissions":1})
+
+    def test_personal_transaction_reuses_budget_and_stops_failed_a(self):
+        from ytresearch import production_controller as p, wp5_authorization as auth, wp5_tui_launch as tui
+        ready={"schema":"wp5_personal_manual_readiness_v1","contract_sha256":self.sha,
+               "history_sha256":self.contract["history_sha256"],"architecture_contract_sha256":"e"*64,
+               "status":"PERSONAL_MANUAL_PREPARED_NOT_AUTHORIZED","actual_authority_verified":False,
+               "live_execution_authorized":False,"authorized_submissions":0,"authorized_reservations":0}
+        records=[]
+        def state():return p.personal_manual_reduce(self.contract,self.sha,ready,self.gold,self.index,records)
+        def add(slot,action,evidence):
+            rec={"schema":p.PERSONAL_RECORD_SCHEMA,"sequence":len(records)+1,
+                 "previous_sha256":state()["tip_sha256"],"contract_sha256":self.sha,
+                 "readiness_sha256":m.digest(ready),"slot":slot,"action":action,"evidence":evidence}
+            p.personal_manual_reduce(self.contract,self.sha,ready,self.gold,self.index,records+[rec])
+            records.append(rec)
+            return m.digest(rec)
+        def run(slot,text="alpha beta"):
+            before=state()
+            proposal=auth._personal_manual_proposal(self.contract,self.sha,ready,slot,before["tip_sha256"],
+                                None if slot=="A" else before["links"]["A"]["REVIEW"])
+            approved=add(slot,"APPROVE",{"proposal":proposal,"consent":{"proposal_sha256":m.digest(proposal),
+                         "actor":"fixture","reason":"synthetic only","confirmation":"APPROVE ONE "+slot}})
+            attempt=("a" if slot=="A" else "b")*64
+            reserved=add(slot,"RESERVE",{"approval_sha256":approved,"attempt_sha256":attempt})
+            raw=self.capture(slot,text)
+            observation,trace=self.personal_trace(slot,raw)
+            staged=add(slot,"STAGE",{"reservation_sha256":reserved,"attempt_sha256":attempt,
+                                     "observation":observation})
+            intent=add(slot,"INTENT",{"stage_sha256":staged,"attempt_sha256":attempt,
+                                    "session_sha256":observation["session_sha256"],"manual_confirmation":"SUBMIT ONE "+slot})
+            captured=add(slot,"CAPTURE",{"capture":tui.personal_capture_payload(self.contract,self.sha,slot,
+                                                                     observation,intent,trace,trace)})
+            receipt=state()["links"][slot]["receipt"]
+            settled=add(slot,"SETTLE",{"capture_sha256":captured,"receipt_sha256":receipt,"inactive_confirmed":True})
+            operator={"fixture":slot}
+            review={**self.personal_review(raw,slot),"receipt_sha256":receipt,
+                    "operator_review_sha256":m.digest(operator)}
+            add(slot,"REVIEW",{"settlement_sha256":settled,"review":review,"operator_review":operator})
+        run("A")
+        self.assertEqual(state()["states"],{"A":"REVIEW_PASS","B":"NEW"})
+        run("B")
+        result=state()
+        self.assertEqual(result["states"],{"A":"REVIEW_PASS","B":"REVIEW_PASS"})
+        self.assertEqual(result["consumed_slots"],2)
+        self.assertFalse(result["actual_settlement_verified"])
+        self.assertEqual(result["authorized_submissions"],0)
+        with self.assertRaises(b.BatchError):run("B")
+        del records[:]
+        run("A","wrong")
+        self.assertEqual(state()["states"],{"A":"REVIEW_FAIL","B":"NEW"})
+        self.assertEqual(state()["consumed_slots"],1)
+        with self.assertRaisesRegex(b.BatchError,"PERSONAL_SLOT_ORDER"):run("B")
+
     def test_workflow_pin_only(self):
         old=f"git show {fence.PREVIOUS_PIN}:tools/check_final_scope.py | python - {fence.PREVIOUS_PIN}".encode()
         raw=b"before\n"+old+b"\nafter\n"
