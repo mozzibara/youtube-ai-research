@@ -7247,3 +7247,53 @@ Proposed narrow interpretation for the next explicit Scope Lock revision:
   zero in this operation, new authority zero, prospective maximum two
   slots unchanged. R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED,
   RELEASE HOLD. No main merge or actual provider operation.
+
+### 2026-12-11 — FINAL_SCOPE_V5 personal extraction transition and shortest remaining path
+
+Owner explicitly approved V5 design and repository transition after actual
+max640 completion and preflight PASS. Policy pin 333b21c5bf6d71151c696d7375d7493287c0dae3,
+transition base cadce1ce797b36cdc06f19b68b7687090da1a259, previous pin 0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1.
+Personal source-faithful speech/visible-text and structured extraction,
+not independent security/safety feature development. Retire prospective
+enterprise-style attestation, standalone isolation/firewall/adapter,
+extra trust/audit and security diagnostic backlog. Existing historical
+code, tests, ledger, evidence, optional modes and V2 hard fence preserved.
+No blanket permission bypass or reinterpretation of unknown facts.
+No change to quality targets, representative/long-run requirements,
+two-slot budget, separate A/B approval, no retry/replay, exact input/
+capture and Gold independence. No actual operation authorized.
+
+Remaining shortest path, using existing work IDs only:
+1. R04: implement a distinct prospective personal-use minimum manual
+   readiness/dispatch contract using existing AV/WP5 modules and shared
+   ledger lock/budget; review affected tests and full exact CI. Current
+   wp5_tui_launch.require_paired_live_transport unconditionally blocks
+   paired_production_append; V5 policy alone does not enable execution.
+   Do not change old v2 behavior or fabricate its required evidence.
+2. R04: combine existing P semantic review (critical count UNKNOWN),
+   synthetic-source provenance/rights confirmation and no-submit
+   installed executable/config/cost/attachment/session preparation.
+   Lock-based relevant historical exclusion and exact binding, normal
+   supported permissions and limited input exposure; no extra enterprise
+   attestation or OCR repeat. Freeze common Gold/P and architecture/
+   merge before A. Stop if actual supported boundary is unavailable.
+3. R06 early feasibility: after actual readiness and separate A consent,
+   one speech-only submission; review/settle A before separate B
+   approval. B one joint AV submission. Preserve strict full/short trace
+   capture; score A+P, B, B+P without third call. Owner selects simplest
+   passing route; if none passes, blocked, no automatic retry.
+4. R01-R03: only actual selected-route deficiencies, retain exact
+   extraction quality metrics and native evidence. Reuse earlier
+   representative data where valid, actual end-to-end and >=600s
+   contiguous acceptance, pause/resume and export; no additional
+   remote operation authorized by this plan.
+5. R05 then R06 final: one consolidated exact CI/quality/integration/
+   evidence review, actual remaining acceptance only with separate
+   consent, explicit owner release. No security-specific exit.
+
+CI #378 is last independently verified executable baseline; V5 changes
+policy, checker and pin plus append-only documentation only. No product
+implementation changes, no new workflow, no live approval, reservation,
+launch, connection or request. R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED,
+RELEASE HOLD; provider usage UNKNOWN. Verify new exact policy transition
+CI before any further implementation. No main merge.
