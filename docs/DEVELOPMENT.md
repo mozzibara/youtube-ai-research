@@ -6862,3 +6862,122 @@ exception, not a scope change, live authorization, or R05/R06 exit.
   connection, model request, new approval, reservation or submission.
   Maximum two prospective paired slots, no additional hybrid slot,
   no retry/replay/fallback; actual new authorization remains zero.
+
+### 2026-12-11 — R04 actual synthetic input preparation and history recheck acceptance
+
+Owner authorized the append-only record of actual local synthetic-media
+generation and corrected history comparison. Close only the observed
+cache-selection, synthetic generation and hash-comparison repair tasks;
+do not close final historical-lineage acceptance, Gold, R01-R06 or release.
+
+- Executable baseline remains CI #374 head
+  64fd1c48a07a50e4f4efc30fefc7503ceff951c8, tree
+  91a14b76d75ee8f8531950eda053f5f9e9241ba4. Documentation-only parent
+  59d25614dbbcb01d5e12f2d4380e841b2fbd908a; CI #376 run
+  48260648734 observed completed/success in workflow metadata on
+  2026-12-11. This record does not constitute a separate full job-log
+  or acceptance-reducer audit of CI #376.
+- Owner-returned actual preparation report (2026-12-09T08:38:34Z),
+  schema ytr_synthetic_preparation_v1, 13082 bytes, SHA-256
+  5bb29761161bb5ced407436ddcd87a81a98feedc229018b9c43becdcb50d6525.
+  Run 3a1ea6e9ccff4c608647a149d257038c, GENERATED_REVIEW_REQUIRED.
+  Preparation tool SHA-256
+  001ddf63ff77da53381728db3f3a7b1412422d1ec7c34cdc996db4531a166dbc.
+  Actual recheck report returned 2026-12-11, schema
+  ytr_synthetic_history_recheck_v1, 6559 bytes, SHA-256
+  da0583d4fd1936184027270982964d1686080bffe7df8b8cb8e2f460af28fd96.
+  Recheck tool SHA-256
+  c5c78125cf71e636733ca8a3080cd6c002affd71a49db9a04558972fb73283ba.
+  Both raw report and tool-file digests independently recomputed;
+  parsed report chain binds the exact earlier 65923-byte survey
+  (7e74281fbabefbf40ff06253c68c9a7bba7b2ecd1414c323bc2880968ce412d9).
+  Both reports identify the pinned baseline; recheck verifies 83 blobs.
+  No external signature or direct reviewer access to the PC media,
+  native tools, or original ledger; local observations are owner-returned
+  evidence, not independently rerun native operations.
+- Freeze existing candidate bytes for further offline review:
+  media/experiment.mp4, 2432469 bytes, SHA-256
+  251a255998db93255da7635005b2cf48c697034357d269443347729be043a98a;
+  original_source_id local-authored with that media digest (candidate
+  identity, not conclusive original-source or rights attestation).
+  Frozen source contract SHA-256
+  79853a7e729629383abf05c9bc957d5c33a9909b59b43841f1dbc93c0f0e3731;
+  unreviewed Gold candidate SHA-256
+  9ec628caf7f662a3ddb6b02dc7d913a3a7e1d4f5a29cb40a432f61e066c8a8d6.
+  Reported video and embedded audio both 300000ms, start 0ms,
+  H.264/AAC, 1920x1080, 30 FPS, 9000 frames. Local Windows System.Speech
+  SAPI Korean Heami and English Zira voices, 12 segment WAVs,
+  13230044-byte narration WAV; no external footage reported.
+  Seven actual decoded-frame samples include the 49800ms brief state;
+  max mean absolute pixel difference 0.20696228780864198 on 0-255
+  scale. Sample comparison is encoding evidence, not recognition or
+  full frame/semantic coverage. Actual intelligibility, exact audible
+  transcript, rights and human Gold remain unverified.
+  Recheck PASS_EXISTING_BYTES_ONLY: exact media/source/Gold digests
+  match preparation; 24 review artifacts verified. No regeneration.
+- Correct one-off preparation tool history comparison defect: original
+  selector stores digest(canon(snapshot)) in survey history_sha256;
+  preparation erroneously compared the internal snapshot history_sha256
+  against the entire snapshot digest, causing HISTORY_CHANGED_SINCE_SURVEY
+  before and after. Standalone recheck compares the whole canonical
+  snapshot against the survey digest and retains the internal ledger
+  digest separately. Source inspection confirms the two different hash
+  domains; no product, ledger or original-report mutation.
+  Actual recheck before/after objects identical, each 7/7 checks true:
+  whole snapshot digest, claim count/set, reservation count/set,
+  generation count, consumed-or-reserved count. Both
+  PASS_UNLOCKED_OBSERVATION. Snapshot digest matches the original survey:
+  b6721721a8f010461331fb64aa6467e0ea8e2e211a3640e9ff348c62daf056dd.
+  Internal ledger digest:
+  2c82aebf40edc00b6783f7416b4ee63fd57bfa4278fce6ae7e27448fbe630ea9.
+  Two generations, 38 claimed jobs, two consumed or reserved slots,
+  two reservations, four existing derived-report verification operations.
+  No omitted report writes or audit-guard denials reported. Repair is
+  verified on actual returned recheck; no evidence of a changed observed
+  snapshot. Non-atomic observation, no production lock acquired; does
+  not establish continuous immutability or final locked readiness.
+- Historical 30s unresolved media e978c15432741bf76ac0353b13bc0043a8a649e4e4f99fb51443b45a6fab22f4:
+  ARCHIVE_CASE_BYTE_LINK_VERIFIED, comparison/case and three claimed
+  research batches linked; UPSTREAM_AUDIO_AND_TRUTH_BYTE_LINK_VERIFIED.
+  Archive manifest SHA-256
+  10d1b60f2bb29e57a0c08b9be1f93ff4e25e464b5b40b908f253af24c430e27e;
+  upstream MP3 SHA-256
+  24c2e5478941a9671f008ab63fb002941fb855d8c5bcb9e0c51e4f7dd93c59ae;
+  truth manifest SHA-256
+  6f847de5bf4c8dbf4d6555d278f5fb043119014562da6c654b2865296b451316.
+  Exact diagnostic objects match preparation and recheck. Creation
+  recipe not independently verified; owner review required; remains
+  excluded from fresh experiment input.
+- Legacy manifest identified as data/pilot_candidate_1_manifest.json,
+  digest da297d852b99770fbf5043c54e252863065cf1422b756c37e362cde824ffe47e.
+  All four declared external assets (primary video, high-resolution
+  video, audio, subtitle) EXTERNAL_BYTES_MATCH in both reports.
+  Existing manifest unchanged; canonical validation remains
+  BLOCKED_PATH_OUTSIDE_ROOT. This historical excluded input does not
+  require repair or import for the new candidate. Keep inventory_complete
+  and historical_lineage_verified false; owner must confirm history
+  completeness, original-source provenance and rights. Do not repeat
+  completed broad inventory, generation or byte-link checks absent
+  changed evidence or a reproducible defect.
+- Next: independently review actual displayed frames and audible
+  speech, confirm ownership/rights and lineage, freeze Gold against
+  exact media and actual retained frames with independent chart tick
+  calibration. Execute the pinned local Paddle pipeline on the same
+  bytes, preserve sealed evidence and perform architecture input
+  preflight. Keep authored Gold, speech scripts and review assets out
+  of extraction and AGY inputs; directory separation is not OS isolation.
+  No automatic human attestation, no local quality waiver for release,
+  no claim of representative three-video or >=600s acceptance. Early
+  paired feasibility still requires all applicable R04 actual safety
+  and authority evidence and separate owner approvals; not automatic.
+- Standalone local tools are not product changes. Both returned reports
+  record zero new OCR runs, AGY launches/connections, model requests,
+  new reservations/submissions and production writes. No new media
+  generation in recheck. Provider usage UNKNOWN. New authorization
+  remains zero, eligible_for_selection=false, live_execution_authorized=false.
+  Preserve FINAL_SCOPE_V4, maximum two prospective project attempt
+  slots, A independent review PASS before separate B approval, no
+  retry/replay/substitution/fallback or additional hybrid submission.
+  R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED, RELEASE HOLD.
+  Documentation-only append; no product, policy, tests, workflow,
+  main merge, actual OCR or provider operation authorized by this record.
