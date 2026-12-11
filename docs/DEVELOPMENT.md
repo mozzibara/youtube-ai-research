@@ -7131,3 +7131,119 @@ until exact new full Windows/Ubuntu CI is independently reviewed.
   in this documentation operation; authorized new slots 0,
   prospective maximum 2, provider usage UNKNOWN, actual transport
   BLOCKED. R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED, RELEASE HOLD.
+
+### 2026-12-11 — Actual max640 local baseline and comparison input preflight
+
+- Owner-returned final local report local-av-acceptance-20261211-132954-b72652.json,
+  20192 bytes, independently recomputed SHA-256
+  d913efa837325d7c7272bd2f4ec871686fbe85560315e873fb0ca008b3eb1b65.
+  Schema ytr_ci378_max640_local_av_acceptance_v1; status
+  LOCAL_COMPARISON_INPUT_PREFLIGHT_PASS_REVIEW_REQUIRED. Executable
+  CI #378 HEAD 634accc9ae811f0997c2b14b7fc924d0672c161e, tree
+  0116f66e8d2a264befee0dde2a12d54e091e0540, verified product blobs 83.
+  Prior documentation-only CI #379 (run 48712569408) workflow metadata
+  SUCCESS; no independent full log audit of #379 in this record.
+  Exact actual input SHA-256
+  251a255998db93255da7635005b2cf48c697034357d269443347729be043a98a.
+  Local report metadata-only CI gate is distinct from prior independent
+  complete CI #378 log review.
+- Actual execution finished 2026-12-11T04:29:54.541674Z, elapsed
+  1980.094s, Paddle elapsed 774.5s. Job
+  56618b85f03aabcfacc3a342b5a43152e700ebb365a7cb2eb1aea1d5002532f1.
+  TEXT_DET_MAX640_V1, pinned 11 models, unchanged CPU4/FP32 and
+  LOCAL_PINNED_MODELS_V1. Worker exit 0, 26 actual inference requests,
+  382 sealed OCR records and paired checkpoint paths, no unmatched
+  raw/checkpoint paths, no wait failure or abort. 356/382 retained
+  observations reuse exact native-image results (93.19% reduction
+  in requests versus one request per retained frame).
+  Bundle manifest SHA-256
+  9ce6241463701e7ac8ade54335963254568a1d8fcd09ba620bbf66783546bb08.
+  Worker log 2883 bytes, declared SHA-256
+  9987bef061e35989250c83561e869c473e5314fd599f59b8bd196c1458f9103a.
+  RESOLVED_FOR_TESTED_INPUT for the reproducible phi.dll crash;
+  exact C++ kernel unknown, no claim of universal stability.
+- Native scan and Gold preserved: 9000 decoded, 382 retained,
+  26 unique PNGs, 375 buckets, no policy gaps, seven reviewed
+  frames, 11 required reference types, eight measured chart anchors.
+  Migration imported zero OCR records, old job writes zero, no
+  re-scan or Gold re-review. Frame index SHA-256
+  6e07f13d5ccb0ac2730cacfbef75470d095da3f2dfd67b41c4ef946e7c91f472;
+  Gold 5cb823954298a13bb92c25f8544206420254ad83576515ec8fb14c649f4fa311;
+  migration b0da46e620288850396dc1db262d9851f10078c6eef46d4699583d709336b655;
+  new pre-OCR seal cbb1fd944c50effeec38191c571b993357f320ce1bebebed26acfd0ff2b0ec50.
+  Human Gold operator attestation preserved, identity not authenticated.
+  Prior independent review compared report chain, migration/seal,
+  seven observation groups, all 382 reconstructed observations and
+  common score hash. Inspection JSON 90472 bytes, SHA-256
+  4f61ce8684d442e3feade39eb4d0d5b9a287d81a305d8d246b40c72092ad11f5.
+  Full raw OCR files, native PNGs, bundle manifest and worker log
+  bytes not returned; local verification claims are not independent
+  reexecution or direct validation of every underlying artifact.
+- Actual common visual normalized CER 88/537 = 16.387337% (limit 5%);
+  raw CER 103/541 = 19.038817%, WER 54/116 = 46.551724%.
+  Salient >=1s 3/6, brief 0/1, missing frame windows zero.
+  Exact typed correct/expected/predicted: slide 0/11/0, code 0/4/2,
+  formula 0/2/2, formula tokens 47/57/81, terminal 0/2/0,
+  table 8/8/8, table spans 7/7/7, visible cells 7/7/7,
+  chart labels 14/16/17, chart axis labels 0/12/0,
+  chart series 0/6/0, diagram 0/2/0. Calibrated points 0/6/0,
+  precision undefined for empty predictions. Chart reference tick
+  calibration successful, actual chart extraction failed. Preserve
+  all original denominators, exact string and token distinctions,
+  missing structure and uncertainty; no score inflation for similar
+  formulas or visible unstructured text. Base threshold checks 6/20
+  true, 14 false including unmeasured speech/fixture-marker checks.
+  Speech PENDING_NO_ASR_OR_AGY, not an observed speech error rate.
+  Local selected route NOT ACCEPTED. Common score SHA-256
+  26135f5f3638b5545dc306c19e34911ef6ab694764cab1d3951efa520c74437a;
+  local observations SHA-256
+  e74e126515403a85ee0568bd8587cd3e76be3eddec12609e7e99577588c0a602.
+- Architecture input preflight ready=true, blockers=[], no empty
+  applicable references, missing windows, typed unit errors or chart
+  references outside windows. local_quality_pass_required=false;
+  actual_authority_verified=false. Under existing early feasibility
+  exception, preserve this actual failed-quality P baseline for
+  separated, joint and hybrid comparison; no repeated OCR, parameter
+  sweep or additional diagnosis absent a concrete new defect.
+  P semantic review unrecorded, critical fabrication count null,
+  owner lineage and rights unverified, historical observation not
+  a current locked snapshot, pair contract not created. No actual
+  AGY operation or selection authority. Provider usage UNKNOWN.
+
+### 2026-12-11 — Owner direction: personal-use source-faithful extraction scope reduction
+
+Owner states that the purpose is personal video extraction and acquisition
+of original text, and that security and safety features are to be excluded.
+Record this as an explicit product-scope direction, not a request for new
+security engineering or a declaration that previous operational gates passed.
+
+Proposed narrow interpretation for the next explicit Scope Lock revision:
+- Keep the single-video URL/local MP4 to chronological source-faithful
+  speech and visible text/structure output, native evidence, honest gaps,
+  objective scoring, export, and the bounded comparison needed to select
+  the extraction route. Do not add summary or translation as substitutes.
+- Exclude standalone security/safety product features and additional
+  enterprise-style hardening, network isolation/firewall/adapter controls,
+  elaborate trust/attestation or general security audit subsystems from
+  the remaining personal-use product backlog. Retain existing historical
+  implementation, tests and evidence; do not delete code as a byproduct.
+- Distinguish extraction correctness and basic operational controls from
+  optional product security features: source fidelity, no invented content,
+  evidence identity, recoverability, input rights, explicit consent for
+  external transfer or spending, no unintended duplicate submission, and
+  existing bounded attempt budget remain relevant to the personal-use goal.
+  Do not send independent Gold into extraction or conflate data with
+  instructions; this is also evaluation validity. Do not infer permission
+  to disclose private files or bypass provider/tool permissions.
+- The precise change to mandatory R04/R06 evidence predicates, policy pin,
+  executable dispatch contract and remaining acceptance criteria must be
+  separately enumerated in a coherent scope amendment before any change
+  to the active machine-enforced contract. Owner product direction alone
+  is not an actual operation authorization. No claim that an excluded
+  product feature has already been removed from the implementation.
+  This append changes documentation only. FINAL_SCOPE_V4 remains active;
+  current hard fence WP5_PAIRED_V2_ACTUAL_TRANSPORT_UNVERIFIED retained,
+  actual launches/connections/model requests/reservations/submissions
+  zero in this operation, new authority zero, prospective maximum two
+  slots unchanged. R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED,
+  RELEASE HOLD. No main merge or actual provider operation.
