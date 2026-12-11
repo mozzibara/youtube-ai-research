@@ -442,3 +442,25 @@ def personal_capture_review(contract,contract_sha,slot,capture,review):
               review["attachment_sha256"]==contract["source_sha256"],
               "PERSONAL_CAPTURE_REVIEW_BINDING")
     return raw,review
+
+
+
+def require_personal_live_transport():
+    """Separate V5 gate; no inferred authority from supplied observations.
+
+    The supported installed client's actual manual boundary has not been
+    accepted. This is not a bypass or replacement of the V2 hard fence.
+    """
+    raise b.BatchError("WP5_PERSONAL_ACTUAL_CLIENT_BOUNDARY_UNVERIFIED")
+
+
+def personal_capture_from_files(contract,contract_sha,slot,observation,intent_sha,
+                                evidence_root,full_relative,short_relative):
+    """Import exact supplied trace bytes; never read a live client or submit."""
+    from . import av_speech as m
+    full_path=b.safe_path(evidence_root,full_relative)
+    short_path=b.safe_path(evidence_root,short_relative)
+    m.require(full_path!=short_path,"PERSONAL_DISTINCT_TRACE_PATHS")
+    full=b.read_bytes(full_path,limit=b.MAX_LOG)
+    short=b.read_bytes(short_path,limit=b.MAX_LOG)
+    return personal_capture_payload(contract,contract_sha,slot,observation,intent_sha,full,short)

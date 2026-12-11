@@ -1947,3 +1947,67 @@ def personal_manual_reduce(contract,contract_sha,readiness,gold,index,records):
             "refund_authorized":False,"replay_authorized":False,"authorized_submissions":0,
             "authorized_reservations":0,"live_execution_authorized":False,
             "model_requests":0,"provider_usage":"UNKNOWN","release":"HOLD"}
+
+
+
+def personal_manual_records(root,contract,contract_sha,readiness,gold,index):
+    """Read the versioned personal records in the existing exclusive journal.
+
+    No second journal or budget. A foreign, empty or partial directory
+    blocks; reading supplied records is not proof of actual execution.
+    The caller holds the existing controller lock for real-root reads.
+    """
+    from . import av_speech as m
+    folder=b.safe_path(root,PAIRED_V2)
+    if not folder.exists():
+        personal_manual_reduce(contract,contract_sha,readiness,gold,index,[])
+        return []
+    m.require(folder.is_dir(),"PERSONAL_JOURNAL_INVALID")
+    names=sorted(x.name for x in folder.iterdir())
+    m.require(0<len(names)<=16 and
+              names==[f"personal-{i:03d}.json" for i in range(1,len(names)+1)],
+              "PERSONAL_JOURNAL_PARTIAL_OR_FOREIGN")
+    records=[]
+    for name in names:
+        raw=b.read_bytes(b.safe_path(root,PAIRED_V2/name),limit=64*1024**2)
+        rec=b.parse_json(raw)
+        m.require(raw==b.json_bytes(rec),"PERSONAL_RECORD_CANONICAL")
+        records.append(rec)
+    personal_manual_reduce(contract,contract_sha,readiness,gold,index,records)
+    return records
+
+
+def personal_manual_transition(contract,contract_sha,readiness,gold,index,records,
+                               slot,action,evidence,expected_tip):
+    """Validate the exact next immutable record without writing or dispatch."""
+    from . import av_speech as m
+    before=personal_manual_reduce(contract,contract_sha,readiness,gold,index,records)
+    m.require(expected_tip==before["tip_sha256"],"PERSONAL_STALE_TIP")
+    rec={"schema":PERSONAL_RECORD_SCHEMA,"sequence":len(records)+1,
+         "previous_sha256":expected_tip,"contract_sha256":contract_sha,
+         "readiness_sha256":m.digest(readiness),"slot":slot,"action":action,"evidence":evidence}
+    after=personal_manual_reduce(contract,contract_sha,readiness,gold,index,records+[rec])
+    m.require(len(b.json_bytes(rec))<=64*1024**2,"PERSONAL_RECORD_SIZE")
+    return rec,after
+
+
+def personal_manual_append(root,av_root,source_root,job_id,contract_sha,
+                           slot,action,evidence,expected_tip):
+    """Prospective shared Writer; deliberately dormant pending real boundary.
+
+    No caller flag opens the gate. Actual client-boundary integration and
+    separate owner authority must precede any production mutation. The
+    personal reducer remains structural, not an actual receipt authority.
+    """
+    from . import wp5_tui_launch as tui, wp5_release_acceptance as release, av_speech as m
+    tui.require_personal_live_transport()
+    with c.controller_lock(root) as root:
+        contract,readiness,gold,index=release.personal_manual_context_locked(
+            root,av_root,source_root,job_id,contract_sha,existing=True)
+        records=personal_manual_records(root,contract,contract_sha,readiness,gold,index)
+        rec,after=personal_manual_transition(contract,contract_sha,readiness,gold,index,
+                                              records,slot,action,evidence,expected_tip)
+        b.write_once(root,PAIRED_V2/f"personal-{rec['sequence']:03d}.json",b.json_bytes(rec))
+        m.require(personal_manual_records(root,contract,contract_sha,readiness,gold,index)
+                  ==records+[rec],"PERSONAL_JOURNAL_CHANGED")
+        return {k:v for k,v in after.items() if k!="links"}

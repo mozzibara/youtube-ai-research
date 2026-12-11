@@ -727,52 +727,81 @@ def paired_rehearsal(contract, contract_sha, config, gold, index, raw_a, review_
                 "provider_usage":"UNKNOWN","release":"HOLD"}
 
 
-def personal_manual_readiness(root,av_root,source_root,job_id,contract_sha):
-    """Read-only V5 candidate readiness under the existing shared lock.
+def personal_manual_context_locked(root,av_root,source_root,job_id,contract_sha,*,existing=False):
+    """Reload the exact local preparation under the caller's shared lock.
 
-    A checked contract and supplied owner notes do not establish actual
-    access/attachment/session/cost or authorize the still-dormant writer.
-    No V2 activation preimage is constructed or weakened.
+    Existing personal records are validated separately in the same lock.
+    This context is only a consistency check, not live authority.
     """
     from . import av_speech as m, av_checkpoint as avc, av_source as avs
     from . import wp5_tui_launch as tui
+    av_root,base,_=avc.load(av_root,job_id)
+    with avc.owner(av_root,base):
+        contract,gold,paddle_review,extension,local=m.load_architecture_preparation(
+            av_root,source_root,job_id,contract_sha)
+        artifacts=m.read_sidecar(av_root,job_id,contract_sha,"prepare")
+        history=(p._paired_legacy_snapshot_locked(root) if existing and
+                     b.safe_path(root,p.PAIRED_V2).exists() else p.paired_history_locked(root))
+        m.require(m.strict_json(artifacts["history.json"])==history and
+                  m.digest(history)==contract["history_sha256"],"PERSONAL_HISTORY_CHANGED")
+        prior={x["media_sha256"] for x in history["reservations"]+history["claimed_batches"]}
+        m.require(contract["source_sha256"] not in prior,"HISTORICAL_MEDIA_REUSE")
+        config=m.strict_json(artifacts["config.json"])
+        checked=m.personal_config(contract,contract_sha,config)
+        source=avc.read(av_root,base/"source.json")
+        avs.recheck(source_root,source)
+        tui.resolve(contract["executable_sha256"])
+        for slot,name in (("A","prompt-a.txt"),("B","prompt-b.txt")):
+            m.require(artifacts[name]==m.PROMPTS[slot].encode("utf-8"),"PERSONAL_PROMPT_CHANGED")
+        preflight=m.architecture_input_preflight(local,gold,avc.read(av_root,base/"visual-index.json"))
+        m.require(preflight["ready"],"PERSONAL_INPUT_PREFLIGHT")
+        m.require(not any(b.safe_path(av_root,m.pair_dir(job_id,contract_sha,phase)).exists()
+                      for phase in ("review-a","compare","production-compare",
+                                    "architecture-merge","architecture-compare")),
+                  "PERSONAL_READINESS_AFTER_A")
+        readiness={"schema":"wp5_personal_manual_readiness_v1",
+                "contract_sha256":contract_sha,"history_sha256":m.digest(history),
+                "architecture_contract_sha256":m.digest(extension),"input_preflight":preflight,
+                "paddle_review_sha256":m.digest(paddle_review),
+                "config_review":checked,"runtime_path_sha256":b.digest(str(root).encode("utf-8")),
+                "local_bytes_verified":True,"historical_raw_media_exclusion_verified":True,
+                "historical_origin_owner_note_only":True,"actual_authority_verified":False,
+                "status":"PERSONAL_MANUAL_PREPARED_NOT_AUTHORIZED",
+                "blockers":["SUPPORTED_ACTUAL_CLIENT_BOUNDARY_UNVERIFIED",
+                            "SHARED_DURABLE_WRITER_NOT_ENABLED","SEPARATE_SLOT_A_APPROVAL_REQUIRED"],
+                "authorized_submissions":0,"authorized_reservations":0,
+                "live_execution_authorized":False,"model_requests":0,
+                "provider_usage":"UNKNOWN","release":"HOLD"}
+        return contract,readiness,gold,avc.read(av_root,base/"visual-index.json")
+
+
+def personal_manual_readiness(root,av_root,source_root,job_id,contract_sha):
+    """Read-only V5 candidate readiness under the existing shared lock."""
     with c.controller_lock(root) as root:
-        av_root,base,_=avc.load(av_root,job_id)
-        with avc.owner(av_root,base):
-            contract,gold,paddle_review,extension,local=m.load_architecture_preparation(
-                av_root,source_root,job_id,contract_sha)
-            artifacts=m.read_sidecar(av_root,job_id,contract_sha,"prepare")
-            history=p.paired_history_locked(root)
-            m.require(m.strict_json(artifacts["history.json"])==history and
-                      m.digest(history)==contract["history_sha256"],"PERSONAL_HISTORY_CHANGED")
-            prior={x["media_sha256"] for x in history["reservations"]+history["claimed_batches"]}
-            m.require(contract["source_sha256"] not in prior,"HISTORICAL_MEDIA_REUSE")
-            config=m.strict_json(artifacts["config.json"])
-            checked=m.personal_config(contract,contract_sha,config)
-            source=avc.read(av_root,base/"source.json")
-            avs.recheck(source_root,source)
-            tui.resolve(contract["executable_sha256"])
-            for slot,name in (("A","prompt-a.txt"),("B","prompt-b.txt")):
-                m.require(artifacts[name]==m.PROMPTS[slot].encode("utf-8"),"PERSONAL_PROMPT_CHANGED")
-            preflight=m.architecture_input_preflight(local,gold,avc.read(av_root,base/"visual-index.json"))
-            m.require(preflight["ready"],"PERSONAL_INPUT_PREFLIGHT")
-            m.require(not any(b.safe_path(av_root,m.pair_dir(job_id,contract_sha,phase)).exists()
-                          for phase in ("review-a","compare","production-compare",
-                                        "architecture-merge","architecture-compare")),
-                      "PERSONAL_READINESS_AFTER_A")
-            return {"schema":"wp5_personal_manual_readiness_v1",
-                    "contract_sha256":contract_sha,"history_sha256":m.digest(history),
-                    "architecture_contract_sha256":m.digest(extension),"input_preflight":preflight,
-                    "paddle_review_sha256":m.digest(paddle_review),
-                    "config_review":checked,"runtime_path_sha256":b.digest(str(root).encode("utf-8")),
-                    "local_bytes_verified":True,"historical_raw_media_exclusion_verified":True,
-                    "historical_origin_owner_note_only":True,"actual_authority_verified":False,
-                    "status":"PERSONAL_MANUAL_PREPARED_NOT_AUTHORIZED",
-                    "blockers":["SUPPORTED_ACTUAL_CLIENT_BOUNDARY_UNVERIFIED",
-                                "SHARED_DURABLE_WRITER_NOT_ENABLED","SEPARATE_SLOT_A_APPROVAL_REQUIRED"],
-                    "authorized_submissions":0,"authorized_reservations":0,
-                    "live_execution_authorized":False,"model_requests":0,
-                    "provider_usage":"UNKNOWN","release":"HOLD"}
+        _,readiness,_,_=personal_manual_context_locked(root,av_root,source_root,job_id,contract_sha)
+        return readiness
+
+
+def personal_manual_pre_a(root,av_root,source_root,job_id,contract_sha):
+    """Single no-submit Pre-A check and exact A proposal, never consent."""
+    from . import wp5_authorization as auth
+    with c.controller_lock(root) as root:
+        contract,readiness,_,_=personal_manual_context_locked(root,av_root,source_root,job_id,contract_sha)
+        proposal=auth.personal_manual_proposal(contract,contract_sha,readiness)
+        return {**readiness,"proposal":proposal,"proposal_is_not_consent":True,
+                "next_action":"VERIFY_ACTUAL_SUPPORTED_BOUNDARY_AND_SEPARATE_A_APPROVAL"}
+
+
+def personal_manual_status(root,av_root,source_root,job_id,contract_sha):
+    """Read the shared personal chain, without resuming or granting consent."""
+    with c.controller_lock(root) as root:
+        contract,readiness,gold,index=personal_manual_context_locked(
+            root,av_root,source_root,job_id,contract_sha,existing=True)
+        records=p.personal_manual_records(root,contract,contract_sha,readiness,gold,index)
+        state=p.personal_manual_reduce(contract,contract_sha,readiness,gold,index,records)
+        return {**{k:v for k,v in state.items() if k!="links"},
+                "status":"PERSONAL_MANUAL_READ_ONLY","blockers":readiness["blockers"]}
+
 
 
 def personal_manual_comparison_rehearsal(root,source_root,job_id,contract_sha,

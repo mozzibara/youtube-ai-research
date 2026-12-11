@@ -7437,3 +7437,30 @@ No false PASS or promotion. Independent log review is not a native
 rerun. CI #381 remains verified policy baseline; CI #378 actual OCR
 baseline unchanged. No actual AGY/ACP operation, approval, reservation,
 submission, OCR or main merge; new authority zero, RELEASE HOLD.
+
+
+### 2026-12-11 — R04 prospective shared personal manual Writer integration
+
+Primary R04: immutable personal record reader and next-record validation,
+prospective writer using the existing PAIRED_V2 exclusive path, controller
+lock, and personal reducer's existing two-slot order/budget. No independent
+journal or counter. Foreign/partial records, stale tips and noncanonical
+bytes block. Readiness context reloads the exact preparation/history;
+read-only personal-pre-a returns the A proposal (not consent), and
+personal-status reads the structural chain without automatic continuation.
+Exact supplied full/short trace file import reuses the existing classifier.
+Existing comparison evaluation and V2 gate unchanged. New separate V5
+transport gate remains unconditional until actual supported client evidence
+and separate owner authority are established. Do not remove the gate merely
+to make a synthetic record writable. No actual Writer activation claimed.
+Files: production_controller.py, wp5_release_acceptance.py, wp5_tui_launch.py,
+av_cli.py, test_av_speech.py and this append. Scope/CI policy unchanged.
+Targeted regression cases cover exact shared journal reading, stale tip,
+foreign format, tamper, no-mutation live gate, exact trace import and CLI
+read-only routing. CI #384 exact remote HEAD e0649f285bf6663097d23f66ca07ee24b030fccf
+reported success (run 48736946469); new full CI required, no local execution
+claimed. Actual installed client boundary, operator rights/semantic evidence,
+separate consent and actual activation remain blocked; comparison is still
+structural only. New actual launches/connections/reservations/submissions 0;
+provider usage UNKNOWN. R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED,
+RELEASE HOLD. No main merge.

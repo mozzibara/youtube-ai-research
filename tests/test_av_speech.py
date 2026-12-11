@@ -1048,11 +1048,10 @@ class PairedOfflineTests(unittest.TestCase):
         records=[]
         def state():return p.personal_manual_reduce(self.contract,self.sha,ready,self.gold,self.index,records)
         def add(slot,action,evidence):
-            rec={"schema":p.PERSONAL_RECORD_SCHEMA,"sequence":len(records)+1,
-                 "previous_sha256":state()["tip_sha256"],"contract_sha256":self.sha,
-                 "readiness_sha256":m.digest(ready),"slot":slot,"action":action,"evidence":evidence}
-            p.personal_manual_reduce(self.contract,self.sha,ready,self.gold,self.index,records+[rec])
+            rec,after=p.personal_manual_transition(self.contract,self.sha,ready,self.gold,self.index,
+                                                   records,slot,action,evidence,state()["tip_sha256"])
             records.append(rec)
+            self.assertEqual(state(),after)
             return m.digest(rec)
         def run(slot,text="alpha beta"):
             before=state()
@@ -1093,12 +1092,68 @@ class PairedOfflineTests(unittest.TestCase):
         self.assertEqual(result["consumed_slots"],2)
         self.assertFalse(result["actual_settlement_verified"])
         self.assertEqual(result["authorized_submissions"],0)
+        # Synthetic preimages exercise the real reader's exact shared path,
+        # not actual dispatch or a second production budget.
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            self.assertEqual(p.personal_manual_records(root,self.contract,self.sha,ready,self.gold,self.index),[])
+            for rec in records:
+                b.write_once(root,p.PAIRED_V2/f"personal-{rec['sequence']:03d}.json",b.json_bytes(rec))
+            self.assertEqual(p.personal_manual_records(root,self.contract,self.sha,ready,self.gold,self.index),records)
+            with self.assertRaisesRegex(b.BatchError,"PERSONAL_STALE_TIP"):
+                p.personal_manual_transition(self.contract,self.sha,ready,self.gold,self.index,
+                                             records,"B","REVIEW",{},self.sha)
+            with self.assertRaises(b.BatchError):
+                p.paired_read_journal(root,self.contract,self.sha,domain="SYNTHETIC")
+            with self.assertRaises(b.BatchError):
+                p.paired_production_records(root,self.contract,self.sha,ready,self.gold,self.index)
+            path=root/p.PAIRED_V2/"personal-001.json"
+            path.write_bytes(path.read_bytes()+b" ")
+            with self.assertRaisesRegex(b.BatchError,"PERSONAL_RECORD_CANONICAL"):
+                p.personal_manual_records(root,self.contract,self.sha,ready,self.gold,self.index)
         with self.assertRaises(b.BatchError):run("B")
         del records[:]
         run("A","wrong")
         self.assertEqual(state()["states"],{"A":"REVIEW_FAIL","B":"NEW"})
         self.assertEqual(state()["consumed_slots"],1)
         with self.assertRaisesRegex(b.BatchError,"PERSONAL_SLOT_ORDER"):run("B")
+
+    def test_personal_writer_blocks_before_mutation(self):
+        from ytresearch import production_controller as p, wp5_tui_launch as tui
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            with self.assertRaisesRegex(b.BatchError,"WP5_PERSONAL_ACTUAL_CLIENT_BOUNDARY_UNVERIFIED"):
+                p.personal_manual_append(root,None,None,None,self.sha,"A","APPROVE",{},self.sha)
+            self.assertEqual(list(root.iterdir()),[])
+        with self.assertRaisesRegex(b.BatchError,"WP5_PAIRED_V2_ACTUAL_TRANSPORT_UNVERIFIED"):
+            tui.require_paired_live_transport()
+
+    def test_personal_capture_file_import_is_exact(self):
+        from ytresearch import wp5_tui_launch as tui
+        observation,trace=self.personal_trace("A",self.capture())
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            (root/"full.jsonl").write_bytes(trace)
+            (root/"short.jsonl").write_bytes(trace)
+            actual=tui.personal_capture_from_files(self.contract,self.sha,"A",observation,"f"*64,
+                                                   root,"full.jsonl","short.jsonl")
+            self.assertEqual(actual,tui.personal_capture_payload(self.contract,self.sha,"A",observation,
+                                                                "f"*64,trace,trace))
+            with self.assertRaisesRegex(b.BatchError,"PERSONAL_DISTINCT_TRACE_PATHS"):
+                tui.personal_capture_from_files(self.contract,self.sha,"A",observation,"f"*64,
+                                                root,"full.jsonl","full.jsonl")
+
+    def test_personal_pre_a_cli_routes_read_only(self):
+        from unittest.mock import patch
+        from ytresearch import av_cli,wp5_release_acceptance as release
+        argv=["extract-export",self.contract["job_id"],"--root","av",
+              "--source-root","source","--paired-production-root","prod",
+              "--paired-contract-sha256",self.sha,"--paired-phase"]
+        for phase,fn in (("personal-pre-a","personal_manual_pre_a"),("personal-status","personal_manual_status")):
+            with patch.object(release,fn,return_value={"status":"PERSONAL_MANUAL_READ_ONLY",
+                                                       "authorized_submissions":0}) as call:
+                self.assertEqual(av_cli.main(argv+[phase]),0)
+                call.assert_called_once_with("prod","av","source",self.contract["job_id"],self.sha)
 
     def test_workflow_pin_only(self):
         old=f"git show {fence.PREVIOUS_PIN}:tools/check_final_scope.py | python - {fence.PREVIOUS_PIN}".encode()
