@@ -169,6 +169,19 @@ class BlindAudioTests(unittest.TestCase):
                 result = mod.run_trial(private.parent, SESSION, "case-000000000000", False)
             self.assertFalse(result["submitted"])
 
+    def test_legacy_headless_new_submission_quarantined(self):
+        with tempfile.TemporaryDirectory() as td:
+            runtime, private = self._fixture(td)
+            cid = "case-000000000000"
+            # This is a disposable synthetic fixture, not an existing real attempt.
+            (runtime / cid / "answer.json").unlink()
+            (private / (cid + ".ndjson")).unlink()
+            before = set(private.iterdir())
+            with patch.object(mod.subprocess, "run", side_effect=AssertionError("model called")):
+                with self.assertRaisesRegex(RuntimeError, "WP5_LIVE_MODEL_KNOWN_FALLBACK_RISK"):
+                    mod.run_trial(private.parent, SESSION, cid, True)
+            self.assertEqual(set(private.iterdir()), before)
+
     def test_terminal_json_parser_only_accepts_explicit_valid_result(self):
         valid = {"verdict": "NO_SPEECH", "audio_analyzed": True, "segments": []}
         self.assertEqual(mod._parse_terminal_json_response(json.dumps(valid)), valid)

@@ -1,6 +1,6 @@
 # YouTube AI Research
 
-**Current goal: manual source-faithful full-video transcript with timestamped screenshots.** Interactive AGY Gemini Flash is first-pass transcription, Gemini Argon is omission review. Automated batches and 19-section analysis are no longer primary deliverables. See docs/MANUAL_VERBATIM_FLASH_ARGON.md.
+**Current goal: source-faithful full audiovisual extraction from one authorized YouTube URL (or local media), including speech, slides, screen text, code, formulas, tables, charts and visual evidence in a chronological reviewable bundle.** The [locked final product scope](docs/FINAL_SCOPE.md) is the sole active remaining development plan (R01-R06); earlier roadmaps are historical where they conflict. No new goals or optional work without explicit owner scope-change approval. Speech-only WP4/WP5/WP6 contracts remain preserved; product foundation and quality evaluator v2 passed offline CI #319, but specialist recognition, real speech and full product acceptance remain incomplete. All new live dispatch remains quarantined until a verified model/input/transport and provider budget boundary plus separate approval exist. RELEASE HOLD.
 
 An offline-testable Python toolkit for structured YouTube source processing, multimodal evidence, research verification, and controlled batch-worker orchestration.
 
@@ -22,6 +22,26 @@ python -m ytresearch phase5d-stress --workers 12 --rounds 3
 
 **These commands are designed for synthetic fixtures and are not permission to run production video ingestion or paid AI model calls.** CI runs entirely offline after installing dependencies.
 
+## Local visual extraction policy
+
+With the existing prepared R01 PaddleOCR environment, the default
+`LOCAL_PINNED_MODELS_V1` uses only pinned local model paths and the
+existing dependency/asset checks. The host may remain connected; no
+network adapter change, firewall mutation or elevation is needed.
+This mode does not attest absence of library traffic or grant permission
+for downloads, external AI APIs, AGY/ACP, or production dispatch.
+
+For optional strict physical isolation set the environment variable
+`YTR_PADDLE_NETWORK_POLICY=PHYSICAL_ISOLATION_SAMPLED_V4` before
+preparing/resuming a job. The original firewall mode remains opt-in
+via the exact owned `YTR_PADDLE_FIREWALL_TOKEN` (or explicit
+`HOST_FIREWALL_DENY_ALL_SAMPLED_V1` with a valid token); the strict
+gate is unchanged and its actual Windows compatibility is unresolved.
+Clear the optional variables for default local mode. Invalid/conflicting
+settings fail closed; no automatic fallback. Historical sealed jobs
+remain readable; uncompleted jobs require the same policy on resume.
+The connected default is not a substitute for an offline isolation claim.
+
 ## Data separation
 
 - `research/`, `data/`, `cache/` and `sources.csv` hold private runtime material and are not included in the public source tree.
@@ -38,3 +58,51 @@ Contributions go through pull requests and offline CI on Windows and Ubuntu. Avo
 This repository is public for the maintainer's own development and GitHub Actions use. **No MIT, Apache-2.0 or other open-source license has been granted**, and there is no root `LICENSE` file. Third-party reuse rights are not conferred merely by public visibility (GitHub's platform terms still apply). The maintainer has no current plans for third-party collaboration, binary distribution or selling this code.
 
 Dependency notices and potential future redistribution obligations are documented in `docs/LICENSING_AND_REDISTRIBUTION_AUDIT.md` for reference only. **License selection and binary redistribution approval are not prerequisites for personal development or PR #1 merge.** Private video/transcript output remains excluded.
+
+## Offline transcription workspace
+
+The `transcribe workspace-plan`, `workspace-status`, `workspace-export` and
+`workspace-batch-status` commands reuse the existing WP4 plans and WP5 ledger.
+They accept explicitly identified private cached assets or a local MP4, do not
+fetch a URL or launch AGY, and never grant approval. See the development guide
+for examples and the remaining live-acceptance gates.
+
+Additional offline commands: `statusline-capture`, `acp-review`,
+`workspace-progress`, `workspace-queue`, `workspace-queue-status` and
+`workspace-verify-export`; cached input may use `workspace-plan --use-cache`.
+These are candidate evidence and private artifact tools, not live dispatch.
+
+The optional `workspace-acquisition-plan` / `workspace-acquire` interface
+separates network download confirmation from model approval. `acp-fixture`
+uses in-memory synthetic responses; `statusline-draft` creates only a disabled
+private settings fragment. No automatic AGY configuration or execution.
+
+The opt-in `transcribe acp-probe` connects a native AGY executable over stdio
+for initialization and optional empty session creation only. It never sends a
+prompt or authenticates, and may use cached credentials/network. The
+`acp-correlate` command joins supplied Statusline candidates for the same
+probe/session; it does not install settings or grant live execution.
+
+`acp-turn-review` validates supplied turn bytes without dispatch or settlement.
+`preinvoke-draft` creates a disabled termination-only hook fragment; never
+install or enable it as proof of a safe live connection.
+
+`acp-select-probe` explicitly changes only the new empty ACP session's declared
+model/effort selectors, pins the native executable hash and checks the full
+same-session setter response. It never sends a generation prompt.
+
+`final-no-submit-preflight` validates historical local input hashes and an
+explicit supplied selector report. It never creates an executable plan or
+opens the production gate.
+
+`release-preview` and `release-audit` bind at most two distinct staged 300s
+Carbon High plans to the existing history. Each slot requires its own
+one-call generation and a complete, human-reviewed predecessor. A separate
+production run scope fence is implemented but never relaxes the model gate.
+
+`release-stage-exact` prepares a new offline Carbon plan using a hash-pinned
+existing full 300s window without re-encoding or approving a submission.
+
+Release-specific approval/step commands are wired to the existing hard live
+fence and one-slot policy; predecessor review and verified export are required.
+They remain blocked until a trusted real TUI model/media contract exists.

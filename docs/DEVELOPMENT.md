@@ -34,3 +34,7595 @@ Windows and Ubuntu CI both must pass. Use `pull_request` checks with `contents: 
 - The public `publish-batch` command is always disabled: see `docs/PUBLIC_RUNTIME_BOUNDARY.md`.
 - Running some other live processing command manually can still call external tools; request separate authorization before any real use.
 - Phase 5F needs a separate Draft PR, offline adapter injection, immutable staged artifacts and safe budget settlement tests before a real pilot.
+
+
+## WP1 — context-enhanced transcription research (proposed scope, 2026-11-25)
+
+The target is faithful, useful speech transcription, not perfect orthographic
+verbatim, silence classification or non-speech acoustic analysis. A01 is a
+historical positive-control replay (semantic nonce match; numeric spelling
+differs; reconstructed TUI response; no timing coverage). A02 and A03 are
+historical diagnostics outside the revised product scoring scope. Preserve all
+existing private evidence, including the unsaved A03 evaluation inputs. A04/A05
+and further silence/tone calls are deferred. Never reinterpret those historical
+tests as broad accuracy or provider-ingress proof.
+
+Audit baseline: main after PR #30; the existing manual_verbatim single-input
+contract, immutable persistence and path guards, media probe, clipboard helper,
+headless text JSON parser and batch budget/checkpoint code remain reusable. The
+existing GUI probe stages native input but its submitted route does not establish
+attachment-chip validity before Enter, and its file-writing response contract
+differs from this tool-free transcription task. The Phase 5F worker is synthetic
+only. PR #29's separate read_file byte and transport audit remains open and
+unmodified; it is not a dependency of speech-quality research.
+
+### Research batch entrypoint (not a production worker)
+
+Run from the public checkout using the current Python environment:
+
+    python -m ytresearch.research_batch probe
+
+Only version/help are queried from AGY. Flags are capability hints, not proof
+of native headless media input or response logging. There is no automatic
+brain-directory scan, arbitrary CLI invocation, or model submission. A native
+headless MP4 attachment path and reliable machine-readable response capture
+are still unverified. No Windows GUI validation has been performed by CI.
+
+Prepare a batch with an existing, explicitly approved private runtime directory
+and a local MP4 relative to that directory (no URL acquisition or private archive
+discovery). Optional reference is a UTF-8 text file relative to the same private
+root. Reference kinds distinguish unverified text, caption proxy and an
+operator-declared human-reviewed reference; the declaration is not independent
+proof. Example placeholders only:
+
+    python -m ytresearch.research_batch prepare --root D:\private-runtime --media clips\sample.mp4 --reference references\sample.txt --reference-kind CAPTION_PROXY
+
+Preparation validates video/audio streams and decodes the clip, builds separate
+media-only directories, hashes media and common prompt, snapshots the optional
+reference outside every model working directory, and generates a content-addressed
+batch plan. All six candidate models are included by default. To select a subset
+use --models and the exact allowed IDs; --trial distinguishes deliberate repeats.
+The root must exist outside Git. All real files, captures, plans and reports
+remain private. No additional source assets are searched. This is a trusted local
+operator boundary, not protection against a hostile concurrent filesystem actor.
+
+No-submit Windows smoke, before live experiments:
+
+    python -m ytresearch.research_batch prepare --root D:\private-runtime --media clips\sample.mp4 --models gemini-3.8-flash-medium --stage-only
+
+The same mode can be run against an existing unsubmitted plan using the stage
+subcommand with --root and --batch. Type READY only after the correct AGY
+session is visibly ready. The script stages media and prompt, but the operator
+must not submit; verify the chip/prompt, close AGY, and type STAGED. This
+records an operator declaration, not a provider receipt. It consumes no
+submission reservation. The script itself never presses Enter.
+
+Optional guided Windows mode, only for media authorized for provider submission:
+
+    python -m ytresearch.research_batch run --root D:\private-runtime --batch BATCH_ID --authorize-guided --max-calls 1
+
+Or use prepare with --guided --max-calls 1 to combine the steps. Increase the
+total attempt ceiling only with owner authorization (maximum six per batch).
+Install optional GUI requirements using the existing setup script if needed.
+The controller checks flags and dependencies, reserves a possible submission
+before launching a uniquely identified terminal, asks the operator to verify
+readiness, then stages MP4 and prompt using the existing clipboard/focus
+helpers. The operator must visually verify the correct media chip and prompt,
+submit exactly once, copy the response JSON, close AGY and type CAPTURE in the
+controller. The controller never types Enter, approves trust dialogs, or retries.
+The clipboard source is not provider-original bytes. A missing/invalid capture,
+unsettled claim or unexpected open window stops the batch. A stale controller
+lock is deliberately not automatically reclaimed. Review local evidence before
+starting any new trial. Do not retry uncertain submissions merely because a
+response was not captured.
+
+    python -m ytresearch.research_batch report --root D:\private-runtime --batch BATCH_ID
+
+Reports contain aggregate metrics/status, not transcript content. Raw captures
+are immutable and hashed; invalid captures are retained. CER/WER measure
+reference agreement, normalized CER removes whitespace/punctuation only.
+Empty valid responses are scored as complete reference deletions when a
+nonempty reference exists, not silently excluded from quality scoring.
+No automatic numeric equivalence, semantic judgment, human verification or
+quota estimate is fabricated. A nonempty model response is not a quality pass.
+Attempt reservations are not verified billable requests. Wall-clock timing is
+operator-inclusive and not provider latency. Provider ingress, OS isolation,
+and quota accounting are unverified. No source or transcript is published.
+
+Next: validate this guided path on Windows without submitting until attachment
+readiness is verified; after owner-approved real sample and call budget, compare
+six models on identical speech, reuse captures for context correction, select
+clip lengths, and only then develop the production pipeline. A fully unattended
+MP4 adapter remains a blocker; do not enable automatic submission based solely
+on help flags or keyboard timing.
+
+### WP1 paired response capture pilot
+
+After the no-submit Windows smoke succeeds, use the same unsubmitted
+single-model synthetic batch for one explicitly authorized call:
+
+    python -m ytresearch.research_batch run --root D:\private-runtime --batch BATCH_ID --authorize-guided --max-calls 1 --probe-log
+
+This opt-in mode adds a unique, private --log-file destination to the same TUI
+launcher. It also snapshots only immediate directory names under the documented
+AGY brain directory before launch, and after closure reads at most the direct
+transcript_full.jsonl in a unique newly created directory. No existing session
+file is opened, no recursive search is performed, and multiple new directories
+are ambiguous. A session candidate requires exactly one matching prompt turn
+and a completed, schema-valid MODEL planner response without recorded tool calls.
+A dedicated CLI log candidate requires a unique terminal SUCCESS result event,
+not debug text or partial deltas. Preserve the actual clipboard capture first.
+Compare the candidates with the clipboard JSON; keep log snapshots and results
+only inside the private batch. A matching pair is evidence for this session,
+not proof of automated completion detection, provider ingress or future stability.
+If neither candidate is available, the pilot still preserves the manual capture;
+do not resubmit just to obtain logs. The operator must copy the response before
+closing AGY and type CAPTURE manually. No automatic Enter or retry.
+
+### Interrupted paired capture recovery
+
+If CAPTURED was printed but the terminal closure check blocked the log probe,
+close only that experiment window. Do not send another prompt. Run:
+
+    python -m ytresearch.research_batch recover-log --root D:\private-runtime --batch BATCH_ID --confirm-closed
+
+Recovery checks the existing single-job claim and receipt, response hash, and
+schema. It inspects only a unique dedicated agy-<32 hex>.log in that job folder,
+or reuses an existing completed probe. No AGY, GUI, clipboard or new claims.
+Missing/ambiguous logs are reported without guessing. The historical before
+session directory snapshot was held in memory, so it cannot be recovered from
+this stopped process; no old brain session is scanned. A new guided call now
+allows a short window-teardown grace period and a close confirmation before
+stopping with its already preserved capture. A captured UNAVAILABLE response
+is a speech-quality failure, not proof of successful transcription.
+
+### Session-first capture follow-up
+
+The first local dedicated CLI log was text diagnostics and contained no
+recognizable matching response. Prefer the session trace; do not expand the
+CLI debug parser on this evidence. The prelaunch directory inventory is now
+persisted privately. If interrupted, recover using recover-session with
+--confirm-closed. Historical recovery without an inventory follows only a
+unique explicit UUID-valued session/conversation/cascade ID in the verified
+dedicated log snapshot; it never searches old transcript contents or guesses
+from timestamps. If no exact identifier exists, it reads zero session logs.
+
+    python -m ytresearch.research_batch recover-session --root D:\private-runtime --batch BATCH_ID --confirm-closed
+
+For an explicitly approved new single-call paired pilot without --log-file:
+
+    python -m ytresearch.research_batch prepare --root D:\private-runtime --media clips\sample.mp4 --models gemini-3.8-flash-medium --trial session-pilot-1 --guided --max-calls 1 --probe-session
+
+The usual READY, manual single submit, clipboard copy, close and CAPTURE
+remain for this pilot only. Session comparison runs after closure and can be
+recovered without resubmission. Only allowlisted schema counts are reported;
+raw trace is retained privately only after prompt/response correlation.
+A paired match does not establish autonomous completion or speech accuracy.
+
+### Nested session traces and UTF-8 evaluation
+
+Local AGY 1.5.16 inventory revealed transcript.jsonl and transcript_full.jsonl
+two levels below the uniquely identified session directory. Recovery now
+searches only that correlated directory, at most depth two and 500 entries,
+for the two exact known filenames. It reads at most two bounded traces,
+rejects reparse points and conflicting candidate contents, and requires
+strict prompt/final-response correlation with the preserved clipboard JSON.
+Identical file length is not identity; hashes and parsed response agreement
+are reported. Structural counts are private-safe and do not expose trace
+text. Existing direct-file recovery remains supported. No new model call is
+required. Use recover-session with the existing batch and --confirm-closed.
+
+Reference evaluation must read approved UTF-8 files directly, not non-ASCII
+Python literals piped through Windows PowerShell's default native encoding.
+A reference with no normalized characters is rejected instead of producing
+a misleading score. Earlier diagnostic scores with an empty normalized
+reference are invalid, not an ASR failure. Preserve the old diagnostic
+artifact. The historical synthetic reference remains a proxy, not human
+listening evidence.
+
+### Session content wrapper and one-call live capture pilot
+
+Observed local traces store the user prompt inside additional text and the
+MODEL response in one Markdown JSON fence. The parser accepts a unique
+whitespace-normalized prompt inclusion only for a two-row USER_EXPLICIT/DONE
+turn with one media record and one MODEL/DONE planner response, with no
+recorded tool calls. It unwraps only a complete single code fence; it never
+extracts arbitrary embedded JSON or accepts trailing commentary. Recovery
+still requires equality to the preserved clipboard JSON.
+
+A separate opt-in single-call pilot (same media hash as a paired recovery)
+requires the existing recovered trace to match its clipboard capture before
+launch. It reserves one possible submission and persists a private session
+baseline. The operator verifies the model, types READY, verifies the actual
+attachment/prompt, and presses Enter once. The script never submits a prompt.
+It polls only the unique new session for both identical known traces and a
+schema-valid two-row completed turn stable for five seconds; saves the
+trace and parsed response with a distinct capture-source receipt; then asks
+only the uniquely titled newly created window to close. It never kills
+processes or approves dialogs. A timeout, ambiguity, or unsettled claim
+blocks retry. DONE plus stability is a pilot heuristic, not proof of a
+provider terminal event, media ingress, or production unattended operation.
+
+    python -m ytresearch.research_batch prepare --root D:\private-runtime --media clips\sample.mp4 --models gemini-4-hydrogen-high --trial live-pilot-1 --guided --max-calls 1 --live-session --paired-batch PAIRED_BATCH_ID
+
+Do not start other AGY sessions during this pilot. If a close confirmation
+dialog remains, close only the experiment window manually. Existing capture
+is preserved. No raw trace, identifier or transcript is printed in reports.
+
+### WP2 entry: sequential live lecture batch (owner-guided)
+
+After a successful paired recovery and a separate live session pilot, reuse
+those two private capability proofs to gate a new clip (not proof of media
+ingress for that clip). AGY 1.5.16 is pinned for this experimental route.
+Use the explicitly approved prior private Runtime manifest, not a search of
+other files. The existing manual-verbatim validator verifies the manifest and
+asset hashes; the new helper extracts a 30--120s H.264 640x360 1fps/AAC
+16kHz mono clip from the manifest's primary video and audio stream. Source
+files are unchanged. Caption JSON3, if already specified by the manifest,
+is used only as an unreviewed overlapping-event evaluation proxy; it is
+never supplied to the transcription model. Boundary events can overcount
+speech, automatic captions can omit/misrecognize words, and no human
+accuracy claim is made. Private paths and actual text are not printed.
+
+    python -m ytresearch.research_batch lecture-batch --root D:\private-experiments --source-root D:\approved-Runtime --manifest data\pilot_candidate_1_manifest.json --start-seconds 60 --duration-seconds 60 --paired-batch PAIRED_ID --pilot-batch LIVE_PILOT_ID --max-calls 6 --authorize-guided
+
+Check account quota before execution and on each model readiness screen.
+The default candidates are the six allowlisted models, sequentially. Each
+requires READY after confirming model identity and a single manual Enter
+after inspecting the actual media chip and prompt. The existing automatic
+log capture and targeted close are reused; no copy, CAPTURE, or manual
+evaluation is needed. A valid UNAVAILABLE response is retained as a quality
+failure and does not trigger retries. Timeout, ambiguous session, unresolved
+claim, or unexpected closure stops the batch. Never launch other AGY sessions
+during it. No automated submission or quota-meter inference.
+
+Resume the same content-addressed batch with live-batch --root ... --batch ...
+--paired-batch ... --pilot-batch ... --max-calls 6 --authorize-guided. The cap
+includes already reserved jobs. Completed captures and trace integrity are
+checked before reuse; no unsettled claim is retried. Only if the prior window
+has actually been closed, use --confirm-previous-closed. A global lock
+serializes this new live-batch mode; do not concurrently run legacy tools.
+All source/response artifacts remain private.
+
+### Lecture source validation diagnostics
+
+The first actual lecture attempt stopped with a generic VerbatimError before
+any model submission. Preserve the source validator's specific allowlisted
+codes (e.g. ASSET_HASH_MISMATCH, MANIFEST_NOT_FOUND), without exporting paths
+or arbitrary exception messages. No validation policy is relaxed. The new
+read-only command uses exactly the same source context validator as the
+lecture preparation path:
+
+    python -m ytresearch.research_batch lecture-source-check --source-root D:\approved-Runtime --manifest data\pilot_candidate_1_manifest.json
+
+It reports only status, a safe failure code or verified asset roles/count,
+and zero model requests. Do not repair hashes, change asset paths or bypass
+the original manifest to make it pass. If the check succeeds, the existing
+lecture-batch command remains the normal continuation. A failed check must
+stop before opening AGY.
+
+### Numeric legacy pilot manifest compatibility (WP2 only)
+
+The historical pilot generator used integer schema_version 1 and
+OFFLINE_INPUT_VERIFIED status. The newer manual-verbatim validator rejects
+explicit numeric versions by default. WP2 source validation now explicitly
+opts into this one historical format, without changing the manifest on disk.
+It remains a legacy four-role contract, not verbatim_single_v1, and requires
+the verified 77-entry source ledger, registered video, all four assets,
+byte lengths, SHA-256 and existing path boundaries. Boolean, floating-point,
+string or other numeric versions, conflicting contract fields and wrong
+status are rejected. All other callers retain the old default behavior.
+Missing/invalid legacy ledgers receive distinct safe error codes; never
+manufacture a registry or replace recorded hashes to pass validation.
+No source media, manifests or private ledger are committed.
+
+### Explicit legacy media import
+
+The historical pilot manifest may point to media in the old private project's
+data/videos tree rather than the standalone Runtime. Its ordinary source
+check correctly rejects ASSET_OUTSIDE_RUNTIME. The new offline lecture-import
+command accepts an explicitly named media root and reads only the four exact
+manifest asset paths under that video's media directory. It validates the
+legacy ledger, paths, extensions, sizes and recorded hashes before writing.
+It copies bytes into data/wp2-imports/<manifest digest>/assets in the
+approved non-Git Runtime, verifies the copies, and writes a distinct minimal
+legacy manifest and receipt. No overwrite, original hardlinks, arbitrary
+file discovery, or source edits. The unchanged lecture source validator
+must accept the resulting manifest. Repeated import reuses verified copies.
+Use the returned relative manifest for lecture-batch. No AGY calls occur
+during import. This is not a permission expansion of the normal validator.
+
+    python -m ytresearch.research_batch lecture-import --source-root D:\approved-Runtime --manifest data\pilot_candidate_1_manifest.json --approved-media-root D:\old-private\data\videos
+
+### Clipboard staging failure and one-time guided recovery
+
+A local CF_HDROP set/read failure before Alt+V and prompt insertion does not
+settle the existing possible-submission claim. Retry only the local helper
+up to three times (never paste or submit again). Safe failure markers avoid
+printing local paths. The ordinary live-batch resume still refuses every
+unsettled claim. For a specifically observed CLIPBOARD_FILE_DROP_FAILED,
+the owner may close the failed experiment window, verify they never pressed
+Enter/submitted, and explicitly identify the first unfinished claimed job
+with --recover-clipboard-job JOB_ID. Do not use for timeouts or any
+uncertain submission. The controller requires the original claim and
+baseline, a single prior launcher, no visible old titled window, at most
+one new session and no nonempty known trace. Missing traces are not proof
+of no provider request. The owner's attestation is recorded in an immutable
+one-time receipt, the old claim/baseline remain, and a separate baseline
+is used for the recovered attempt. A recovery interruption is not retried.
+The reserved job counts once toward the original total cap; no automated
+submission is performed. Completed jobs are validated and reused.
+
+### Interrupted live capture recovery and diagnostic polling
+
+A completed TUI response can precede the controller's strict two-alias
+capture gate. No automatic retry or claim removal. Both known aliases may
+now differ in byte layout but must independently have a single correlated
+user turn, one media record, a final MODEL/DONE valid JSON response and
+equal parsed responses. Additional rows are allowed only if completed
+MODEL planner rows, no recorded tools and no earlier schema-valid response.
+Unknown row types and conflicting finals still block. Both trace aliases
+are preserved and hash-verified; live polling checks stability of both
+and prints a safe progress status every 15s. This is experimental, not an
+official provider completion signal.
+
+After stopping the controller and closing only the experiment AGY window:
+
+    python -m ytresearch.research_batch recover-live-job --root D:\private-experiments --batch BATCH_ID --job JOB_ID --confirm-closed
+
+It uses the recovery baseline when a prior clipboard recovery receipt
+exists, otherwise the original baseline. No process launch or submission.
+On agreeing final traces, save response/aliases and a distinct recovery
+receipt with elapsed=null (actual timing unavailable). Otherwise emit only
+allowlisted trace structure and stop. Resume the original live-batch only
+after recovery succeeds. The capture remains review-required; no provider
+ingress or independent accuracy claim is made.
+
+If the post-close two-trace recovery cannot extract a final response,
+the owner may explicitly supply a private UTF-8 JSON reconstruction of
+the already observed TUI response via --operator-response RELATIVE_PATH.
+This is a last resort, never represented as a session capture or exact
+provider bytes. A valid correlated trace contradicting it blocks recovery.
+Its separate immutable snapshot/receipt is verified before resuming
+later jobs. Keep elapsed time null and compare accuracy as provisional
+operator-supplied evidence. Do not include private response text in Git.
+
+### WP3 first equal-span clip length experiment
+
+Research-only commands length-plan, length-report and length-run compare
+30, 60 and 120 second nonoverlapping tilings of the same 120-second
+lecture span using Flash Medium. An existing captured first 60-second
+window is required and re-derived from the exact approved source,
+original trial and model order; no retranscription. Six other
+single-model jobs are prepared with the existing clip validator.
+The plan is content-addressed and private. The common 120-second
+caption reference is evaluated once per tiling against chronological
+concatenation of its raw transcripts, including empty captures.
+Per-clip caption metrics remain diagnostic; overlapping subtitle
+events at interior boundaries are not summed. No human accuracy
+or provider ingress claims. Preparation and reporting submit zero
+model requests. A run requires explicit authorization and a total
+pending-call ceiling of at most six, validates all existing claims
+and captures, then uses the existing guided controller sequentially.
+Never retry an unsettled job. 300-second coverage is deferred until
+after this first equal-span pilot; existing 120-second preparation
+limit is unchanged. No changes to production workers.
+
+### Prompt insertion failure during guided length runs
+
+The session-capture staging path now keeps the verified prompt in the
+clipboard instead of replacing it after one second. Clipboard agreement
+does not establish TUI paste success. Dismiss visible announcement
+banners before READY, verify exactly one media attachment and the entire
+prompt, and if the input is empty paste the retained prompt once before
+submitting. No automated Enter. If the operator interrupted a claim
+because the prompt was absent and no request was submitted, close the
+old experiment window and use live-batch --recover-prompt-job JOB_ID
+only with that explicit attestation. The same one-time recovery fence,
+original claim, baseline and nonempty-trace checks apply; the immutable
+receipt distinguishes the prompt failure from a file-drop failure.
+No claim deletion or automatic retries. Resume length-run only after
+the recovered job is captured and its evidence validates.
+
+### WP3 equal-span 300-second extension
+
+After a completed v1 length plan, long-length-plan --prior-length-plan
+LENGTH_ID reuses the original 120-second capture. The supplied source
+manifest must reconstruct its exact original batch identity. Prepare
+two new baseline windows (120 seconds and a 60-second tail) and one
+300-second window, then compare the same complete 300-second span.
+Existing v1 plans remain valid; the extension has a separate immutable
+plan schema and predecessor link. The full-span reference is evaluated
+once per group and all captured empty transcripts count as missing
+content. Existing metric edit-cell limits remain in effect; null
+rates mean the metric was not computed, not zero errors.
+Only the research lecture preparation limit increases to 300 seconds;
+production workers are unchanged. The existing length-run command
+requires authorization and at most three new calls for the new schema.
+No automatic resubmission or replacement of the previous capture.
+
+### Bounded text clipboard recovery
+
+If the Windows clipboard cannot be opened for prompt copy or read,
+retry only local copy/read operations up to five attempts (backoff
+0.5, 1, 2, 3 seconds). Recheck the target window on each attempt.
+Do not retry focus failures, clipboard content mismatches, media paste,
+prompt paste, or model submission. After exhaustion raise the stable
+PROMPT_CLIPBOARD_ACCESS_FAILED code, without the native exception
+details. An interrupted pre-submit prompt-copy failure is eligible for
+the existing explicitly attested one-time recover-prompt-job route,
+only after closing the old window and passing its trace/claim checks.
+
+### Long-response alias diagnostics
+
+For an explicitly named existing job, trace-audit requires both
+observed SHA-256 digests and operator closure confirmation. It checks
+the original/recovery session baseline and exactly the two known
+aliases in the unique correlated session. It preserves those bytes
+privately, reports final-content lengths, validation status, JSON
+error offset and exact common-prefix length without response text.
+The claim and any existing capture are not replaced. A single strict
+candidate is made available for operator review only when no
+schema-valid response in either trace contradicts it. For future live
+batch jobs, a stable one-valid/two-DONE pair for 30 seconds yields a
+private review candidate and stops rather than waiting to the full
+timeout. The existing two-valid-agreeing automatic capture rule is
+unchanged; an explicit operator-response recovery is still needed.
+No provider terminal-event or ingress assertion, automatic retry,
+or new model call is introduced.
+
+### Explicit research full-primary fallback
+
+The existing long response audit found a complete valid full alias and
+a shorter malformed short alias, not simple end truncation. The research
+CLI lecture-batch/live-batch has an explicit --allow-full-primary opt-in.
+Default capture remains two agreeing valid aliases. After the existing
+30-second stable review condition, full-primary requires exactly two
+rows in each record, the same user content and media envelope, no tools,
+DONE model rows, a valid full final response, and a shorter malformed
+JSON short final body with object delimiters and at least 128 common
+prefix characters but not a pure prefix. These are conservative pilot
+criteria, not proof of equivalent responses or the vendor's shortening
+algorithm. Both unmodified traces are retained and checked on reuse.
+The capture is distinctly SESSION_FULL_PRIMARY, with independent alias
+agreement false. Valid conflicts, unknown layouts and other failed
+conditions remain review-only. No new submission or retry is introduced.
+Prior reconstructed captures are not reclassified. The offline trace
+audit now reports policy eligibility without changing capture state.
+
+### WP3 fixed-boundary overlap pilot
+
+overlap-plan takes a completed 300-second length plan and re-derives
+its three baseline batches against the explicit source manifest. Keep
+the core boundaries at 120+120+60 seconds and extend the first two
+windows to the right by 5 or 10 seconds, reusing the baseline and final
+60-second capture. Four new guided calls at most. The overall coverage
+is unchanged; total media input is 300, 310 or 320 seconds. The
+overlap-report compares naive concatenation and a conservative exact
+suffix/prefix word-match heuristic against the same whole-span caption
+proxy. Only a unique match of 3–40 whitespace words with at least 12
+normalized characters may be removed from the following segment.
+Ambiguous matches are left intact. This is NOT verified speech
+duplication; preserve all original transcripts and measure downstream
+error changes without claiming actual deletion accuracy. overlap-run
+requires explicit authorization, verifies captures/claims before
+continuation, and supports the existing explicit full-primary opt-in.
+
+### WP3 text context pilot
+
+context-plan uses the completed 300-second length plan's three
+nonoverlapping captures. Target is the middle 120-second transcript;
+CURRENT_ONLY and ADJACENT use the same target and instruction, differing
+only in whether the previous and following captured texts are supplied.
+Caption references are evaluation-only; no media, captions or source
+files are placed in the temporary CLI working directory. context-run
+requires explicit headless authorization, a maximum of two calls,
+AGY 1.5.16 and the requisite help flags; uses the existing no-tools
+agent and sandbox, one CLI invocation per reserved variant, no retry.
+The prompt is a process argument; OS isolation and no-tools enforcement
+are not independently verified. Terminal SUCCESS and a single
+schema-valid result are required, with agreement if both structured
+and string response fields are present. Raw stdout/stderr and derived
+responses are private and immutable; a failed or interrupted reservation
+blocks further runs. No model response is accepted as observed speech:
+compare baseline, target and whole-span caption metrics and change
+from raw, without altering the original transcription.
+
+### Headless identical-document recovery
+
+The context-specific terminal parser accepts a bounded sequence of up
+to 32 complete schema-valid JSON objects only when every object is
+identical as a parsed value. Original slices are strictly validated
+for duplicate keys and nonfinite constants. Conflicting objects,
+trailing prose, incomplete documents, and disagreement with structured
+output fail closed. Terminal SUCCESS and the unique final result event
+remain required. No partial DONE text is treated as a final object.
+context-recover requires an existing context reservation and exact
+stdout, stderr and canonical response hashes. It revalidates the
+original plan and prompt, preserves original archives and claim,
+writes a separate response and receipt, and never calls AGY.
+Historical elapsed time, agent digest and exit code remain null;
+recovery provenance is HEADLESS_ARCHIVE_RECOVERY. New live receipts
+record HEADLESS_LIVE and the terminal document count. Subsequent
+context-run resumes only pending modes. No automatic resubmission.
+
+
+### WP3-C completed operator pilot and WP3-D offline selective retry
+
+Operator reported both context variants complete after archive recovery of
+CURRENT_ONLY (no repeat call) and one ADJACENT invocation. Target caption
+proxy normalized edits changed from 44/642 to 41/642 and 44/642 respectively;
+whole span from 73/1567 to 70/1567 and 73/1567. ADJACENT elapsed time was
+97.406 seconds; recovered elapsed time is unknown. No independent speech
+verification. These aggregate operator results do not establish semantic
+improvement or a general benefit from context. Default to no mandatory
+text correction; selective text inference remains a research candidate.
+
+WP3-D adds two offline subcommands to the existing research batch module:
+
+    python -m ytresearch.research_batch context-change-report --root PRIVATE_ROOT --context-plan EXISTING_CONTEXT_ID
+    python -m ytresearch.research_batch retry-report --root PRIVATE_ROOT --length-plan EXISTING_LONG_LENGTH_ID
+
+No new media, model, GUI, session scan or retry reservation. Reuse validated
+length-state captures and the existing predecessor plan. Compare 120+120+60
+with the 30- and 60-second tilings of the first 120 seconds plus the original
+tail. All-clip concatenation metrics are separate from replacement candidates.
+The oracle enumerates contiguous replacements with no explicit defects in
+the replacement and required adjacent anchors; it ranks by common whole-span
+normalized CER, raw CER, raw WER, then counterfactual invocation count. It is
+a restricted, exploratory oracle, not a general upper bound. No score is
+used by the blind selector, which only chooses a clean whole-span tiling
+for an empty original and otherwise keeps the original. Nonempty partial
+replacement proposals are review-only; four exact unique neighboring words
+can locate a textual splice but cannot prove temporal alignment or preserve
+every spoken word. Missing, repeated, inverted or uncertain anchors block
+the partial candidate. Clip endpoints are assumed for edge candidates.
+Model-reported status, uncertainty and unclear markers are signals only;
+normalized characters per second is descriptive and never a failure cutoff.
+Unlocalized issues remain whole-clip review. No independent source identity
+proof beyond the existing length-plan and lecture-capture validation.
+
+Reports contain hashes, offsets, counts, caption proxy scores and candidate
+provenance, not transcript strings; immutable private report paths are
+length-plans/retry-reports and context-plans/<id>/change-reports.
+Context changes count SequenceMatcher operation blocks, not Levenshtein edits;
+semantic correctness is unverified. The existing source texts and claims
+remain unchanged. Counterfactual request counts and elapsed time are reused
+observations, not provider inference count or quota measurements. Actual
+WP3-D quality and detection effectiveness remain pending operator offline
+evaluation. No additional model invocation is authorized by this change.
+
+
+### WP3-D operator offline result and evaluation ablation
+
+Operator reported 73 research tests passing (82.203 seconds), public
+snapshot 120 files with zero violations, no new model requests, and no
+source mutations. CI run 45968358074 passed public audit and both OS
+regressions. Local gh CLI returned HTTP 401 after successful reports;
+it was not a research failure. Context change audit showed three
+normalized replacement blocks for CURRENT_ONLY and no raw or normalized
+changes for ADJACENT. Semantic correctness is still unverified.
+
+On the existing 300-second comparison, normalized caption proxy edits
+were 88/1567 for the baseline, 73/1567 for 120+120+60, 133/1567
+for the mixed 60-second tiling and 134/1567 for the mixed 30-second tiling.
+The baseline emitted no explicit quality signals. Every clip in the
+120-second tiling emitted at least one signal. The strict oracle had
+three candidates and retained the baseline, as did BLIND. This is not
+evidence that partial retranscription cannot improve quality: the strict
+filter excludes the known better whole-span tiling.
+
+The v2 retry report preserves the strict oracle and blind policy, and
+adds an evaluation-only relaxed oracle admitting nonempty flagged
+captures, partial-only oracle, candidate rejection counts and a
+budget frontier including uncached adjacent anchor requests.
+Exact unique anchors are still required for partial splices; the
+relaxed pass excludes unclear markers in anchor words. The union of
+strict and relaxed candidates is evaluated; neither is an unrestricted
+oracle or proof of temporal alignment. Anchor costs are conditional
+on needing those captures; discovery costs, provider quota and
+acoustic correctness remain unknown. The frontier uses additional CLI
+request budgets, not total lifetime requests. No reference-derived
+decision can flow into BLIND. Report candidates remain non-publishing
+simulations.
+
+    python -m ytresearch.research_batch retry-screen --root PRIVATE_ROOT --batch EXISTING_BATCH_ID
+
+Explicit capture screening checks the existing lecture window, media
+hash, capture evidence and receipt, and returns only metadata, hashes,
+signals, uncertainty count, density and evaluation metrics. Matching
+time windows alone do not establish common source identity; no cross-batch
+splice is attempted. Neither zero signals nor self-reported COMPLETE
+proves correctness. The second low-quality 300-second capture is still
+pending offline screening; no additional provider call is authorized.
+
+
+### WP3-D v2 operator result and next research gate
+
+Operator reported 76/76 research tests passing (50.135 s), snapshot
+audit 120 files and zero violations, zero model requests, zero new
+media and zero source mutations. CI 46326454428 passed source audit
+and both OS regressions. The strict and blind policies retained
+the 88/1567 baseline. The relaxed oracle selected the full
+120+120+60 tiling: normalized edits 73/1567, raw edits 242/2189,
+word edits 92/576. The partial oracle selected a 210-second suffix
+(three replacement clips, plus one 30-second anchor if uncached):
+73/1567, 242/2189, 94/576. Its assumed textual boundary was not
+acoustically verified. The 37 contiguous candidates yielded 3 strict
+and 12 relaxed accepted candidates. Relaxed rejected 25 on unusable
+anchors. No improvement under one or two additional CLI requests
+including uncached anchors; three requests selected the full tiling.
+The observed sample provides no efficiency advantage for this
+partial-splice design. This is not a universal impossibility result.
+
+Both archived 300-second captures self-reported COMPLETE with no
+explicit quality signals or uncertainties. Normalized caption
+agreement errors were 88/1567 and 223/1714; raw word errors were
+117/576 and 232/630. Their media and caption hashes differ;
+common window times alone do not identify the source. Density
+was 5.207 and 6.037 normalized characters/s respectively, which
+does not independently establish quality. Do not infer a false
+negative rate against human ground truth from these two samples.
+
+Freeze additional exact-anchor tuning and mandatory text correction.
+The next proposed experiment is a bounded fixed-time-bin transcription
+pilot on the already captured 300-second media (five 60-second
+intervals per clip, clip-relative coordinates). First identify local
+source provenance and keep evaluation references out of the model
+workspace. A pilot response must preserve separate bin texts, status
+and uncertainty, including explicit empty/unavailable bins. Bin
+boundaries are model claims rather than acoustic alignment proof.
+Compare joined text against the identical existing full-span
+reference, and each bin against the evaluation-only caption window
+with boundary limitations explicitly recorded. Human audio spot
+checks are required for acoustic validation. This pilot is about
+localization/quality observability, not a promise that silent errors
+become detectable. Proposed initial cap: two new Flash Medium CLI
+invocations, one per archived 300-second sample, no automatic retry;
+owner approval required before either invocation. The timed-response
+schema and capture adapter must be implemented and tested separately
+before live use; do not change the historical PROMPT or its plan hashes.
+
+    python -m ytresearch.research_batch retry-source-check --root PRIVATE_ROOT --batch EXISTING_BATCH_ID --source-root PRIVATE_SOURCE_ROOT --manifest RELATIVE_MANIFEST --manifest SECOND_RELATIVE_MANIFEST
+
+Source check validates only explicitly provided manifests (maximum
+four), derives the deterministic historical lecture cache profile,
+checks cached media against the archived batch hash, and reconstructs
+the caption-window hash. It returns redacted manifest indices,
+hashes, and MATCH/NO_MATCH/AMBIGUOUS/BLOCKED; no media generation,
+session scan or model call. MATCH establishes local cache provenance
+only, not independent source authenticity or acoustic accuracy.
+No production pipeline or main merge is authorized by this result.
+
+
+### WP3-E fixed-time-bin pilot: approved two-sample execution
+
+The operator approved a maximum of two new Flash Medium invocations,
+one per two explicitly named, previously captured 300-second samples.
+No automatic resubmission, new media generation, reference exposure,
+or production publication is authorized. Use the separate
+`ytresearch.timed_pilot` module. Historical WP1 prompt/schema/hash and
+capture receipts are unchanged; the existing TUI stage helpers now
+accept an explicit optional prompt, with the historical default preserved.
+
+    python -m ytresearch.timed_pilot run --root PRIVATE_ROOT --source-root PRIVATE_SOURCE_ROOT --manifest RELATIVE_MANIFEST_A --manifest RELATIVE_MANIFEST_B --batch EXISTING_BATCH_A --batch EXISTING_BATCH_B --max-new-calls 2 --authorize-two-calls
+    python -m ytresearch.timed_pilot report --root PRIVATE_ROOT --batch EXISTING_BATCH_A
+
+Both local source profiles and caption hashes must match uniquely before
+either possible-submission reservation. Each sample has a separate
+immutable plan, prompt, private evaluation-only references and a media-only
+workspace. Media is copied byte-for-byte, never transcoded. Both archive
+inputs are revalidated; the AGY version and flags are checked. The shared
+controller lock and per-sample exclusive claims prevent controller
+resubmissions, not arbitrary external/manual AGY usage. Never delete a
+claim or resubmit on timeout. The operator verifies exactly one MP4 and
+the fixed-bin prompt, then presses Enter once per TUI session. The second
+session is staged only after the first capture and verified closure.
+A blocked or timed-out first attempt stops the run. Both claims must be
+absent to start; an incomplete run is not automatically resumable.
+
+Five exact clip-relative intervals are required, with separate transcript,
+uncertainties and status. NO_SPEECH is an unverified self-report, not
+proof of acoustic silence. Full trace/short trace must correlate to a
+fresh single-turn, one-media envelope, with no recorded tool calls.
+Two agreeing validated responses are preferred. A valid full alias and
+a shorter genuinely malformed JSON alias may be accepted as degraded
+evidence only with the same single-turn envelope and at least 128 bytes
+of common prefix, stable for 30 seconds; valid conflicting JSON is never
+accepted. No malformed alias is repaired. Successful capture and timeout
+evidence remain private. Report verifies the saved raw trace hashes and
+response again. CLI/TUI submission evidence is not provider ingress,
+quota accounting, model audio access, or OS-level sandbox proof.
+The workspace excludes the reference files, but this is not proof of
+OS-enforced isolation. Any media or tool evidence anomaly blocks capture.
+
+Whole-span comparison reuses the exact baseline caption hash.
+Per-bin reference uses overlapping caption events; events may cross
+or repeat across bin boundaries and must not be used as human truth.
+Joined metrics, bin metrics, status, signals, counts, hashes and
+boundary event counts are returned, without source transcript text.
+The pilot evaluates temporal localization claims, not automatic
+partial replacement or an operational accuracy guarantee. Acoustic
+spot checks remain a separate gate.
+
+
+### WP3-E operator result and offline boundary diagnosis
+
+The operator reported 77/77 historical research tests and 7/7 timed
+pilot tests passing, public audit 122 files and zero violations, and
+CI 46351057252 succeeded on public audit and both OS regressions.
+Both approved TUI reservations were consumed and captured; both
+windows closed. No additional requests are authorized. Both results
+used TIMED_FULL_PRIMARY_MALFORMED_ALIAS, not dual-response agreement;
+provider ingress and acoustic timestamps remain unverified.
+Observed controller elapsed times were 70.360 and 144.578 seconds,
+including stabilization and operator interaction, not inference latency.
+
+On sample A the joined normalized edit count remained 88/1567
+(raw character edits 262 to 259, word edits 117 to 111).
+On sample B it increased from 223/1714 to 229/1714
+(raw character edits 525 to 513, word edits 232 to 224).
+All ten bins reported COMPLETE with zero uncertainties or markers.
+Overlapping-caption per-bin normalized edits summed to 1128/1677
+on A and 341/1831 on B; the different denominator includes
+duplicated crossing events. A in particular exhibited severe
+caption-relative temporal misassignment despite good joined text.
+No reliable localization or self-report-based quality gate has
+been established. Do not enable timed partial replacement in WP4.
+
+    python -m ytresearch.timed_pilot alignment-report --root PRIVATE_ROOT --batch EXISTING_BATCH --source-root PRIVATE_SOURCE_ROOT --manifest RELATIVE_MANIFEST_A --manifest RELATIVE_MANIFEST_B
+
+The offline alignment report revalidates the archived capture and
+source hashes. It assigns each intersecting caption event once by
+onset (clamping events crossing the clip start), requires exact
+reconstruction of the original full-span reference, and compares
+fixed cuts against global normalized Levenshtein distance. For each
+hypothesis cut it reports all individually optimal reference
+offsets via prefix and suffix dynamic programming (min/max/count,
+expected-offset membership, nearest distance and forced-cut penalty).
+These character offsets are not timestamps; individually optimal
+cuts do not necessarily define a jointly optimal path. Caption
+event onset is not word-level acoustic timing. The report is
+evaluation-only, immutable and redacted. No text is changed and no
+new media or model request occurs. Stop further model experimentation
+until the owner decides whether to proceed to WP4. Do not repeat
+the two approved pilot calls.
+
+
+### WP3-E final offline result and WP3 research disposition
+
+Operator reported 10/10 timed pilot tests passing (10.374 seconds),
+public snapshot 122 files and zero violations, and both alignment
+reports completed with zero new model requests or media generation.
+CI 46371314958 passed source audit and both OS regression jobs.
+The onset-partition references reconstructed both full references
+exactly. Sample A: joined edits 88/1567, fixed cuts 1094/1567,
+extra 1006. Sample B: joined edits 229/1714, fixed cuts 264/1714,
+extra 35. The severe discrepancy on A persists after eliminating
+duplicated caption events. All eight individually optimal boundary
+offset sets were singletons. Signed optimal-minus-expected
+character offsets at 60/120/180/240 seconds were +15/-193/-268/-246
+on A and 0/-11/-4/-5 on B. Individual forced-cut penalties were
+28/380/505/488 and 0/22/8/5 respectively. Do not sum individual
+penalties: the joint fixed-cut penalty is a different statistic.
+These are caption-relative normalized character offsets, not seconds
+or human-verified word timings. No human acoustic verification or
+provider ingress proof has been added.
+
+Research disposition: WP3-A through E evaluated within the observed
+samples; freeze further exact-anchor and model-timestamp experiments.
+The fixed-bin approach is not approved for automatic partial splicing.
+The two approved WP3-E calls are consumed; no new live calls are
+authorized. Preserve the prior experiments and evaluation-only tools.
+This closes the planned WP3 pilot evaluation, not universal accuracy
+validation or the remaining human acoustic verification question.
+
+WP4 proposed transition (implementation pending owner direction):
+- Efficiency profile candidate: 300-second physical chunks, zero
+  overlap, Flash Medium; quality profile candidate: 120-second
+  physical chunks, zero overlap, same model. Quality superiority is
+  sample-limited, not a guarantee. Remainders must cover the complete
+  requested duration; no dropping short tails. Physical source
+  windows, not model-generated timestamps, define chunk provenance.
+- Keep Argon High and Carbon High as separately budgeted optional
+  alternatives, not automatic semantic correction or silent fallback.
+- No compulsory text-context correction, anchor-based splicing,
+  model-timestamp-based splicing, or reference-derived production
+  selection. Self-reported status/uncertainties are warnings only.
+- Before implementation, inventory existing production CLI, planning,
+  capture, persistence and recovery contracts; reuse existing safety
+  gates rather than introduce a competing worker system. Specify
+  explicit request budgets, immutable input/attempt identities,
+  uncertain-submission handling, bounded structural failure recovery,
+  and partial-result output with missing coverage explicitly marked.
+- Validate with synthetic fixtures and existing archived evidence
+  before any separately authorized live integration. Keep all private
+  source media, captions and transcripts outside the public repository.
+  No main merge or release is authorized by this research disposition.
+
+
+### WP3 closed; WP4-A inventory and offline vertical slice
+
+Owner approved closing WP3 and starting WP4 with minimal operator
+work and no new model calls through offline development/CI. The
+WP3 closing commit passed CI 46372495303 on both operating systems
+and public audit. No main merge is authorized.
+
+The pinned tree contained 122 tracked files. Inventory and contract
+review focused on the operational entrypoints and their underlying
+contracts: manual_verbatim (private manifest, asset hashes, playback,
+screenshots and immutable output); research_batch (physical media,
+per-batch claims, TUI capture, trace validation and explicit recovery);
+timed_pilot (research-only); agent (legacy structured text parser);
+multimodal and pipeline (legacy analysis, captions and checkpoints);
+batch_plan/queue/budget/checkpoint/worker_contract and phase5f modules
+(77-source analysis and synthetic-only worker safety); storage and
+research_state. This is not a line-by-line audit of every source file.
+The existing worker contract only accepts OFFLINE_CONTRACT_VALIDATION_ONLY
+and SYNTHETIC_DRYRUN_ONLY, and has up to four distinct analysis-role
+call slots; it is not the whole-video transcription scheduler.
+Do not remove those restrictions or route production transcription
+through the old nine-stage analysis engine. Do not change the manual
+verbatim workflow or screenshot semantics. The prior model timestamps,
+caption-based oracle and text-splice experiments stay evaluation-only.
+
+New module `ytresearch.transcript_workflow` is an offline orchestration
+layer over existing research_batch artifacts, not another live worker.
+Provisional default efficiency (300 seconds); explicit quality (120
+seconds), zero overlap, default Flash Medium, explicitly selected
+Argon/Carbon alternatives. The immutable plan uses millisecond
+physical windows, including any short final window. It binds source
+asset hashes, probed stream durations, profile, model/effort, prompt
+hash and a primary call-count ceiling. A larger ceiling does not
+authorize additional attempts: retry slots are zero, and live execution
+is false. Budget is plan-local accounting, not a global provider
+reservation, token-cost meter or proof of exactly-once delivery.
+
+    python -m ytresearch.transcript_workflow plan --root PRIVATE_OUTPUT --source-root PRIVATE_RUNTIME --manifest RELATIVE_MANIFEST --profile efficiency --max-calls N
+    python -m ytresearch.transcript_workflow stage --root PRIVATE_OUTPUT --plan WP4_PLAN_ID --source-root PRIVATE_RUNTIME --manifest RELATIVE_MANIFEST
+    python -m ytresearch.transcript_workflow status --root PRIVATE_OUTPUT --plan WP4_PLAN_ID
+    python -m ytresearch.transcript_workflow export --root PRIVATE_OUTPUT --plan WP4_PLAN_ID
+
+All commands are local/offline, require an existing private root,
+and have no AGY entrypoint. Do not run them on real sources as part of
+CI. Source manifests and assets are checked through the existing
+manual validator, media stream durations through local ffprobe; an
+unknown duration, unexpected origin, or incompatible audio/video
+duration fails closed. FFmpeg staging uses the established encoding
+profile with millisecond boundaries and local file/pipe protocols;
+the clip is decoded, both stream lengths checked with a stated
+1.1-second tolerance, and source assets rehashed before committing
+clip receipts. Requested span coverage is a planning property, not
+proof of actual acoustic coverage. A very short tail that cannot
+produce a decodable audiovisual clip blocks staging rather than
+being silently dropped. No arbitrary media downloads or external
+model calls. Source files remain unchanged. Existing bound clips are
+verified and reused; an incomplete clip without a receipt is blocked
+and never overwritten. The existing research_batch prepare function
+creates a single-model, reference-free media workspace for each
+physical chunk. No claims are created by staging. Bound batch IDs
+and media hashes are checked again when assembling.
+
+Status/export validate existing claim and receipt semantics and
+recheck completed capture evidence. Unknown submissions require
+existing-claim recovery only; malformed captures need review, not
+automatic retry. Captured PARTIAL/UNAVAILABLE are not promoted to
+complete. Exports preserve original per-chunk text and physical
+window order, mark missing/unknown spans, and are content-addressed
+private REVIEW_REQUIRED artifacts. CLI prints only safe metadata,
+not raw transcripts. No human semantic review, provider ingress or
+word-level timestamp verification is inferred. Existing safety
+contracts for capture/recovery are unchanged. No new public data
+publication path.
+
+Offline tests cover both profiles, fractional tails, budgets, plan
+identity, reuse, source/media/binding tamper, uncertain claim and
+partial export, invalid/unverified capture, and synthetic real
+FFmpeg MP4 staging. Actual private media preparation, cross-plan
+global reservation authority, an integrated bounded live controller,
+provider 429/unknown-usage reconciliation, explicit structural retry
+authorization, acoustic review and live screenshot/long-video
+integration remain gated. Do not claim that the offline vertical
+slice completes WP4. No owner-run script is required for this change;
+use the existing Windows/Ubuntu CI workflow.
+
+
+WP4 tail and scheduling refinement: local synthetic FFmpeg testing
+showed that a one-millisecond tail could produce audio without a
+video stream. The planner now shifts only the final internal boundary
+when a final tail is shorter than 1000 ms (if there are at least two
+chunks); exact requested coverage, maximum chunk size, zero overlap
+and primary call count are preserved. Audio-stream duration tolerance
+is 150 ms, separate from the 1100 ms video/container tolerance.
+A source that still cannot be encoded and validated fails closed.
+
+    python -m ytresearch.transcript_workflow schedule --root PRIVATE_OUTPUT --plan WP4_PLAN_ID --max-new-calls N
+
+The proposal is reservation-free (existing immutable diagnostic
+reports may be written). All chunks must be staged; unresolved claims
+or invalid captures block any further proposal until recovery/review.
+Only unclaimed primary slots can be proposed, in physical window
+order, within the remaining plan-local ceiling. Extra budget never
+creates retry slots. The proposal is not authorization or a provider
+reservation; actual live integration and cross-plan budget authority
+remain future gated work.
+
+
+### WP4-D/E/F offline shared controller and call-count ledger
+
+CI 46374935100 passed public audit and full regressions on both OSes
+for the initial WP4 workflow. The next increment adds
+`ytresearch.transcript_controller`, a synthetic-only rehearsal of
+sequential WP4 orchestration and common request-count accounting.
+
+One SQLite ledger per private rehearsal root, with a frozen policy
+marker and exact-model caps, covers all fixture plans. Its mode is
+OFFLINE_REHEARSAL_ONLY; it is not a provider account quota or token
+budget, nor a replacement for the Phase 5 analysis ledger.
+BEGIN IMMEDIATE, exclusive per-chunk identities and a globally
+blocking unresolved attempt serialize reservations. All attempted
+or reserved slots count forever against the policy, including
+reviewed failures. Changing the plan-local ceiling cannot duplicate
+the same source window/model/prompt or exact media/model/prompt.
+Alternative models require explicit caps; no automatic model switch.
+Deleting only the database or only the policy marker blocks
+initialization rather than restoring a fresh allowance.
+This is not tamper-proof against deletion/restoration of the entire
+runtime by an external actor. Caps are root-local, not provider-wide.
+
+The controller validates exact recognized fixture plan and media
+bytes, then commits a shared reservation before calling existing
+research_batch.claim and capture. It never launches the actual
+research_batch.live_job, GUI, AGY CLI or a network request. All
+synthetic captures use DIRECT_TUI_CLIPBOARD, which the actual WP4
+export rejects as unverified live evidence. The standalone validate CLI creates
+a disposable temporary fixture; validate accepts no private root or live
+parameters. No arbitrary executable adapter is accepted.
+
+    python -m ytresearch.transcript_controller validate
+
+Success, invalid response, timeout, 429 and injected interruption
+after reservation or capture exercise the actual file-level claim
+and receipt contracts with synthetic bytes. A committed capture can
+be settled from its existing receipt, without a second claim.
+An unconfirmed submission or invalid response stops all further
+fixture plans; explicit inactive confirmation and actor/reason
+review can mark a simulated failure reviewed, but never refund or
+repeat its slot. A simulated 429 also sets a durable global pause;
+both review and elapsed cooldown plus explicit resume are required.
+Review and receipt recovery use the same cooperative runtime lock as
+the controller. Each reservation audits all fixture plans and their
+archive bindings, rejecting untracked claims, missing recorded
+attempts or changed settled evidence. A stale lock from an actual
+process kill requires manual investigation; no automatic removal.
+SQLite and filesystem commits are separate: the deliberately
+conservative reservation-first ordering retains uncertain slots.
+The existing Python external-call guard is reused for rehearsal,
+not represented as an OS sandbox. Concurrency tests exercise
+reservation contention, not arbitrary concurrent external AGY use.
+
+New unit tests and a standalone preflight run in the existing
+Windows/Ubuntu CI. No local user task is required. Actual real-media
+controller integration, actual account-wide quota/usage accounting,
+legacy direct command bypass prevention, and recovery of the real
+live capture/evidence commit gap remain gated. The synthetic policy
+does not authorize live execution and must not be migrated as a
+real provider usage ledger. Future work must bind an explicit
+live authorization scope and the real single-clip executor to a
+separately verified production ledger; no live invocation is
+authorized by passing these tests.
+
+
+The actual-archive preflight now also projects a common request-count
+ceiling over all WP4 plan directories in one approved private root.
+It reuses transcript_workflow.status and read_binding (including
+completed-live evidence verification), counts observed claims
+across plans and exact models, rejects over-cap or unauthorized
+models, and refuses to propose new calls when another plan has an
+unresolved claim, an invalid capture, or conflicting duplicate input.
+The same source-window and media identity derivation is used by the
+synthetic ledger and the archive projection.
+
+    python -m ytresearch.transcript_controller preview --root PRIVATE_OUTPUT --plan WP4_PLAN_ID --max-total-calls N --model-cap EXACT_MODEL=N --max-new-calls N
+
+This is an offline projection, not a frozen production budget
+reservation or authorization. It uses the existing cooperative
+runtime lock; reports are revalidated, but the filesystem is not a
+transactional snapshot against noncooperating writers. Only WP4
+bound claims in that root are counted; arbitrary legacy AGY calls,
+other roots, actual provider usage and historical WP1-WP3 calls
+are outside scope. The synthetic ledger is explicitly rejected as
+production authority. No new claim, quota reset, retry or live
+execution is performed. The only CLI commands are validate and
+preview. Real dispatch and production reservation settlement remain
+separate gated work.
+
+
+### WP4 production contract and integrated offline acceptance
+
+Previous CI 46377138477: audit and Ubuntu passed; Windows 611-test
+suite failed one temporary-directory cleanup because a test used
+SQLite's transaction context manager without closing the connection.
+The fixture now uses contextlib.closing plus an explicit transaction.
+
+The production path is distinct from the synthetic SQLite rehearsal.
+It reuses its request identity and caps validation, cooperative
+runtime lock, the existing research_batch live_job implementation,
+private immutable artifact writer and existing capture validation.
+The production ledger is a set of no-clobber policy, seal,
+reservation, settlement, review and rate-pause/resume records.
+A single cooperative controller lock serializes all production plans.
+This avoids treating any simulated SQLite usage as actual usage.
+There is no automatic policy renewal or reset. All authorized plan
+IDs and exact staged batch/media/source-window identities are hashed
+into the frozen policy. All bound WP4 claims across the root are
+audited; untracked claims, changed bindings, missing or orphan
+records, conflicting duplicate inputs and exhausted caps fail closed.
+A fresh production policy requires no preexisting WP4 claims;
+historical WP1–WP3 capture proofs are separate evidence, not counted
+as fresh WP4 usage. Reservations consume one request slot before
+any possible submission and are never refunded, including a crash
+before a per-clip claim. No automatic retry slots or model fallback.
+
+Offline owner preparation (examples, not an instruction to run now):
+
+    python -m ytresearch.production_controller prepare --root PRIVATE_OUTPUT --source-root PRIVATE_RUNTIME --manifest RELATIVE_MANIFEST --profile efficiency --max-total-calls N --model-cap EXACT_MODEL=N --paired-batch HISTORICAL_PAIRED_BATCH --pilot-batch HISTORICAL_PILOT_BATCH
+    python -m ytresearch.production_controller status --root PRIVATE_OUTPUT
+
+Prepare validates prior capability evidence, then plans, stages,
+and freezes the policy. Configure is available for multiple explicitly
+named already-staged plans. Prepare itself does not invoke AGY.
+The eventual live command requires a matching policy SHA, exact plan,
+bounded new-call count, explicit --authorize-live, Windows, the
+historical capture proofs, AGY version/flags and GUI capability.
+Do not execute it before a separate owner approval.
+
+    python -m ytresearch.production_controller run --root PRIVATE_OUTPUT --plan WP4_PLAN_ID --policy-sha256 EXACT_SHA --max-new-calls N --authorize-live
+
+Each proposed batch receives a durable reservation under the shared
+lock; research_batch.live_job and stage_window check the exact
+reservation and deny managed batches via legacy routes. Existing
+legacy stage/guided/live/pilot paths, context and timed pilot execution
+are fenced in a configured production root. Direct external AGY,
+other roots and unrelated legacy code are not governed by this
+cooperative application fence. The actual TUI still requires the
+operator to confirm READY, verify the attachment/prompt and press
+Enter once per chunk. It never presses Enter automatically.
+Historical model flags remain --dangerously-skip-permissions and
+--sandbox. Unknown provider usage is never represented as zero;
+script-submitted requests are zero, possible operator submissions
+are counted conservatively by reservation.
+
+For WP4, the existing live_job saves raw trace snapshots, validates
+the response and confirms window closure before writing evidence and
+capture receipt. A missing or malformed response, timeout, pre-submit
+failure or closure uncertainty leaves the reservation blocking the
+whole root. Recovery operates only on existing saved trace/receipt
+bytes, with explicit operator closure confirmation and a hashed
+actor/reason attestation. Two valid matching aliases with matching
+user envelope can recover without a new call; a degraded full alias
+requires originally recorded evidence of the authorized stabilization
+policy. Do not reconstruct that evidence from snapshots alone.
+Review can permanently consume an unrecoverable slot, never retry it;
+a recoverable pair must be recovered first. For a provider rate limit
+observed by the operator, review with --rate-after records a global
+cooldown; resume-rate requires elapsed cooldown and explicit
+attestation. TUI provider error/usage signals are not reliably
+machine-verifiable: all execution exceptions fail closed; 429
+classification is explicitly operator-attested, not invented.
+
+    python -m ytresearch.production_controller recover --root PRIVATE_OUTPUT --plan WP4_PLAN_ID --chunk INDEX --operator-closed --actor ACTOR --reason REASON
+    python -m ytresearch.production_controller review --root PRIVATE_OUTPUT --plan WP4_PLAN_ID --chunk INDEX --confirmed-inactive --actor ACTOR --reason REASON
+    python -m ytresearch.production_controller resume-rate --root PRIVATE_OUTPUT --actor ACTOR --reason REASON
+
+Workflow status/export overlays the production ledger, so unresolved
+and permanently reviewed slots remain missing and cannot reappear as
+pending just because no per-clip claim exists. Production roots use
+production_controller status, not the old schedule/preview proposal.
+Private exports are review-required and never Git-published.
+
+Tests exercise the actual controller and actual research_batch.live_job
+with mocked TUI transport under the existing offline guard, plus
+real synthetic FFmpeg multi-chunk preparation through the single-input
+manifest validator and export. One-hour/24-hour plans are checked
+arithmetically; they are not hour-long live video runs. The existing
+offline Windows/Ubuntu CI is the acceptance gate, not proof of
+provider delivery, actual account quota or transcription quality.
+No private media or credentials are used by CI. A hard-kill stale
+lock, whole-runtime deletion/rollback, unsupported filesystem
+durability and arbitrary noncooperating processes remain outside
+automatic recovery/security guarantees. Before actual use obtain
+separate owner approval, confirm exact historical proof IDs and
+private source, actual AGY environment and quota. No main merge.
+
+
+## WP5 roadmap — operator interaction and sequential reliability
+
+Owner approved the WP5-A–J offline development tranche. WP4-J was
+reported structurally successful at the pinned WP4 head: one possible
+submission settled, zero remaining budget, zero repeat candidates,
+zero retries, identical 300-second media, private export, closed
+window. SESSION_FULL_PRIMARY was used under the authorized degraded
+capture policy; the short alias was malformed. Caption-proxy agreement
+improved from 88/1567 to 76/1567 normalized edits. No provider ingress,
+human acoustic verification or long-video guarantee. Preserve this
+exhausted authorization and all historical records. No additional
+provider submissions or main merge authorized for WP5-A–J.
+
+WP5 is not the historical Phase 5 analysis worker project. Reuse the
+WP4 physical planner, production inventory/settlement and research_batch
+single-clip executor; leave the synthetic Phase 5 contracts intact.
+Windows local CLI, Flash Medium, efficiency 300s default, quality
+120s option, zero overlap, one fresh AGY session per chunk and one
+active session per root. No automatic fallback, retry, text correction
+or partial splice. Do not weaken --sandbox or the required
+--dangerously-skip-permissions invocation contract. Keep all private
+artifacts local. AUTO remains disabled until actual input observation
+and separately approved live integration pass. A timer, clipboard
+agreement, attachment keystroke or window title alone is not input
+proof; use supported structured state or verified accessibility
+observations. Headless text execution is not proof of MP4 ingress.
+If no trustworthy observation exists, MANUAL remains supported;
+ASSISTED and AUTO must not claim readiness from unknown evidence.
+
+| Work | Priority | Deliverable and acceptance |
+| --- | --- | --- |
+| WP5-A | P0 | PR-wide audit; fix critical findings with regression tests |
+| WP5-B | P0 | append-only approval generations, prior seal and attempt history, cross-generation duplicate and cap checks; no renewal by reset |
+| WP5-C | P0 | bounded local capability/observation contract; exact model, target, readiness, prompt and one media attachment, unknown fails closed |
+| WP5-D | P0 | assisted staging with operator submission; no implicit second submission |
+| WP5-E | P0 | immutable pre-submit intent and single-dispatch fence, target recheck, no live AUTO until separately validated |
+| WP5-F | P0 | sequential orchestration using existing reservations and verified settlement, bounded next action |
+| WP5-G | P0 | graceful pause, emergency stop, restart recovery, stale-lock review; no deletion of claims or unverified process termination |
+| WP5-H | P1 | integrated transcribe CLI (prepare/run/status/pause/resume/recover/review/export/doctor/history), metadata only |
+| WP5-I | P0 | synthetic 2/6/12/30/180/720 chunk cases, real synthetic FFmpeg multi-clip tests, interruption/focus/timeout/429 injection |
+| WP5-J | P0 | Windows and Ubuntu full CI, public audit, offline acceptance with zero provider calls |
+
+Implementation order A, B/C, D/E, F/G, H, I/J. Approval to develop
+is not approval to submit requests. Target architecture: private
+input -> physical planner -> immutable approval -> sequential
+controller -> verified staging -> submission intent -> at most one
+application dispatch -> original traces -> receipt/settlement ->
+private review-required export. Each prior generation and reservation
+remains auditable. The generation mechanism must preserve cumulative
+counts, block unresolved/pause states, check exact binding identities
+and reject duplicate source-window/model/prompt and media/model/prompt
+identities. No reset by creating a new directory or automatic quota
+renewal within the governed root. Other roots and direct AGY invocations
+remain outside application control.
+
+For normal execution the goal is one initial approval, zero per-chunk
+operator actions. For uncertain UI or response evidence fail closed,
+preserve the attempt and require review rather than guessing. Do not
+claim exactly-once provider delivery. Graceful pause stops before the
+next reservation after current settlement; emergency stop preserves
+uncertain attempts and does not imply provider cancellation. Actual
+AUTO capability is unknown. Separate future gate WP5-K: no-submit
+local capability check first; at most two separately approved calls
+proposed for sequential automatic integration, second only if first
+settles. No such calls are currently approved.
+
+
+### WP5 initial offline implementation and audit findings
+
+The initial comparison of the pinned WP4 head with main enumerated
+77 commits and 14 changed files. This increment audits the highest
+risk production dispatch/settlement path first, not a completed
+line-by-line PR audit. Production row_report now rejects orphan
+response/receipt/trace evidence when no per-clip claim exists.
+Production settlement requires an allowed session-trace capture
+source, both original trace aliases with the matching input envelope,
+and explicit policy permission for FULL_PRIMARY. This is local
+evidence correlation, not a media-byte ingress proof. Historical
+research capture readers are unchanged. WP4-J FULL_PRIMARY satisfies
+the previously required content/media envelope rule; its private
+archive has not been independently reopened here.
+
+WP5-B: wp5_authorization.preview is a read-only next-generation
+proposal over the sealed legacy WP4 policy. It refuses an unresolved,
+paused or still-pending prior generation, verifies the existing
+reservation/settlement inventory, fingerprints the previous policy
+and terminal records, checks all staged new inputs for duplicate
+source/media identities and caps, and returns a proposed SHA.
+No policy or reservation is created. It does not yet support an
+actual append-only approval commit, closing unstarted old slots,
+multiple committed generations, cross-generation result reuse or
+live dispatch. Existing policy/seal bytes are preserved.
+
+WP5-C/E/F/G/I: wp5_automation defines a pure fail-closed observation
+predicate and a synthetic-only durable sequential event journal.
+Exact process/window identity, model/effort, foreground, readiness,
+no dialog or prior submission, and actual observed prompt/media
+hash and attachment count are required by the synthetic contract.
+No real observation adapter is supplied. A fresh observation is
+required at the simulated submit-intent boundary. Missing fields
+are UNKNOWN; mismatches stop before simulated submission.
+The journal exclusively creates canonical, hash-linked events with
+synthetic evidence from RESERVED through SETTLED; it replays and
+validates deterministic observations from disk, blocks any partial
+attempt on restart, and resumes only at a settled boundary. Graceful
+pause is simulated at a settlement boundary. It never launches a
+window, invokes a model, presses a key, creates a production claim
+or authorizes live execution. Whole-directory rollback or removal
+of a journal suffix is not detected by a standalone hash chain;
+production append-only authority must address durable head/rollback
+and cooperative lock ownership separately. Fixture roots must be
+isolated from existing production/research roots.
+
+    python -m ytresearch.wp5_automation validate --chunks 12
+
+The CLI uses a disposable temporary fixture. Tests exercise all
+seven interruption boundaries, missing/mismatched UI observations,
+mode-specific simulated operator actions, graceful pause/resume,
+changed or missing intermediate events, generation preview against
+the real WP4 inventory via mocked TUI, and 2/6/12/30/180/720
+synthetic chunk scenarios. These are not actual AGY or long-video
+runs. No live AUTO integration, production generation migration,
+real lock recovery, actual assisted staging, or final user CLI
+has been implemented by this increment. WP5-A–J are not accepted
+until the remaining contracts and full CI pass.
+
+
+WP5-H initial CLI is available as an offline subset:
+
+    python -m ytresearch transcribe doctor
+    python -m ytresearch transcribe validate --chunks 12
+    python -m ytresearch transcribe history --root PRIVATE_OUTPUT
+    python -m ytresearch transcribe status --root PRIVATE_OUTPUT --plan PLAN_ID
+    python -m ytresearch transcribe preview --root PRIVATE_OUTPUT --plan NEXT_PLAN_ID --max-total-calls N --model-cap EXACT_MODEL=N --mode AUTO
+
+Doctor performs local executable/dependency discovery only; actual
+AGY version, UI capability and automatic submission remain unknown.
+History and status reuse the WP4 readers; preview never grants approval.
+No run, approve, resume or live input command is registered in this
+new interface. The existing WP4 manual CLI remains separately gated.
+The CI now includes an independent 12-chunk synthetic rehearsal in
+addition to the full unit suite. No user command is required during
+this development increment.
+
+
+### WP5 development tranche: no intermediate operator verification
+
+Owner confirmed that intermediate local operator verification is
+omitted. Consolidate required local capability checks and final
+acceptance instructions into one procedure after WP5-A–J offline
+implementation and CI pass. No new model calls, no user-side
+execution during development, no main merge. Actual WP5-K
+submission requires a separate bounded authorization.
+
+WP5-B increment: the original WP4 policy and seal are immutable
+generation zero. New MANUAL-only approval generations are appended
+under the existing production root, with separate record seals,
+the predecessor policy SHA and a digest of all earlier terminal
+reservation/settlement/review/rate records. Each approved scope
+binds the exact planned media identities and model caps. Preview
+remains non-authorizing; commit requires explicit confirmation,
+actor/reason and the freshly recomputed proposal SHA. The commit
+does not submit a request. Legacy production run still requires
+an explicit live flag and the active policy SHA. The inventory
+checks all generations, historical bindings, terminal status,
+caps and global duplicate source/media keys; the active generation
+has its own remaining budget and cumulative usage is reported.
+Historical pending attempts cannot be abandoned by appending a
+generation. No ASSISTED or AUTO approval until the real observation
+adapter is validated. Removing only a generation or seal blocks
+inspection, and removing both after an attempt leaves an untracked
+claim/reservation that also blocks. Coordinated full rollback or
+deletion of unused generation plus seal is outside the cooperative
+filesystem guarantee. Missing or partially written seals fail
+closed, not automatic reset. Existing 100-plan root limit remains.
+Cross-generation reuse of identical completed output is not yet
+automated; duplicate submissions are blocked.
+
+WP5-G increment: cooperative run-specific graceful pause requests
+are bound to a random run identifier, the immutable run start record
+and the current controller lock token. A request is only a request
+until acknowledged at a reservation boundary. A request arriving
+during an attempt permits that attempt to settle, then prevents
+the next reservation. Each run records start/end and actual reserved
+and settled counts. Resume of pending work uses a fresh run under
+the same active policy and explicit existing live gate. Controller
+cleanup refuses to unlink a changed ownership token. This is not
+an OS security boundary or provider cancellation; hard-kill/stale
+lock recovery, emergency stop orchestration and live submission
+intent integration remain open.
+
+New offline CLI additions: prepare (existing local source manifest
+only), export, approve (explicit confirmed MANUAL generation
+scope; no call), and pause (run ID, cooperative request). No user
+execution is required now. New run/resume CLI remains intentionally
+unregistered until integration. Local preparation does not obtain
+new YouTube content. Regression tests exercise three consecutive
+generations with synthetic captures, approval SHA and mode fences,
+historic record tamper, generation deletion, cooperative pause
+during a mocked production attempt, subsequent pending-only resume,
+and changed lock ownership. CI #205 passed public audit and Ubuntu;
+Windows was canceled by newer commits, not a test failure. Do not
+claim acceptance until the latest full matrix is green.
+
+
+### WP5 offline continuation: manual intent, observer and unified CLI
+
+WP5-A/E: the managed live_job path now persists an exclusive
+manual-submit intent after staging, before asking the operator to
+press Enter. It binds the active reservation permit, claim hash,
+batch/media identity and hashed stage window identity. It is NOT
+proof of readiness, focus, actual attachment bytes, automatic
+submission or provider ingress. New settlements with this intent
+pin the intent and live-pilot evidence hashes; historical WP4
+settlements retain their original format. New approval generations
+require the intent. Recovery may bind an already saved intent
+to verified traces; it never creates a replacement intent or
+submits a request. No existing private WP4-J data was modified.
+Timeout tests verify that a pending intent is not replayed.
+
+WP5-C: wp5_observer implements a Windows read-only terminal-host
+identity and foreground observation plus bounded UI Automation
+ControlView traversal. The PowerShell command is static, accepts
+only a validated HWND through its child environment, reads only
+control/pattern availability counts (128-node cap, 12-second
+subprocess timeout), and does not print or persist accessibility
+text. It does not launch AGY, change focus, use the clipboard,
+click or type. Terminal process identity is not AGY child identity.
+Before/after identity must agree. Readiness/model/effort/prompt/
+attachment/media/prior submission stay UNKNOWN even if text or
+value patterns exist. Real Windows accessibility capability has
+not been observed yet. No ASSISTED or AUTO live mode was enabled.
+Tests use mocked window metadata and subprocess outputs on both
+OSes; they are not actual Windows UIA execution tests.
+
+WP5-H: the unified transcribe interface now also exposes observe,
+recover, review, resume-rate, explicit MANUAL run/resume, and
+acceptance. run/resume wrap the existing production_controller
+with required active policy SHA, bounded new-call count, explicit
+MANUAL mode and --authorize-live. This code is not authorization
+to run it. No real approval was committed or live request issued.
+Optional doctor --check-agy-cli performs the existing bounded
+version/help preflight only. Acceptance verifies a settled local
+archive and an isolated synthetic rehearsal; it creates no
+approval or reservation and does not establish live UI capability.
+
+    python -m ytresearch transcribe acceptance --root PRIVATE_OUTPUT --plan HISTORICAL_PLAN_ID --chunks 12
+    python -m ytresearch transcribe observe --hwnd HANDLE --window-token AGY_WP1_0123456789AB
+
+These commands are examples for later consolidated local
+verification, not current required user actions. WP5-D real assisted
+staging, WP5-E actual automatic submit/transport, trusted pre-submit
+observations, hard-kill stale-lock recovery, long real multi-clip
+operation and final WP5 acceptance remain open. No fixed sleep,
+clipboard hash or terminal title is sufficient to enable AUTO.
+The existing MANUAL route remains supported. The PR-wide audit is
+not yet complete. Intermediate CI #218 audit/Ubuntu passed;
+Windows canceled by newer commits. Full acceptance requires
+latest complete matrix. No additional AGY call or main merge.
+
+
+### WP5 offline continuation — recovery and sequential safeguards
+
+The prior pinned CI #229 is green on both OSes and public audit.
+No new AGY submission, private archive mutation, user-side test,
+or main merge was performed in this increment.
+
+WP5-G: a managed live_job now records the already observed stable
+trace-pair proof after saving both original trace aliases, before
+attempting window closure. New settlements pin this proof and
+manual-intent/evidence hashes; older WP4 receipts are not rewritten.
+An authorized FULL_PRIMARY response can be recovered after closure
+failure only if its original stability proof is preserved, or the
+previously supported original live-pilot evidence exists. No
+stability evidence is manufactured from a malformed alias. If
+snapshots were never saved, recover with an explicit same-session
+attestation and operator closure confirmation can examine the
+unique new local session since the original baseline, with two
+independently agreeing valid responses and repeat byte checks.
+No degraded alias is accepted in that recovery path. Existing
+snapshots must match; recovered provenance is pinned in settlement.
+
+Emergency stop uses a run-bound immutable request and checks
+before reservation, staging, manual submit invitation and during
+response polling. It stops at the next cooperative checkpoint;
+blocking operator input or external subprocess work may delay
+acknowledgment. It never kills AGY, asserts provider cancellation,
+or refunds a reservation. A request received during an operator
+Enter action cannot undo it. Review or recover the attempt before
+resuming. The older graceful pause continues to settle the current
+attempt before stopping. A Windows stale-lock review may release
+a versioned local controller lock only with exact hash, locally
+confirmed ownership, operator confirmation of inactive sessions,
+and OS confirmation that the owner PID is not running. Archive
+the original lock and review before release, keep claims and
+reservations, and refuse a changed lock or unknown/running PID.
+The cooperating controller also checks the separate review guard.
+Opaque legacy locks and interrupted review guards still require
+manual investigation. These are not cross-machine or provider
+security guarantees; all Win32 liveness tests here are mocked.
+
+WP5-E/I: the isolated synthetic journal now invokes a separate
+one-shot synthetic transport after verifying its persisted intent
+and taking a fresh observation. The simulated dispatch counter is
+distinct from observed submission count. Focus/process/observation
+changes between intent and dispatch block input; a simulated
+ambiguous submission leaves intent unresolved and forbids replay.
+The transport cannot operate on actual AGY or production records.
+Added a twelve-chunk mocked production-controller pause/resume,
+settlement, export and duplicate-fence test (one-hour equivalent),
+plus recovery, lock and observation regression tests.
+
+WP5-C/H: optional observe --inspect-prompt probes only bounded
+focused non-password UIA Edit TextPattern content in memory and
+compares its SHA-256 to the fixed public prompt. It returns counts
+only, not content, and cannot establish AGY's actual prompt or
+media identity. Default observation remains metadata-only.
+The acceptance command optionally includes CLI version/help and
+one selected window observation (both HWND and exact window token
+required). It does not launch a window or authorize live execution.
+The following are CLI examples, not current instructions to run:
+
+    python -m ytresearch transcribe stop --root PRIVATE_OUTPUT --run-id RUN_ID
+    python -m ytresearch transcribe lock-status --root PRIVATE_OUTPUT
+    python -m ytresearch transcribe recover --root PRIVATE_OUTPUT --plan PLAN_ID --chunk INDEX --operator-closed --same-session-confirmed --actor ACTOR --reason REASON
+    python -m ytresearch transcribe acceptance --root PRIVATE_OUTPUT --plan HISTORICAL_PLAN_ID --chunks 12 --check-agy-cli
+
+Actual Windows UIA behavior, trustworthy AGY child/model/readiness/
+attachment observations, real ASSISTED and AUTO transports, and
+their actual integration into managed production dispatch are not
+yet validated or enabled. WP5-A PR-wide audit is not complete;
+the changed-file inventory at c04d4da was 21 files, 133 commits
+ahead of main. Existing MANUAL execution still requires explicit
+authorization. Previous generation closure with unstarted slots
+and automated cross-generation reuse remain open. Final WP5-A–J
+acceptance requires completing these gaps and a green final CI,
+not only the previous green matrix. Continue to defer all local
+operator verification to a single final procedure.
+
+
+### WP5 offline continuation — approval retirement, exact reuse and final probe
+
+CI #250 failed both OSes at Python compilation: the observer edit
+accidentally duplicated source following the PowerShell regex. Fixed
+the literal regex and removed the duplicate source in 7998762.
+Do not count the failed run as acceptance. Subsequent changes require
+a complete green matrix.
+
+WP5-B: explicit close-approval permanently retires all unstarted
+slots of the current policy. It requires the active policy SHA and
+operator confirmation, refuses unresolved or paused attempts, and
+writes an immutable closure plus a separate seal. Closed unstarted
+windows are marked missing, never claimed or counted as consumed.
+Unused budget is revoked, not credited to the next generation.
+Prior closure records are included in successor history digests.
+The closure and seal must match; coordinated whole-root rollback
+is outside this cooperative filesystem guarantee.
+
+Exact reuse links a not-yet-approved plan's staged window to a
+settled COMPLETE source capture only when source/window/model/prompt
+and exact media/model/prompt identities match. A link pins original
+settlement and response hashes. No response bytes are copied into
+a fabricated new receipt; no new claim/reservation. The production
+inventory checks the source and link on every validation. New
+generation approval binds the reuse list digest and counts only
+unreused windows; all-reused plans require no new approval.
+Status/export distinguish reused captures and preserve provenance.
+Partial responses, failed attempts, mismatched source/media and
+unresolved histories do not authorize reuse or a retry. Old
+generation records without reuse digests retain their original
+format. New reports may have a new export hash; old exports remain.
+
+WP5-C/H: the explicitly opt-in transcribe probe command prepares
+an independent two-second synthetic local clip in a fresh diagnostic
+root, checks the pinned AGY CLI version/flags, stages via the
+existing operator READY path, performs read-only observer inspection
+and attempts verified window closure. It does not send Enter and
+its diagnostic trial is barred from legacy/live dispatch. Never
+submit in the diagnostic window. New-session trace shapes are checked
+after closure; no user/model rows observed is not independent
+provider-usage verification. No real probe was run during this
+development. The operator must not run it until the final consolidated
+procedure. Actual AGY child identity, readiness, model, exact
+attachment bytes, and trusted prompt binding remain UNKNOWN;
+ASSISTED and AUTO are disabled, not silently downgraded. This
+is a capability investigation, not a model-free proof of live
+automation. The probe may require manual window closure on errors.
+
+New CLI examples (not current required operator commands):
+
+    python -m ytresearch transcribe close-approval --root PRIVATE_OUTPUT --policy-sha256 SHA --actor ACTOR --reason REASON --confirm-close
+    python -m ytresearch transcribe reuse --root PRIVATE_OUTPUT --plan NEW_PLAN_ID
+    python -m ytresearch transcribe probe --diagnostic-parent SEPARATE_PRIVATE_DIAGNOSTIC_ROOT --confirm-no-submit --inspect-prompt
+
+Regression tests cover closing a partially consumed generation,
+blocking unresolved closure, exact reuse with mixed new/reused
+windows, all-reused plans, missing closure seal, tampered reuse
+scope, generated diagnostic media and no-live-dispatch fences.
+No additional AGY requests, real approval closure, private archive
+mutation, or main merge occurred. Real ASSISTED/AUTO transport
+and full PR-wide audit remain open; the offline foundation must
+not be labeled complete merely because the synthetic scenarios pass.
+
+
+### WP5-C P0 incident and live model quarantine (2026-12-01)
+
+Owner-provided Windows AGY 1.5.16 no-submit diagnostics supersede the
+previous unverified diagnostic status. Two attempts: the first stopped
+before staging; the second closed normally. No new session, user row,
+model row or script submission was observed; provider usage remains
+unverified. The existing production history and response hashes were
+reported unchanged (one consumed/reserved, zero remaining).
+
+The second screen showed the requested historical Flash Medium no longer
+available and AGY selecting Gemini 4 Neon (High); effort was reported
+unsupported. This is evidence from one environment, not a verified global
+model catalog. Do not automatically adopt Neon or infer CLI IDs from UI
+labels. Original operator reports Y Y Y Y Y are preserved; screenshot
+reassessment N Y Y U Y is separate. One MP4 attachment indicator and the
+prompt were visible, but byte identity and blocking-dialog state were not
+established. Win32 identity and foreground checks passed; UIA saw 31 nodes,
+9 TextPatterns, 0 ValuePatterns and 0 Edit nodes. Current prompt identity,
+AGY child identity, actual effort and attachment identity remain machine-
+UNKNOWN. No actual ASSISTED or AUTO capability was demonstrated.
+
+P0 mitigation: new live execution in the WP4/WP5 production controller
+is quarantined before reservation, including MANUAL run/resume; legacy
+research staging/live jobs and headless context submissions are fenced at
+their actual dispatch boundaries. Historical model IDs and archive/reuse/
+recovery formats remain unchanged. The isolated explicitly no-submit
+probe remains diagnostic only. No new model is allowed on the basis of a
+CLI flag, help/version, operator READY or a historical allowlist. This is a
+hard block, not a completed actual-model detector. Next: bounded general
+TextPattern evidence, trusted current input/child identity, a no-call model
+catalog investigation and per-submit revalidation before enabling any live
+mode. ConPTY is a candidate only; media ingress compatibility is unproven.
+No new owner approval, provider call, private artifact or main merge.
+
+P0 observer expansion: opt-in prompt inspection also collects bounded
+GetVisibleRanges and selection-presence metadata from non-password,
+on-offscreen TextPattern providers regardless of Edit control type.
+Limits: 128 nodes, eight visible ranges per node, 4096 characters per
+range, 32768 characters aggregate; incomplete reads are counted.
+Only per-node candidate counts for fallback/unavailable/effort warnings,
+model labels and media indicators leave PowerShell. Visible provider
+ranges can contain earlier output or omit the current input; no candidate
+is proof of effective model, effort, attachment bytes, prompt or readiness.
+Actual model and effort remain UNKNOWN; the isolated diagnostic reports
+requested identity separately. Synthetic submission faults cover model,
+effort, unavailable, fallback, and changes after durable intent without
+changing persisted v1 fixture records. Real Windows UIA execution,
+ConPTY, verified model catalog and trusted transport remain unverified.
+
+Additional P0 audit: historical direct native-media and blind-audio
+experiment scripts have independent submit paths using the old Flash ID.
+New submissions through those paths are fenced; dry runs, archive review
+and no-submit diagnostics are preserved. The generic legacy Agy agent
+adapter is separate from WP5 and has not been granted live authorization;
+its dispatch/retry path still requires a broader PR-wide audit. Do not run
+it as a workaround. The WP5 doctor opt-in reuses only the already-known
+version/help checks, exposes bounded lexical Gemini ID mentions, and
+leaves model availability and per-model effort support UNKNOWN. A mention
+or example is not a verified catalog. No guessed model-list command is run.
+
+ConPTY feasibility review (Microsoft Learn): CreatePseudoConsole exposes
+separate input and output pipes carrying UTF-8 and VT control sequences.
+A custom host must reconstruct screen state, handle split sequences,
+track process/session ownership and implement input/display handling.
+It is not an attachment API; existing Windows Terminal clipboard/file-drop
+MP4 ingress cannot be assumed to work with a custom host. Next test would
+use a synthetic terminal child without AGY, then separately verify native
+media compatibility before considering a real adapter. References:
+https://learn.microsoft.com/en-us/windows/console/createpseudoconsole
+https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session
+https://learn.microsoft.com/en-us/windows/console/console-virtual-terminal-sequences
+
+WP5 P0 legacy adapter fence: Agy.run and direct Agy._invoke now reject
+unverified live models; both multimodal direct entrypoints have the
+same preflight fence. Archive-only replay remains separate. Automatic
+retry slots are removed from the generic adapter. The known CLI flags
+and update-disable environment are preserved for a future reviewed
+transport. No existing research receipts or approval are changed.
+
+WP5 consolidated differential no-submit verification:
+A single explicit transcribe verify-local command checks the existing
+settled archive, runs one isolated synthetic diagnostic window with
+READY-before-staging and STAGED observations, then checks the production
+history and archive status again. Existing immutable reports may be
+materialized by those status checks; approvals/claims/settlements are
+not modified. Diagnostic phase observations are retained separately;
+raw screen text and process command lines are not returned. The observer
+counts compact public-prompt candidates, footer-shaped model labels,
+warning candidates and attachment indicators; it compares before/after
+only when bounded UIA coverage and window checks permit. A separate
+bounded Windows CIM census looks for the unique managed launcher token,
+its descendant candidates and named agy.exe processes, recording only
+counts and process-creation identity hashes. Wrapper processes, races,
+scrollback, duplicate providers and incomplete readings remain UNKNOWN;
+no candidate proves effective model, current prompt, or attachment bytes.
+Multiple managed windows or named AGY process candidates stop the probe.
+Actual GUI submission stays quarantined in every mode. This single
+local procedure is still a no-submit capability investigation, not an
+acceptance of real automatic transcription or verified provider usage.
+Do not run it until the offline regression CI is green and the owner is
+ready for the consolidated diagnostic. No repeated historical rehearsal
+or real model submission is needed by this command.
+
+WP5 final local diagnostic extension:
+The combined verify-local command supports an explicitly selected alternative
+candidate model (Argon/Carbon/Neon high), bound in a v2 synthetic scope
+marker. No model is declared available, and old v1 Flash probe markers
+remain interpretable. The diagnostic operator can optionally record five
+bounded Y/N/U declarations after staging, separate from automatic evidence.
+The native ConPTY smoke is opt-in and starts only a fixed isolated Python
+child, with no AGY, input, network operation or media attachment. It checks
+bounded output transport and teardown; the small VT fixture renderer is
+not a general terminal emulator or proof of AGY input. Unsupported native
+transport, missing marker or truncated output is UNKNOWN. These diagnostic
+results do not unlock any live mode or alter the production ledger.
+
+WP5 diagnostic failure classification follow-up:
+UIA and process census use static UTF-16LE encoded PowerShell source and
+no new console on Windows; UIA runs in STA. The observer records bounded
+failure reasons without raw stdout, stderr, window text or process arguments.
+Same named-child candidate hash is reported separately from actual AGY
+identity. ConPTY synthetic worker failures distinguish startup, timeout,
+nonzero exit, temporary-directory cleanup, output limit and invalid JSON.
+Windows CI prints only the synthetic status and bounded reason; UNKNOWN is
+not transport success. These changes do not recover missing historical
+observations or permit any live submission. Model IDs and effort flags remain
+historical plan identities pending verified CLI model-selection semantics.
+
+WP5 integrated offline evidence review:
+Official references: https://antigravity.google/docs/cli/headless/ and
+https://antigravity.google/docs/cli/commands/effort and
+https://antigravity.google/docs/cli/statusline/ describe variant slugs,
+base-plus-effort syntax and structured statusline data. Documentation is not
+account availability or proof of the installed CLI's behavior. The observed
+legacy Flash and Argon combinations remain quarantined. Historical model
+identities and approved plan hashes do not change. The new offline-review
+command accepts optional --report, --catalog, --statusline and --model;
+it only reads supplied bounded artifacts, outputs sanitized candidate evidence,
+and never launches a process, configures a statusline, requests a catalog or
+unlocks live modes. No real diagnostic evidence belongs in the public repo.
+Synthetic submission tests also reject changed window, prompt, media, dialog
+and prior-submission evidence after intent, and detect per-chunk mode changes
+even when the event is rehashed. The native AGY adapter remains unverified.
+
+
+## Integrated WP5–WP6 roadmap
+
+Decision recorded 2026-12-01. Verified baseline: commit
+1b86fccebadedea38cf708a7f349443f5bdfef9a, CI #272, public audit PASS,
+Ubuntu 686 pass/1 platform skip, Windows 687 pass. Native ConPTY synthetic
+status UNKNOWN (WORKER_INVALID_JSON), not transport acceptance. The owner
+completed the consolidated no-submit Windows diagnostic; no new session or
+user/model rows observed, window closed, one previous reservation consumed,
+zero remaining. Operator model label mismatch (Argon requested, Neon
+shown); UIA incomplete; process candidates continuous; effective model,
+prompt/media identity and provider usage remain unknown. Do not repeat that
+diagnostic or rewrite its artifacts. No model submissions, approval changes,
+private runtime mutations or main merge are authorized by this roadmap.
+
+WP1–WP3 research is closed within the sampled evidence; WP4-J is a single
+300-second structural integration result, not long-video accuracy proof.
+300s efficiency / 120s quality, zero overlap and complete physical coverage
+remain planning profiles. No automatic fallback, retry, correction, partial
+splice or new default model. Retain original model IDs and response hashes.
+The old Phase 5 synthetic analysis worker is not WP5 transcription.
+
+| Work | Required deliverable | Gate / status |
+| --- | --- | --- |
+| WP5-A | PR-wide safety and compatibility audit | Open; review all changed files and reachable submit paths, not merely CI |
+| WP5-B | Immutable approvals, exact reuse, closure and budget history | Implemented offline; preserve exhausted legacy approval |
+| WP5-C | Model/effort, session/process, readiness and prompt/media identity | Open; structured state preferred, fail closed on unknown |
+| WP5-D/E | Assisted and auto submission transport, durable intent and fresh check | Synthetic contract implemented; real adapter blocked |
+| WP5-F/G | Sequential scheduling, pause, stop, recovery | Offline implemented; real sequential acceptance pending |
+| WP5-H/I/J | CLI, synthetic scale and fault tests, offline audit and CI | Implemented subsets; baseline green, final audit open |
+| WP5-K | Actual Windows no-submit capability and sequential acceptance | Prior diagnostic completed but capability not accepted; future separately authorized checks only |
+| WP6-A/B | Unified input and explicit source validation | Offline URL/ID-to-cached-manifest and local MP4 implemented; acquisition integration pending |
+| WP6-C/D | Immutable planning and user-facing control | Offline workspace planning/staging implemented; reuse existing approvals and run CLI, no new live route |
+| WP6-E/F | Progress and recovery | Workspace status and existing WP5 controls; real operation pending |
+| WP6-G/H | Original/derived separation, coverage and export | Review-required TXT/Markdown/JSON bundle, quality and provenance implemented; restoration remains opt-in future work |
+| WP6-I | Multi-video operation | Bounded multi-plan status implemented; live queue not enabled |
+| WP6-J | End-to-end validation, documentation, release review | Offline tests first; actual integration and explicit merge approval pending |
+
+Order: WP5-A audit, WP5-C evidence/transport investigation and WP6-A–I
+offline implementation in parallel; complete regression/public audit; then
+only the remaining necessary Windows capability check. Actual integration
+requires a new explicit budget and verified model/input contract. At most
+two calls are proposed for WP5-K, second only after first settles; neither
+is authorized. WP6-J final acceptance depends on WP5-K or an explicitly
+approved narrower manual-only product scope. ConPTY/UIA/ACP/Statusline are
+candidate means, not all required deliverables. Do not replace native MP4
+ingress with text-only Headless or assume ACP media support. No GUI or web
+dashboard, cloud service, multi-account scheduling or automatic fallback.
+
+### WP6 offline workspace commands
+
+Examples only, no current operator action required. Existing private source
+and output roots are required, never a Git checkout. For a cached YouTube
+source supply exactly one verified manifest; its video ID must match the URL
+or ID. No network fetch or arbitrary search. For local MP4 supply a relative
+path inside the source root; generate a separate content-addressed single-input
+manifest with a local synthetic identifier (not a claimed YouTube ID).
+
+    python -m ytresearch transcribe workspace-plan --root PRIVATE_OUTPUT --source-root PRIVATE_SOURCE --video VIDEO_ID --manifest data/manifest.json
+    python -m ytresearch transcribe workspace-plan --root PRIVATE_OUTPUT --source-root PRIVATE_SOURCE --local-media media/sample.mp4 --profile efficiency --stage-media
+    python -m ytresearch transcribe workspace-status --root PRIVATE_OUTPUT --plan PLAN_ID
+    python -m ytresearch transcribe workspace-batch-status --root PRIVATE_OUTPUT --plan PLAN_ID --plan OTHER_PLAN_ID
+    python -m ytresearch transcribe workspace-export --root PRIVATE_OUTPUT --plan PLAN_ID
+
+Planning may write private immutable plans, optional staging uses the existing
+FFmpeg physical planner and lock. A plan's calculated required primary slots
+are not approval; optional max-calls is only a plan ceiling. No claim,
+reservation, approval or provider action is created. Workspace status uses
+validated WP4 inventory and distinguishes capture coverage from self-reported
+COMPLETE coverage and source-faithfulness. Multiple plans are bounded, unique
+and do not imply a pooled budget. Exports are content-addressed private bundles
+with original response text, physical spans, missing/noncomplete flags,
+provenance and a final hash manifest. No automatic restoration or fabricated
+word timing; Markdown displays transcript text as literal indented blocks.
+Partial exports remain review-required. Existing WP4 exports are unchanged.
+
+CI #273 detected a synthetic URL-userinfo string in the WP6 test via the
+unchanged public email-pattern audit. The test now constructs that invalid
+URL from separate literals; the audit is not weakened. No real address was
+present. ConPTY synthetic worker result IPC now uses a bounded exclusive
+result file in the parent-created temporary directory instead of stdout.
+Missing, malformed, oversized and failed-worker results remain UNKNOWN;
+this change does not establish actual AGY transport or model capability.
+
+WP5-A direct-provider audit increment: historical video_evidence Gemini
+Interactions URI calls bypassed the AGY model fence because they use a
+separate provider client. New calls now hard-stop before constructing or
+invoking that client, including injected clients. Exact historical checkpoint
+reuse remains before the new-call path. Synthetic tests patch only the
+fixture gate; a negative test proves zero client interactions. This is
+not completion of the entire PR-wide audit.
+
+### WP5 structured observation and WP6 offline workspace increment
+
+CI #275 passed Ubuntu 693/694 (one platform skip) and Windows 694/694;
+ConPTY result IPC now parses, but native synthetic evidence remains incomplete.
+Official sources: https://antigravity.google/docs/cli/statusline/ and
+https://antigravity.google/docs/cli/acp/ plus
+https://agentclientprotocol.com/protocol/v1/initialization and
+https://agentclientprotocol.com/protocol/v1/content. Statusline callbacks
+receive JSON on stdin; ACP v1 negotiates text/resource, image, audio and
+embedded context, not verified native MP4 ingress. No AGY process, settings
+change, authentication or session/prompt dispatch is implemented here.
+The bounded statusline-capture sink writes a redacted immutable slot (1–64)
+only under an explicitly isolated private root; cwd/session/model are
+candidate evidence. It is not automatically installed or wired to AGY.
+The acp-review parser accepts a supplied initialize response and optional
+session/new response only, rejects unexpected RPC messages, and never
+sends a request. Matching labels and advertised capabilities never grant
+live authorization. Actual transport and media identity remain UNKNOWN.
+WP6 workspace-plan --video VIDEO_ID --use-cache reads the exact existing
+private data/videos/VIDEO_ID/media_cache.json and validates video/audio bytes
+before creating a single-input manifest. No network fetch, directory scan,
+caption injection or external path import. workspace-progress reads an
+explicit run's immutable control records without acquiring the controller
+lock; active counts stay unknown. workspace-queue / workspace-queue-status
+persist ordered content-addressed plan lists, not an executable queue or
+pooled approval. workspace-verify-export validates a sealed bundle's five
+artifact hashes and rejects missing or modified sealed output without repair.
+No new model calls, private evidence changes or merge authorized.
+
+### WP5/WP6 remaining offline integration
+
+CI #276 Ubuntu 699 pass/1 platform skip; Windows still running at the
+start of this increment. ACP v1 initialization and session setup references:
+https://agentclientprotocol.com/protocol/v1/initialization and
+https://agentclientprotocol.com/protocol/v1/session-setup. The new acp-fixture
+exercises newline-framed in-memory RPC exchanges, with no prompt, external
+server or transport. Error, timeout, version, response ID and permission
+request cases stop without an automatic retry. This is not real ACP acceptance.
+The statusline-draft command creates a DISABLED private settings fragment and
+callback script; no global configuration changes. Bounded automatic callback
+slots deduplicate unchanged candidate state and never overwrite/rotate. The
+installed CLI's session-scoped configuration and shell invocation are still
+unverified. See https://antigravity.google/docs/cli/statusline/.
+WP6 workspace-acquisition-plan generates a private immutable single-video
+plan; workspace-acquire requires an explicit --confirm-download before any
+new network download. It uses optional installed yt-dlp, fixed combined MP4
+format, no playlist, no config/plugins/cookies, no application retry, bounded
+wall time and post-download size/stream validation. See https://github.com/yt-dlp/yt-dlp.
+The size option is not a hard disk quota. Network acquisition was not executed;
+fixture tests replace the downloader and validate receipt/reuse/no-replay.
+The production controller now records informational reservation/settlement
+boundaries pinned to the run start and exact ledger record hashes. Failure to
+write a boundary stops the run with the reservation preserved; observations
+are lower bounds, not provider counts or authorization. Existing records
+without checkpoints remain valid. Integration fixtures cover plan, queue,
+export and verify without live requests. All actual-model gates remain closed.
+
+Review hardening: lock-free progress readers ignore only the exact unpublished
+atomic temporary filename pattern, never remove temporary files, and reject
+unexpected committed names. Export size limits apply before sealing and
+Markdown normalizes CR/LF for literal rendering only. Acquisition receipts
+bind the exclusive intent and bounded downloader ID evidence; stdout is
+written to an isolated file rather than captured into unbounded RAM. Existing
+unsealed acquisitions remain blocked, with no automatic replay.
+
+### WP5-A / WP6 cross-cutting audit (2026-12-01)
+
+Baseline febb06eeeebfdd99ba8ea0418d0defec5d719c58, CI #278: Ubuntu 705 pass,
+1 platform skip; Windows 706 pass; ConPTY UNKNOWN (incomplete synthetic
+ evidence). All 44 changed-file paths were inventoried and retrieved for a
+risk-focused review of dispatch, persistence, validation, fixture tests,
+public CI and documentation. This is not independent exhaustive formal
+verification. Findings and fixes:
+
+- Timed pilot historically created a claim before the model fence in
+  stage_window. Check the same hard fence before environment/preflight and
+  again immediately before creating the claim; exact boolean authorization.
+- Reject nested Git worktree targets in research paths and manifest asset/
+  output validation. Reject duplicate JSON keys and nonfinite constants in
+  manual manifest/receipt readers; no historical artifact rewriting.
+- Statusline and synthetic journals reject production ancestry, not only
+  the selected directory. Automatic callbacks skip unmatched workspace
+  state, and use a unique durable ownership token before removing a lock.
+- Differential candidate hashes must be canonical SHA-256 and counts exact
+  integers. Reject contradictory nested model/approval/input claims in
+  historical diagnostic review, including bool masquerading as integer.
+- Progress readers validate canonical reservation and settlement contents,
+  run-policy/plan/chunk association and settlement-to-reservation linkage,
+  not just a matching raw hash. A non-failure end record must have no
+  unresolved reserved count. Progress remains nonauthoritative metadata.
+
+New regression tests exercise these failures without model calls or network
+media. Existing approvals, claims, diagnostics and transcripts are not
+modified. All live gates remain hard-closed. Windows, actual AGY model/input
+identity and real Statusline/ACP/MP4 transport remain unverified. New CI and
+an updated pinned acceptance script are required before operator execution.
+
+Legacy GUI audit follow-up: tools/agy_media_probe.py previously allowed
+attachment-only runs to write fixed screenshot/status/manifest names and
+launch a known fallback-prone model outside the managed diagnostic scope.
+The old GUI route is now retired before any preparation or GUI action;
+dry-run and historical analysis helpers remain available. The managed
+wp5_capability_probe is the only retained new no-submit GUI diagnostic;
+this audit does not authorize repeating it. Central research MP4 validation
+and legacy lecture FFmpeg inputs now explicitly limit protocols to file,pipe,
+matching the existing WP4 physical planner. This is a local-protocol fence,
+not OS process isolation or a malicious-media sandbox.
+
+### WP5 real ACP connection boundary / final acceptance plan
+
+Baseline c2a84313791637d9dfc1ac27c4ac36532956d9f5, CI #280 passed Windows
+712 and Ubuntu 711 (one platform skip). Local no-submit acceptance completed
+on that baseline. Catalog evidence: Carbon, Hydrogen, Neon high exact rows;
+account availability and actual selection still UNKNOWN. No completed
+diagnostic or approval may be replayed. Actual native ConPTY marker absent.
+
+Official contracts: https://antigravity.google/docs/cli/acp/ and
+https://antigravity.google/docs/ide/extensions/acp/;
+https://agentclientprotocol.com/protocol/v1/content and
+https://agentclientprotocol.com/protocol/v1/session-config-options.
+ACP stdio real connection adapter implements only initialize and optional
+session/new with empty MCP list. Explicit confirmation, native executable,
+new isolated empty workspace, exclusive attempt, bounded frames/notifications,
+timeout, exact child shutdown and redacted immutable report. Real startup
+can use cached credentials/network and create AGY-owned logs or sessions.
+No auth, tool response, model selection mutation, prompt, retry, or fallback.
+The fixed Python stdio peer exercises the same transport in offline CI.
+No actual AGY connection performed during development.
+
+Statusline is TUI-scoped in public documentation, not confirmed ACP-scoped.
+The existing disabled draft remains disabled; correlate a supplied candidate
+slot only if workspace, requested model, session digest and version match.
+Even matching labels never certify effective provider model or media ingress.
+The native ACP v1 content union has no standard video block. Neither audio
+nor generic embedded resources are proof of native MP4. Do not send an
+audio/text-only substitution or invent an extension. Model selection and
+generation remain hard-blocked.
+
+WP6 conservative Windows new-export path budget counts UTF-16 units including
+the actual immutable temporary filename structure. Fail before bundle
+publication, suggest shorter private root; existing sealed reads unchanged.
+This mitigates, but does not prove the cause of, the prior local path failure.
+Reject URL control characters and duplicate blank watch IDs.
+
+Final acceptance design (not executable live approval):
+1. Pin successful CI and commit; reuse sealed baseline local report, check
+   production history/approval unchanged, isolate a short private work root.
+2. With explicit no-prompt connection authorization, run one ACP handshake
+   and optional empty session, record declared capabilities and session model
+   / effort candidates. No automatic login, settings edit or retry.
+3. Stop unless a documented and locally verified MP4 input contract and
+   effective model/effort pre-submit evidence exist. If unsupported, select a
+   separately reviewed alternative; do not auto-switch transport or model.
+4. After implementation and separate explicit approval, pin one new 300s
+   source window, model, effort, prompt, media SHA, transport, prior budget
+   and approval generation. Require both --sandbox and
+   --dangerously-skip-permissions for actual generation; reserve before
+   dispatch, capture raw response and settle. A second distinct chunk may
+   be separately authorized only after first settlement, to prove sequential
+   behavior. Stop on uncertainty, timeout, partial/invalid capture or mismatch.
+5. Export original response with missing spans, verify sealed artifacts and
+   history, report actual evidence separately from self-report. No automatic
+   restoration, budget refund, retry, default model change or main merge.
+   Until step 3 succeeds no executable final live script can be approved.
+
+ACP follow-up: supplied-turn review uses bounded newline frames, same session
+digest, one message identity, text chunks only, and exact end_turn response
+ID. Thought chunks are not appended; tool requests, foreign sessions,
+multiple message IDs, extra terminal frames and noncomplete stop reasons
+block. Raw input is not rewritten, no settlement or prompt sender exists.
+Configuration-change notifications invalidate initial label candidates.
+Correlation checks model and effort labels separately; evidence is still
+candidate-only and observed through the matched response, not ongoing state.
+Windows export path budget uses the actual current PID and measures before
+filesystem lookup; existing sealed bundles are read and verified, not rewritten.
+
+Additional documented alternative: https://antigravity.google/docs/hooks/
+describes a workspace .agents/hooks.json PreInvocation event with modelName,
+lastUserInput, cwd and conversationId, and a terminationBehavior=terminate
+response. No authenticated native MP4 digest or independent effort proof is
+documented in that payload. A disabled termination-only private hook draft
+now records at most one scoped redacted candidate and emits the constant
+terminate response even on callback parsing or import failure. The synthetic
+test invokes the generated Python callback directly, never AGY. Hook loading,
+Windows shell execution, actual pre-provider timing and termination behavior
+are not verified. Do not install, enable or submit a prompt on the assumption
+that this guard works. Any future intentional hook-triggering submission
+requires explicit authorization for possible provider ingress if the hook
+is absent or fails. ACP model selectors now read flat or grouped choices,
+retain only known variant/base and effort candidates, and treat base+effort
+as a candidate combination, never account availability or selection proof.
+
+CI #283 Windows regression follow-up: 722 of 724 unit tests completed
+without errors; two export fixtures were rejected by the new conservative
+Windows temp-path budget. Ubuntu passed 723 with one platform skip. Keep
+the product guard and all export assertions unchanged. Workspace test
+fixtures use the isolated Windows RUNNER_TEMP parent when available and
+short directory names. The long-path integration regression invokes the
+real Windows budget calculation on both platforms and verifies that no
+export directory is published, instead of injecting a synthetic error.
+No live calls, settings changes, history rewrites or approval changes.
+
+### ACP selector delta after CI #284
+The real no-prompt report established v1 initialize/session-new on AGY 1.5.16,
+with image/embeddedContext true, audio false, known Carbon/Neon/Hydrogen base
+choices and low/medium/high effort. Carbon was a comparison target, not set;
+the initial model label differed. Reuse that evidence; no repeat of its probe.
+ACP v1 https://agentclientprotocol.com/protocol/v1/session-config-options
+specifies session/set_config_option and a complete configuration readback.
+New explicitly confirmed selector probe pins the native executable SHA,
+opens one fresh isolated empty session, changes at most model then effort
+using exact advertised IDs/values, and reads back both settings. No-op
+selectors are not sent. Duplicate selectors, target ambiguity, unrelated
+settings changes, foreign notifications, conflicting config updates, errors
+and timeout stop without retry. Known current base/variant and effort are
+reported, not arbitrary private labels. Model/effort candidates are not
+provider proof. No generation method exists; agent-owned setting persistence
+and descendant cleanup are not verified. No model default changes or native
+MP4 support are inferred. Actual selector mutation requires separate consent.
+
+Final no-submit preflight verifies the existing physical-window binding,
+both local MP4 copies, historical prompt hash and absence of a reference.
+It does not relabel or reuse the old plan as a new executable Carbon plan.
+It checks selector report structure, request count, session and readback
+consistency, and confirms that the actual production model fence remains
+closed. A separate supplied TUI-candidate comparison checks only one
+explicit TUI session, never borrows ACP observations. Native MP4 delivery,
+actual hook timing, effective provider model and real settlement remain
+unverified. Configuration update conflicts and mode changes are rejected.
+The final no-submit script reuses CI #284's sealed actual ACP report and
+its historical baseline; runs only new selector and preflight tests;
+pins the installed executable to the prior hash; and asks once for explicit
+selection consent. No new generation, downloads, approval, hook installation
+or prior connection replay. Actual selection is a new empty-session
+configuration experiment, not a repeat of the earlier read-only connection.
+
+### Final acceptance bounded release contract (after CI #286)
+Actual user report FINAL_NO_SUBMIT_CHECKS_COMPLETE_LIVE_BLOCKED confirmed
+Neon/high -> Carbon/high same ACP session, one set_config_option, no prompt,
+17 local tests passed, executable unchanged, prior 300s input and history
+preserved. Do not replay this connection. ACP audio false, native MP4 unknown.
+Final acceptance is explicitly MANUAL, at most two separate staged 300s
+Carbon High single-slot plans with distinct source assets and media bytes.
+Plan two only if a second lawful existing local source is available; no
+implicit download. Never relabel the old Flash plan; prepare a new offline
+plan from the exact verified local clip and retain its source lineage.
+release-preview binds plan/media/prompt hashes, original generation count,
+policy and history digest, and cumulative reservations. No approval is created.
+After an independently verified TUI live model/media contract exists, approve
+slot one only via existing preview/commit, reserve once through existing
+production controller, capture paired traces and settle. The release_scope
+check inside production.run's controller lock enforces exactly one request,
+correct approval generation and order; the existing hard model quarantine
+remains intact. No accessible live CLI shortcut is added. Do not patch or
+bypass the fence. After slot one, validate response COMPLETE self-report,
+full-window human listening and critical terms/numbers/no material invention
+with response/media-hash bound review; export the sealed bundle. Any partial,
+unknown, mismatch, timeout, unsettled reservation or failed review stops.
+Slot two requires a separate one-call generation after successful slot one;
+no second slot if only one requested. Afterward release-audit rechecks the
+original history and all new generations, exact settled responses, reviews
+and export/capture identity. Structural acceptance cannot assert provider
+model, MP4 delivery, AUTO capability or release readiness. No main merge
+without explicit review. Existing closed/archive records are not rewritten.
+A provider-confirmed model/effort and native media contract are still blockers;
+operator declarations, ACP config readback or self-report cannot substitute.
+If pre-provider proof is impossible, a separate owner decision on a tightly
+bounded experimental exception is required; no such exception is implemented
+or authorized. A blocked attempt never releases the reservation or retries.
+
+Exact input clone: release-stage-exact uses the existing full 300s historical
+physical window and source identity, verifies the explicit old media SHA,
+creates a new Carbon plan and byte-identical MP4 copies without re-encoding.
+Canonical lineage is retained and bound into release preview/audit. Existing
+complete unstarted clones can be read; incomplete clones are not overwritten.
+A second distinct, already available 300s source is optional; no download.
+Release export audit checks the actual persisted response text in addition to
+bundle/hash links. No new production approval is produced by staging.
+Pinned TUI launch candidate is separate from live dispatch. It uses native
+executable hash and exact Carbon base ID plus high effort, with both required
+flags. It can be used only in isolated diagnostic staging; the normal live
+model fence and old launch contract are untouched. This does not prove the
+installed TUI accepts those flags. No model/effort or MP4 claims are promoted.
+
+Final guarded CLI commands: release-approval-preview, release-approve and
+release-run-step use the same hashed contract and reviews/bundle mapping.
+The actual production gate is checked even before a release-specific approval
+can be created. Exactly one slot is allowed at a time; the predecessor must
+be settled, COMPLETE self-report, hash-bound human-reviewed and have a sealed
+verified export matching the original response text. Pin native executable
+SHA in the contract. After (and only after) the existing live gate passes,
+production release staging uses the pinned native Carbon base+high candidate
+and a fresh same-window UIA/launcher candidate veto before the existing
+manual-submit intent. Missing or ambiguous UI evidence stops and preserves
+any reservation; no automatic replay. UI candidates cannot authorize live
+execution or prove native media bytes. No automatic Enter. The former hard
+quarantine is unchanged, so these CLI commands cannot currently dispatch or
+grant release approval. No diagnostic window is launched in offline tests.
+
+Release generation seals now include the acceptance contract SHA and slot
+number; generic run cannot bypass that bound scope. Prior generations retain
+their original schema. Release audit also requires the stored TUI observation
+hash and executable pin, without claiming model/attachment proof. WP6 status,
+batch status, stage and export reuse the already-held controller lock for
+production snapshots; this fixes nested exclusive lock acquisition on a
+production root. End-to-end synthetic tests exercise real generation,
+reservation, claim, response trace, settlement, human-review gate, WP6 export,
+second slot and third-slot rejection. The actual hard model gate is never
+patched outside a synthetic test. No live submissions are made by these tests.
+
+Release pre-invitation failures close only the owned staged TUI window when
+possible, retaining the reservation and any intent. Unknown close requires
+operator recovery; no replay or provider non-use inference. Synthetic trace
+fixtures serialize each JSONL row on exactly one physical line.
+
+
+### Owner-authorized development: single release experiment (provider evidence pending)
+
+The ordinary model fence is unchanged. A distinct experimental contract schema
+is available only via release-preview --experimental-one-shot for exactly one
+byte-identical historical 300s Carbon High clone with verified lineage. The
+preview is not an approval. Its approval proposal digest binds the release
+contract digest. Separate release-approve and release-run-step require the
+explicit --acknowledge-unverified-provider-media flag in addition to their
+existing approval/authorization confirmations. The sealed generation records
+the experimental scope; at most one experimental generation per runtime
+history is allowed, even if closed without use. No automatic retry/refund.
+Under the controller lock the run rechecks the contract, approval, executable,
+budget and exact reservation; the stage path also checks the reservation and
+creates an exclusive launch marker before launching. The model/effort/prompt/
+attachment candidate veto still applies; mismatch closes the owned window when
+possible and retains the reservation. The operator alone submits once, after
+the manual intent, never via script Enter. This limits local reservations and
+submission invitations, not provider-internal calls; invisible provider fallback
+and media ingress are not proven. A captured response must carry the experiment
+contract digest; audit still requires fidelity review and sealed export and
+never grants release readiness, AUTO/ASSISTED or main merge. No current local
+approval, reservation, model call, or provider evidence is implied by implementing
+this contract.
+
+
+### WP5-R: stopped experiment and observation boundary
+
+A stopped pre-invitation attempt remains consumed; no reservation refund, second
+experiment, or replay is granted. The original observation hash cannot recover
+the missing predicate values. New TUI reductions retain bounded typed
+MATCH/MISMATCH/UNKNOWN predicates and reasons without raw window text or process
+command lines. Missing or incomplete scope stays UNKNOWN; a visible conflicting
+label or warning vetoes. The legacy positive gate remains strict.
+
+The three observation channels have different trust boundaries:
+
+* ACP same-session config readback: historical selection candidate, not a
+  current TUI session, effective provider identity, or native MP4 capability.
+* ConPTY: only the existing fixed synthetic child feasibility result is
+  supported. No actual AGY terminal transport or generation lock is verified.
+* UIA: current-window visible labels, prompt candidates, and process census;
+  not provider ingress, complete input bytes, or safe submission control.
+
+The offline release-observation-preflight command validates the existing
+historical local input binding and reduces supplied evidence from these
+channels separately. It cannot join unrelated session identifiers or turn
+candidate consensus into provider proof. The state sequence is local input
+verified, candidates reviewed, isolated transport unverified, blocked. There
+is no verified pre-submit transport capable of preventing generation during
+preparation. Until there is one, experimental approval commit and every
+experimental production reservation and lower-level dispatch are blocked by
+WP5_ISOLATED_PREPARATION_TRANSPORT_UNVERIFIED. The former experiment can be
+audited without opening the gate. Ordinary historical/recovery routes and
+generic model quarantine are unchanged. No UIA relaxation, new hook
+installation, real ACP session, or AGY launch is part of this revision.
+
+A future isolated adapter must prove controlled input and absence of
+submission authority during preparation, stable executable/session identity,
+and exact input binding before a separate approval and single reservation.
+A prepared session must not survive an ambiguous close, mismatch, timeout,
+or lock loss. Any such event stops without replay; provider identity and
+media ingress require independent evidence. This is a design constraint,
+not an implemented live adapter.
+
+release-stopped-audit reads the exact experimental contract, run start/end,
+reservation checkpoint, claim and launch evidence under the controller lock.
+It compares the private baseline with current session directory names and
+checks the absence of manual intent and captured artifacts. The redacted
+audit digest binds release-stopped-review to that exact stopped attempt.
+Explicit inactive confirmation and a fresh identical audit are mandatory;
+review appends the existing REVIEWED_FAILURE ledger record, never refunds
+or creates a generation. If new/missing session directories or capture
+artifacts appear, this specialized review is blocked. No absence of provider
+calls is inferred. Already reviewed attempts remain auditable. Existing
+private production records are not changed by code development.
+
+
+### WP5-T: ACP-first transport feasibility (offline only)
+
+Protocol references reviewed for this design:
+- https://agentclientprotocol.com/protocol/v1/initialization
+- https://agentclientprotocol.com/protocol/v1/content
+- https://agentclientprotocol.com/protocol/v1/prompt-turn
+- https://antigravity.google/docs/cli/acp/
+- https://antigravity.google/docs/cli/prompting
+- https://antigravity.google/docs/ide/extensions/acp/
+- https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session
+
+ACP v1 has no dedicated video content block. Embedded resource blobs can
+encode binary bytes, but the advertised embeddedContext capability and the
+TUI video attachment documentation do not establish native video/audio
+model ingress via ACP. Resource links or file-reading tools are not
+equivalent; do not disguise video as image/audio. A single prompt turn may
+involve multiple internal model exchanges. Provider-internal count cannot
+be established by counting client RPCs.
+
+transport-preflight binds the exact previously staged 300s Carbon clone,
+lineage, both local byte identities, native executable hash and current
+ledger summary under the controller lock. Optionally reuse the pinned
+final no-submit wrapper: verify its SHA, executable pin, selector readback,
+historical input and the original local source again. The old ACP session
+hash is historical only; it cannot identify any new session. The media
+descriptor calculates Base64 overhead without constructing a real prompt.
+There is no automatic fallback, reservation, approval, or AGY connection.
+
+The actual existing metadata connection code now uses one metadata-only
+writer: initialize, session/new, at most two same-session advertised
+selector changes. A short write stops without replay. No prompt writer,
+auth request, permission response, or arbitrary RPC is added. Previously
+approved metadata diagnostics are still opt-in; this revision runs none.
+
+transport-rehearsal exercises a fixed in-memory synthetic peer with the
+existing ACP metadata exchange, same-session configuration readback, a
+sealed synthetic input binding, explicit synthetic approval, one synthetic
+reservation, and one in-memory prompt/capture. The resource blob contains
+only a fixed non-video fixture; no real media or caller-defined endpoint
+can be sent. Concurrent submit attempts, mutation, cancellation and
+response faults preserve consumption and prevent retry. The in-memory
+reservation is not a persistent production ledger. Existing production
+tests independently cover durable reservation and failure review.
+
+ConPTY remains an alternative research path: future implementation needs
+a uniquely owned process, bounded output, exclusive input writer (no
+interactive keyboard/clipboard injection), verified media handoff and
+cleanup. The current fixed synthetic-child smoke is not sufficient. UIA
+is observation/veto only, not submission authority. Do not select a
+fallback on ACP error. Production approval/reservation/dispatch fences
+from WP5-R remain unchanged until a verified current-session adapter and
+native MP4 contract exist and a separate owner authorization is recorded.
+No real prompt, new approval, reservation or release is enabled by this work.
+
+
+### WP5-U: owned terminal fixture and transport acceptance (offline only)
+
+CI #295 recorded incomplete native synthetic evidence but only printed the
+aggregate status. The failed predicate is not recoverable from that log.
+The original child wrote a marker and exited after 0.2 seconds; terminal
+render timing is a hypothesis, not a confirmed cause. The revised fixed
+Python child announces readiness, receives one fixed input line, emits a
+hash of the received line and its process ID, and waits for a fixed control
+ACK before exiting. The worker makes at most two bounded fixed pipe writes;
+short or failed writes are not replayed. No AGY, real input or ledger is used.
+The native result records independent missing predicates, wait/exit status,
+read error, Windows build and bounded output hash, without raw terminal data.
+Native success requires all old predicates plus readiness, exact input hash,
+ACK and PID evidence. This is a synthetic fixture, not an AGY adapter.
+
+Microsoft documents independent input/output servicing and output drain
+through pseudoconsole closure. Since Windows 11 24H2, ClosePseudoConsole
+can return before disconnection; earlier versions can block indefinitely.
+Keep the bounded parent watchdog and independent reader. References:
+- https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session
+- https://learn.microsoft.com/en-us/windows/console/closepseudoconsole
+
+ACP v1 ContentBlock has no dedicated video type. EmbeddedResource blob
+supports binary Base64 and optional MIME type; embeddedContext is not a
+video capability. Resource links are references, not verified native model
+media ingress. A native extension needs explicit negotiation and vendor
+support. File access, attachment UI and ConPTY terminal bytes are likewise
+not proof of provider video/audio ingestion. ACP remains a research-first
+candidate, ConPTY an owned transport research alternative, UIA observation
+only. No automatic fallback. Provider model/effort are unverified even
+with ACP selector readback, UI footer or a client-side trace alone.
+
+Acceptance remains HOLD: require current executable/session/input identity,
+no-submit isolation, exact model/effort without fallback, verified native
+MP4 ingress, correlated response capture, durable one-slot reservation and
+consumption, and separately authorized single dispatch. A prompt turn can
+include multiple provider exchanges; client count is not provider count.
+No synthetic report opens the existing production fence. Prior stopped
+reservation remains consumed and no new approval is created.
+
+The separate wp5_terminal_rehearsal.rehearse module has a fixed in-memory
+terminal peer and 21 scenarios. It binds synthetic input, process and
+session identities, refuses early submission, records synthetic approval
+and reservation hashes, consumes before a single write, and permanently
+stops on partial write, response mismatch or teardown fault. This is not
+the native handshake: faults are injected in memory and no OS child,
+real ledger or provider is touched. Concurrent submission is serialized.
+The new module can be exercised by the ordinary offline unit suite.
+
+References for ACP extension negotiation and vendor TUI behavior:
+- https://agentclientprotocol.com/protocol/v1/extensibility
+- https://antigravity.google/docs/cli/acp/
+- https://antigravity.google/docs/cli/prompting
+
+Architecture criteria are deliberately non-compensatory: absent current
+native media proof or no-submit isolation is a release veto regardless of
+other strengths. ACP offers structured session updates and configuration
+readback; ConPTY offers owned character streams but no structured media
+transport; UIA can corroborate or veto visible candidates but cannot
+authorize submission. All three lack verified provider routing. No actual
+transport implementation or native attachment mechanism is enabled.
+
+
+#### WP5-U follow-up: CI #296 native child stdio isolation
+
+CI #296 completed successfully: Windows 770 pass, Ubuntu 769 pass and one
+Windows-only skip; public snapshot 166 files and zero violations. Native
+ConPTY remained UNKNOWN on build 26100: process exit 7, wait 0, drain true,
+read error 109, 115 output bytes, no truncation, but READY, input write,
+input hash, PID, response marker and ACK were all absent. The old child
+returned 7 on input/ACK mismatch. This is consistent with an unexpected
+standard-stream binding, not definitive proof of redirected handles.
+
+The fixed native child now explicitly opens CONIN$ and CONOUT$ with
+CreateFileW, verifies console modes, and uses ReadConsoleW/WriteConsoleW
+with exact lengths and stage-specific exit codes. It reports a bounded
+three-bit mask of the original standard handles that are consoles, via
+its actual terminal output. All prior handshake predicates remain required;
+missing/invalid mask also prevents PASS. The current interpreter's base
+executable is used for the child to avoid a venv launcher PID mismatch.
+No real AGY, prompt, external endpoint or production ledger is introduced.
+The fixture protocol is independently unit tested, including early failure
+and no retry. Actual Windows success remains pending the next CI.
+
+References:
+- https://learn.microsoft.com/en-us/windows/console/console-handles
+- https://learn.microsoft.com/en-us/windows/console/getstdhandle
+- https://learn.microsoft.com/en-us/windows/console/readconsole
+
+
+### WP5-V: remaining offline transport integration (after CI #297)
+
+CI #297: Windows 772 pass; Ubuntu 771 pass and one Windows-only skip;
+public snapshot 166 files, zero violations. The native fixed child passed
+all handshake predicates on build 26100. std_console_mask=0 supports the
+stdio-binding hypothesis, but the executable and console modes changed
+too, so this is not an isolated causal experiment.
+
+Remaining offline work is split into native lifecycle evidence, disposable
+durable journal integration, production-ledger contract regression, and
+the operational acceptance boundary. Do not duplicate existing WP4/WP5
+ledger, 12-chunk pause/resume, and synthetic MP4 export tests.
+
+Native fixed-child fault cases: explicit nonzero exit after ACK, timeout
+with ACK withheld, cancellation after response, deliberately incomplete
+input prefix, and wrong input. The parent records write counts, process
+exit verification, termination outcome, handle close failures, reader
+join and pseudoconsole-close return. A fault's observed expected behavior
+is not a successful transport. A prefix write is a controlled partial
+delivery, not evidence of an OS-generated short WriteFile result. Native
+tests require all expected fault predicates; unsupported/incomplete
+native evidence cannot be called PASS. A hard watchdog timeout still
+cannot prove complete cleanup of every descendant/console server.
+
+native-rehearsal is a fixed, temporary-root-only command:
+  python -m ytresearch transcribe native-rehearsal --chunks 3
+  python -m ytresearch transcribe native-rehearsal --chunks 3 --fault nonzero_exit --fault-chunk 3
+
+It uses the existing append-only FixtureJournal, rereads durable
+SUBMIT_INTENT before each fixed native smoke, and stores a canonical
+receipt bound to the intent, fixed input hash and report hash before
+settlement. Missing/tampered settled receipts block continuation.
+Interrupted or failed reservations cannot replay; pause/resume can
+continue only untouched chunks. The native worker is not a prepared
+same-session AGY adapter. The public CLI accepts no caller root or
+payload. Separately, a production-controller test exercises the existing
+real ledger in a disposable test root with the in-memory terminal peer
+under the external-call guard; no actual native media or production
+dispatch path is added. The historic ConPTY summary remains a candidate
+only; a new strict schema flag distinguishes current fixture evidence.
+
+Release remains HOLD. The offline acceptance contract has non-compensatory
+requirements: validated current executable and session, verified
+pre-submission isolation, exact current prompt and native MP4 identity,
+effective model/effort without fallback, durable approval and reservation
+before any possible submit byte, one dispatch and correlated response,
+verified settlement, explicit human fidelity/export review. Current
+evidence does not satisfy these requirements. No new AGY connection,
+provider call, approval, real reservation, or fallback is enabled.
+
+Remaining after these fixtures: Windows full regression and actual native
+fault evidence; hard-watchdog child/descendant cleanup verification;
+true OS-level short-write or failure observations; actual AGY isolated
+staging and native MP4 ingress, current provider model/effort, production
+adapter integration and explicit owner-authorized live acceptance.
+
+
+### WP5-V7: owned native lifecycle and settlement integrity
+
+Baseline CI #298: Windows 781 passed; Ubuntu 778 passed and three
+Windows-only skips; public audit 168 files, zero violations. New evidence
+must be collected at the new commit, not inferred from this baseline.
+
+The fixed ConPTY worker now starts with an unnamed, non-inheritable Job
+Object, KILL_ON_JOB_CLOSE readback, creation-time JOB_LIST and suspended
+startup. Membership is verified before resume. No breakaway or unowned
+fallback is allowed. The Windows-only lifecycle tests hold independent
+worker and fixed ConPTY child handles and exercise forced worker exit and
+watchdog expiration, then close the Job and wait on both process handles.
+These checks do not prove console-server or every kernel resource cleanup.
+The separate broken anonymous-pipe test closes the read endpoint and
+records a single real WriteFile failure, not a ConPTY endpoint short write.
+The existing intentional prefix-write fixture remains distinct.
+
+The native disposable journal uses an OS-held nonblocking run lock and
+a separate canonical settlement seal binding the receipt to the settlement
+event. Interruptions after worker return, receipt write and pre-settlement
+seal are blocked on replay. Local hashes and file locks are not an external
+trust anchor; wholesale coherent rewriting/deletion of the journal, lock
+and seals is outside this integrity guarantee. No production ledger is
+modified and no external-call guard is disabled.
+
+References:
+- https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects
+- https://learn.microsoft.com/en-us/windows/win32/procthread/nested-jobs
+- https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute
+- https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-writefile
+
+All new Windows results are pending CI. Actual AGY staging, provider
+identity/effort, native MP4 delivery, live authorization and release
+remain unverified or blocked. No actual connection or model call.
+
+
+V7 extends the existing native sequential regression to six planned
+chunks, pause after two, fixed failure on the fifth, and zero attempts on
+reopen (one untouched slot remains). This is a bounded stability check,
+not proof for 720 native chunks or long-term resource leak absence.
+
+Read-only local PE inspection (optional, explicit fixed-drive agy.exe):
+  python -m ytresearch.wp5_static_media --exe <absolute-local-agy.exe>
+
+No execution, network, config/credential discovery, raw strings or path
+emission. Only PE metadata, SHA-256 and fixed literal presence; these do
+not attest AGY identity, attachment handling or actual provider delivery.
+The documented interactive CLI supports MP4 attachments, whereas ACP v1
+has no dedicated video block; embedded resource support is not proof of
+video/audio delivery. The executable was not available in the development
+environment. The historical ACP report is not current authorization.
+
+Optional combined fixed-fixture collector:
+  python -m ytresearch.wp5_v7_acceptance
+  python -m ytresearch.wp5_v7_acceptance --static-exe <absolute-local-agy.exe>
+
+The aggregate distinguishes structural synthetic checks from authenticated
+CI and operational proof. It cannot establish current CI success or grant
+live authority. OFFLINE_IMPLEMENTATION_COMPLETE and
+OFFLINE_REGRESSION_VERIFIED remain UNKNOWN in this local collector.
+Actual transport/model/media/effort remain UNKNOWN, release HOLD, and
+live execution false. This is not a substitute for reviewing the exact
+new commit's Windows/Ubuntu and public audit logs.
+
+References:
+- https://agentclientprotocol.com/protocol/v1/content
+- https://antigravity.google/docs/cli/acp/
+- https://antigravity.google/docs/cli/prompting
+
+
+### WP5-V8: CI #299 adjudication and final offline evidence
+
+CI #299 (46815047719, head 720d3fe3585247e1ad249b197281217084f74812):
+Windows 789 pass, one failure; Ubuntu 785 pass, five Windows-only skips;
+public snapshot 173 files, zero violations. Normal ConPTY passed, all
+five original native fault predicates passed, nested Job membership and
+both forced-worker and watchdog lifecycle probes passed. Six planned
+chunks produced four settled, five consumed and one untouched slot.
+The only failed assertion was actual anonymous Pipe WriteFile error
+232 (ERROR_NO_DATA) versus expected 109 (ERROR_BROKEN_PIPE).
+The raw error is retained; these two closure codes alone are accepted
+with FALSE, zero bytes, one attempt and verified handle cleanup.
+This observed alternative is not a claim that Microsoft guarantees 232
+for every anonymous pipe; see the official system error codes.
+New closed-input ConPTY fixture writes once to the original input writer
+after owned child exit, pseudoconsole closure and output drain. It is
+distinct from the independent pipe fixture and intentional prefix write.
+Actual OS-generated short write remains unverified.
+
+Added an injected Job attribute failure fence (no create or resume),
+eight sequential parent-handle count samples after warmup (bounded
+current-process evidence only), real subprocess kill/reopen at durable
+journal boundaries, and a fixed native smoke integrated into the
+existing disposable production ledger test transport without changing
+the external-call guard or any real production adapter. All new native
+evidence is pending new CI. No actual AGY, provider, approval or reservation.
+No external tamper-proof journal seal or long-term global handle audit
+is asserted. No static executable inspection was performed here.
+
+References:
+- https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--0-499-
+- https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-writefile
+
+
+The CI unit-suite command now runs through a fixed evidence collector.
+It streams the original test output, requires exactly the expected
+Windows scenario markers and verifies their structural predicates.
+Ubuntu requires the portable crash/lock/no-replay evidence only.
+WP5_OFFLINE_ACCEPTANCE and its SHA-256 bind the report to the PR head,
+actual checked-out SHA, run ID and attempt. The report cannot authenticate
+itself; review the exact GitHub job result and original logs separately.
+The subsequent preflights and separate public audit remain mandatory.
+No claimed full workflow result is manufactured from an in-progress job.
+OFFLINE_IMPLEMENTATION_COMPLETE remains PARTIAL for the explicitly
+unverified OS short-write, global cleanup and external integrity boundaries;
+actual transport, native MP4, model and effort remain UNKNOWN.
+
+
+### WP5-V9: required offline scope exit and static identity regression
+
+CI #300, run 46817542487 at head 9c222d1aafde344f9f3db1b51337709a4ee5f4d7:
+Windows 797 pass, one error; Ubuntu 789 pass, nine skips; public audit
+176 files, zero violations. Both aggregate reports were produced. Windows
+all nine required native evidence predicates true, six native faults true,
+closed-input and anonymous pipe errors 232 with zero bytes and one write,
+four crash checkpoints with zero replay, disposable production ledger
+two consumed and one remaining, eight repeated parent handle samples
+227 with zero delta. Only failure: STATIC_PATH_CHANGED on synthetic PE.
+Python Windows stat/fstat identity fields may differ. This is a supported
+explanation, not a measured per-field diagnosis of the failed runner.
+Do not weaken identity checking: use identical opened-handle observations
+and native 128-bit FileIdInfo with volume ID and size/write metadata;
+deny write/delete sharing during inspection and reopen before closing the
+first handle. The explicit local-file mode rejects reparse points, nonfixed
+drives and mismatched final handle paths. No arbitrary filesystem sandbox
+or vendor signature verification is asserted.
+
+The required bounded offline scope is implemented, but exit requires
+exact-head final Windows and Ubuntu full workflow success, public audit,
+and complete aggregate evidence. No retrospective PASS from old CI.
+OS-generated short-write reproduction, all system/kernel cleanup,
+unbounded duration stress, and externally anchored tamper resistance
+are documented assurance limits, not independent blockers for a bounded
+offline exit. Actual short/error writes must still fail closed; actual
+owned lifecycle cleanup and durable integrity remain live requirements.
+If stronger threat model or long-duration operation is requested, these
+limitations require new acceptance criteria before that operation.
+External trust anchor is not fabricated or claimed.
+
+Standalone read-only preparation, no repo imports or subprocess:
+  python -I -B wp5_static_media.py --prepare --exe <absolute-local-agy.exe>
+
+The same source can be downloaded from the exact reviewed commit after
+CI. Only stdout JSON is emitted. It checks PE identity/hash and fixed
+literals, compares the historical hash without granting trust, and
+enumerates still-required evidence. It does not read configuration,
+credentials, prompts, media, production ledger, prior diagnostic files,
+or AGY sessions. Ledger validation remains a separate later prerequisite
+rather than silently claimed from inherited state. No login, network,
+execution, new approvals, reservations or replay. Static preparation is
+not operational acceptance; release HOLD, actual transport BLOCKED.
+References:
+- https://docs.python.org/3.12/library/os.html
+- https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfileinformationbyhandle
+- https://learn.microsoft.com/en-us/windows/win32/api/fileapi/ns-fileapi-file_id_info
+
+
+### WP5-V10: CI #301 exit review and Windows path normalization
+
+CI #301 (46821737673, head ae23f2290a65c0a60377f5ec576b3e12a68c1f7c):
+Windows 800 pass, one error; Ubuntu 791 pass, ten skips, all subsequent
+preflights passed; public audit 176 files, zero violations. Both aggregate
+JSON hashes independently matched. Windows all nine native predicates
+and six fault scenarios passed again; eight parent handle samples 227.
+The prior STATIC_PATH_CHANGED test now passed. The new Windows native
+strict-path test reached STATIC_RESOLVED_PATH_MISMATCH after successful
+direct handle identity and write-sharing checks. Windows later preflights
+were skipped, so offline exit is NOT_MET; no release promotion.
+
+The normalized final handle name can differ from the original spelling
+(e.g. a temp directory with a DOS 8.3 alias). This is a plausible cause,
+not an assertion of the actual undisclosed failing path. Expand the
+requested name independently with GetLongPathNameW, validate both
+original and expanded fixed-drive non-reparse paths, then compare to
+the normalized handle result. Reject unexpected prefix, UNC/device path,
+different drive or target, alternate stream, and reparse points. Keep the
+existing native file ID, write/delete sharing restriction and re-open
+identity checks. The new portable negative test rejects unrelated targets;
+the Windows fixture additionally exercises an existing short alias if
+available. New CI must prove the correction; no safety bypass or AGY call.
+Supersedes the V9 operator script hash: do not execute the older script
+as final preparation. Exact-head full CI and aggregate evidence are still
+required before bounded offline exit. Actual transport BLOCKED; release HOLD.
+
+References:
+- https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfinalpathnamebyhandlew
+- https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getlongpathnamew
+
+CI #302 (46823754358) stopped at the public source audit because the
+portable negative test included an example profile absolute path. Replace
+it with an invented fixture-only directory. The audit rule and native
+identity/path checks are unchanged; platform suites did not run in #302.
+
+
+### WP5-V10 final bounded offline acceptance and baseline freeze
+
+Decision: **PASS / CLOSED for the defined bounded offline scope only**.
+Effective evidence: CI #303, attempt 1, completed 2026-12-02 15:36:16 KST
+(06:36:16 UTC). Frozen tested source commit:
+`9e289cf08fe0f3dda0beb01c60961d5ff18e5b86`.
+PR merge checkout: `5e7bfa44850f031ad015da6d4fde08c6f2680292`.
+PR #31 remains open/draft; main remains
+`0b56dbec10c55c310e4e29cd357645af899c05ea`.
+No merge, release, tag-triggered deployment, or live authorization.
+This is a documentation-only decision record; its descendant commit is
+not the commit tested in CI #303. Use the immutable tested SHA, not
+the moving branch tip, for the operator script and evidence.
+
+#### Final evidence
+
+- Workflow: https://github.com/mozzibara/youtube-ai-research/actions/runs/46823858924
+- Windows: https://github.com/mozzibara/youtube-ai-research/actions/runs/46823858924/job/143264021024
+  802 tests, 802 pass, 0 failure/error/skip, 849.200 s.
+- Ubuntu: https://github.com/mozzibara/youtube-ai-research/actions/runs/46823858924/job/143264021060
+  802 tests, 792 pass, 10 expected Windows-only skips, 0 failure/error, 175.088 s.
+- Public audit: https://github.com/mozzibara/youtube-ai-research/actions/runs/46823858924/job/143263966183
+  176 files, zero violations.
+- Both jobs completed all five subsequent offline preflights: WP4 shared
+  ledger, WP5 sequential submission contract, 5E worker, 5F recovery/receipt/
+  no-clobber, and 5D 12x3 contention/budget stress.
+- Windows static PE, native handle identity and denied sharing, normalized
+  path negative tests all passed. CI #299 through #302 regressions are closed.
+- Schema wp5_v9_ci_acceptance_v1; original compact JSON hashes independently
+  recomputed and matched the emitted hashes:
+  Windows `2bd946d6a541eb747e46e66549bd4afd8230f285743d381663fc8e4c9bf215a8`;
+  Ubuntu `40fc2518dea9d9b0a12f935b754c7024bc63b355c4bc1c6d8cb7e7141164bcb4`.
+  Both report bindings match the frozen HEAD, checkout, run ID and attempt.
+- Windows required_platform_evidence_complete=true; nine checks true:
+  native_success, native_faults, job_lifecycle, anonymous_pipe,
+  native_journal, journal_process_kill, disposable_production_ledger,
+  job_attribute_failure, bounded_parent_handles. Ubuntu portable
+  process-kill evidence also complete.
+- Native normal 18/18 bytes, one input and ACK attempt, exit 0, read
+  error 109, all owned cleanup predicates true; six fault scenarios pass.
+  Closed-input and independent anonymous pipe error 232, zero bytes,
+  one write attempt. Intentional partial prefix 3/18 is not an OS-generated
+  short write. Worker force-kill and watchdog verify owned child exit;
+  injected attribute failure creates/resumes zero workers.
+- Native journal six chunks: pause after two settlements, fifth fails,
+  four settled, five reserved, one remaining; reopen zero attempts.
+  Four real process-kill boundaries block contention and replay.
+  Disposable production ledger two consumed/reserved, one remaining,
+  reopen zero attempts. These are synthetic fixture budgets, not the
+  user's production ledger. Parent handles 227 before and all eight
+  samples 227, delta zero; current parent only.
+
+The emitted report deliberately says UNIT_SUITE_PASS_ONLY,
+PENDING_EXACT_FULL_CI, and VERIFY_EXTERNALLY. The external review above
+establishes full workflow success; do not rewrite or forge the original
+JSON. The independent exit decision is OFFLINE_SCOPE_EXIT=PASS,
+OFFLINE_IMPLEMENTATION_COMPLETE=TRUE (bounded scope), and
+OFFLINE_REGRESSION_VERIFIED=TRUE for the exact frozen SHA.
+
+#### Scope freeze and remaining live gates
+
+No further synthetic expansion is required absent a discovered defect
+or changed acceptance scope. OS-generated short write, global kernel/
+console-server cleanup, long-duration/720-native-chunk stress, and
+externally anchored tamper resistance remain unverified limitations,
+not independent bounded offline blockers. Reassess if the threat model
+or duration changes. Fail closed on actual uncertain writes and cleanup.
+
+Actual AGY transport remains BLOCKED, release HOLD. Current executable
+trust and ledger state, same-session isolation, native MP4 provider
+delivery, trusted effective model/effort and no substitution, actual
+durable dispatch/settlement, owned cleanup, fidelity/export, and separate
+explicit approvals remain live prerequisites. No production transport
+fence is relaxed. Approved new real model calls, AGY launches/connections,
+and ACP connections are each zero. No actual prompt, media, login,
+approval, reservation, retry, fallback, refund, replay, or production
+ledger access/mutation. Prior provider usage remains UNKNOWN.
+Previous stopped/consumed reservation is not re-authorized.
+
+#### Frozen read-only operator preparation
+
+Use only the exact tested file:
+https://raw.githubusercontent.com/mozzibara/youtube-ai-research/9e289cf08fe0f3dda0beb01c60961d5ff18e5b86/ytresearch/wp5_static_media.py
+
+Git blob `8834593b774163d78687678a56c2dbcd27a3cd09`, 13434 bytes,
+SHA-256 `1ef4b6fc75da2df68ca173bc645f26fcc1ec5d765777f9056115599962dd22a3`.
+Verify raw bytes before execution; do not normalize line endings,
+copy from rendered source, use the earlier V9 hash, or auto-update.
+Run the trusted existing Python 3.12 interpreter in isolated mode:
+
+```text
+python -I -B wp5_static_media.py --prepare --exe <absolute-local-agy.exe>
+```
+
+Supply only the explicit native executable on a fixed local drive.
+Do not execute AGY even for version/help, discover credentials, follow
+reparse paths, read production records, or retry automatically.
+The script uses standard library only, emits stdout JSON, and has no
+subprocess, network, credential, prompt, media, or ledger access.
+Download of the public source is a separate user action, not an AGY
+connection. Redirect the single JSON to a fresh operator-chosen file
+outside repository and runtime if needed; return only that report.
+On failure preserve the BLOCKED report, do not bypass checks.
+
+Schema wp5_v9_readonly_operator_preparation_v1 is retained unchanged
+from the tested script despite the WP5-V10 baseline. Exit 0 means
+STATIC_PREPARATION_COMPLETE_LIVE_BLOCKED; exit 1 means STATIC_CHECK_BLOCKED.
+Hash matching the historical binary does not attest current vendor trust
+or provider behavior; literal presence/absence does not prove MP4 support.
+No current ledger or historical diagnostic evidence is revalidated by
+this script. The checklist still includes exact-head full CI (satisfied
+by this external decision for the frozen SHA); the script does not query
+CI or self-certify it. Actual transport BLOCKED, release HOLD, live
+execution false for either outcome. Local results still need operator
+review and separate live authorization.
+
+
+### WP5-V10 operator static preparation closure
+
+Decision: STATIC_PREPARATION=PASS/CLOSED, for the bounded read-only
+inspection scope only. Frozen executable source baseline remains
+9e289cf08fe0f3dda0beb01c60961d5ff18e5b86 (CI #303). Documentation-only
+commit 62c2a835231e3a2ddf74528caf77349b4bc5a153 also passed all jobs in
+CI #304 (https://github.com/mozzibara/youtube-ai-research/actions/runs/46827295081).
+
+Operator-supplied report: wp5_v9_readonly_operator_preparation_v1,
+2158 bytes, SHA-256
+2b58b5bb75a64c93fb58aad5294feefadc459dec010741e9c02527424c42c73e.
+Independently read and hashed the uploaded bytes; record aggregate
+evidence only, not the original private report or local paths.
+Reported status STATIC_PREPARATION_COMPLETE_LIVE_BLOCKED, Python
+3.12.10, static status STATIC_PE_INSPECTED, machine 0x8664, optional
+header 0x20b, 240597392 bytes, WINDOWS_NATIVE_FILE_ID_128 and
+write_delete_sharing_denied=true. Binary SHA-256:
+eaec8e3fc809df032dd8c496a86f6d53351942ec6c5cb7215d04f2c72a85bff8
+matches the historical digest. All eight fixed literals present:
+video/mp4, audio/mp4, audio/wav, embeddedContext, resource_link,
+session/prompt, videoMetadata, inlineData.
+This is operator-supplied evidence, not signed attestation of execution
+or vendor trust; literal presence is not proof of a reachable code
+path, actual attachment, provider delivery, model or effort.
+The report records zero AGY processes, ACP connections, requests,
+new approvals/reservations; provider usage UNKNOWN; actual provider
+requests null. Current ledger and historical evidence not revalidated.
+Vendor trust, actual transport, MP4 delivery and provider identity remain
+unverified. No repeat static inspection needed unless the binary or
+trust boundary changes. Actual transport BLOCKED; release HOLD.
+Raw report stays private.
+
+### WP5 final live acceptance design — two-slot ceiling, NOT APPROVAL
+
+Status: DESIGN_ONLY / BLOCKED. No new real model calls, AGY execution,
+AGY/ACP connections, production ledger access or modifications, prompt,
+media, approval or reservation authorized by this record. Frozen offline
+implementation remains closed for its bounded scope. A later verified
+production adapter may require a narrowly scoped implementation and new
+exact-head regression; this is not a claim the frozen code can run live.
+
+Existing source contract: wp5_release_acceptance.py uses
+wp5_release_acceptance_contract_v1 with one or two distinct single-300s
+Carbon High plans, efficiency profile, one call per plan, MANUAL, zero
+retry slots, separate approval generations and mandatory prior COMPLETE
+capture, human review and export integrity before the next approval.
+preview and audit take the controller lock; they are not assumed
+strictly read-only filesystem operations. Do not invoke them now.
+The old wp5_release_one_shot_experiment_v1 is single-clone only and
+refuses any subsequent experimental generation after one was used.
+Never reuse, reset, refund or replace the prior stopped consumed slot.
+Historical ledger summary (not refreshed): consumed/reserved two,
+remaining zero, no unresolved reservation, old approval not closed.
+Revalidate before any new generation; any mismatch stops preparation.
+
+Two distinct hard fences remain in the frozen source:
+research_batch.require_live_model_verification rejects every model
+(WP5_LIVE_MODEL_EVIDENCE_REQUIRED, or known Flash fallback risk).
+wp5_observation_contract.require_isolated_preparation unconditionally
+raises WP5_ISOLATED_PREPARATION_TRANSPORT_UNVERIFIED.
+Even wp5_release_acceptance.audit returns provider_model_verified=false,
+native_mp4_delivery_verified=false, release_ready=false and
+main_merge_authorized=false. Do not disable, monkeypatch or bypass.
+A verified bounded adapter and explicit separately reviewed release
+verdict contract are prerequisites, not achievements of this design.
+
+#### Gate 0: offline / read-only prerequisites (0 submissions)
+
+Separate consent for exact local paths and read-only ledger/diagnostic
+inspection is required; no locks or mutating controller operations in
+this read-only phase. Verify current executable identity and vendor
+provenance/signature against a trusted distribution anchor, frozen
+source SHA and CI, existing sealed diagnostic hashes, generation chain,
+policy/history digests, all reservations/settlements/terminal records,
+locks/active sessions, prior consumed failure and zero remaining.
+Avoid credential scans and private uploads. If a current trusted anchor,
+consistent history, inactive session or adequate observability is
+missing, stop. Do not create a closure marker or refund a consumed slot.
+Prepare candidate manifest only; staging of new plans or media is a
+separate approval, no downloading or mutation in this gate.
+
+#### Gate 1: separately authorized no-submit capability check
+
+Proposed ceiling: one owned AGY session for the no-submit check,
+no prompt dispatch, no model calls, no automatic retry or fallback.
+No ACP connection unless independently authorized and required by the
+chosen verified transport; do not run both transports speculatively.
+Prove owned process/session identity, binary digest, isolation,
+reliable exact prompt/media staging readback (no submit), model and
+effort selection, fallback prevention, bounded stop and cleanup.
+If capability discovery itself can cause generation or cannot establish
+the budget boundary, do not start. Same-session readback is a candidate,
+not provider proof. Prior ACP audio=false and UIA limitations are not
+overridden by binary literals or ConPTY fixture PASS. A new session
+requires renewed same-session pre-dispatch verification.
+
+The two-call ceiling refers to possible new dispatches AND a required
+hard bound on actual upstream generation requests. A local one-submit
+counter alone cannot bound agent-internal retries, tool loops, fallback
+or multiple provider calls. Require trustworthy enforcement of at most
+one actual generation request per slot, with no hidden retry/fallback
+and correlated provider evidence. If unavailable, HOLD before submit;
+post-hoc counters cannot prevent excess usage. No speculative probe
+prompt, quota test or separate calibration generation is permitted.
+
+#### Gate 2: freeze proposal and approve slots separately
+
+Candidate model gemini-4-carbon-high / high only, not an availability
+claim. MANUAL only; ASSISTED/AUTO disabled. Two new eligible distinct
+source assets, batches and media digests, each exact 300000 ms window
+0..300000 in the staged clip, one chunk, efficiency profile, max_calls=1.
+No inputs already reserved or reused, no prior plan IDs. Prefer already
+available eligible private assets if separately authorized. Select
+ordinary representative speech for A and harder speech/terminology
+for B, with reference retained outside model scope. No adjacent
+context, overlap, restoration, translation or second pass. CAPTION_PROXY
+is not ground truth. Freeze selection and human quality criteria before
+submission; never swap after a failure. If fewer than two eligible inputs,
+do not improvise a two-slot release claim.
+
+Freeze contract digest from existing canonical serialization after
+authorized staging: schema, exact plans/batch/source/media/prompt hashes,
+window, model/effort, native executable hash, baseline generation count,
+policy and history hashes, baseline cumulative consumption, max_new_submissions
+2, mode MANUAL, retry_slots_authorized 0, live_execution_authorized false.
+Bind additionally the verified adapter SHA, CI evidence, static report
+digest, per-session evidence and provider budget enforcement in a
+separate reviewed acceptance evidence envelope; do not silently add keys
+to the existing strict schema. No approval is created by a preview.
+Each actual slot needs a fresh one-call generation, model cap 1, no retry
+and separate explicit operator dispatch consent; never approve both
+at once. Proposed owned session ceiling: one no-submit session plus
+at most one per slot (three total launches), no relaunch on failure.
+These are proposed limits, not active authorization.
+
+#### Gate 3: slot A, end-to-end pilot (maximum one call)
+
+Verify live prerequisites before reservation. Under controller lock,
+revalidate exact plan, executable, session, prompt/media binding, budget,
+approval and history. Stage only the fixed prompt and MP4 in the owned
+isolated session; read back exact identity and selection before dispatch.
+If verification is incomplete, stop without reserving where possible.
+Durably reserve and record submit intent before a single dispatch.
+Uncertain write, partial write, missing ACK, timeout, cancellation,
+model change, fallback, missing trusted provider trace, or interrupted
+settlement => stop, preserve consumed/unresolved state, no retry, no refund.
+Never issue a second dispatch to recover a response. Collect only
+correlated owned-session response, authoritative effective model/effort
+and native media evidence, actual provider request count, raw response
+hash, receipt and settlement binding; verify owned cleanup.
+The response's self-reported COMPLETE is necessary, not sufficient.
+Human listens to the entire 300s clip and checks critical content,
+names/numbers/negation, no material invention or omissions, correct
+language and order; preserve exact media/response hash in review.
+Verify WP6 export manifest and unmodified original transcript against
+capture and settlement. Reference metrics (raw/normalized CER/WER)
+are diagnostic only if a caption proxy is available; no invented
+numeric acceptance threshold. All predicates must be met.
+
+#### Gate 4: slot B, independent confirmation (maximum one more call)
+
+Only after A is CAPTURED, COMPLETE, trusted delivery/model/effort and
+count verified, settled, cleanup verified, human fidelity and export
+PASS, and fresh approval is granted. Use the precommitted distinct B
+input; recheck exact current binary/session/ledger and budget. Same
+procedure; no switching models, transport, input or prompt. Any stop
+closes the experiment for this contract without consuming B if not
+reserved, or preserves B consumption if reserved. Unused ceiling is
+not authorization and may not be reassigned automatically. Prior
+consumed failures are never refunded or replayed. Report local
+dispatch count, conservative reservations and trusted provider count
+separately. Provider count UNKNOWN is not zero and blocks release.
+
+#### Gate 5: final verdict (no further model calls)
+
+Require both independent slots PASS with at most two trusted upstream
+generation requests in total, full actual transport evidence, native
+MP4 delivery, effective Carbon High without fallback, durable accounting,
+owned resource cleanup, fidelity and export integrity. Validate final
+ledger terminal states, no unresolved/active session, unchanged prior
+history, no live approval leakage, and exact tested implementation.
+If any mandatory evidence is absent or either slot fails: RELEASE HOLD,
+no third call, no automatic recovery submission. If all pass: propose
+bounded MANUAL-only release candidate with 300s one-at-a-time operation;
+release/merge still require explicit operator decision and a verified
+release verdict implementation. No AUTO/ASSISTED, long-run or
+unattended guarantee from two samples. Accepted offline limits remain.
+The frozen source cannot promote release_ready; do not claim the
+candidate is deployable until the verified live adapter and verdict
+contract exist and pass fresh CI. Actual transport BLOCKED now.
+
+Current approved new model calls=0, AGY launches/connections=0,
+ACP connections=0. This proposal neither consumes nor creates a slot.
+
+
+### Gate 0 local audit tool and Gate 1 no-submit contract (implementation candidate)
+
+New standalone read-only adapter uses the immutable CI #303 Python blob
+manifest (69 modules) and verifies all bytes before isolated in-memory
+imports. It does NOT run production inspect/preview/audit, which acquire
+a write lock; research_batch.report also writes a derived report. The
+isolated loader removes exactly that one persistence statement from
+the verified source, leaving all validation and live fences intact.
+Python audit guard denies write opens, mutating filesystem calls,
+subprocess, sockets and SQLite connections. This is defense in depth
+for the reviewed Python code, not a hostile native-code sandbox.
+No private report, raw path, prompt, video, transcript or plan ID is
+uploaded. The local inventory hashes existing approved bindings and
+validates saved response evidence in memory only. Explicit operator
+consent and inactive-session declaration are required.
+
+Provide either the exact frozen source ZIP or a directory containing
+the matching blobs (no extraction, checkout, install or network by
+the script); explicit runtime, native executable, static report, ACP
+report, R9 report, and earlier stopped-audit report paths. No credential
+or global session directory discovery. Static report raw SHA is pinned.
+Three historical JSON canonical-content fingerprints are pinned from
+previously supplied full parsed report text; original raw bytes were not
+available in the review environment. The local reader reports raw
+digests separately and does not claim signed attestation.
+Compare the full current ledger summary against R9 ledger_after,
+including per-generation policies, terminal states, and remaining 0.
+Validate the earlier stopped artifact inventory, R9 audit seal, exact
+reservation, run-control hashes, permanent review and absence of
+submission/capture artifacts. Revalidate the ledger and history twice,
+check absence of controller/review locks and named AGY processes before
+and after. This is a cooperative quiet-window check, not atomic snapshot
+or proof no renamed/remote process exists. No lock created or removed.
+Enumerate already-staged eligible unused candidates, report counts only.
+No new plan, approval, reservation, download, media copy or retry.
+
+Vendor provenance is not established by a historical binary hash.
+The tool intentionally reports UNKNOWN and keeps Gate 0 not fully
+cleared until a separately reviewed independent trusted distribution
+anchor or offline verified vendor signature is obtained. No online
+revocation, certificate-store mutation or trust-on-first-use. Current
+binary trust and current service behavior are distinct. Local tool
+exit 0 means local checks complete, NOT Gate 1 authorization.
+New regression tests are synthetic; actual Windows PC audit remains
+operator work. Frozen CI #303 is unchanged.
+
+Gate 1 remains DESIGN_ONLY, current approvals zero. Reuse the historical
+ACP candidate evidence before considering a single separately approved
+owned no-submit session. TUI/ConPTY requires trustworthy exact input
+buffer and attachment bytes readback, not terminal echo or filename.
+ACP requires documented native video content representation and a
+matching session capability; audio=false / embeddedContext=true is
+not video delivery. No session/prompt, generation probe, retry,
+credential discovery, global hook or config change. Use isolated temp
+workspace and synthetic non-private input only if separately approved.
+If launch or staging can initiate generation, do not launch/stage.
+Model selector labels are candidates, not provider model attestations.
+
+A reliable upstream count cap must be preventive: a documented
+provider-enforced one-generation reservation, or a verified supported
+exclusive dispatch path with atomic one-use permit at the actual
+generation boundary, rejection of retries/fallback/tool loops and
+no alternate generation path. A client-side submit counter, ACP
+request ID, terminal ACK, Job Object, timeout, quota percentage or
+post-hoc logs alone cannot bound upstream calls. Validate the enforcement
+contract using synthetic requests without any actual model connection;
+verify duplicate, timeout, concurrent and fallback denial. If AGY
+cannot expose a trustworthy supported cap and effective model/media
+evidence, stop before any real submit. Do not intercept credentials,
+bypass TLS or alter vendor security settings. Provider-side delivery
+and effective model/effort are only confirmable by correlated actual
+evidence during separately authorized pilots. A no-submit check can
+establish preparation capability and a documented cap mechanism, not
+prove actual generation behavior. All existing production hard fences
+remain intact. No new real connection or model call authorized.
+
+
+Gate 1 source review (current public documentation, not execution of the
+pinned binary): Antigravity CLI documents interactive MP4 attachment
+and automatic model API retries (including silent ACP retries).
+The CLI reference reviewed did not document a strict one-provider-call
+limit. ACP v1 content blocks/capabilities do not establish native MP4
+delivery merely by resource embedding. Therefore the strict upstream
+budget remains a P0 blocker, not a no-submit success predicate.
+Sources:
+- https://antigravity.google/docs/cli/prompting
+- https://antigravity.google/docs/cli/reference
+- https://antigravity.google/docs/changelog
+- https://github.com/agentclientprotocol/agent-client-protocol/blob/main/docs/protocol/v1/prompt-turn.mdx
+- https://docs.rs/agent-client-protocol-schema/latest/agent_client_protocol_schema/v1/enum.ContentBlock.html
+
+The new Gate 0 test also verifies the frozen Python blobs against the
+checkout and imports them in isolated Python with the read-only guard.
+It tests the derived-report projection and both existing hard fences
+using only a synthetic pending row. It does not exercise the user's
+runtime, provider, or native vendor-signature infrastructure.
+
+
+### Gate 0 CI #306 failure review and corrective changes (2026-12-02)
+
+Exact head 9caad32cbdef81ce93f2a96b4e1e322c80f73727,
+run 46832471297: public source audit passed; Windows and Ubuntu failed
+the same isolated frozen import test. Windows 805/806 passed;
+Ubuntu 795/806 passed, 10 skipped. Both had one failure, no errors.
+Post-suite preflights were skipped; no uploaded artifacts. The job logs
+contain structural acceptance JSON with unit_suite=null and
+OFFLINE_REGRESSION_VERIFIED=FAILED_OR_UNKNOWN. Windows nine native
+structural predicates remain true, not a successful full CI verdict.
+The frozen research_batch.py contains the exact persistence statement
+at lines 418 and 3004. The original global uniqueness check failed
+closed. Scope the projection to the exact report/claim boundaries,
+require one matching statement within report, preserve the other
+function, and test both duplication and boundary drift. The frozen
+CI #303 code and live fences remain unchanged. Candidate selection
+must explicitly require PENDING (exclude reused capture), and recheck
+candidate counts after the second ledger read. The reads remain
+cooperative checks, not an atomic snapshot; no new local execution yet.
+
+Gate 0 vendor trust: Microsoft documents WTD_CACHE_ONLY_URL_RETRIEVAL
+for WinVerifyTrust code-signature retrieval and WINTRUST_FILE_INFO
+handle binding. A cache-only policy result is not fresh revocation,
+publisher pinning or proof of an independently trusted AGY release.
+Native trust providers may have side effects outside Python audit
+hooks. Do not invoke them in the strictly read-only operator audit
+without validated side-effect boundaries and independent trust anchor.
+No exact official signed manifest/hash for this pinned executable has
+been established. Vendor trust remains UNKNOWN; do not infer it from
+the historical hash.
+Sources:
+- https://learn.microsoft.com/en-us/windows/win32/api/wintrust/ns-wintrust-wintrust_data
+- https://learn.microsoft.com/windows/win32/api/wintrust/ns-wintrust-wintrust_file_info
+
+Gate 1 public source review: CLI changelog v1.1.13 (2026-08-14)
+introduces Gemini API key mode and custom Gemini-compatible endpoint;
+this predates 1.5.16. Official authentication docs require separate
+Gemini API credentials and modelProvider=gemini for this route.
+This is not evidence that the existing signed-in account's Carbon
+entitlement, effective model/effort or cost conditions carry over.
+Enterprise gateway changelog evidence is in the IDE/ACP extension
+release stream (v1.3.0, 2026-09-29); do not equate that version with
+the standalone CLI. No demonstrated exclusive generation routing,
+no documented preventive provider request count cap for the existing
+account-based CLI mode. Public changelog describes automatic in-process
+retries and silent ACP retries, so local submit counts are insufficient.
+A custom endpoint is a conditional architecture candidate, not a verified
+live adapter. Defer implementing a real gateway or installing any
+configuration until exclusive routing, model mapping, cost/auth changes,
+and native video forwarding are verified and explicitly authorized.
+No retry, fallback, connection or actual provider generation authorized.
+Sources:
+- https://antigravity.google/docs/install
+- https://antigravity.google/docs/changelog
+- https://antigravity.google/docs/cli/reference
+- https://antigravity.google/docs/enterprise
+
+Corrective changes are awaiting exact-head Windows/Ubuntu CI; do not
+run the operator script until CI success and its new exact hash have
+been independently verified. RELEASE HOLD, all live approvals zero.
+
+### Gate 1 bounded synthetic permit feasibility (2026-12-02)
+
+Further version-specific CLI changelog review, distinct from the
+extension release streams: v1.5.5 documents Carbon via ADC and HTTPS
+requirements for remote enterprise gateways. v1.5.7 fixes Carbon
+thinking-level mapping through an enterprise gateway; v1.5.8 adds
+Carbon Low/Medium/High via Gemini API key mode. Thus standalone CLI
+1.5.16 has documented candidate support for these modes, not merely
+current feature documentation. v1.2.1 describes in-process API retries;
+later 1.5-series release notes describe silent ACP retries, background
+title generation and saved-login fallback on absent credentials.
+These facts make exclusive provider ingress, auth isolation, and
+pre-generation enforcement mandatory, including non-user/background
+generation. The existing consumer account mode has no verified strict
+cap; do not assume enterprise or direct API access shares its quota.
+
+The official Carbon API model page documents stable gemini-4-carbon,
+video/audio inputs and high thinking. Standard paid-tier published
+pricing: input USD 4 per million tokens, output USD 20 per million
+tokens including thinking; no free tier. Cost and authentication
+changes require operator approval. A common model code is not proof
+of identical model revision, agent prompt, or effective effort across
+the CLI, gateway and direct API. Native MP4 forwarding by this CLI,
+exclusive routing, current provider identity and cost remain unverified.
+Sources:
+- https://antigravity.google/docs/changelog
+- https://antigravity.google/docs/install
+- https://antigravity.google/docs/enterprise
+- https://aistudio.google.com/docs/models/gemini-4-carbon
+- https://ai.google.dev/gemini-api/docs/video-understanding
+
+A bounded, test-only one-use permit rehearsal is added at
+tests/test_wp5_gate1_permit.py, without any callable production adapter,
+network listener, HTTP client, credential access, user data, or operating
+ledger integration. It uses disposable SQLite, two fixed synthetic slots,
+exact synthetic contract/generation/model/effort/prompt/media/session/
+permit/route identity and expiry, BEGIN IMMEDIATE plus conditional UPDATE,
+FULL synchronous commit before a fake forward, and a separate fake
+forward counter with no uniqueness constraint masking duplicates.
+No refund or reset, no real provider requests. The proof is conditional
+on an exclusive enforcement boundary and intact local database; it does
+not test provider-side internal processing, filesystem durability under
+power loss, authenticated live permits, real request serialization,
+out-of-band bypass or gateway exclusivity.
+
+Local isolated Linux Python 3.13.5 run: 7/7 tests passed in 0.203 s.
+Test file SHA-256 d6bae98863d1d5adfc0830bf9dc895e1340e97b7bedadc2578d661bbb31d32c2.
+Tests cover two slots, duplicate and reinitialization refusal, invalid
+identity/expiry/route, ten concurrent requests, timeout/disconnect,
+consume before fake forward, actual child process exit before/after
+fake forwarding and reopen, missing DB fail-closed. This is not exact
+Windows/Python 3.12 CI evidence. CI #307 is for the previous Gate 0
+corrective commit; new exact-head CI must be independently checked.
+No actual AGY/ACP connection authorized; actual provider request cap
+NOT_VERIFIED, all operating fences preserved, RELEASE HOLD.
+
+
+### Gate 0 offline adapter baseline freeze and CI #308 final review (2026-12-02)
+
+External exact-head review completed. CI run 46835397999, attempt 1,
+workflow #308, head bf2334630f7b391f827878d8c477d4e9e3ff782c,
+checkout 9e2d95a0ad0545e6479640dc1422af6193f64d64: SUCCESS.
+PR #31 remains open/draft. Main and the CI #303 production-code
+baseline 9e289cf08fe0f3dda0beb01c60961d5ff18e5b86 are unchanged.
+CI #306 failed the frozen import test; #307 was cancelled; #308
+supersedes both for the new adapter and test-only permit scope.
+
+Windows job 143302599542: 814 tests, 814 passed, 0 failures/errors/skips,
+872.032 seconds. Ubuntu job 143302599699: 814 tests, 804 passed,
+0 failures/errors, 10 platform skips, 139.192 seconds.
+All five Gate 0 tests and seven Gate 1 synthetic permit tests passed
+on each OS. The frozen projection defect is closed within this scope.
+Public source audit job 143302532359: 179 tracked files, 0 violations.
+All five subsequent WP4/WP5/Phase 5E/5F/5D preflight steps and final
+summary passed on both OSes. No new regression defect found.
+
+The Windows nine native structural predicates are all true:
+native_success, native_faults, job_lifecycle, anonymous_pipe,
+native_journal, journal_process_kill, disposable_production_ledger,
+job_attribute_failure, bounded_parent_handles. Native success:
+18/18 input bytes, one input/ACK attempt each, child exit 0, read
+error 109, zero handle close failures. All six fault scenarios
+verified; closed pipe error 232, zero bytes written. Process kill
+recovery Windows 4/4, Linux applicable case 1/1, no replay.
+Six-chunk native journal: 5 reserved, 4 settled, 1 remaining,
+0 native attempts after reopen. Parent handles 227 before and after
+eight samples. All native evidence is synthetic, not AGY transport.
+
+Both exact compact JSON strings in the job logs, schema
+wp5_v9_ci_acceptance_v1, were independently SHA-256 recalculated:
+Windows 21118 bytes,
+617b630e6dbdb1a1b49129515af14732e52634a652fb6116f788cac09d4d9180;
+Ubuntu 2470 bytes,
+670acb922f6e46d841359bc4ff4689c0afd094b909f5db69342b34f28e0c4e84.
+Both match emitted digest and CI context. No uploaded artifact was
+available. UNIT_SUITE_PASS_ONLY and PENDING_EXACT_FULL_CI are expected
+internal report fields, not failed external workflow review.
+
+Freeze the Gate 0 adapter offline baseline at exact CI #308 head
+bf2334630f7b391f827878d8c477d4e9e3ff782c. This is a separate
+immutable reference from the CI #303 frozen runtime reader modules.
+Adapter ytresearch/wp5_gate0_readonly.py, last code change
+0c24a17dee7b449d808996e3ddfafab61cd1f318, 24259 bytes, Git blob
+9c285145d571ecac32a1134975aea87ed9768421, SHA-256
+95c20539da76cc3bfd69a7ad48b54daaa9aabe832e7a09cb0c2eea3c6647ed78.
+Do not replace that baseline with a later documentation-only head.
+No repeat of the offline suite is a new operator requirement.
+
+Final bounded Gate 0 local read-only contract:
+- trusted Windows Python 3.12, isolated/no-site/no-bytecode;
+  check exact adapter bytes before execution, use explicit local paths.
+- use existing frozen source directory or archive; the adapter
+  checks all 69 CI #303 Python blob identities, including raw line
+  endings. A checkout with converted line endings can fail closed;
+  use the exact frozen source archive instead, without checkout changes.
+- use the previous static report (raw SHA-256) and three previous
+  ACP, R9 and stopped-attempt reports (canonical content fingerprints,
+  not signatures); no regenerated or fabricated reports.
+- operator must confirm original AGY session and other writers are
+  inactive; check absence of named processes/controller locks.
+- current executable identity and fixed-literal recheck only as
+  needed to bind this audit to the earlier static evidence; no
+  executable launch, config or credential discovery.
+- revalidate the complete reviewed ledger summary, generation and
+  history records, bound media and claims, preserved failed attempt
+  and run-control, and count eligible already staged unused candidates.
+  Repeat ledger/history and candidate aggregate checks. No candidate
+  selection freeze, new plan or media staging.
+- stdout-only aggregate JSON wp5_gate0_readonly_v1. Operator may save
+  stdout to a new report outside runtime; never overwrite evidence.
+  A failure report is valid evidence to return, not a reason to replay.
+- exact success status LOCAL_CHECKS_COMPLETE_VENDOR_TRUST_UNVERIFIED,
+  exit 0, means bounded local checks completed only. If no distinct
+  candidate pair exists, Gate 2 is still not ready. If any mismatch or
+  nonzero exit, stop for review; no automatic retry or repair.
+- independent vendor trust remains UNKNOWN; no unreviewed native
+  trust API or online revocation lookup inside this audit. No OS-level
+  sandbox or atomic snapshot claim; read-only defense applies to
+  reviewed frozen code in a cooperative quiet window.
+
+Operator invocation (explicit previously known local paths, no AGY
+execution or network activity during the audit):
+```powershell
+& $Python -I -S -B $Script --source $Source --runtime $Runtime --exe $AgyExe --static-report $StaticReport --acp-report $AcpReport --r9-report $R9Report --stopped-report $StoppedReport --confirmed-inactive
+```
+The final flag is permitted only after explicit operator confirmation.
+Check the script length and SHA-256 before invoking it. The static
+report and binary must match their historical evidence. The frozen
+archive is https://github.com/mozzibara/youtube-ai-research/archive/9e289cf08fe0f3dda0beb01c60961d5ff18e5b86.zip
+and the exact adapter is https://raw.githubusercontent.com/mozzibara/youtube-ai-research/bf2334630f7b391f827878d8c477d4e9e3ff782c/ytresearch/wp5_gate0_readonly.py .
+Any transfer of those public files is a separate preparation step,
+not part of the read-only offline audit.
+
+Gate 0 local execution remains NOT_PERFORMED until the actual operator
+report is reviewed. Vendor trust, provider request cap, actual
+transport, native MP4 delivery, provider model, effective effort and
+provider usage remain UNKNOWN or NOT_VERIFIED. Gate 1 is not
+authorized. No actual model calls, AGY/ACP execution/connections,
+approval, reservation, replay, refund, fallback or production ledger
+mutation authorized. RELEASE HOLD. This documentation-only record
+does not authorize main merge, release or another live experiment.
+
+
+### Gate 0 operator read-only acceptance closure (2026-12-02)
+
+Decision: GATE0_LOCAL_ACCEPTANCE=PASS/CLOSED for the bounded local
+read-only scope. No repeat local inspection required absent changed
+inputs, new generation, or a specific defect. Gate 0 vendor trust
+remains unresolved; Gate 1 is not authorized. Both frozen baselines
+remain unchanged: CI #303 runtime reader and CI #308 adapter.
+Documentation-only head 7e3c45920db67fd13c2dfc7ac5f75f0c10ea8cbb
+also passed workflow #309 (run 46839132778).
+
+Operator first report: 763 bytes, SHA-256
+6c6ac5de2063a66f476ecdd9b62ace184509cfcbf68e0de39d6b0709be1c59e8.
+FROZEN_SOURCE_BLOB_MISMATCH, no completed checks. Exact mismatch
+cause/file not identified. Corrected input to exact CI #303 commit
+archive (no working-tree fallback); no code, prior reservation,
+runtime or ledger repair. Subsequent successful report:
+schema wp5_gate0_readonly_v1, 2496 bytes, SHA-256
+d182282a55fb3ea7bd62a1d64752a4fd3e9cb198b3e44bd509bdab21d5c34f8a,
+independently recomputed from uploaded bytes and matched operator
+console. Exit 0; LOCAL_CHECKS_COMPLETE_VENDOR_TRUST_UNVERIFIED.
+Preserve both original reports privately; do not commit raw reports,
+local paths, source/media identifiers or private history digests.
+
+Reported 69/69 frozen blobs verified; four historical input reports
+validated (static exact raw hash, three canonical content matches).
+Executable historical identity matches previously recorded binary
+digest; not independent vendor provenance. Historical ACP readback
+candidate only: image=true, embeddedContext=true, audio=false,
+current session unverified, actual effective model and MP4 delivery
+UNKNOWN. Named processes and controller/review locks observed zero,
+operator confirmed inactive, provider inactivity unverified.
+
+Reported ledger state TWO_MATCHING_READONLY_VALIDATIONS, two
+generations, active consumed/reserved 1, cumulative 2, remaining 0,
+unresolved 0, approval_closed=false. History matched across the two
+observations; atomic snapshot not verified. Prior stopped attempt
+REVIEWED_FAILURE_PRESERVED, no replay. Do not close the exhausted
+generation, reset, refund, or authorize a new generation here.
+Report is aggregate operator-supplied evidence, not a signed
+attestation or independent inspection of the entire private ledger.
+
+Eligible already-staged candidates: 0, distinct pair=false, new plans
+created=0, selection_frozen=false. Gate 2 needs separately approved
+offline preparation of two distinct eligible single-300s inputs.
+Do not infer absence of all cached source assets from this count.
+Gate 0 local closure does not certify Gate 2 readiness.
+
+Reported model requests, AGY process starts, ACP connections, new
+approvals and reservations all zero; production ledger modified=false.
+Actual provider requests null, provider usage UNKNOWN. Independent
+vendor trust UNKNOWN_NO_INDEPENDENT_TRUST_ANCHOR. Gate 1 actual provider
+request ceiling NOT_VERIFIED; synthetic permit PASS is not actual
+gateway evidence. Live execution false, transport BLOCKED, RELEASE
+HOLD. New actual call/AGY/ACP approval ceilings remain zero.
+
+Product completion boundary: the original goal remains a URL-to-full-
+video source-faithful transcript with original responses, physical
+window coverage, explicit missing spans and minimal operator interaction.
+WP6 cached URL/ID and local media input, explicit acquisition plan and
+download interface, physical planning/staging, progress/queue status,
+recovery and review-required export are implemented offline; new URL
+network acquisition has fixture evidence, not actual end-to-end acceptance
+of this interface. WP1-WP3 sampled research and WP4-J single 300s
+integration are historical evidence only. Real provider model, native
+MP4 ingress, safe dispatch and multi-chunk live completion are not
+accepted. No claim of unattended full-video transcription, complete
+visual/OCR extraction, long-video accuracy, or production readiness.
+Prioritize verified usable end-to-end product behavior over further
+generic offline diagnostic expansion. Two-slot pilot proposal is bounded
+single-window acceptance, not full-length multi-chunk product acceptance.
+No new live call, connection, acquisition, staging, main merge or release
+authorized by this record.
+
+
+## Product-first full audiovisual extraction roadmap (2026-12-02)
+
+ACTIVE PRODUCT ROADMAP. Supersedes earlier work sequencing and the
+transcript-only product scope, not historical research, frozen baselines,
+immutable artifacts, safety constraints or the separately approved pilot
+contract. Goal: one valid authorized YouTube URL (or an authorized local
+source) to a source-faithful, chronological, reviewable full-video
+knowledge bundle: all audible speech plus visible slides, screen text,
+code and commands, formulas, tables, charts/diagrams and meaningful
+on-screen actions. Preserve original evidence and every physical interval.
+"Full" denotes full-duration processing with explicit unreadable/missing
+coverage, not a guarantee of recognizing every pixel, concealed text or
+every spoken word. No invented content or unlabelled estimates.
+
+### Existing components and product gaps
+
+Reuse WP4 physical windows, WP5 ledger/reservations/recovery and WP6
+workspace/acquisition/export. Existing transcript prompt is deliberately
+speech-only; do not weaken or silently replace its frozen semantics.
+Current transcription encoding H264_640x360_1FPS_AAC_16000_MONO_64K_V1
+is unsuitable as the only evidence for small code, formulas and transient
+screen content. Acquisition currently fixes combined MP4 <=720p, 250 MiB,
+600 seconds; these are conservative initial constraints, not adequate
+general high-resolution long-video coverage. Existing planner duration
+ceiling 24 hours and 720 chunks are structural limits, not live proof.
+Existing default Flash Medium remains historically named and live blocked.
+
+Reuse multimodal.py local media cache, JSON3 parser, media probing, scene
+transitions, high-res frames, ROI crops, boards, alignment and deterministic
+Markdown assembly; multimodal_quality.py classification, frame dedup and
+provenance. The older scene detector samples at 2 seconds with 4-second
+minimum scene; this can miss brief or localized changes. Old resumable
+pipeline requires JSON3 and includes adaptive Flash/Argon escalation.
+Do not call its live orchestration or legacy video URI routes; port only
+reviewed local utilities behind current fences. Captions optional proxy,
+not required input or ground truth; never feed reference captions or
+human gold to blinded primary extraction. WP6 export is speech-focused,
+review-required and source-faithfulness=false. Extend via versioned new
+schemas without altering old hashes, source or captures.
+
+### Active priorities, dependencies and exit criteria
+
+P0-A (parallel offline): unified versioned product job and source manifest;
+URL normalization/cache lookup; authorized acquisition plan, explicit
+download consent, no arbitrary URL/flags/credential scans; local media
+alternative; validate source ID, actual A/V streams, PTS, duration,
+resolution, hash, rights and size/disk/time estimates. Preserve original
+highest available permitted resolution and native frame timing; split
+download/merge if supported, explicit quality loss/unsupported format;
+bounded resources and fail closed, no automatic network retries. Never
+bypass restrictions. Silent/no-audio video and VFR handled explicitly,
+not falsely failed or marked speech COMPLETE; existing WP4 contracts
+remain unchanged and new path versioned. Actual download still requires
+separate consent.
+
+P0-B (parallel offline): local visual evidence index before any new model
+dispatch. Stream-decode original once with monotonic normalized source PTS
+and frame identifiers; low-res change detection plus tile/ROI changes,
+text-region change and bounded periodic samples (initial candidate:
+1s baseline, adaptive densification around cuts, edits, scrolls and
+animations; decode all frames for cheap change analysis where feasible).
+Retain first/last, before/after and representative sharp original frames;
+compare local region changes before near-duplicate removal, retain
+state versions and first/last seen times; record sampling/decode gaps,
+resource caps, occlusion and unreadable regions. Full-frame reference
+plus original-resolution crops, hash, transform/bbox, source timing,
+no super-resolution claims. Do not promise exhaustive event recall.
+
+P0-C (parallel offline): typed visual extractors with local OCR first,
+optional preinstalled/pinned offline layout/table/formula recognition.
+Benchmark candidate Tesseract and PaddleOCR PP-StructureV3 on project
+fixtures before dependency selection. No implicit model/weight downloads
+or cloud OCR. Local inference is separately distinguished from remote
+provider calls. Preserve raw OCR text, boxes, reading order, uncertainty.
+Slides: slide/state revisions, hierarchy, text, diagrams and crops.
+Code/terminal: exact visible characters, whitespace/indentation, file
+labels, line numbers, scroll overlap, edit revisions, commands/results;
+never execute extracted code or reconstruct hidden lines. Formulas:
+visible source plus proposed LaTeX, symbol ambiguity, parse checks only,
+no inferred terms. Tables: cells, spans, row/column headers, units,
+missing cells, CSV/JSON plus image. Charts: type, axes/scale, labels,
+legend, visible numeric labels, separate approximate digitization only
+with explicit calibration/uncertainty; never fabricate raw data. Diagrams
+and actions: visible objects/relations, UI changes, time-linked screenshots;
+unobserved/uncertain separate. Human review of ambiguous evidence.
+No automatic model escalation, retry or rewriting original evidence.
+
+P0-D (critical live dependency, design/offline only now): select smallest
+verifiable actual transport/provider preserving subscription preference
+if feasible. Existing AGY route first candidate, not assumption. Direct
+API or local speech engine are alternatives requiring separate decision
+on costs, credentials, quality and scope. Same exact input/session/model/
+effort and native media ingress, independent vendor trust or explicitly
+approved revised trust boundary, exclusive upstream generation cap for
+all foreground/background requests, durable one-use permit before
+forward, no hidden retry/fallback, no bypass of hard fences. Keep two
+independent 300s pilot slots as existing design, zero approved now.
+Gate 0 local CLOSED; vendor trust UNKNOWN; 0 eligible staged candidates,
+ledger remaining 0. Need separately authorized offline candidate staging
+and then separate no-submit/live approvals. Synthetic permit not a
+provider-cap proof. If AGY cannot meet required boundary, stop and
+present alternatives; do not expand terminal diagnostics indefinitely.
+
+P1-E: integrate unchanged speech response contract with separate visual
+evidence sidecar, local speech optional candidate (benchmark first),
+physical 300s efficiency / 120s quality profiles preserved for speech.
+If later a verified multimodal provider can jointly produce speech and
+visual data under one request, treat it as a new versioned experiment,
+not current capability or automatic extra calls; pin complete input
+and schema. No extra visual requests by default. Per job estimate
+ceil(duration/profile) base speech slots minus valid reuse, optional
+visual provider slots separately approved. Missing budget => stop before
+dispatch; prior consumed slots never refunded. Provider payload limits
+and model token/output truncation explicit. Original response immutable.
+No model-generated timestamps treated as measured PTS.
+
+P1-F: canonical chronological evidence graph and deterministic bundle.
+Versioned records source/job/physical window, speech span, frame/state,
+visual item, content revision, evidence refs, quality/coverage and
+export manifest. Stable IDs from content and scope; source hash, observed
+PTS/span, bbox, frame/crop hash, extractor/version, raw/canonical text,
+origin (observed/OCR/model/human/derived), uncertainty, relationships.
+Separate speech from screen content and inference; same evidence can
+link multiple spans without duplicate data. Match via time interval
+intersection and explicit evidence links; preserve disagreements;
+dedup only with provenance and revision separation. Report physical
+coverage, speech capture coverage and visual inspection/sampling
+coverage separately, plus unknown/unreadable spans. No missing intervals
+silently dropped. Output chronological report.md, full transcript TXT,
+structured timeline JSON, slide/code/formula/table/chart inventories,
+CSV for tables and calibrated series where present, relative evidence
+image links, review queue, quality summary, hash manifest. Atomic
+immutable no-clobber export, path safety, escaped untrusted content.
+Raw assets and output stay private.
+
+P1-G: unified product CLI proposal (not yet implemented):
+  ytresearch extract-video <YOUTUBE_URL> [profile/authorized source]
+  ytresearch extract-status <JOB_ID>
+  ytresearch extract-resume <JOB_ID>
+  ytresearch extract-export <JOB_ID>
+One visible source/quality/storage/call-budget preview, explicit network
+consent when needed and separate model approval, no repeated manual
+file paths, per-chunk progress with reason, stop/pause and verified
+resume/reuse. Default plan/offline until live gates accepted. Existing
+low-level commands kept for maintenance. Separate acquisition, speech
+and visual checkpoints; no success on missing output. Offline/local
+test with approved or synthetic media before live use.
+
+P2-H: evidence-based product acceptance. Fixtures with known speech and
+screen states (static slide, slide reveal, scrolling/editing code,
+terminal, formulas, merged tables, linear/log charts, brief overlays,
+no audio, VFR, corrupted/truncated inputs, boundary crossing, prompt
+injection as data). Three authorized representative videos (lecture,
+coding, math/data) across Korean/English and mixed text, independent
+human-reviewed sample gold; hold out reference from primary input.
+Proposed targets to confirm after baseline (not achieved):
+100% exact physical partition coverage; zero unmarked decode/missing
+intervals, zero fabricated critical content in reviewed sample, 100%
+evidence links/hash validity, zero unauthorized dispatch/replay.
+Speech normalized CER <=10% on reviewed sample with per-video scores
+and raw CER/WER; visual text CER <=5% on legible gold regions; visual
+state recall >=95% for predefined salient events visible >=1s with
+shorter events separately evaluated; visible code exact line >=95%;
+formula symbol/token exact >=95%, table cell exact >=95% on legible
+gold; chart axis/legend/visible labels exact >=95%, numeric digitization
+separate tolerance when calibrated. Report precision, recall, denominators,
+per-class results, unknowns and abstentions, not pooled score masking
+failure. Targets are provisional and never certify universal completeness.
+Test one actual 300s slot then independent second only if first fully
+settles, under existing proposed two-slot contract. These are not
+multi-chunk acceptance. A real contiguous >=2-chunk full-video run
+and subsequent representative longer URL-to-export run require a
+separate approved budget/contract; no extra calls implied. If only two
+calls ever allowed, restrict release to validated scope, not claim
+long-video automation. Final manual/automatic release scope only
+after actual evidence and explicit owner approval.
+
+### Work excluded from active product path
+
+CLOSED/maintenance only: repeat Gate 0, static executable audit,
+additional native synthetic stress, generic ledger/lock/CI expansion
+without reproducible product defect. Retain all existing regression
+tests, frozen #303/#308 and original evidence; run affected tests and
+standard CI for code changes. Do not reopen WP1-WP3 model/chunk/overlap/
+context sweeps, automatic correction or fixed-bin splice. Defer alternate
+TUI/ACP/UIA/ConPTY/Statusline transport experiments once one verified
+route is selected; no simultaneous speculative routes. Defer GUI/web
+dashboard, cloud/multi-account/distributed scheduling, autonomous retry,
+automatic fallback, multi-video live queue, translation, summaries,
+advanced search and document beautification until core single-video
+source extraction accepted. No demand for full semantic understanding
+of arbitrary animations or reconstructing unseen data. No deletion of
+legacy code/evidence. Prioritize actual user-visible deliverables,
+not counts of tests or diagnostic tools.
+
+Dependency order: P0-A/B/C and schema/export foundations can proceed
+offline in parallel with P0-D design; P1-E/F/G integrate on fixtures
+without live routes; actual acquisition, candidate staging, approval
+generation, no-submit session and real pilots are separate authorized
+operations. Gate 1 remains BLOCKED; approved new model requests,
+AGY executions/connections and ACP connections zero. No new downloads,
+private runtime mutation, approval/reservation, provider fallback,
+main merge or release authorized by this planning record. RELEASE HOLD.
+
+Candidate external technical references (selection not yet validated):
+https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/PP-StructureV3.html
+https://tesseract-ocr.github.io/tessdoc/ImproveQuality.html
+https://ffmpeg.org/ffmpeg-filters.html
+https://www.youtube.com/t/terms
+
+
+### Product offline vertical slice P0-A/B/C and P1-F (2026-12-03)
+
+New versioned modules av_source, av_visual, av_extract, av_bundle and
+av_product are additive; frozen WP4/WP5 files and existing gates unchanged.
+P0-A: existing strict video ID parser, read-only local/cache MP4 resolver,
+prefer manifest-pinned highres rendition, source SHA-256/size and PyAV
+stream timing/resolution verification, no embedded audio and separate
+rendition status, offline high-resolution acquisition proposal with explicit
+resource bounds. Actual new downloader/merge and separate sidecar audio
+alignment not implemented. No source acquisition or private runtime use.
+P0-B: decode local MP4 frames with actual PTS, tile change and periodic
+sampling, before-change and final frames, native-resolution PNG with hash,
+bounded count/bytes/time checks and explicit coarse timing gaps. No claim
+of exhaustive salient-event recall; soft per-frame deadline, not hard
+process/disk quota. Unknown visual completeness remains explicit.
+P0-C: explicit installed Tesseract command only (no installation/weights
+download), strict TSV word/box/confidence validation, raw OCR evidence,
+conservative screen/slide/code/terminal/formula/table/chart candidates.
+No exact whitespace reconstruction, formula-to-LaTeX, table span recovery,
+chart digitization, semantic diagram/action recognition or PP-StructureV3
+adapter yet. OCR accuracy and actual installed engine acceptance pending;
+typed heuristic candidates are not verified content. No OCR by default.
+P1-F: chronological frame observations and speech windows, optional exact
+single-video archived WP6 export source/hash binding (no inference across
+renditions), missing/unrecognized spans, typed JSON, safe table CSV,
+literal Markdown and TXT, original frame/TSV references, no-clobber sealed
+manifest and verification. Local unsealed job blocks instead of replay;
+short output path required; review-required only. No provider route.
+Offline entrypoint (examples only):
+    python -m ytresearch.av_product acquisition-plan Tst00000001
+    python -m ytresearch.av_product run --root PRIVATE_OUTPUT --source-root PRIVATE_SOURCE --local-media fixture.mp4
+    python -m ytresearch.av_product run --root PRIVATE_OUTPUT --source-root PRIVATE_SOURCE --video Tst00000001 --ocr --language eng
+Optional archive input requires all of --speech-plan, --speech-bundle,
+--speech-manifest; exact existing WP6 verified export and matching
+single primary MP4 manifest, never create a new model request.
+Tests use synthetic FFmpeg media, actual decoder, deterministic TSV
+fixture and no actual OCR invocation; targeted real OCR benchmarking
+and high-res acquisition implementation remain. CI must establish exact
+head success; no claim of full product acceptance. All actual AGY/ACP
+connections, new model calls and approvals remain zero; RELEASE HOLD.
+
+
+### CI #312 final review and high-resolution / long-video increment (2026-12-03)
+
+Exact head 9b9bb28a497d7f6bcab1efa9823d8d7aba54ca38, run 47001548836,
+attempt 1, checkout f336f9b1dee7cf9192c4a449d312f5559b04ab17: SUCCESS.
+Windows 827/827 PASS (997.045s), Ubuntu 817 PASS + 10 expected platform
+skips (176.947s), zero failure/error. All 13 audiovisual tests passed
+on each OS; audit 185 files, zero violations; all five subsequent
+preflights and final summary passed. Pillow getdata deprecation observed
+on both OSes; replace with tobytes. No failing regression discovered.
+No actual model call, acquisition or AGY/ACP connection authorized.
+
+Add av_acquire: immutable explicit plan, separate consent, exact one
+download attempt via installed yt-dlp with fixed video ID, MP4/M4A
+native format choice, FFmpeg merge, no re-encoding flag, zero configured
+retries, abort missing fragments, no config/plugins/exec, size/resolution/
+duration/stream checks, headroom estimate, immutable intent and receipt,
+no replay of unsealed attempt, verified reuse without network.
+Native progressive MP4 alternative is format selection, not retry.
+Actual codec preservation and site stream completeness are not attested;
+yt-dlp max-filesize and free-space checks are not hard disk quotas,
+subprocess timeout is not full descendant cleanup. No cookies or
+restricted-access bypass. Download remains unexecuted and requires
+separate explicit consent. See https://github.com/yt-dlp/yt-dlp .
+Acquired source resolves by receipt and exact video ID, no overwrite of
+legacy cache. Product run accepts --video and --acquisition-key.
+Example only:
+    python -m ytresearch.av_product acquisition-plan Tst00000002 --root PRIVATE_SOURCE --max-height 2160 --min-height 1080
+    python -m ytresearch.av_product acquire --root PRIVATE_SOURCE --key EXACT_KEY --confirm-download
+    python -m ytresearch.av_product run --root PRIVATE_OUTPUT --source-root PRIVATE_SOURCE --video Tst00000002 --acquisition-key EXACT_KEY
+Second command is NOT authorized by this record.
+
+Version av_visual_index_v2 and av_job_v2: adaptive per-duration bucket
+interval and retention allocation with final-frame reservation; retain
+first/periodic and before/after changes within allocation; explicit
+suppressed change candidate counts and observed retained gaps. Low-res
+PyAV scaling before Pillow conversion; full-res PNG only on retention;
+identical PNG hashes reuse exact original evidence path, repeated OCR
+hash reuses exact local TSV bytes with per-frame record. Bound total OCR
+raw/record size; bundle no longer retains all raw TSV bytes in memory.
+Expose scan frame/decode/byte/time budgets in product CLI; no universal
+24-hour speed, disk, memory or semantic completeness guarantee. High
+motion can coalesce observations, reported explicitly; byte/time limits
+still fail closed; no automatic rerun. Existing v1 bundle files untouched.
+Synthetic tests include actual local FFmpeg stream-copy merge with mocked
+network downloader, wrong ID, no replay, verified acquired product,
+long-duration arithmetic and short static/motion fixtures. No real
+YouTube download or installed OCR run. Specialized recognition, real
+long-duration benchmark and actual speech provider remain open.
+Frozen WP4/WP5/CI #303/#308 unchanged; zero new model/AGY/ACP approval.
+RELEASE HOLD pending exact new CI and actual acceptance.
+
+
+### CI #313 final review and Pillow compatibility correction (2026-12-03)
+
+Exact head c6b7532274aefbd07e9945dfd4e3b35fd88b58a8, run 47016007154,
+attempt 1, checkout 678b513830781c9aee5426a7fad6b96ee064e576: SUCCESS.
+Windows 834/834 PASS (945.767s), Ubuntu 824 PASS + 10 expected native
+Windows-only skips (164.547s), zero failure/error. All seven acquisition/
+long-video tests and all thirteen prior AV tests passed on both platforms.
+Public audit 187 files, zero violations; compile, all subsequent five
+preflights and final summary passed. Native required platform evidence
+complete. Both exact JSON payload SHA-256 digests independently
+recomputed and matched log values:
+Windows (21118 bytes):
+16ad124896e5b9d5cc85765419749e7ce1e37b048da12b2100831f2a5ced4414
+Ubuntu (2470 bytes):
+85b2c694d6c6aab48a7f1e7df6fb135b801af2176b1533f373e7d7b4e77d73b3
+No failing regression. Previous av_visual getdata warning absent; remaining
+Pillow getdata deprecation in multimodal_quality.deduplicate_visual_frames
+observed on both OSes. Change L-mode grayscale signature from list of
+getdata values to tobytes with identical row-major unsigned pixel
+comparison, preserving thresholds and temporal dedup policy. Add
+regression for identical, distinct and distant frames with DeprecationWarning
+as error. This is a targeted compatibility correction, not new diagnostics.
+CI #303 immutable source archive and #308 Gate 0 manifest unchanged:
+the old archive still contains the original multimodal_quality blob.
+Do not use updated working-tree files as the frozen archive.
+New regression CI pending at time of commit.
+
+Acquisition/long-video slice verified on local synthetic MP4 streams,
+mocked download and OCR, short frame fixtures, and long-duration budget
+arithmetic only. No actual YouTube access, 4K long-video throughput,
+real OCR quality or provider transport attestation. All live safety
+limits unchanged: zero approved model calls, AGY/ACP connections,
+no new approvals or reservations; provider usage UNKNOWN, actual
+transport BLOCKED, release HOLD. Gate 0 local acceptance remains CLOSED.
+
+
+### CI #314 regression repair and product checkpoint/CLI increment (2026-12-03)
+
+CI #314 exact head a05c1fe682cc5cf1fd0c2ea5b49ab65652c9e691 run
+47018787229: audit PASS; Ubuntu 835 tests, one failure, 10 platform
+skips, new Pillow test PASS. Failure in frozen import fixture:
+AssertionError multimodal_quality.py. The fixture incorrectly read
+current checkout bytes against CI #303 manifest. Fix fixture to read
+all 69 exact pinned Git objects from FROZEN via git show, verify each
+blob, stage disposable directory and use the unchanged g.source_bytes
+in isolated child; fetch history in CI checkout. No runtime changes,
+no weakened digest check, no network in the test itself. Windows was
+still in progress at initial inspection; new CI supersedes it.
+
+Add av_job_v3 private job contract, OS cooperative process lock,
+immutable bucket/scan/visual/OCR checkpoints, pause at checkpoint,
+explicit local-only resume, verified sealed bundle and status. During
+interrupted scan, re-decode from source start and compare immutable
+bucket records/PNG; no unverified keyframe seek. A completed scan is
+reused; per-frame sealed OCR raw hash and derived items verified and
+reused. Unsealed local OCR may be recomputed on explicit resume;
+never applies to acquisition, model calls or production reservations.
+No automatic resume. Soft limits remain; large scan prefix may be
+redecoded, no guaranteed hard real-time pause or full crash atomicity.
+Status checkpoint counts are observed, not independently certified.
+V2 legacy command behavior unchanged. Add conservative code view
+geometry/unique exact scroll overlap candidates and screen-state
+sidecar, no hidden lines, semantic actions or exact indentation claim.
+
+Product CLI (offline plan default):
+  python -m ytresearch extract-video Tst00000002 --root PRIVATE_OUTPUT --source-root PRIVATE_SOURCE
+  python -m ytresearch extract-video --local-media fixture.mp4 --root PRIVATE_OUTPUT --source-root PRIVATE_SOURCE --run-local
+  python -m ytresearch extract-status JOB_ID --root PRIVATE_OUTPUT
+  python -m ytresearch extract-pause JOB_ID --root PRIVATE_OUTPUT
+  python -m ytresearch extract-resume JOB_ID --root PRIVATE_OUTPUT --source-root PRIVATE_SOURCE
+  python -m ytresearch extract-export JOB_ID --root PRIVATE_OUTPUT
+Missing cache yields a persisted acquisition proposal only. Exact key
+and explicit --confirm-download required for separate actual acquisition,
+not authorized now; URL identity checked before acquisition. --ocr
+explicit installed local engine; archived speech requires all exact
+references; missing speech remains visible. No live provider path.
+Add 9 synthetic regressions for interruption, OCR reuse, pause,
+contention, source change, corrupt checkpoint, CLI, acquisition proposal
+and scroll overlap. Exact CI must pass before offline acceptance.
+
+Remaining product audit: P0-A offline acquisition implemented, actual
+site download/4K/native codec preservation and alignment unverified.
+P0-B bounded adaptive scan and cooperative resume implemented, long
+video throughput and brief event recall unverified. P0-C OCR and
+typed candidates only; real installed OCR/weights, specialist formula
+LaTeX, table spans, calibrated chart series, diagram relations, exact
+code indentation/revision quality need additional development/evidence.
+P0-D vendor trust and provider request boundary BLOCKED. P1-E archived
+speech integration only, actual new speech remains BLOCKED. P1-F
+review-required bundle and conservative screen/code sidecar implemented,
+quality evaluation and comprehensive provenance remain incomplete.
+P1-G basic offline CLI implemented, user PC path/UX acceptance pending.
+P2-H real full-length multimodal acceptance not authorized. Do not
+declare offline full product complete while specialized extractors
+remain missing. Defer generic diagnostics, GUI, distributed queue,
+translation/summary. Zero new model/AGY/ACP approvals, no actual media
+download or private runtime mutation in this development. RELEASE HOLD.
+
+
+### Product offline scope review and conservative typed structure increment (2026-12-03)
+
+Static follow-up: Gate 0 directory-input path validator is Windows-only.
+Use a disposable ZIP with the exact frozen archive prefix and 69 verified
+git-show bytes, rather than directory input, for portable isolated CI.
+Frozen adapter and its operator path guards remain unchanged.
+CI #315 still running when this follow-up was prepared; not accepted.
+av_job_v4 binds the new structure sidecar version before any real local
+job acceptance. Add conservative slide change candidates (same title),
+visible code geometry and unique exact overlap, literal linear LaTeX
+candidates (abstain on ambiguous scope/layout), aligned OCR cell boxes,
+numeric chart label candidates without axis assignment, and explicitly
+observed inline diagram arrows without inferred graph edges. No claim of
+specialist recognition, verified merged cells, exact code whitespace,
+calibrated chart series or full UI semantics. Add four tests for formula
+abstention, table alignment/chart labels, arrow observations and
+download preflight identity/ref rejection. No actual acquisition or
+local OCR invocation in development. New CI supersedes pending #315.
+
+Exit audit: offline product foundation and single CLI implemented;
+remaining specialist OCR/layout recognition engines and actual accuracy
+benchmarks, long-video resource/seek performance, source timing and
+native mux proof, whole-video source fidelity, plus actual provider
+transport/budget remain open. Some offline engineering remains;
+do not claim full offline product or release acceptance. Keep manual
+only live policy, zero new approved model/AGY/ACP calls, no download
+or private-runtime actions now, RELEASE HOLD.
+
+
+### CI #316 product foundation baseline and quality evaluation (2026-12-03)
+
+Freeze verified product foundation by immutable Git commit
+b21ab6c5acf6078039d56b388aa1837fb724d575 (CI #316, run 47020496541,
+attempt 1, checkout c1d5f53a683621d718f824ea08f7dd9a80393837).
+All jobs SUCCESS. Windows 848/848 PASS (894.162s), Ubuntu 838 PASS
++ 10 expected Windows-only skips (149.250s). All 13 new checkpoint/
+CLI/structure tests and all 34 AV tests passed on both. Public audit
+191 files, zero violations; all five preflights and final summary PASS.
+No warnings in examined logs. CI #314 frozen fixture regression and
+Pillow compatibility test resolved on both platforms. Exact 69 frozen
+Git blob ZIP fixture passed. Required native evidence complete.
+Prior independent SHA-256 recomputation of exact CI log payloads:
+Windows 21118 bytes:
+00205a2479434b71e4b330517df1c0a11e699d850a14b5bd18d349ec7d62044a
+Ubuntu 2469 bytes:
+28071b32a51c2a191ee67a994933a926f18629894574f4109a3a2bdfa5403704
+This baseline is a documented immutable reference, not a new tag,
+branch protection, release or merge. CI #303/#308 and Gate 0 local
+CLOSED unchanged. Product foundation only: acquisition mock, synthetic
+scan, checkpoint/resume, CLI internal dispatch, structure candidates
+and sealed bundle. Real site/installed OCR/long video/provider not
+accepted. Do not confuse passing all existing tests with full product.
+
+Add av_fixture and av_quality: locally generate eight 2-second
+synthetic visual states (slide/reveal, code, linear equation, fraction,
+table, chart, diagram), 640x360 2fps silent MP4 and separately authored
+source-hash-bound gold JSON. No real media or credentials in Git.
+Synthetic RGB marker validates retained visual state only, not semantic
+recognition. Evaluator verifies sealed job/bundle, chooses first retained
+frame within each gold window (no best-of), raw and normalized CER/WER,
+position-sensitive exact per-class precision/recall, missing and extra
+counts, speech exact window partition with missing/unmatched penalties,
+explicit silent applicability, evidence integrity and threshold failures.
+No reference enters actual extraction. Quality gold is not a signed
+human attestation. No automatic quality approval. Proposed CER thresholds
+5% screen/10% speech; candidate class exact precision and recall 95%;
+marker recall 95%; physical partition and evidence required. No denominator
+means NOT PASS, including silent fixture speech. Table unit is exact row
+(not yet cell metric); chart series/diagram are exact observed candidates
+(not calibrated tolerance/semantic graph evaluation). First-frame scoring
+does not establish event-wide completeness. No specialist or representative
+human gold acceptance. Offline exit stays BLOCKED, even if fixture metrics
+pass; required actual human-reviewed corpus, specialist recognition,
+long-video performance and actual speech/provider boundary remain open.
+
+Example in disposable existing empty roots only:
+    python -m ytresearch.av_fixture --root PRIVATE_FIXTURE
+    python -m ytresearch extract-video --local-media fixture.mp4 --source-root PRIVATE_FIXTURE --root PRIVATE_OUTPUT --run-local
+    python -m ytresearch.av_quality --root PRIVATE_OUTPUT --job-id JOB_ID --gold-root PRIVATE_FIXTURE
+Evaluation is read-only; exit 2 when thresholds unmet, 1 on invalid evidence,
+0 only when fixture thresholds met (not release). Eight regressions for
+edit metrics, missing/duplicate units, speech windows, rendered visual
+marker, missing OCR, source/window binding and abstention. Actual OCR
+not invoked in these tests. Full CI pending; no user PC action, actual
+download, model call, AGY/ACP connection, production ledger write, approval
+or reservation. RELEASE HOLD.
+
+Quality fixture follow-up (same date): draw calibrated linear chart axes
+and labels consistent with authored points, score table cells with explicit
+row/column positions as well as whole rows, and distinguish a silent
+fixture's inapplicable speech CER from failure of the full product speech
+requirement. Add two tests for table cell accounting and nonempty unrelated
+mock OCR output scored against independent gold (never passed to the
+extractor). Synthetic silent consistency is checked; all actual offline
+exit blockers remain. Ten new quality tests total, CI #317 superseded
+if cancelled by this follow-up. No actual provider, OCR installation,
+private runtime or media acquisition.
+
+
+### CI #318 final review and targeted quality-metric corrections (2026-12-03)
+
+Exact head 3e72fcdf5154d5596ba562ce292d0cb5d0fa689d, run 47033382562,
+attempt 1, checkout a7b60570ccb2e37603e9e0894562a2fd8e40d4a0: SUCCESS.
+Windows 858/858 PASS (473.536s), Ubuntu 848 PASS + 10 expected
+Windows-specific skips (140.831s), zero failures/errors. All 10 new
+quality tests and all 44 AV tests passed on both platforms; public audit
+194 files, zero violations; compile, five preflights and final summary
+PASS; required native evidence complete. No warnings observed in the
+examined logs. Independent SHA-256 recomputation of exact report bytes
+matched both logged values:
+Windows 21118 bytes:
+7b69e156188186e5d92697ef2f6914b8b14ffc174cc76c96c5725f0417739074
+Ubuntu 2470 bytes:
+ff3b503b3b6af60a7e77fadc2ff19dc69e789722ff994ad0629f0c2ffb0e3e82
+
+Existing tests pass, but targeted source review found two uncovered
+quality scoring defects. Flattened table cell lists compared by zip
+shifted otherwise correct later coordinates after a short/extra row;
+compare exact row/column keys instead. Exact speech text could meet
+CER threshold even for a CAPTURED_REQUESTED_SCOPE (noncomplete) row;
+require existing WP6 COMPLETE states in addition to CER and no missing
+or unmatched windows. Blank prediction for nonempty gold counts
+as missing. Keep measured text CER separate from completion gate.
+Add two targeted regressions covering both cases; report schema v2.
+No change to extraction, archived speech, production ledger, live
+guards or prior immutable reports. New CI pending. CI #316 product
+foundation baseline and CI #303/#308 frozen references unchanged.
+Quality test success is not specialist recognition acceptance:
+rendered fixture retained all 8 markers, OCR-disabled CER 1, chart
+series recall 0, silence consistency true; mocked unrelated OCR
+penalized. Actual OCR, specialist engines, real long video, representative
+human gold and actual speech/provider boundary remain unaccepted.
+Offline product exit BLOCKED, RELEASE HOLD. Zero newly approved or
+actual model calls, AGY/ACP connections or actual media downloads.
+
+
+## CI #319 final evidence and locked remaining product scope (2026-12-03)
+
+CI #319, exact head c67cde7105b057371a443cd70202feba10f3a10a,
+run 47035884605, attempt 1, checkout f3194681d7a0b6f3100b1fdb7634b5f78053f75b:
+all jobs SUCCESS. Windows 860/860 (694.423s), Ubuntu 850 PASS +
+10 expected platform skips (113.368s). 46 AV and 12 quality tests,
+including both table-coordinate and incomplete-speech fixes, PASS on
+each OS. Public audit 194 files, zero violations; all preflights PASS.
+No logged warnings; Native required evidence complete. Independent
+SHA-256 recomputation matched Windows 21118-byte report
+6ced25455b3c198c9faf63f52af86de945ed8a5595c937cdad081f94f890a1dd
+and Ubuntu 2470-byte report
+e5520a249e60730dadca3614d2677174367946c85a1cee89d9cc83700adcf982.
+No additional regression fix needed. CI #319 is the verified reference
+for quality evaluator v2; earlier frozen #303/#308/#316 preserved.
+
+Owner direction: prevent over-development. The canonical
+[locked final product scope](FINAL_SCOPE.md) supersedes prior remaining
+work sequencing; only R01-R06 allowed. Existing foundation maintenance
+only; no extra goals, repeated experiments or generic diagnostics.
+AGENTS.md instructs contributors; a minimal exact-path fence runs in
+existing PR #31 public-source-audit using the immutable scope policy
+commit. No semantic automation or branch protection is claimed.
+This record is not permission for actual download/model/AGY/ACP
+connections, private runtime or ledger change, release or main merge.
+Product exit BLOCKED, RELEASE HOLD. Further progress must append facts,
+specific R-ID, remaining criterion and evidence without changing scope.
+
+
+## R01 initial native region recognition and CI #320 verification (2026-12-03)
+
+Primary work ID R01 only. Unmet criterion: actual local recognition
+and native evidence for visible formula and table regions, not
+generic diagnostic work. Exact FINAL_SCOPE.md and AGENTS.md read;
+only av_specialist.py, av_extract.py, test_av_specialist.py and
+append-only DEVELOPMENT.md changed. No policy or workflow change.
+
+CI #320 exact head bfa2a7e16ea078ba6c94d02d01dd80e703ae6c2f,
+run 47039486323, attempt 1, checkout
+59e7d29e15117a2cfe3f6a6e6dc6442113fbda93: all jobs SUCCESS.
+Windows 860/860 (851.577s), Ubuntu 850 PASS + 10 expected platform
+skips (183.962s), 46 AV and 12 quality tests pass on both, no logged
+warning, native evidence and five preflights pass. Public audit 197
+files, 0 violations; FINAL_SCOPE_PASS changed=1, pin
+ccb2c2b5871706d53470b8998d077bc4bbe75ac5. Report hashes as logged:
+Windows f98915137a72989f3b836e82a47f13b41123bb2379b61e45c68215a88a1e9b8f
+Ubuntu e4776688b5daa2fe70116d7044a843736cb63939fa0fd62b2272fc97f5e29b9e
+
+Bounded actual local Tesseract baseline: disposable development
+container Python 3.13.5, Pillow 12.3.0, Tesseract 5.5.0, eng and kor
+data already installed; no package or weights downloaded. Recreated
+the exact eight existing av_fixture.draw_case visual compositions as
+individual native 640x360 PNGs (not MP4 decoded frames; no PyAV
+installed). Same default PSM TSV engine invocation and geometric
+reading-order grouping as av_extract; compare separately authored
+fixture text with whitespace normalization. No new corpus.
+Per-screen normalized edits/reference chars: slide 1/32, reveal 1/43,
+code 1/19, linear formula 4/5, fraction 3/3, table 0/25,
+chart 17/22, diagram 0/13; aggregate 27/162 = 16.67% CER.
+This is an eight-screen English synthetic baseline, not actual video
+or Korean performance. Tesseract executable SHA256
+74b76a5b994adcc18be362bf64ed5118082b2401d5d9a35242e92fc4c62e2b4b
+eng.traineddata SHA256
+7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2
+kor.traineddata SHA256
+6b85e11d9bbf07863b97b3523b1b112844c43e713df8b66418a081fd1060b3b2
+PaddleOCR and Paddle absent; no local weight assets verified.
+Do not claim comparative selection or final pinned engine stack.
+One candidate benchmark still BLOCKED on a separately approved
+environment with installed pinned layout weights. No alternative
+engine search or automatic installation.
+
+Implement engine-independent native pixel line detection for a simple
+complete ruled table and an isolated horizontal fraction bar. Use
+explicit existing local Tesseract single-line PSM 7 for region crops
+via inspect_frame; no change to default PSM behavior or historical
+job/bundle schemas. Preserve row/column position, missing-cell text,
+native crop coordinates/RGB hash, raw TSV and its hash; record OCR-only
+12px padding for source transform. All outputs review-required, no
+inferred merged spans, arbitrary LaTeX or unsupported geometry. The
+local geometry implementation was tested on all eight reproduced
+screens; only fraction and table yielded region candidates. With
+actual installed Tesseract and the same crop/padding/PSM 7 invocation,
+fraction returned 1 and 2 (candidate LaTeX fraction 1 over 2), and
+six ruled-table cells returned Name, Count, Alpha, 2, Beta, 3 exactly.
+The code-level local test used analyze with a real TSV reader, not
+a complete product job or installed-repo adapter test. The final
+stroke-limit guard fails closed. Five standard CI tests use actual
+rendered fixture geometry and mocked OCR for deterministic adapter
+and evidence assertions. New full CI pending. No product CLI or
+old immutable bundle changes; R03 integration remains required.
+
+R01 remains OPEN with engine comparison BLOCKED. Remaining within
+R01 only: approved pinned PaddleOCR PP-StructureV3 comparison, actual
+Korean/English OCR/layout, code/terminal reconstruction, complex
+formula/script/matrix, merged cells, chart calibration/labels,
+diagram links and source-bound product integration under R03.
+These are existing FINAL_SCOPE criteria, not new goals. Do not repeat
+the eight-screen baseline or add unrelated diagnostics. No real video
+download, user PC modification, AGY/ACP connection, provider request,
+production approval or ledger action. RELEASE HOLD.
+
+
+## R01 bounded CPU engine comparison installation contract (2026-12-03)
+
+Primary ID R01; unmet criterion is the one required Tesseract versus
+PP-StructureV3 comparison. This is a planning decision only, not package,
+weight, user-PC or network authorization. FINAL_SCOPE.md, AGENTS.md,
+scope checker, CI wiring and production code/dependencies unchanged.
+
+CI #321 exact head fabf8e3fd1465881c10b6541771a26648aed3eac,
+run 47045894665 attempt 1, checkout a762148dabe86f4cdb738a640c6cf69f48e0fd7e:
+all jobs SUCCESS, Windows 865/865 (835.358s), Ubuntu 855 PASS plus
+10 expected platform skips (145.136s), 51 AV and 12 quality tests,
+all five new specialist tests PASS both OSes; public audit 199 files,
+zero violations; FINAL_SCOPE_PASS changed=5, policy pin
+ccb2c2b5871706d53470b8998d077bc4bbe75ac5. Existing preflights and
+required native evidence complete. No logged warning. CI logged hashes
+Windows 313fa72118e2348f7483a8e9c542449f1fb025b51062e3b61fb62c8423062de0
+Ubuntu 7ba99956d1ac0e700ddeac6e10dbb9f858aebdac0c8feeab636742090ba021e7
+(not independently recomputed in this review).
+
+Candidate environment lock for the single comparison:
+Windows x86-64, existing CPython 3.12.10 x64 if available, CPU only,
+separate disposable venv and local asset/output root outside checkout
+and production runtime. No global PATH, system package, production
+venv, AGY, ACP, CUDA, GPU runtime, server, cloud OCR, OCR-VL,
+training, HPI, translation or all-extras install. Planning resource
+headroom: 4 CPU threads, 16 GiB available RAM recommended, 10 GiB free
+disk recommended, not vendor minimums or measured resource guarantees.
+Run serially, record actual peak resources when available; if insufficient,
+stop and report, not install another backend.
+
+Direct dependency pins for this comparison only (not latest-version
+claims): paddlepaddle==3.2.0 (CPU), paddleocr[doc-parser]==3.3.2,
+paddlex==3.3.12. Use official PyPI wheels, CPython 3.12 Windows AMD64;
+official Paddle CPU index only if an exact required CPU wheel is absent
+from PyPI, separately recorded. Official 3.3.x compatibility range
+PaddleX >=3.3.0,<3.4.0 and PaddlePaddle >=3.0.0. Validate exact wheel
+metadata/dependency resolution and pip check before acceptance; pins
+are a documented candidate, not an installed or tested environment.
+Only after explicit install/download approval, resolve wheels once
+(no source builds, no upgrades in existing environment), preserve
+filenames, origin, SHA-256 and full transitive versions, then install
+from private wheelhouse with --no-index --find-links and hash-locked
+requirements. Never use an unpinned package in subsequent runs.
+A failed resolution is BLOCKED; no silent version substitution.
+
+Model preparation: derive PP-StructureV3 required model inventory
+from the exact installed PaddleX 3.3.12 pipeline configuration and
+version-matched PP-StructureV3 documentation before initialization.
+Use its default layout, text detection, table and formula models,
+explicitly set general text recognition to korean_PP-OCRv5_mobile_rec
+(Korean/English/digits), including shared OCR subpipeline bindings;
+verify actual configuration uses that model, not default Chinese
+recognizer. Keep region detection enabled as default, table/formula
+enabled, doc orientation/unwarping/textline orientation/seal disabled,
+chart parsing disabled for the minimum comparison (chart text/labels
+and missing numeric series scored; do not download PP-Chart2Table
+unless selected-stack evidence shows the required chart feature cannot
+be met by local geometry, and separately authorize its assets).
+CPU, FP32 standard mode, cpu_threads=4, enable_hpi=False,
+enable_mkldnn=False; no threshold tuning per frame. Validate exact
+constructor/config fields for installed version. No arbitrary model
+sweep. Table auxiliary models and every enabled nested model must be
+included, not just top-level OCR. Obtain only explicit vendor inference
+archives in separate approved asset preparation, not training weights;
+record source/revision, archive and extracted-file hashes/sizes,
+model names, licenses and local directories. Verify safe extraction,
+actual model files and all enabled model_dir paths before inference;
+missing/unverified directories fail closed, never default to download.
+No remote model identifiers/URL inputs in offline inference. Config and
+weights are pinned by actual file manifest only after acquisition;
+no fabricated digest or exact total download size. Tesseract engine
+and eng/kor data also hash/version pinned in same environment; use
+eng+kor for both-language samples and the existing explicit region
+PSM7 helper where applicable. Preserve old 16.67% English synthetic
+result as historical, not a paired benchmark score.
+
+Offline run gate: disconnect/deny outbound network at environment
+level, not merely a cache or a disable-source-check flag. Local
+weights, local PNGs and output only. One pipeline instance per
+candidate, serial 4 threads, one recorded warmup outside scoring,
+identical fixed input order. No background downloads, no API keys,
+no provider model calls. Observe exit and actual output; if network
+cannot be excluded, model load fails or weights missing, stop
+without substitute. User-PC setup not performed in this turn.
+
+Compare Tesseract plus current deterministic geometry vs PP-StructureV3
+on the same bounded held-out subset of the three existing planned R02
+fixture groups; at most 12 frames (up to 4 per group), chosen/frozen
+before either output, covering Korean/English slide, code/terminal,
+fraction/script/matrix, merged table, linear/log chart and diagram.
+Reuse the already approved R02 corpus work, no new corpus project.
+Existing 8-screen results are regression/reference only, not held-out.
+Gold never supplied to either engine. Use matching native PNG hashes
+and same declared readable regions, separate raw engine JSON/TSV,
+source coordinates, precision/recall, normalized CER/WER, exact code,
+formula and table-cell/spans, chart labels and numeric abstentions,
+diagram link abstentions, wall time/memory/disk. Use current evaluator
+v2 plus only R02-required metric gaps; no fake score for unsupported
+output and no empty denominator pass. Existing thresholds unchanged.
+Select the one candidate with fewer material required-type failures
+on held-out inputs, no critical invented content; prefer simpler stack
+if both meet applicable targets, or if tied on material quality.
+If neither meets applicable targets, select only a defensible base
+for remaining required fixes or report BLOCKED; no claim of R01 exit.
+Record why, then stop engine search. A selected base is not full
+specialist acceptance; R02 representative evidence and R03 integration
+still required. No further candidate, repeat benchmark or new target
+without concrete criterion failure and scope approval where needed.
+
+Sources consulted: PaddleOCR official v3.3.0 installation and PaddleX
+compatibility pages, v3.3.2 PP-StructureV3 usage tutorial, v3.3.0 OCR
+model table, official PyPI pages for paddlepaddle 3.2.0, paddleocr 3.3.2
+and paddlex 3.3.12. No actual package/weight/media acquisition,
+inference, AGY/ACP connection or production-runtime mutation. R01
+comparison BLOCKED_PENDING_APPROVED_ENVIRONMENT, RELEASE HOLD.
+
+
+## R01 one-invocation operator comparison handoff (2026-12-03)
+
+Primary ID R01 only; exact previously locked CPU installation contract
+unchanged. CI #322 (run 47049505000, head
+5a0c353b1e0d26e6ebebdd0aecf3261f1ebbddc4) workflow SUCCESS verified;
+no additional repeated job-log review for this documentation-only point.
+
+Prepared a private user-downloadable single PowerShell operator artifact
+r01-install-compare.ps1 (not a new tracked repo file; scope fence does
+not permit a new script path). Artifact SHA256:
+f683a4bb9f0d880c986fc43402e9dde16539b2d3a83343a16b913d4200bd35a5
+embedded Python SHA256:
+fec2a5fc8b4fb9f1ac40b931ef7aaa89a598d60fa00d41fd783cf3abaf45c843
+No actual user-PC execution, package or model asset acquisition.
+Operator runs once, explicitly types INSTALL R01, then disconnects
+all network adapters after asset preparation and types OFFLINE; no
+administrator rights, automatic adapter setting changes or global
+package changes. Existing Python 3.12.10 x64, Git and installed
+Tesseract eng+kor are prerequisites; missing prerequisite blocks
+before model/wheel downloads, not silent global installation.
+One new private run directory. Resolve exact CPU pins from PyPI,
+lock wheel metadata and SHA256; install from local wheelhouse.
+Fetch exact product source commit into independent directory, not
+existing checkout. Read exact installed PP-StructureV3 config and
+assert enabled model inventory (11, including table orientation and
+both table auxiliary paths); explicit official BOS inference archive
+downloads only, safe file extraction, local file manifest and paths,
+no chart model. Model-specific licensing not independently verified;
+no redistribution. Vendor origin is not a signed immutable release
+attestation; record actual acquired hashes. No model initialization
+during online stage. Offline operator isolation plus sampled adapter/IP
+status checks (not a continuous OS security guarantee); terminate
+owned process tree on observed reconnect. No automatic reconnection.
+Existing production guard and ledger never entered.
+
+Bounded comparison: 12 new native stills (4 lecture Korean/English,
+4 code/terminal, 4 math/data including fraction/script/matrix, merged
+table, linear/log charts and diagram), independent generated reference,
+same input hashes, separate candidate processes and warmup, reuse
+existing av_extract/av_structure/av_specialist/av_quality metrics.
+Actual Tesseract and PPStructureV3 raw outputs, per-group CER/WER,
+primary and all-frame typed candidate metrics, formula tokens, merged
+cell coordinates/spans, unsupported chart series/diagram links counted
+as missing, timing and sampled working set. Preliminary deterministic
+candidate ordering; final selection requires raw-output review including
+critical fabricated content, not an automatic PASS. Static Python
+syntax, twelve-frame generation/hash binding, HTML colspan parsing
+and formula tokenizer smoke tests passed on Linux with substitute
+installed local fonts. Windows launcher and actual pinned PaddleOCR
+installation/inference not tested here; may block on compatibility,
+resources, archive availability, network isolation or missing Tesseract.
+Only return R01-return.zip (status, evidence, bounded logs, manifests,
+gold and synthetic images/outputs); no model files or wheelhouse.
+If preflight/installation fails, report blocker, no fallback/retry.
+One operator invocation and one evidence upload if prerequisites present,
+not unattended execution across physical disconnect. This is R01
+selection evidence only, not R02 actual representative-video acceptance.
+Scope pin, existing source, production runtime, AGY/ACP/provider budget,
+Gate 0 and release unchanged. R01 OPEN, RELEASE HOLD.
+
+
+### R01 operator launcher preflight correction (2026-12-03)
+
+Operator console reported PREFLIGHT SyntaxError in the native py.exe
+-c argument: embedded Python double quotes were stripped under Windows
+PowerShell, followed by the misleading PYTHON_3_12_10_X64_REQUIRED
+failure. The supplied console log indicates failure before VENV/SETUP;
+no actual package/model acquisition or inference observed. Original
+return ZIP not inspected. Preserve the failed run; no deletion or reuse.
+Provide replacement private artifact r01-install-compare-v2.ps1,
+SHA256 737c08eeb43468fb007a6ee050c27880b10429d58413a8da7639e207250b4137
+(43554 bytes). Replace inline -c with a local UTF-8 python-preflight.py
+file, separate execution/output errors from version failure, check
+pointer width and print detected Python version/architecture. Preserve
+the exact existing 3.12.10 x64 requirement and all original install,
+isolation, comparison and result contracts. Embedded worker bytes
+unchanged, SHA256 fec2a5fc8b4fb9f1ac40b931ef7aaa89a598d60fa00d41fd783cf3abaf45c843.
+Local actual file-based probe execution (Linux Python 3.13.5 x86_64
+64-bit), five positive/negative version string cases, embedded Python
+syntax and byte identity verified. Windows PowerShell execution and
+actual PaddleOCR install/inference still unverified. One corrected
+operator invocation may start a fresh isolated run with existing
+explicit consent prompts; this is not a repeat of completed inference.
+No new tracked script, no policy/CI/product code changes, no live
+provider requests, AGY/ACP, production runtime or ledger activity.
+R01 OPEN; RELEASE HOLD.
+
+
+### R01 Wheel metadata preflight correction and exact asset reuse (2026-12-03)
+
+Primary R01, only reproduced installation blocker. Operator return ZIP
+SHA256 c0b7282f51452d552e5ab71d0c4ed9e3d2de68f46ba521e2f89b041b977e67a3
+(5432 bytes). V2 script digest matched. Python 3.12.10 AMD64 64 and
+installed Tesseract 5.5.3.20260724 eng/kor passed per operator console.
+SETUP failed in wheels() at WHEEL_METADATA after pip successfully
+downloaded 92 distinct Wheel filenames. No lock manifest, installation,
+source fetch, model downloads, offline inference or evaluation reached.
+Original predicate counted any nested .dist-info/METADATA; vendored
+metadata could cause false rejection. Actual offending wheel and its
+metadata are not in the report; do not identify it without evidence.
+
+Private replacement r01-install-compare-v3.ps1, SHA256
+0e13019918b6cb36721025f0ccabe9cabf7f9d012043829b0a3a71faf7fced3f
+(51698 bytes), embedded worker SHA256
+b6342b92f5ec5b134366e9a6607f2ace45b8a748196373d799c592397787436d.
+Only correct the reproduced wheel validation and preserve downloaded
+assets: require prior blocked status, exact 92 wheel filenames from
+returned log, no reparse points, one root metadata record, matching
+filename, root dist-info and metadata name/version. Nested metadata
+does not identify outer distribution. Record offending filename on
+failure. Hash current files, copy into new isolated run, verify source
+and copy equality, generate lock and offline install with no-index
+and require-hashes. No new wheel downloads or version resolution;
+missing/changed set blocks. Previous download manifest was never
+written, so current hashes establish reuse integrity, not independent
+historical or vendor digest attestation. All original source commit,
+11 model assets, fixtures, inference and evaluator code unchanged.
+Seven synthetic archive acceptance/rejection cases and one synthetic
+three-wheel reuse/copy/hash-lock test passed (pip invocation mocked);
+embedded Python compiled. Actual Windows execution and original
+92 archives not independently inspected; actual PaddleOCR still
+unverified. Preserve prior failed run, no deletion. One fresh operator
+invocation with existing explicit install and physical offline prompts.
+No new goals, no production source/dependency or scope changes, no
+AGY/ACP, provider requests, or video downloads. R01 OPEN, RELEASE HOLD.
+
+
+### R01 prepared environment and first offline comparison continuation (2026-12-03)
+
+Primary ID R01 only. Returned V3 report SHA256
+07087982d13136ba940e0402708b0271677e6d0fa83c1aa779b4658fcca2fa84
+(131958 bytes), script digest matched, status BLOCKED/OFFLINE_GATE/
+NETWORK_NOT_ISOLATED, no stage_stats or inference output. Setup log
+records reuse of 92 wheels (275794723 bytes), exact pinned packages
+installed, pip check no broken requirements, exact source fetch and
+11 inference archives (1741209600 bytes). Asset manifest recorded,
+pipeline hash and all 12 PNG hashes independently matched returned
+bytes, gold/input binding matched. Actual archives and installed
+files not returned; no inference or quality/selection claim.
+No specific connected adapter identity recorded; virtual/VPN
+interface possible but not proven.
+
+Private continuation artifact r01-resume-offline.ps1 SHA256
+ef5b88a9d302bfc8cd5520027e5a528a2350fd7cfc3c57033f805fc1211e5671
+(16654 bytes), embedded verification/report helper SHA256
+ce038021ceb890a4bc7a631a3bd17e631abbe0f6b15990f3b24b0644de1d5e9b.
+Use only the exact prepared run; original worker byte hash unchanged.
+No setup, pip installation, source fetch, package/model downloads,
+AGY/ACP or provider activity. Reuse local venv, model directories,
+fixed inputs, original worker and comparison contract. Pin old report,
+manifest, pipeline, gold, input and worker hashes; check wheel hashes,
+installed versions and pip check, extracted model file hashes, input
+hashes and exact clean source checkout before inference. No claim of
+independent installed binary/weight vendor attestation. Display
+connected adapter/interface names locally; operator manually isolates,
+types OFFLINE; original zero-connected gate and sampled monitoring
+unchanged. No automatic network setting changes or bypass. A
+pre-dispatch gate rejection can be checked again before any inference.
+Exclusive continuation marker prevents repeat after start; preserve
+original report and status. Return R01-resume-return.zip with prior
+status and new evidence. Embedded Python compiled, report/hash binding
+and worker identity statically verified; Windows launcher and actual
+Paddle inference still untested. No new tracked code or dependencies,
+Scope Lock unchanged, R01 OPEN, RELEASE HOLD.
+
+
+### R01 offline launcher: idle WAN Miniport false-positive correction (2026-12-03)
+
+Primary R01 only. Operator console shows physical Wi-Fi/Ethernet and
+Tailscale links disconnected, no connected non-loopback IP interface
+in the final displayed snapshot, but three hidden UP adapters remain.
+Read-only Get-NetAdapter description identified WAN Miniport (Network
+Monitor), WAN Miniport (IP), WAN Miniport (IPv6), not Wi-Fi Direct.
+Original gate checks all UP adapters regardless of active IP/route;
+operator remains at pre-dispatch prompt. Do not disable/uninstall
+these Windows built-in drivers or alter the network stack.
+
+Private r01-resume-offline-v2.ps1 SHA256
+b40de58fe47c5d7e6eac9a8c1da6ea8cf022a8da7827cb88c14cf8a3bc8f0505
+(18274 bytes). Correct only the sampled local network predicate:
+exact case-sensitive three descriptions, non-hardware property,
+no connected IP interface and no active route on that index; otherwise
+block. All other non-loopback UP adapters and connected IP interfaces
+remain blockers. Also block active IPv4/IPv6 default routes; IP/route
+queries cover all compartments. Query failure remains fail-closed.
+Physical isolation, operator prompt, two-second monitoring and
+process-tree termination on observed reconnect remain. Same predicate
+in display, before dispatch, monitoring and exit. Not a continuous
+OS-level network guarantee. No automatic adapter changes. Cancel
+original pre-dispatch prompt before starting correction, no inference
+replay; original exclusive marker/outputs must be absent. Exact prepared
+assets, worker and embedded helper unchanged (helper SHA256
+ce038021ceb890a4bc7a631a3bd17e631abbe0f6b15990f3b24b0644de1d5e9b).
+Static replacement and embedded helper identity verified; Windows
+PowerShell execution and route predicate on actual PC not tested.
+May still block if miniport has active route, connected IP or missing
+non-hardware classification. No new downloads/install, provider
+requests, AGY/ACP, product changes or scope expansion. R01 OPEN,
+RELEASE HOLD.
+
+
+### R01 verification-only stop: process exit-code capture correction (2026-12-03)
+
+Primary R01 only. Returned offline V2 ZIP SHA256
+369bf50e89cdf95c6835196cd4603c79ee7d29255a176a0a30325bf17b333c6a
+(133388 bytes). Script digest matches. OFFLINE_GATE passed, verify
+stdout contains pip check success and final VERIFIED message for
+92 wheels, installed versions, 11 extracted models, 12 frames,
+exact source and prior report. Verify stderr empty. Stage stats
+verify only, 11.5354949 seconds, 5 polls, exit_code null;
+STAGE_FAILED_verify. No inference directories or comparison evidence
+in returned ZIP. The launcher failed to obtain a numeric exit code;
+do not infer zero from printed text. Exact internal cause of null
+not independently reproduced on Windows.
+
+Private r01-resume-offline-v3.ps1 SHA256
+a58ba1d5416601a3a65d3a314ae54a4171c1205ecad203861cc686ef1576d056
+(23305 bytes); embedded helper SHA256
+d819535c8e7ca4132053da08307030096b4df5f87a8e4945ca023db8390f1db7.
+Correct only observed launcher defect: directly own .NET Process
+and handle, use asynchronous stdout/stderr streams and signaled
+WaitForExit, require integer exit code zero, fail closed on missing
+code/output drain failure. Same isolation predicate and monitoring.
+Bind exact failed verification-only report, status, network evidence,
+logs and previous helper hashes; require previous marker and absence
+of all inference outputs. New exclusive marker and distinct report/
+logs, preserve old evidence. Rerun exact asset verification before
+first inference; no inference replay or setup/download. Original
+inference worker unchanged. Embedded helper compiled; local package
+test verified both old/new status, logs, retained previous ZIP and
+no-clobber output. Static process contract and unchanged isolation
+predicate checked; actual Windows process exit capture and Paddle
+inference remain unverified. No new tracked scripts, code changes,
+dependency changes or Scope Lock changes. No AGY/ACP/provider
+requests, private production changes or new model downloads.
+R01 OPEN, RELEASE HOLD.
+
+
+### R01 local PaddleX initialization correction; reuse completed Tesseract (2026-12-03)
+
+Primary R01 only. Returned V3 ZIP SHA256
+a067273e88d9c6917bcfed959acecf94754bfff8f244a2b38b651046a5f4bad3
+(161773 bytes). Exact prior launcher digest; verify exit 0 (5.129s),
+Tesseract exit 0 (5.856s), Paddle exit 1 (52.584s). Tesseract 25
+returned files (engine identity, 12 TSV and 12 JSON); all 12 original
+input PNG hashes and frame/source bindings independently matched.
+Normalized screen CER independently computed from returned SCREEN_TEXT
+and independent synthetic gold: 135/430 = 31.3953%, lecture 51/137,
+coding 1/170, math/data 83/123. Not comparable as same corpus with
+historical 8-screen 16.67%; not actual representative video accuracy.
+Preserve Tesseract result, no repeat. No Paddle frame or warmup output,
+no comparison result. Sampled physical isolation checks passed, not
+continuous OS enforcement. Paddle log records attempted external
+model-host lookups/downloads (DNS resolution failed; no successful
+download observed), not successful provider inference requests.
+
+Exact vendor source PaddleX tag v3.3.12, layout_parsing/pipeline_v2.py:
+inintial_predictor ORs use_doc_preprocessor, use_doc_orientation_classify,
+use_doc_unwarping, all default True if absent. Existing pinned YAML
+sets use_doc_preprocessor=False but omits latter two root keys; caused
+PP-LCNet_x1_0_doc_ori with null model_dir in inactive DocPreprocessor
+despite separately pinned table orientation model. No missing asset
+in the eleven-model manifest established. Same source unconditionally
+creates ChartRecognition even with use_chart_recognition=False;
+predict calls it only under true chart setting, close checks truthiness.
+This is an additional directly relevant initialization defect, not a new
+model or task. Sources: vendor exact tag layout_parsing/pipeline_v2.py,
+pipelines/base.py, models/__init__.py and official_models.py.
+
+Private r01-resume-offline-v4.ps1 SHA256
+b551038449cd9db02043c60f033a99e2bde171793a345c3f3e63449fa51f2df6
+(36299 bytes), helper SHA256
+17eac8c1454c71e990f98da8a0a02cf32ad32daf00b58cc7a1e297bd39616d14.
+Bind previous V3 report, status, network evidence, helper, all 25
+Tesseract files. Preserve original worker/YAML/manifest/weights and
+previous locks/reports; new exclusive V4 lock, distinct report. Reverify
+existing assets and reuse Tesseract; no install or new downloads.
+One corrected local Paddle initialization: explicit two root false
+flags and explicit disabled predict flags; process-local guarded
+BasePipeline.create_model skips only exact disabled PP-Chart2Table
+constructor on _LayoutParsingPipelineV2 (returns None, not synthetic
+prediction); all enabled constructors require exact manifest model name
+and local directory, remote genai config forbidden, official-model
+fallback lookup raises immediately. Restore guards at process end.
+No modifications to installed vendor files or repo. Effective config
+and actual loaded/skipped model record returned. Existing evaluation
+unchanged; chart series unsupported/missing as before. Same physical
+isolation gate and monitor. No remote provider call approval.
+
+Embedded helper compiled. Exact two-flag diff, old/new helper hashes,
+unchanged isolation predicate, absence of Tesseract rerun, and 25-file
+reuse/tamper rejection tested. Mock pipeline with all eleven approved
+paths, disabled chart constructor, unbound and fallback rejection,
+12 result pairs and guard restoration passed. No actual Windows or
+Paddle initialization after correction tested in this environment.
+If actual new failure, preserve evidence; no automatic retry or model
+download, no added diagnostic scope. R01 remains OPEN and engine
+selection pending both results/review. RELEASE HOLD.
+
+
+### R01 actual bounded comparison closed; selected single local base (2026-12-04 KST)
+
+Primary ID R01, only unmet engine selection criterion; append factual
+evidence and decision to DEVELOPMENT.md only. Exact FINAL_SCOPE.md
+and AGENTS.md read. No new code, dependencies, scope or goals.
+
+Returned V4 ZIP 194097 bytes, SHA256
+43bd9c27bb4f15ec9570587d4e2009f55dca1fee6e8aeda5fa5f9670476543d5.
+Archive CRC valid; status COMPARISON_READY_FOR_REVIEW / COMPLETE;
+script digest matches documented V4. Verify/Paddle/evaluate exit 0,
+respectively 5.3444838/586.9207301/1.3998199 seconds. Prior completed
+Tesseract 5.8561997 seconds reused, no repeat. All 12 PNG hashes and
+gold/input/Tesseract/Paddle frame bindings verified; all 49 raw
+result files (25 Tesseract, 24 Paddle) sizes and SHA256 match their
+comparison manifests, 12 Paddle raw JSONs independently bound to
+their meta hashes. Comparison SHA256
+bf66618bd8d71f14356546ee2c2be5b1451c8b450d3113a1a42f8158bbbbebe9.
+Effective pipeline hash
+4f5c0244e20897a393488e69c4b74a43f280182fd1b26ccd5bb761c1c11c82cf
+matches engine contract; diff only two explicit false root flags.
+Actual local model creation log and contract show 11 distinct pinned
+models (13 constructor entries including duplicated OCR subpipeline),
+disabled PP-Chart2Table skipped, fallback lookup blocked. All 12
+actual Paddle frame completion messages observed. No additional
+downloads, provider requests, AGY/ACP or production modifications
+recorded. Operator physical isolation plus sampled checks (263 Paddle
+polls), not continuous OS network attestation. V4 stderr contains
+ccache and OMP thread warnings; no fatal error. No action on warnings
+because execution completed. Weights and installed binaries not
+included in report; do not claim independent vendor attestation.
+
+Independent recomputation from returned predictions and gold:
+Tesseract raw CER 189/478=39.54%, normalized 135/430=31.40%,
+WER 61/106=57.55%; Paddle raw 156/478=32.64%, normalized
+89/430=20.70%, WER 14/106=13.21%. Lecture normalized errors
+51/137 vs 0/137; coding 1/170 vs 2/170; math/data 83/123 vs
+87/123. Formula serialization compared to visible plain text inflates
+Paddle math CER (f09 86/19); keep original scores and target,
+do not delete denominator or claim product pass. Raw candidate
+review: f01-f04 correct Korean/English text, exact slide score
+10/14 due to four trailing spaces (supplementary rstrip check
+14/14; original scores unchanged). f05 value=0 misrecognized
+as theta; f08 demo.py becomes demo. py for both. Code indentation
+and typed classification incomplete. f09 Paddle recognizes
+fraction 3/7 and x squared=9 in one region, but matrix has extra
+empty column/incorrect alignment; no exact formula match,
+token recall 1/41, precision 1/62. f10 table cell/span records
+9/10 exact (Item -> ltem), merged header span 3 preserved.
+f11 chart labels 16/16 multiset match, not spatial axis/legend
+association or digitization proof. f12 Client/Server recognized;
+link absent. All 12 rendered source images and both raw OCR/
+structure outputs reviewed. Independent count comparison for eight
+primary/all-frame typed classes matches report when chart labels
+use multiset (ordered positional match only 2/16); not semantic
+link recognition. Primary type correct/expected for Tesseract vs
+Paddle: slide 6/14 vs 10/14, code 1/10 vs 0/10, terminal 0/3
+both, formula 0/3 both, table 0/10 vs 9/10, chart labels 0/16
+vs 16/16, chart series 0/6 both, diagram 0/1 both. Failed
+candidate targets 10 vs 9. All-frame false positive slide candidates
+remain (Tesseract 43 wrong/extra, Paddle 17); critical code/formula
+errors prevent fidelity acceptance. No zero-fabrication claim.
+Paddle 12 per-frame durations sum 502.748s, mean 41.896s;
+stage 586.921s includes initialization/warmup. Tesseract stage
+5.856s, not a matched per-frame throughput metric. Sampled reported
+process working set ~4 MB is not a trustworthy inference tree
+peak; memory acceptance not established.
+
+Decision: select PP-StructureV3 (PaddlePaddle 3.2.0 CPU,
+PaddleOCR 3.3.2, PaddleX 3.3.12, Korean PP-OCRv5, same eleven
+local model inventory and V4 explicit-local initialization contract)
+as the single R01 DEVELOPMENT BASE, not production default or
+accepted specialist stack. Stronger actual bilingual text, table
+structure and chart label evidence; fewer failed target classes
+and lower total CER/WER outweigh the much slower observed CPU
+stage for source fidelity. Neither candidate meets all targets.
+Do not deploy dual engines or automatically fall back; Tesseract
+remains historical benchmark and existing code unchanged.
+Model/engine exploration CLOSED; do not rerun these completed
+12-frame inferences for selection. The selected base can use
+deterministic source geometry under existing R01 as needed.
+
+Only remaining R01 gaps from FINAL_SCOPE: typed slide classification/
+reading order and revision; exact code/terminal text/indentation
+and command-output separation; fraction/script region separation
+and matrix structure without invention; table cell text, header/
+units/spans and evidence; spatial chart axis/scale association
+and calibrated visible series; diagram links/UI changes; source
+crop/uncertainty links. R02 required scoring gaps include formula
+representation-aware evaluation without lowering thresholds and
+actual representative/human-gold and long-video checks. Use sealed
+returned raw output for offline integration/tests where possible,
+then test only affected criteria as necessary, not a new engine sweep.
+R03 existing integration remains open. Current user installation/
+comparison operator work complete; no new PC command requested.
+R01 OPEN, comparison COMPLETE, BASE_SELECTED_NOT_ACCEPTED.
+R02/R03 OPEN; R04 live route remains BLOCKED; offline exit BLOCKED.
+No change to prior frozen baselines or production permissions.
+RELEASE HOLD.
+
+
+### R01 specialist projection using the returned actual engine output (2026-12-04)
+
+Primary R01; exact scope and AGENTS read. Unmet required types after
+completed engine selection. Change only av_specialist.py and its tests
+plus append-only log. No new engine search, inference, installation,
+downloads, or changes to frozen foundations. Add PP-StructureV3 raw
+projection retaining actual OCR words/boxes/confidence and raw block
+text, region/cell RGB crop hashes, candidate-only typing, trailing
+space normalization and same-title revision observation; code geometry
+four-space candidate indentation with two unique matching lines for
+scroll-origin transfer, no guessed absolute indentation when unanchored;
+terminal prompt/output roles, explicit formula separation (matrix
+unchanged), inert HTML cell coordinates/spans/boxes, visible pixel
+geometry for simple linear/log charts with numeric estimates/uncertainty
+and single blue series, and simple two-rectangle visible shaft/arrowhead
+candidate. No arbitrary OCR correction, execution, hidden content,
+invented cell or semantic action. Missing/unsupported remains review.
+Chart estimate tolerance based on label position/line pixels, not
+certification against the stricter gold pixel tolerance. Multiple plots
+or complex shapes may abstain; no general chart/diagram claim.
+
+Local replay using original V4 ZIP (43bd9c27...6543d5) and its 12 raw
+Paddle JSON/PNG pairs: prototype output 14 slide text lines, revision
+f02/f04, 9/10 exact visible code lines (theta error retained), 3
+terminal roles (2/3 exact text; demo. py retained), 3 separate formula
+candidates (2/3 exact, incorrect matrix retained), table 9/10 exact
+with merged header, two visible chart plots (linear/log, 6 approximate
+points), one observed Client-to-Server arrow candidate. These are
+development-set replay results, not held-out generalization or fresh
+inference. Exact gold targets remain unmet; chart uncertainty is not
+a substitute for strict tolerance. Final code includes extra finite/
+bounds guards; seven targeted regressions based on sanitized actual
+geometry and generated pixels; no private archive or machine paths
+tracked. CI pending; no R01 exit acceptance. R02 representative
+evidence and R03 actual product run still required. Release HOLD.
+
+
+### R03 selected local engine connection to the existing product CLI (2026-12-04)
+
+Primary R03; required integration of the single selected R01 engine.
+Only existing specialist/checkpoint/CLI/bundle modules, allowed
+test_av_acceptance.py and append-only log. New selected job schema
+av_job_v5/visual v2/structure paddle v1 binds exact reviewed four
+asset hashes, eleven model names, package/Python versions and
+projection version. Old v4/legacy Tesseract behavior and sealed bundle
+construction unchanged; explicit --paddle-root selects Paddle, no
+fallback to legacy and no simultaneous --ocr. Separate acquisition
+and offline execution. Existing five commands, no new public CLI.
+
+Reuse exact R01 Windows CPU venv via one owned persistent Python
+worker, no install or new weights. Validate immutable local manifest,
+pipeline and full dependency versions, actual eleven extracted model
+files before/after worker; exact disabled-model constructor guard and
+no official model fallback. Preserve original V4 physical isolation
+predicate before/during/after local work; sampled Windows queries not
+continuous OS network attestation. No inference on non-Windows
+environment or missing prepared assets. Parent bounds waits, raw
+output and log; worker errors block; no automatic substitution.
+Frame raw JSON sealed with source SHA, projection and job checkpoint;
+same PNG hash reuse, chronological projection with prior context,
+explicit resume; unsealed output fails closed. Verify rederives
+projection from raw and PNG without model/environment, binds selected
+engine to job and bundle. Existing exports and time axis, merged
+cells preserved in typed JSON and CSV anchor cell positions; chart
+CSV contains only approximate observed values, intervals, pixel
+tolerance and review flag. No actual source download or provider
+calls; missing speech remains explicit. Model/binary origin and
+continuous network isolation not attested. Worker uses fixed exact
+previously acquired manifest, not a generic install framework.
+
+Standard CI tests: real module-entry help, real local synthetic MP4
+with mock selected worker, duplicate inference avoided, export and
+tamper rejection, mutual exclusion. Actual Windows product worker,
+pause/resume with selected engine, representative evidence and
+quality acceptance not yet verified. No new PC operation requested.
+CI pending. R01-R03 OPEN, RELEASE HOLD.
+
+
+### R02 minimum reuse corpus and selected-output quality metrics (2026-12-04)
+
+Primary R02; existing evaluator and fixture modules only, plus directly
+required selected chart calibration fields and atomic worker marker
+correction. Preserve v2 report for old jobs. Read selected structure
+sidecar; score terminal text, formula tokens with structural controls
+and braces retained, explicit cell coordinates/spans, chart axis label
+association, calibrated pixel residual against independent gold
+tolerance (not broad uncertainty interval), observed diagram links,
+text-state proxy including short states. No empty applicable denominator
+passes, no semantic/human attestation or threshold relaxation. V3
+selected report preserves existing CER/WER and exact candidate scores;
+type-inapplicable classes are still conservatively not accepted in
+current per-fixture pass gate. Formula lexical metric is not mathematical
+equivalence. Critical source fidelity review still required.
+
+Reuse exact returned V4 ZIP and independently authored twelve stills
+for the three already required synthetic groups; generate silent 1280x720
+MP4s with alternating 400/600ms frame intervals, one explicit 400ms
+Note overlay in lecture group; source-hash-bound gold and original still
+hashes. No new representative corpus or speech recording. Local FFmpeg
+prototype on the exact returned inputs produced 8.440s lecture, 8.040s
+coding, 8.040s math/data; ffprobe confirmed variable PTS and 400ms
+overlay. The production fixture helper additionally checks source via
+PyAV (not installed in this development container); actual helper and
+full video product execution await CI/operator verification. No
+operator setup or rerun requested; no new downloads/model calls.
+Three targeted evaluation regressions plus existing full CI. Returned
+still results are now development regression inputs, not held-out
+representative videos. R02 not closed: actual selected-engine video
+evaluation, independent representative human gold, >=600s run and
+speech reference remain open. R01/R03 acceptance still incomplete.
+Scope unchanged; RELEASE HOLD.
+
+
+### R01-R03 targeted acceptance-path corrections (2026-12-04)
+
+Primary R03, with R01/R02 directly affected projection and scoring.
+Retain the actual V4 worker offline/cache/device/thread flags inside
+the owned child only. Correct formula separator handling inside braces,
+require unique scroll overlap in current as well as prior text, retain
+visible unit-header candidates and frame-to-frame source-linked observed
+change candidates without inferred actions. Selected per-fixture scoring
+now distinguishes genuinely inapplicable types from missing expected
+types and false positives, and uses explicit cell-span or calibrated
+pixel error as authoritative when those independent references exist.
+Prior exact metrics retained; no threshold reduction and no corpus or
+product acceptance from per-fixture N/A. Added targeted applicability
+and nested-expression regression. No new goals or user operations.
+Current changes remain unaccepted until exact CI and actual selected
+product run. RELEASE HOLD.
+
+
+### CI #333 verification and bounded R02/R03 offline corrections (2026-12-04)
+
+CI #333 (run 47239060664, attempt 1, head
+640c6c475ffd62269b3455afb9f0733439d12d08, checkout
+23523a3b6fcc386b1ec86834a0003222b1d5ab76): all three jobs SUCCESS.
+Direct job logs: Windows 879/879 (622.706s), Ubuntu 869 PASS + 10
+platform skips (114.607s). Each OS: 65 AV tests (product 13,
+acquisition/long 8, checkpoint 13, quality 16, specialist 12,
+acceptance 3). PUBLIC_SNAPSHOT_PASS files=200 violations=0;
+FINAL_SCOPE_PASS changed=12 locked_policy=ccb2c2b5871706d53470b8998d077bc4bbe75ac5.
+Both acceptance reports required_platform_evidence_complete=true;
+Windows nine required checks true, including Native success/faults,
+process ownership and journal; Ubuntu journal crash true. Logged report
+SHA256 (not independently recomputed in this review): Windows
+c529c8053fda53ae8a49c3bf22b7fa792f856d31d1aff04cb9aa8837f014aca8;
+Ubuntu 9bc627977c768b6a0011398510e0469fa4ec6374242196ce9023d6f3175274d7.
+No CI regression failure to repair. Historical baselines preserved.
+
+Primary R02: per-window specialist reference coverage. Pooled explicit
+span/point metrics could supersede exact metrics for an entire type even
+when another gold window lacked some or all detailed references. Check
+visible grid anchors against span anchors and series references against
+calibrated point references in each window; report explicit gaps and fail
+fixture coverage without changing thresholds or legacy evaluator v2.
+Regression covers mixed complete/missing and partially supplied gold.
+Affected: av_quality.py/test_av_quality.py only.
+
+Primary R03: existing preview omitted the bound visual sampling/resource
+policy; expose the exact immutable job policy and mark coverage planned,
+not measured. Existing selected-worker integration test now runs actual
+module-entry preview and exercises pause after prediction, sealed frame
+reuse on resume, no fallback and tamper rejection (mock inference, real
+synthetic video). Affected: av_cli.py/test_av_acceptance.py only.
+No new CLI, engine, scope, dependency, production runtime or ledger change.
+No new inference, downloads, AGY/ACP, user PC operation, main merge or
+release. New changes await exact CI; development container could not clone
+repository, so no local full test result claimed. R01 OCR errors require
+actual evidence; no speculative text/matrix correction. R01-R03 actual
+selected-engine video, representative human gold and >=600s evidence
+remain OPEN. R04 remains BLOCKED. RELEASE HOLD.
+
+
+### CI #334 final evidence and frozen R01-R03 offline code baseline (2026-12-04 KST)
+
+Primary R03, evidence record only; includes R01/R02 regression results.
+Exact FINAL_SCOPE.md and AGENTS.md preserved. The remaining unmet R03
+criterion is the actual selected-engine product run, not another generic
+code or test expansion. Only this append to DEVELOPMENT.md is changed.
+
+Frozen tested code head 7a0c4a7cf468f653dc0bb55e1be8a6405446b475,
+base 0b56dbec10c55c310e4e29cd357645af899c05ea, checkout
+5ab00ff43080c137df3992946addf0c75efe37dd, CI #334 run 47244603594.
+Final attempt 2 completed SUCCESS at 2026-12-04 11:10:50 KST;
+all three effective jobs SUCCESS. Attempt 1 Windows job 144744598728
+and public audit job 144744499055 retained; attempt 2 Ubuntu job
+144759738839 reran only the canceled platform on the same head/checkout.
+Attempt 1 Ubuntu job 144744598801 canceled after approximately 23m25s
+FFmpeg setup and partial unit execution near the 25-minute job limit;
+timeout is the best-supported explanation, not a proven cancellation
+actor. Attempt 2 completed in 3m50s, no workflow change or further rerun.
+
+Windows 880/880 (681.021s); Ubuntu 870 PASS + 10 platform skips
+(164.683s), zero failures/errors. All 66 AV tests on each platform:
+product 13, acquire/long 8, checkpoint 13, quality 17, specialist 12,
+acceptance 3. Per-window specialist reference coverage, module-entry
+preview, selected checkpoint pause/resume, deduplication and tamper
+regression PASS. Mock inference/actual synthetic video is not actual
+PaddleOCR engine acceptance. FFmpeg libx264/aac verified, all existing
+WP4/WP5 and Phase 5D/5E/5F preflights PASS; no logged CI error/warning
+annotations in successful jobs. PUBLIC_SNAPSHOT_PASS files=200
+violations=0; FINAL_SCOPE_PASS changed=12, immutable policy
+ccb2c2b5871706d53470b8998d077bc4bbe75ac5.
+
+Both raw CI acceptance JSON SHA256 values independently recomputed
+from the exact logged ASCII JSON and matched the logged digests:
+Windows attempt 1 (21118 bytes)
+d8ef1fc7e355d2c61146f97672122be51ff09fb38c9d0466a6280c06cf661bc0
+Ubuntu attempt 2 (2470 bytes)
+6345ca89a2225034e017992ad242f366491bad168e67d3d996c2043438989f3c
+Both required_platform_evidence_complete=true. Windows nine required
+checks true: anonymous pipe, bounded parent handles, disposable ledger,
+job attribute failure, job lifecycle, journal process kill, Native
+faults/journal/success. Native success: 18/18 input bytes, hash/PID/
+marker/ACK observed, drained, child exit 0, zero handle close failures;
+six fault scenarios verified. Synthetic journal reserved 5, settled 4,
+remaining 1, STOPPED_CONSUMED_NO_REPLAY. Ubuntu journal process kill
+true; Windows-only Native claims are not extended to Ubuntu.
+
+R01-R03 CODE_BASELINE_FROZEN / OFFLINE_REGRESSION_VERIFIED for the
+exact tested code above. No additional regression defect found; no
+source, dependency, tests, workflow, scope or historical evidence
+changes in this recording commit. Any resulting documentation-only CI
+is a distinct commit/run, not the source of the #334 evidence. Earlier
+frozen #303/#308/#316/#319 baselines remain intact. Freeze is maintenance
+only until a specific required acceptance failure is demonstrated.
+R01 OPEN: real selected-engine fixture recognition and fidelity.
+R02 OPEN: actual three fixture groups, three authorized representative
+videos with independent human gold, >=600s local run and speech
+reference as applicable; no quality threshold deemed passed by CI.
+R03 OPEN: actual prepared local Paddle worker, source-bound complete
+reviewable bundle, pause/resume/export and quality evaluation.
+R04 BLOCKED: single route decision and upstream boundary outstanding.
+R05 offline_product_exit=BLOCKED; R06 actual acceptance not authorized.
+No new model calls, AGY/ACP, downloads, private runtime or ledger changes,
+owner PC operations, main merge or release. Provider usage UNKNOWN;
+all prior approval/replay restrictions preserved. RELEASE HOLD.
+
+
+### R04 final AGY feasibility decision and remaining scope (2026-12-04 KST)
+
+Primary R04: unmet exclusive upstream request ceiling and independently
+verified effective model/effort/native media boundary. Decision record
+only, not a code or test change. Retain frozen CI #334 R01-R03 code and
+all WP4/WP5 evidence, permits, historical reservations and hard fences.
+AGY subscription route: NOT_FEASIBLE_UNDER_CURRENT_CONTRACT /
+RESEARCH_STOPPED. This is a product acceptance decision on available
+evidence, not a claim that AGY cannot transcribe media or could never
+gain a suitable interface.
+
+Existing evidence: Gate 0 local acceptance CLOSED; historical binary
+identity matched, independent vendor trust UNKNOWN. Previously observed
+Flash Medium unavailable and automatic Neon High substitution; Carbon
+High selector readback candidate only. Actual no-prompt ACP report:
+image=true, embeddedContext=true, audio=false, native MP4 UNKNOWN.
+ACP ContentBlock has no standard video type; resource embedding does
+not attest native provider ingress. UIA cannot verify exact editable
+input; synthetic ConPTY proves local transport only. Prior stopped slot
+consumed, not replayable; provider usage UNKNOWN, remaining approval 0.
+Synthetic one-use permit does not prove exclusive actual upstream routing.
+
+Public documentation reviewed 2026-12-04: Antigravity supports interactive
+video attachments and model/effort selection, but changelog explicitly
+describes automatic transient API retries and silent ACP retries; no
+preventive one-generation limit or exclusive account-based generation
+path established in reviewed CLI reference. Tool permissions, process
+ownership, one prompt, quota or logs cannot prove a provider request
+ceiling. Separate API-key/custom endpoint mode does not inherit the
+subscription entitlement or constitute proof of exclusive routing.
+Sources:
+- https://antigravity.google/docs/cli/reference
+- https://antigravity.google/docs/cli/prompting
+- https://antigravity.google/docs/changelog
+- https://agentclientprotocol.com/protocol/v1/content
+- https://agentclientprotocol.com/protocol/v1/prompt-turn
+
+Stop new UIA/ACP/ConPTY/statusline/hooks/gateway/AGY investigations,
+model sweeps, retries and pilots of this route. Preserve code and reports
+as historical/maintenance-only; no removal or scope-fence edits.
+
+Alternatives, NOT selected/approved: (A) local multilingual ASR using
+faster-whisper/CTranslate2, recommended single candidate large-v3
+CPU int8 subject to capacity and quality validation; no provider API
+charge, separate explicit package/weight acquisition, disk/RAM/CPU time
+and actual Korean/English/code-term fidelity unknown. GPU is not assumed;
+no alternative model sweep or automatic CPU/GPU/model fallback.
+(B) direct Gemini API with explicit native audio or MP4 request, a pinned
+available model and effort, separate credential/billing; no agent or
+tool loops, retries, streaming reconnects or background dispatch.
+A single client request is not proof of all provider-internal executions;
+the owner-approved boundary and supported preventive cap must be
+established before live dispatch, otherwise BLOCKED. Example pricing
+only: Gemini 3.1 Flash-Lite standard paid audio input USD 0.50/1M,
+text/image/video input 0.25/1M, output including thinking 1.50/1M.
+No model chosen and no account availability, quality or cap verified.
+Sources:
+- https://github.com/SYSTRAN/faster-whisper
+- https://ai.google.dev/gemini-api/docs/pricing
+- https://ai.google.dev/gemini-api/docs/audio
+- https://aistudio.google.com/docs/get-started
+
+Owner must select exactly one route before implementation or installation.
+Recommend A given fixed local visual stack, no remote request budget and
+source fidelity goal. Minimal authorized-after-selection implementation:
+av_speech.py and test_av_speech.py with only required integration deltas
+in existing allowed AV paths and dependency pin file. Reuse same-source
+hash/PTS and 300s default / 120s quality windows, zero overlap; preserve
+original speech evidence, timestamps, explicit missing/uncertain spans,
+verified archived speech compatibility and no-clobber bundle. Local route:
+exact installed package/model file identities, explicit local paths,
+network disabled, bounded owned worker/CPU/RAM/time, one deterministic
+window attempt, checkpoint/pause/resume without duplicate completed
+work; no implicit download, translation, invented timestamps or remote
+fallback. Remote route only if separately approved: supported exclusive
+dispatch boundary, durable one-use permit before forwarding, raw response
+and request/model/effort identity, no retry/refund/replay or substitute;
+two independent 300s pilots separately authorized and sequentially
+reviewed, not whole-video acceptance. Do not implement both routes.
+
+R02/R03 actual local selected visual engine and representative human gold
+remain OPEN. Reuse independent speech gold for chosen route; actual
+speech norm CER <=10%, exact complete windows, raw CER/WER, no unmarked
+missing interval or critical fabrication, representative >=600s run
+and verified export. Local route does not require provider pilots.
+R04 remains BLOCKED_OWNER_ROUTE_DECISION; feasibility decision complete,
+implementation/actual acceptance not started. R05 offline_product_exit
+BLOCKED and R06 not authorized. No new model calls, AGY/ACP connections,
+credential/config changes, model downloads, private runtime/ledger writes,
+reservation/approval, main merge or release. RELEASE HOLD.
+
+
+### R04/R06 operational policy v2 and paired audiovisual experiment design (2026-12-04 KST)
+
+Primary R04; decision/design record only. Owner requested the finalized
+amendment proposal and experiment contract, not actual live authorization.
+Current canonical FINAL_SCOPE v1 and pinned checker remain active; this
+append does not supersede them. Proposed AGY_OPERATIONAL_POLICY_V2 and
+AGY_AV_PAIRED_PILOT_V2, DESIGN_FINALIZED_PENDING_ACTIVATION.
+Prior AGY infeasibility under v1 remains a historical valid decision.
+No model, endpoint, executable, input or budget is actually authorized.
+
+Proposed Scope v2 deltas only:
+R01 retain selected local PaddleOCR PP-StructureV3 and native evidence;
+allow one controlled AGY joint audio/visual challenger under R06, not
+a generic model/engine sweep. Do not remove local OCR or deterministic
+source/PTS/frame/crop/hash processing before evidence-based selection.
+R02 identical applicable gold and thresholds for local and AGY projections,
+with actual matched-input Paddle results (reuse sealed identical source,
+engine/config/PTS/crop identities only; otherwise one local run). Existing
+12 stills/development replay and Gemini Apps supplied summary are not
+same-input held-out gold or AGY acceptance. Three representative videos,
+independent gold and >=600s acceptance remain required for full release.
+R03 reuse five existing CLI, source/checkpoint/export and old speech data;
+optional versioned raw AGY joint response sidecar, separate speech/visual
+claims from observed local evidence, no automatic dispatch via resume/export.
+R04 one subscription AGY route candidate; replace unprovable upstream
+request ceiling with durable project submission/attempt ceiling. Vendor
+internal execution/retry/fallback count UNKNOWN, not zero or one; no
+promise of absolute provider usage/cost. Requested/observed model+effort,
+official distribution provenance and pinned executable, verified local
+attachment/hash and isolated media session, actual blind fidelity. No
+independent provider byte/model proof required as a precondition under
+the proposed boundary, but unknowns never promoted to verified. Known
+mismatch, missing observable candidate/attachment, unsafe isolation,
+unapproved billable credits, rate limit or policy refusal stop. No
+project retry/substitution, extra paid usage, unrelated tools or agents.
+Permission-bypass flag conditional on genuinely enforced containment,
+not mere sandbox flag; otherwise blocked. Manual first, one active job,
+no automatic launch/staging/background submission. Future per-video
+approval and sequential automation require separate validated contract.
+R05 retain actual visual/evidence and exact standard CI exit; distinguish
+offline readiness from remote quality, keep BLOCKED where required.
+R06 replace independent distinct-media pilots ONLY for this paired
+experiment by two purpose-bound slots on the SAME fresh 300s input:
+A speech-only, B joint speech+visual. Different prompt/slot/plan/session,
+same exact media/source/window/model/effort/config; no prior reserved
+source/media; one intentional second exposure solely under sealed pair
+contract. All other duplicate/no-replay/history constraints unchanged.
+No third slot, extra calibration or retry; A fully settled, reviewed and
+passes gates before separate approval for B. Inconclusive/failure is a
+valid endpoint; never spend B to retry A. Full-video, contiguous >=600s
+and representative URL-to-bundle acceptance not proven by this pair.
+No follow-on actual submission under this contract; separate new approval
+if later needed. Release HOLD until required actual evidence and owner
+decision. No auto merge, release, alternative ASR/API development or
+extra transport/diagnostic series.
+
+Experiment: select one new authorized existing local exact 300s clip
+with mixed Korean/English speech, code/terminal, slide/reveal, fraction/
+script/matrix, merged table, calibrated linear/log chart, diagram/UI,
+silence and brief state. Prefer representative real content satisfying
+coverage, otherwise explicitly authored composite (not representative
+acceptance). Seal exact source/media hashes, physical stream/PTS offsets,
+frame/crop index, engine/weights/config, policy+commit+CI, rights/consent,
+both prompts, output schemas, model/effort and executable identities,
+expected transport, timeout/output limits, approved cost setting and
+historical inventory before any submission. No data/threshold changes
+after A. Freeze independent human-reviewed speech and visual gold;
+include every required class, nonempty denominators, short-state separate
+scores, chart pixel/tick tolerance, visible-only ground truth. Gold and
+local OCR/other slot output inaccessible to AGY. Same exact MP4, no
+caption/URL/context tools or hidden data, fresh isolated session each.
+Same common speech prompt, B adds only bounded visual instructions; keep
+speech event timestamps/uncertainties and full physical 0..300000ms
+partition. For exact-window speech evaluator use a predeclared common
+physical evaluation partition and sealed onset mapping, not forced
+sentence cuts or invented event times; also retain full-clip CER/WER.
+No source-label leakage. Native input transport is single documented TUI
+attachment candidate; do not equate text-only headless/ACP or synthetic
+ConPTY with actual media. If staging can submit or run a generation
+without controlled intent, stop. No new diagnostics beyond minimal
+contract-bound readiness. Exact candidate model Carbon High only if
+currently observable and separately approved; no historical availability
+assumed. Missing input/model/transport/billing/rights/containment means
+BLOCKED; do not spend a slot.
+
+Each slot: exact separate one-slot consent after preparation, atomic
+reservation under existing lock before submission-capable operation,
+durable submit intent before one manual submit; one consumption on
+uncertainty, no refund/replay, no automatic click or retry. Capture raw
+response/session-correlated observed warnings/model/effort/attachment,
+exit/terminal status, local wall time and optional before/after quota
+snapshot (not per-request attribution). Validate immutable receipt and
+export; review A against independent gold before B approval. Any policy
+refusal, summary replacement, partial/truncated output, unexpected tools,
+model substitution, mismatch, unknown submission/capture or quality
+failure stops pair; B remains unspent. Even successful A cannot authorize B.
+
+Scores: speech raw CER, normalized CER <=10%, raw/normalized WER,
+exact full coverage/missing/unmatched, critical fabrication zero.
+B speech must independently pass and normalized CER increase versus A
+<=2 percentage points (proposed engineering non-degradation gate, not
+statistical non-inferiority). Visual B and Paddle independently score
+screen normalized CER <=5%, salient state recall >=95% for >=1s states,
+brief separately, visible code lines/formula tokens/table cells/chart
+labels >=95% and each applicable typed precision/recall >=95%, calibrated
+chart coordinate residual and observed diagram links. Terminal and spans
+included, all reference gaps explicit. Source integrity/physical partition
+100%, unmarked gaps and critical fabricated content zero. Unknowns/missing
+are not correct. Verify links to actual local frames/crops; model-reported
+times or coordinates alone not proof. Use identical gold and denominators,
+report per-class actual counts, false positives, abstentions, raw metrics,
+time, peak memory if available, disk, quota observations. No manufactured
+millisecond timestamps or unobservable values. Human evidence review
+required; current evaluator has no accepted AGY projection adapter yet.
+
+Decision: both speech gates + all B visual/evidence gates pass => AGY joint
+candidate for bounded tested scope, local evidence extraction retained;
+if B speech passes but visual fails and Paddle passes => A architecture
+(AGY speech+Paddle visual), or limited hybrid only where predeclared
+evidence-linked conflict rules and merged outputs actually pass, not
+oracle gold selection. If B speech degrades/fails and A/Paddle pass =>
+speech-only + Paddle candidate; if A fails, B not run, no route acceptance.
+If neither visual route meets required criteria, BLOCKED and fix only
+demonstrated required gap; if both pass select simpler lower observed
+cost/time with fidelity intact. One sample is feasibility not general
+superiority, no new remote route chosen on failure. Preserve existing
+Paddle and historical AGY code regardless of candidate result.
+
+Activation blocker: old checker pin ccb2c2b5871706d53470b8998d077bc4bbe75ac5
+requires exact old workflow and immutable scope. Existing
+wp5_release_acceptance._scope rejects identical media/source/batch and
+preview rejects previously reserved media; require_reserved_experiment
+calls the hard observation fence. Do not clone or relabel to bypass.
+Actual activation requires explicit owner approval for versioned scope,
+checker/pin/workflow transition with exact grandfathered history and
+minimal path fence; preserve v1 runtime/test semantics and past ledgers.
+Exact implementation paths to be narrowed from actual necessary call
+graph: wp5_release_acceptance, wp5_authorization, production_controller,
+research_batch, wp5_observation_contract, AV speech/quality integration,
+affected existing tests; no blanket allowlist. Synthetic regressions for
+v1 rejection, v2 pair-only duplicate exception, distinct slot identity,
+approval sequencing, cap/concurrency/crash/timeout/no replay, mismatches,
+output/quality failure and no dispatch from resume/export. Only design
+record appended now; no code or canonical scope modification. CI #334
+code baseline preserved. Remaining approved submissions 0; no AGY/ACP,
+acquisition, downloads, installation, runtime/ledger or approval change.
+RELEASE HOLD.
+
+
+### AGY v2 scope activation and first offline implementation (2026-12-04)
+
+Explicit owner authorization: activate AGY_OPERATIONAL_POLICY_V2 and
+AGY_AV_PAIRED_PILOT_V2, change the scope pin, perform offline development
+only; actual AGY launches/connections/submissions remain zero.
+Primary R04: bounded paired contract and source-linked supplied evidence
+scoring. Policy pin 27e32494bc94ef1d64ef0634e3d24ce588de076e; exact predecessor 72baea4c2e3d133cef3224e2e8fbabb2b47708e2; previous pin
+ccb2c2b5871706d53470b8998d077bc4bbe75ac5. New checker verifies exact policy transition
+parent/paths, old ancestry, unchanged workflow except two pin literals,
+exact mutable AV paths and append-only development history. No new
+workflow or public allowlist changes. Frozen WP4/WP5 implementation and
+v1 execution/ledger semantics remain byte-identical; v2 policy does not
+itself open the historical dispatch fence.
+
+av_speech.py: offline proposal from existing verified same-source 300s
+local Paddle bundle and separately supplied gold; exact prompt pair,
+policy/model/effort/hash identities, input and response bounds.
+Strict JSON response parsing, A/B supplied-review identity and A-pass
+gating, onset partition speech CER/WER, first retained frame visual
+metrics with explicit missing evidence and calibration not attested.
+No AGY launcher, approval/reservation, actual settlement, live dispatch,
+or auto selection. Supplied receipt/review hashes are not verified
+production ledger receipts. Numeric chart equality is not native
+calibrated point acceptance. Existing AV product CLI unchanged.
+Tests cover paired identity, cap/contract drift, A failure, malformed/
+partial input, review mismatch, missing visual claims and exact pin delta.
+Full CI pending; no local suite claim. Remaining necessary offline work:
+actual source-bound frame/crop review and calibrated chart projection,
+complete comparator/report and existing AV integration, then minimal
+v2-specific production reservation/dispatch contract (requires reviewed
+exact path amendment; never remove v1 guards). R04/R05/R06 remain open/
+blocked; no model execution, connections, private runtime changes or
+actual approvals. Provider usage UNKNOWN. RELEASE HOLD.
+
+
+### R04 paired evaluator native evidence and matched local comparison (2026-12-04)
+
+Primary R04, mandatory source evidence and A/B/P comparison gap in first
+v2 implementation. Tighten exact contract field schema, bind supplied
+CI head/run ID and independent Paddle review digest (not online CI proof).
+Freeze independent chart tick calibration in Gold before the pair;
+require matching retained frame/plot/scale/geometry. Score reported
+numeric chart values by pixel residual using that mapping, not invented
+provider pixels or broad uncertainty. Native link review binds actual
+verified local PNG SHA, crop geometry/RGB digest, source window and
+response event; unmatched model events and missing review block the
+joint candidate. Compare with the existing verified Paddle bundle and
+unchanged v3 evaluator, ignoring only speech criterion for visual-only
+Paddle comparison. Return owner-review candidates, not automatic engine
+selection or release. New regression tests for actual synthetic PNG
+crop tamper and calibrated residual/binding. Local no-network verification
+only; no actual AGY provider evidence, no dispatch, no real approvals.
+Actual production v2 adapter/ledger integration and real media/gold
+remain blocked; no legacy WP5 changes. CI #338 first pin public audit
+PASS (202 files, 0 violations, scope changed=4); full suite was running
+when this required comparator delta was prepared. New exact CI needed.
+
+
+### R04 CI #339 paired strict JSON regression correction (2026-12-04 KST)
+
+CI #339 attempt 1, run 47274407745, exact head 5fa5536de73f0b297c95dad755eb522d78e9eb09,
+checkout fbd73bd546850a900ea085667b63f8e075e06156; completed failure
+05:50:18 UTC. Public audit job 144844594480 PASS (202 files, 0 violations,
+FINAL_SCOPE_PASS changed=4, v2 pin 27e32494bc94ef1d64ef0634e3d24ce588de076e).
+Windows job 144844680681: 891 tests, 890 pass, 1 failure, 0 skip,
+1076.064s. Ubuntu job 144844680670: 891 tests, 880 pass, 1 failure,
+10 expected platform skips, 187.079s. Both compile PASS; identical
+test_duplicate_keys_and_incomplete_partition failure; other 10 paired
+tests PASS on each OS. Subsequent standalone preflights skipped because
+the unit suite failed. Logged acceptance SHA256 Windows
+36192b5fcb2e5a3fd4ebfa79a26f6650fe2eb4879c37295b9267cc9568fabac4,
+Ubuntu b89ef08f5b5f39cbab7fc8a46861d05fddb243702b3296a89fc99cac8cf4d855
+(logged, not independently recomputed here). Acceptance unit_suite null
+on failure, native/platform checks reported true; model_requests 0,
+provider_usage UNKNOWN, release HOLD. No overall acceptance PASS.
+
+Primary R04 reproduced strict parser rejection classification defect:
+research_batch.BatchError subclasses ValueError. strict_json catches the
+deliberate AGY_V2_DUPLICATE_KEY raised by object_pairs_hook and rewraps it
+as AGY_V2_INVALID_JSON; same issue for parse_constant NONFINITE.
+Re-raise BatchError before broad parse exception handler, preserving
+fail-closed policy. Extend the existing failing test with exact error
+codes for nested duplicates, NaN and both infinities, malformed syntax,
+invalid UTF-8 and valid input; retain incomplete partition and A visual
+rejection assertions. Minimal two source/test files plus this append,
+no scope/pin/workflow, legacy WP4/WP5 or approval changes. New exact full
+Windows/Ubuntu CI required; not a claim of successful regression yet.
+Actual launches/connections/submissions and new approval remain 0;
+production adapter, actual local/remote acceptance and release blocked.
+
+
+### R04 CI #340 exact paired regression acceptance (2026-12-04 KST)
+
+Primary R04, closure of the reproduced strict JSON rejection-code regression
+from CI #339 only. Exact tested head 4569e90f26430780043775249efa5acd1fccbc5d;
+run 47277549079 attempt 1, checkout f7e09bffaa453ae20de5210dee4814fcb136ca78.
+All three jobs completed SUCCESS 06:05:51 UTC (15:05:51 KST).
+Public audit job 144854879169: PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+FINAL_SCOPE_PASS changed=4 locked_policy=27e32494bc94ef1d64ef0634e3d24ce588de076e.
+Windows job 144854933257: 891/891 PASS, 0 failures/errors/skips, 472.597s.
+Ubuntu job 144854933247: 881 PASS + 10 expected platform skips, 0 failures/
+errors, 891 total, 166.956s. Both: all 77 AV tests including 11 paired v2
+tests PASS, specifically test_duplicate_keys_and_incomplete_partition PASS.
+FFmpeg libx264/aac, compile, full unit suite, WP4/WP5 standalone preflight,
+Phase 5D/E/F preflights PASS; Phase 5E/F failed_scenarios=0 and Phase 5D
+violations=0 on both. No logged error/warning annotation found.
+
+Raw ASCII acceptance JSON digests independently recomputed against logged
+SHA256 (standard SHA256 abc self-test passed):
+Windows 21118 bytes
+e915303686e6740c1fa7284a7d42905cef6cd977c192fdc65f6dcbddeb422c3a
+Ubuntu 2470 bytes
+894166f984653a114237aebc47dcf52290f2c6546232fdb311eedb3d0258780a
+Both required_platform_evidence_complete=true; all required platform
+checks true. Windows synthetic ConPTY success (18/18 input bytes, hash/
+marker/PID/ACK/drain/reader join/exit verified, exit0, handle close
+failures0, console mask7, no truncation, output281 bytes), all six
+fault cases verified. Synthetic journal final reserved5 settled4 remaining1,
+STOPPED_CONSUMED_NO_REPLAY, replay false, production_ledger_modified=false.
+Settled is not necessarily successful. Crash recovery blocks prior attempts
+and contention; Ubuntu supported before_worker case also PASS.
+These are synthetic transport/ledger results, not AGY transport proof.
+
+Strict parser regression CLOSED / OFFLINE_REGRESSION_VERIFIED; stop code
+changes for this defect. CI #340 is the exact tested v2 paired comparator
+code baseline, not product acceptance. No new defects evidenced by this
+run. Preserve earlier frozen local AV baseline and v1 history. R04 actual
+production reservation/dispatch and AV integration remain incomplete,
+Scope v2 exact path fence still excludes historical WP4/WP5 changes.
+R01-R03 actual selected-engine and human-gold representative/long-run
+acceptance remains open. R05 offline_product_exit BLOCKED, R06 not
+authorized. Model_requests=0, provider_usage UNKNOWN; no AGY launch/
+connection/submission, runtime/ledger modification, new approval,
+download, acquisition, main merge or release. RELEASE HOLD.
+Document-only append; subsequent document CI is distinct from #340 evidence.
+
+
+### R03/R04 AV product paired export integration and minimum scope amendment proposal (2026-12-04 KST)
+
+CI #341 documentation-only run 47278924946 completed SUCCESS on
+bcb96a3f05f75cf278478e9eb77d1866e3c3648f; exact code baseline CI #340 remains unchanged
+before this delta. Owner asked for proposed scope amendment, permitted
+AV integration and a minimal acceptance plan, not activation of another
+policy pin or live dispatch. Primary R03: missing actual product
+entrypoint for already implemented offline R04 comparator. Minimal
+av_speech.py, av_cli.py and test_av_speech.py (plus append); preserve
+five CLI commands and original immutable bundle. Explicit extract-export
+--paired-phase prepare|review-a|compare, --paired-evidence-root and
+--source-root, exact --paired-contract-sha256 for reviews. Separate
+private evidence root; no OCR, acquisition, AGY launch/connection,
+approval, reservation, dispatch or historical runtime writes.
+Prepare freezes supplied config/history/rights/human review and same-input
+Paddle evaluation, prompt pair, source/frame/CI identity. All input
+assertions remain supplied, not provider proof. Sidecar under
+av-paired/<job>/<contract>/<phase>, immutable exact file set and hashes,
+separate phase manifests, no repair of partial directory; use existing
+local job lock. Review A recomputes frozen preparation, stores raw capture
+and review; compare requires same sealed A evidence and supplied A pass,
+evaluates B against same original Paddle bundle, stores candidate timeline,
+transcript and comparison report without altering original job or
+automatically selecting speech/visual engine. Explicit actual settlement
+false, authorized submissions zero, release HOLD. Tests for sidecar
+conflict/tamper/partial state, separate claims and invalid CLI option
+scope. Full exact CI required; no actual Paddle/AGY run.
+
+R04 minimum further policy amendment PROPOSED, not active. Investigated:
+wp5_release_acceptance._scope/preview/_validate/verify_approval_locked/
+verify_step_locked/require_reserved_experiment require distinct source/
+media, fixed historical 300s Carbon plan, existing hard observation fence.
+wp5_authorization._preview_locked/commit reject historical duplicate inputs
+and use fixed v1 generation records; production_controller.generation_chain,
+inventory, select, verify_dispatch, record_manual_intent, run and settle
+validate v1 records/duplicate source and media across history and fixed
+batch response. transcript_workflow plan/load/binding/stage and
+transcript_controller materialization/request_keys fixed PROMPT; research_batch
+load_plan/validate_response/stage_window/live_job/trace extraction fixed
+legacy speech prompt/response. wp5_observer uses fixed legacy prompt
+and wp5_tui_launch.candidate unconditionally emits permission bypass
+and sandbox flags. Reusing the complete v1 batch stack for joint JSON
+would require wider modifications and risk weakening historical fences.
+Prefer isolated versioned v2 adapter in existing release module, with
+explicit typed v2 approval/reservation journal in existing controller
+boundary and same controller_lock, exact history/source exclusion against
+all prior reservations and raw media identities, no separate lock or
+independent counter bypass. Keep v1 prompt/parser/old observations and
+all historical artifacts untouched. Proposed exact additional paths:
+ytresearch/wp5_release_acceptance.py (pair contract and validated manual
+transport/capture using existing low-level utilities, not old live_job);
+ytresearch/wp5_authorization.py (explicit one-slot proposal/consent bound
+to v2, not old preview duplicate bypass);
+ytresearch/production_controller.py (v2 journal validation, shared lock,
+cross-version history/accounting and mutual exclusion on every relevant
+legacy production operation); ytresearch/wp5_tui_launch.py (v2 separate
+candidate with genuine containment and no unconditional bypass).
+Existing allowed av_speech.py/av_cli.py and tests/test_av_speech.py can
+provide v2 integration and synthetic regressions. No legacy transcript
+workflow/controller, research_batch, observer, transport contract, ACP,
+ConPTY, CLI or dependency change unless an exact call-graph blocker is
+demonstrated and separately approved. Existing controller_lock is
+cooperative per private root, not global provider enforcement; pin one
+runtime root and require old/new code mutually exclusive. Legacy live
+paths remain blocked. Before extending to actual dispatch, prove all
+reservation/recovery/history readers see v2 attempts; if cannot safely
+share ledger boundary with these four paths, stop and narrow additional
+paths with evidence. No unconditional observation bypass. v2 must persist
+separate contract/slot/prompt/session/attempt/approval IDs and global
+history hash before any submission-capable action; A and B same input
+only if unique fresh pair, A verified terminal captured + independent
+quality review and B separate consent, no third/retry/legacy route;
+ambiguous crash consumed, never refund, raw exact receipt and review
+binding. New pin transition only exact policy files plus old pin literal
+replacement, preserve v1/v2 chain and cumulative history. Owner approval
+required for four extra paths and versioned checker/pin transition;
+this append does not activate them or any live authority.
+
+Minimal acceptance sequence: (1) finish permitted offline integration and
+CI, then explicit policy amendment and synthetic v2 ledger/transport
+implementation; verify exact Windows/Ubuntu full CI once. (2) one local
+preparation session: reuse installed V4 Paddle stack, authorized existing
+three representative videos + one >=600s, exact 300s pair source, human
+Gold and measured chart calibration; no re-download or rerun identical
+sealed results. Offline/disconnected local fixture and representative
+extraction with pause/resume/export, paired preparation and actual
+Paddle review. Actual local acceptance remains required. (3) one
+separately approved bounded manual A then review, B only with separate
+approval and settled A pass. Same exact source/prompt pair config,
+no third submit, all preparation risk bounded before slot, collect
+responses and review through existing extract-export. (4) offline compare
+and candidate verdict; no extra AGY requests under pair. Two submissions
+cannot prove contiguous >=600s remote/full URL-to-export acceptance;
+retain HOLD unless later separate approval and missing evidence, no
+automatic release. Actual user PC media/rights/gold/containment and
+manual consent remain required. No actual launch/connection/submission
+or new approval in this work.
+
+
+R03 integration regression: add actual 300s small synthetic MP4 with
+embedded synthetic tone, mock selected-engine inference, real sealed
+local AV job and real python -m ytresearch extract-export subprocess
+prepare/review-a/compare, original manifest unchanged, repeat export
+idempotent, B-before-A and changed A sidecar blocked. Deliberately
+incomplete visual claims produce BLOCKED_VISUAL_QUALITY. Synthetic
+review flags and text are test fixtures, not actual human gold/speech.
+No real model or connection. New exact CI pending; do not claim PASS
+before test logs.
+
+
+### R04 minimal integration amendment and offline paired operating contract (2026-12-04 KST)
+
+CI #343 exact tested head c10c25b276e272ff6cb0252cb078e568d2a39018, run 47282045680 attempt 1, checkout
+d5cdd1e69bd6ee5b4e8ad2a6bac29c0fecafa990, all jobs SUCCESS at
+06:46:21 UTC. Audit 144869839878: 202 files, 0 violations, scope changed=6.
+Windows 144869913382: 896/896 PASS, 724.666s, zero fail/error/skip;
+Ubuntu 144869913444: 886 PASS + 10 expected skips, 158.930s, no fail/error.
+All 15 paired tests and real synthetic 300s AV export integration pass
+on both; all existing preflights pass. Logged acceptance SHA256:
+Windows 989f8d88eadc8960cbc4bf05a4224d4a630e369806ad1e7b9d95889f46d112df;
+Ubuntu e0ae9e9bae8291f8d281ddf60e254190ac159bef3e81972f0c62753a100df330
+(logged; not independently recomputed here). Required platform evidence
+complete, model_requests=0, provider_usage UNKNOWN, release HOLD.
+No defect to fix in #343; freeze AV integration baseline.
+
+Explicit owner approval for four-path amendment only, policy pin 9aaa942c9814c50aa95c85e9dfd8474530ab762e,
+prior pin 27e32494bc94ef1d64ef0634e3d24ce588de076e. Primary R04: exact prior terminal history,
+versioned paired proposal/consent, durable synthetic reservation/intent/
+capture/settlement/review reduction, offline TUI candidate and read-only
+product history/readiness path. Changed only four approved WP5 paths,
+av_cli.py and existing test_av_speech.py plus append and two pin literals.
+Existing v1 inventory body retained; legacy authority fails closed if
+any paired-v2 journal exists (including incomplete), no legacy approval
+or dispatch bypass. History preview verifies existing production ledger
+and claimed batch raw hashes under common controller lock; actual
+original-source lineage requires separate human/source evidence, cannot
+infer from old source_assets digest or differing media encodings. Exact
+frozen history must match. No alternate provider or extra diagnostics.
+New candidate config binds supplied distribution/containment/billing
+evidence hashes, sandbox required, permission bypass disabled until
+genuine containment verified; all actual transport facts UNKNOWN.
+No actual launch or reservation API enabled; hard live transport fence
+stays closed. Synthetic journal uses internally created disposable root,
+canonical immutable event chain, strict purpose order, one slot consent,
+attempt/session/receipt uniqueness, no replay, A review pass before B,
+interruption consumes synthetic slot and stops. Supplied capture checks
+cannot verify actual receipt or actual settlement. Existing AV evaluator
+used in rehearsal; history/readiness exposed only via explicit
+extract-export flags (no dispatch). Synthetic domain cannot be promoted
+to production. No real approvals/launches/connections/submissions or
+user runtime writes performed. New CI pending. Actual historical source
+lineage, trusted containment, attachment/session capture, billing
+boundary, production journal execution wiring and actual acceptance
+remain blocked; do not confuse synthetic state-machine completion
+with production readiness. RELEASE HOLD.
+
+
+R04 required raw capture persistence delta: synthetic CAPTURE stores the
+exact supplied raw response bytes, review, transport and capture binding;
+REVIEW stores the same review bytes and quality result. Event reader
+rechecks exact evidence set, raw hashes, stage/session/receipt linkage,
+quality digest, review flag and orphan evidence. Partial writes stop;
+no repair or replay. Retain actual AV evaluation in rehearsal. Correct
+new fixture review reasons to meet existing review_digest minimum length,
+not a relaxation of legacy consent rules. Add actual disposable legacy
+policy/closure history-read regression. No real production writes or
+actual transmission. Current actual history/source lineage and containment
+blockers remain; no claim that supplied capture is genuine receipt.
+
+
+### R04 CI #345 verification and production preflight (2026-12-04 KST)
+
+Exact head 2cac2a1f596f46a06145e98ab9a2104a56647943, run 47286281242
+(#345), all jobs SUCCESS. Audit 144883738688: 202 files, zero violations,
+scope changed=8, pin 9aaa942c9814c50aa95c85e9dfd8474530ab762e.
+Windows 144883798283: 901/901 PASS, 612.376s, no fail/error/skip.
+Ubuntu 144883798391: 891 PASS + 10 expected skips, 199.929s, no fail/error.
+All five new paired tests, AV integration and existing preflights pass.
+Logged acceptance SHA256:
+Windows 75f147479b87036e172920e45fa9e99157687078dc0055e5583014a7f2270c56;
+Ubuntu 7338715c96fc093f14c010b58081892dfd6b80a96d0ed518c110481d1d9d9ee7
+(not independently recomputed). No failing CI regression.
+
+R04 unmet criterion: trusted operating identity and evidence boundary.
+Reject nonempty production chains until genuine provenance is implemented;
+relabeling synthetic events is not production authority. Disable production
+consent payload generation; read-only A proposal remains available.
+Recovery classification preserves consumed slots and never grants refund
+or replay. Readiness now checks local MP4, native executable SHA, both
+prompt bytes and sealed source/config, binds runtime path digest, and
+returns a read-only A proposal. Local identity is not distribution
+provenance, containment, billing, attachment, session or provider proof.
+Three focused regressions added. No actual production write, settlement,
+receipt importer or launch enabled. New exact CI pending.
+
+Consolidated PC sequence (not current execution approval): verify exact
+final commit and successful CI, reuse V4 fixed local Paddle environment,
+confirm authorized source lineage and independent Gold, run only required
+fixture/three representative local videos and >=600s pause/resume/export
+with network disconnected, reuse same-source Paddle evidence, use existing
+paired history/prepare/readiness. No AGY execution in local preparation.
+Actual distribution, containment, billing, attachment/session and trusted
+production write/receipt boundaries remain unresolved. After separate
+authorization and those blockers are resolved, reserve one A before any
+submission-capable action; manual intent and one submit; capture/settle
+then independently review. Any ambiguity stops. Only settled A PASS plus
+separate B approval permits one B; compare with frozen Paddle and Gold.
+No third attempt or automatic engine change. Single pair cannot prove
+long remote or URL-to-export acceptance. R01/R02 actual representative
+evidence missing; R04 actual production write/transport/receipt-to-AV
+integration remains blocked; R05 BLOCKED, R06 NOT AUTHORIZED, RELEASE HOLD.
+
+
+### R04 CI #346 and dormant production-format transaction (2026-12-04 KST)
+
+CI #346 exact head 053bc70f1cfcc33a6914019ee409aa0f451539b3, run
+47292798608 SUCCESS. Windows 144905069056: 904/904 PASS, 679.906s.
+Ubuntu 144905069075: 894 PASS, 10 expected native skips, 141.285s.
+Zero failures/errors; all three new tests and prior preflights pass.
+Audit 144905005869: files=202 violations=0 changed=8, policy pin
+9aaa942c9814c50aa95c85e9dfd8474530ab762e. Logged acceptance SHA256:
+Windows 771d5568e09e4138a77033ce678027b3d71a7254fe6446948ca90bc28249258d;
+Ubuntu 5d2a4ee26bf5e9da43c1f81d53dd803ca96de433a89103db778d4a9212348ca8.
+No artifact published; no independent JSON digest recomputation.
+
+Primary R04: distinct production-format immutable event/evidence records
+under existing shared controller lock and existing paired-v2 legacy
+fence. Do not promote synthetic journals. Bind exact contract, prior
+legacy history, runtime/readiness and journal tip, explicit slot proposal
+and consent, reservation, observed stage identities, manual intent,
+raw capture even if malformed, project-derived receipt and closed-session
+settlement, independent review recomputed from frozen gold. Failure
+consumes existing reservation without replay/refund; B requires A review
+pass. Canonical record reader rejects partial/foreign sets. Actual writer
+and receipt-to-AV comparison entrypoint are dormant, blocked before any
+lock/write by the existing unconditional transport fence. Evidence
+format checks do not verify actual client observations or consent identity.
+No real launch/connection/approval/reservation/submission, no actual
+settlement verified. Existing synthetic tests retained, one focused
+production-format regression added. New exact CI pending. Actual trusted
+manual transport, provenance/containment/billing/session evidence and
+user-PC representative Gold/local processing remain blockers.
+R05 BLOCKED; R06 NOT AUTHORIZED; RELEASE HOLD.
+
+
+R04 required capture-evidence completion: reuse existing bounded
+session_from_baseline and scoped_session_candidates helpers. Add
+v2-specific strict local two-row JSONL envelope with exact prompt,
+single attachment-envelope digest, DONE user/model rows, no tool calls,
+stable identical two trace aliases and uniquely fresh session identity.
+Store raw trace bytes (one copy for equal aliases), both hashes and exact
+raw response bytes in production-format capture; reducer independently
+re-extracts response from trace. Malformed model output is retained and
+can be accounted/settled but cannot pass evaluation. No fallback to
+unverified aliases, no repair or repeated submission. Local trace format
+and media envelope are NOT provider receipt or verified actual client
+containment. Collector remains gated before filesystem/session access;
+actual client trace support and stage observation remain unverified.
+CI #347 Ubuntu job 144925014294 passed 895 tests with 10 Windows-only
+skips, 129.273s; production-format transaction test PASS. Windows still
+running when preparing this required capture delta; no full #347 claim.
+New exact CI pending. No actual AGY execution, connection, submission,
+approval or reservation; RELEASE HOLD.
+
+
+### R04 CI #348 verification and production config/recovery binding (2026-12-05 KST)
+
+Exact head 8a9df7a7009bb36bf4093643f14fef8ffa501465, run 47299524869,
+checkout 9f0fb27262690d47daea2ce08091999fc6b8917b. All three jobs SUCCESS.
+Windows 144927411957: 905/905 PASS, 677.522s; Ubuntu 144927411989:
+895 PASS + 10 expected native skips, 151.884s; no failures/errors.
+Audit 144927349995: files=202 violations=0 changed=8, policy pin
+9aaa942c9814c50aa95c85e9dfd8474530ab762e. Logged acceptance SHA256:
+Windows 7553a742022bac3abbdb636e1732955007222f201e7cc1853ce5f14df18f91c4;
+Ubuntu 74f5389ac181270b48067317fb4fd13314af5c1b9a51a36bcb14c59b14940303.
+Rechecked job logs; no independent artifact digest recomputation.
+
+Primary R04 unmet criterion: production STAGE accepted any hash-shaped
+containment/billing evidence even when it disagreed with the sealed config;
+production-format reopening lacked explicit stop/no-refund disposition.
+Bind readiness to the frozen config preimage and check both STAGE hashes
+against it on reduction, then expose read-only recovery classification
+with consumed slots unchanged. Extend the existing production-format
+regression for missing/changed config, mismatched stage hashes and
+interrupted/terminal states. This is consistency, not provenance or
+actual consent, and does not enable the production writer or transport.
+The unchanged legacy stage_window enforces the legacy prompt and permit;
+it is not a compatible v2 dispatch entrypoint. Existing historical
+FULL_PRIMARY uses a different response contract; do not relax v2 alias
+agreement without actual evidence. Real TUI prompt/media identity,
+containment, process ownership, distribution/billing and independent
+operator provenance remain blockers. No actual launch, connection,
+submission, approval/reservation, ledger write or release. New exact CI
+pending. R05 BLOCKED, R06 NOT AUTHORIZED, RELEASE HOLD.
+
+
+### 2026-12-05 — R04 bounded v2 provenance preimages and manual transaction
+
+- CI #349 (run 47469681503, attempt 1, head 3b8a4fe3def12b2afd438bd69b6668ffae10bbfe,
+  checkout e136a76c6c97141d5d6db8ba7f48cba1567d8a03): all three jobs SUCCESS;
+  Windows 905 PASS / 0 skip (920.131s), Ubuntu 895 PASS / 10 expected
+  Windows-only skips (120.080s), public audit 202 files / 0 violations,
+  FINAL_SCOPE_PASS changed=8, active pin 9aaa942c9814c50aa95c85e9dfd8474530ab762e.
+  Acceptance log SHA-256 Windows 444d64255a64e6aed972cd62362f3e1cd3c555ca9acff5339c750da4224192a6,
+  Ubuntu 273618ed33554d0d50afc5a95cbd222f09bac23892c4bb3436690aecfcf2a230.
+  Log-derived evidence; no standalone artifact was available for independent digest recomputation.
+- Primary R04 unmet criterion: prior production-format approval, stage, closure,
+  and failure accepted hash-shaped evidence without preimages; manual intent did
+  not explicitly bind attempt/session/stage evidence. Implement exact bounded
+  evidence preimages, frozen config/history validation, supplied source-lineage
+  coverage and duplicate-origin veto, activation-bound consent, reservation-bound
+  stage, one-use manual intent, closure/failure and review evidence binding.
+  Reuse pure next-record validation in the dormant locked writer; no new journal
+  or transport. Test synthetic positives and altered/missing/cross-scope inputs
+  in the existing production-format regression. No v1 changes.
+- These new versioned supplied-evidence shapes are consistency checks, NOT an
+  authenticated distribution record, OS containment observation, provider billing
+  record, independent source identity, client current-buffer/attachment proof,
+  or owned exit observation. A supplied source label or review cannot establish
+  actual provenance. No live gate removed, no launch, connection, submission,
+  actual reservation or runtime mutation. No operational use of the rehearsal
+  chain. Existing strict trace-pair capture policy unchanged. R04 remains open
+  for trusted source collection and real manual transport enforcement; R06 not
+  authorized; provider internal requests UNKNOWN; RELEASE HOLD.
+
+
+### 2026-12-05 — R04 v2 bounded full-primary capture (offline)
+
+- CI #350 (run 47477714241, attempt 1, head 7bd893044e759a35b71e3a41205de02c06f5bd57,
+  checkout c9501277f835a9b8b8a26e6f0cbb2f5def450468) all three jobs SUCCESS.
+  Windows 905 PASS / 0 skip (761.239s), Ubuntu 895 PASS / 10 expected skips
+  (198.446s); paired 24 PASS each; all existing preflights PASS; public files
+  202 / 0 violations, FINAL_SCOPE_PASS changed=8, pin 9aaa942c9814c50aa95c85e9dfd8474530ab762e.
+  Independently recomputed log JSON SHA-256 (Windows 21118 bytes)
+  e62157cff2cab2b865939171bb12e3dbe89fcd4d1690c84609e87a908b971df5;
+  Ubuntu (2470 bytes) e05793181a7e583bb5e25c4438c3669bee26336d5b214874760e7d2a53f85b35.
+- Primary R04 defect: equal-only trace pair blocks historical valid full /
+  malformed short pattern; prior v2 record retains only full bytes and alias
+  digest. WP4-J supplied 20261130-084400 diagnostic: full trace 9020 bytes
+  (106a056bd7c16e816d1fa26595f06828c0d8253ef3370873083cdca4c9a5142b),
+  short 7809 (ebedfc3bae982ac5abb99c4ab3c9b58e65473616eef54d903a84c204b9d09089),
+  full body 5362 bytes valid, short 4118 invalid JSON at character 860,
+  common prefix 860, not strict prefix, 2 DONE rows, no tool rows. Earlier
+  20261127-074926 case full 6101 / short 4118 body bytes, error/prefix 895.
+  Historical diagnostic logs only; original traces unavailable, no vendor
+  truncation limit or Carbon behavior inferred. WP4-J previously selected
+  SESSION_FULL_PRIMARY; historical v1 implementation remains frozen.
+- V2 exact two-row envelope and current prompt/media binding for both traces;
+  only named same-directory stable pair in one fresh session. Equal bytes:
+  SESSION_TRACE_AGREEING (shape only). Different bytes: require identical
+  user row and model metadata, complete schema-valid full body, shorter
+  object-shaped malformed JSON alias, interior error at common-prefix boundary
+  of at least 128 characters (not exact strict prefix). No assumed 4118 cap,
+  no repair, no valid conflicting alias preference. Combined trace bytes <=
+  existing MAX_LOG (25 MiB) to fit both hex snapshots and response in 64 MiB
+  journal record; existing per-row and response limits remain. Preserve both
+  original byte snapshots, hashes and explicit capture source; recompute on
+  replay of journal, bind both hashes and source into project receipt and
+  independent review. Degraded capture is not agreement or quality/settlement
+  attestation. Equal invalid output remains retained for failed review.
+- Synthetic regression in existing paired production test: long Korean JSON
+  body, malformed short, valid conflicting/schema-invalid alias, short prefix,
+  mismatched media/metadata, tools, partial/swapped full, hash/source tampering,
+  A equal and B full-primary, no replay and canonical round trip. No runtime
+  writes outside disposable test fixture, no AGY, no actual approval/reservation.
+  Actual capture hard fence unchanged, actual verification R06 BLOCKED,
+  provider internal requests UNKNOWN, RELEASE HOLD.
+
+
+### 2026-12-05 — R04 CI #351 verification and production receipt AV export
+
+- CI #351 (run 47488834506, attempt 1, head 4b893a9483a4b72d1496f23e8cf218586167be80,
+  checkout 7442621db2931515453164e12a16327e5eae873b) completed SUCCESS,
+  updated 2026-12-05 06:37:48 UTC. Windows job 145576690527: 905/905 PASS
+  (663.837s); Ubuntu 145576690694: 895 PASS, 10 expected Windows-native
+  skips (123.200s). Zero failures/errors; paired 24 PASS each.
+  Audit 145576652862: PUBLIC_SNAPSHOT_PASS files=202 violations=0,
+  FINAL_SCOPE_PASS changed=8, pin 9aaa942c9814c50aa95c85e9dfd8474530ab762e.
+  Independently recomputed SHA-256 from exact logged ASCII JSON preimages
+  (not reserialized; strip only log prefix and newline), checked SHA-256
+  implementation against known-answer abc; Windows 21118 bytes
+  eea8e450508e44aaaa74bf4b2aa73f9e4e7ecbf225c698573976576b74fd355b;
+  Ubuntu 2468 bytes d1b0e9e954dedf3d63f3fffa2a7a97062689b2339e6a371bd7ccb3443cd4d02f.
+  Both match logged digests and required platform evidence complete.
+  Run artifact listing empty; log preimages, not standalone artifacts.
+  PR #31 open/draft; main unchanged 0b56dbec10c55c310e4e29cd357645af899c05ea.
+- Primary R04 unmet integration criterion: dormant paired_production_compare
+  revalidated the production-format chain and evaluated existing local AV
+  evidence but returned only a transient comparison. Add a structural
+  receipt projection from the exact reducer, requiring reviewed A pass,
+  terminal reviewed B and two consumed slots; bind each slot's immutable
+  event digests, session/attempt/response/dual trace and capture source,
+  receipt, review, frozen source/gold/frame/Paddle manifest and journal tip.
+  Reuse existing comparison artifacts and sealed sidecar mechanism in a
+  distinct internal production-compare phase, not the supplied-evidence
+  CLI phase. Preserve raw A/B responses and review evidence; original
+  trace bytes, closure and independent review evidence remain in journal.
+  Existing local typed JSON, CSV and native frames/crops stay in the
+  verified referenced local bundle. No new recognition or export framework.
+  Shared controller lock precedes local AV owner lock; re-read canonical
+  journal before no-clobber seal. Invalid response/native evidence blocks
+  export, never repairs or dispatches. All results remain review-only,
+  actual settlement/provenance false, release HOLD. No v1 changes.
+- Focused extension of existing production-format regression: terminal
+  state and chain validation, receipt/dual-trace bindings, serialization
+  with synthetic records only, distinct sidecar, no-clobber and tamper
+  rejection. Existing real-pixel fixture and comparator reused; no claim
+  of actual full product E2E or provenance. Hard fence unchanged before
+  lock/filesystem access. New exact CI pending. No AGY/ACP, live submission,
+  approval/reservation or actual runtime write. Actual local R01-R03
+  representative evidence and R04 authenticated transport/containment/
+  billing/stage/session evidence still missing. R05 BLOCKED; R06 NOT
+  AUTHORIZED; provider internal requests UNKNOWN; RELEASE HOLD.
+
+
+### 2026-12-06 — CI #352 verified; R04 final required scoring/stop corrections
+
+- Exact CI #352 run 47496342612 attempt 1, head
+  0287fa29b482ed9edb943bc390d24f3d229c354c, checkout
+  1c911767716756c4c0255c828c658f2b6bdf1a46; all three jobs SUCCESS,
+  updated 2026-12-05 08:11:15 UTC. Windows 145600278303: 905/905
+  (922.135s); Ubuntu 145600278344: 895 PASS, 10 expected Windows-only
+  skips (110.049s); paired 24 PASS each, no failures/errors.
+  Audit 145600209453: files=202 violations=0, FINAL_SCOPE_PASS
+  changed=9, pin 9aaa942c9814c50aa95c85e9dfd8474530ab762e.
+  Independently recomputed exact logged ASCII JSON SHA-256, known-answer
+  empty string and abc verified; Windows 21118 bytes
+  9b5dc218e0a9be5c9872366f87bc74977b1d78c0818b01068316d63f5afebdd1;
+  Ubuntu 2470 bytes ddec6330a3b9539346228a61dde4cfd65e8dcfe44e87eaf79145f0af967a94ba.
+  Both matched; no standalone run artifacts. Required platform evidence
+  complete; Windows nine required Native checks true; Ubuntu journal
+  process kill true. Production receipt/AV sidecar integration verified
+  in disposable fixture, not actual settlement or client execution.
+- Consolidated R01-R04 review against FINAL_SCOPE and current code:
+  selected specialist projection, existing evaluator/fixtures, local
+  job/preview/checkpoint/export and paired contracts retain their tested
+  baseline. R01 actual selected-engine fixture quality, R02 three
+  representative independent human-gold evaluations and >=600s local
+  run (known speech reference as applicable), R03 actual local selected
+  product E2E/pause/resume/export still need private local evidence.
+  Do not repeat engine selection or invent gold, improve recognition
+  speculatively, or claim these exits passed. R04 actual distribution,
+  containment, billing, prompt/media/session, closure, and trustworthy
+  transport remain blocked; no new diagnostics, alternate route, or
+  fence bypass. No local evidence or actual client accessed in this review.
+- Primary R04 unmet criteria, found by direct code inspection:
+  compare_verified_local selected the separated candidate when B had
+  failed operational review flags or PARTIAL/REFUSED status. Distinguish
+  operational stop from complete quality-only failure; block any route
+  candidate for failed required operational observations. Preserve
+  owner review and no automatic fallback/selection. score_visual omitted
+  unmatched model events from precision/CER counts (native review already
+  vetoed them); calibrated_scores likewise omitted unmatched chart claims.
+  Count these as extra predictions. Explicit table spans could pass while
+  the model's grid asserted contradictory visible cell values; compare
+  non-null grid anchors against span anchors and veto conflicting claims.
+  Report full-clip raw/normalized CER/WER separately from existing sealed
+  onset-partition score, as required by the paired comparison design.
+  If aggregate distance exceeds the existing work bound, report the
+  full-clip score as unavailable rather than truncating or invalidating
+  the separately scored onset result; do not claim an aggregate pass.
+  Do not replace onset gate or alter prompts, thresholds, v1 or local
+  Paddle evaluator. Scope: av_speech.py/test_av_speech.py only plus this
+  append. Focused synthetic regressions for operational stop, unmatched
+  visual/chart claims, grid/span conflicts and full-clip metrics.
+  Immutable old sidecars are not rewritten; any recomputation conflict
+  remains fail-closed. New exact CI pending. No model execution,
+  AGY/ACP, private runtime writes, approval/reservation, main merge or
+  release. R05 BLOCKED, R06 NOT AUTHORIZED; RELEASE HOLD.
+
+
+### 2026-12-06 KST — CI #353 — final offline code baseline and evidence-only stop
+
+Primary R05: record the consolidated R01-R04 offline engineering review
+and exact final standard CI; do not close the product exit. Owner has
+explicitly requested the code baseline freeze and cessation of development
+without actual evidence. Only this append to DEVELOPMENT.md is changed.
+No new source, test, dependency, policy, workflow or historical evidence
+changes, no new work IDs, no tag/release or main merge.
+
+Exact frozen executable/source/test baseline:
+- Repository mozzibara/youtube-ai-research, PR #31 OPEN / Draft,
+  feature/wp1-research-batch; head 1c6733c9db92d48ebe6ac9cb725143c49f1c8d13.
+  Tree 5de4d5fb49742a46d7a6ac6a21f43574be840f85; parent
+  0287fa29b482ed9edb943bc390d24f3d229c354c (CI #352).
+  Main unchanged 0b56dbec10c55c310e4e29cd357645af899c05ea.
+- CI #353, run 47537148088, attempt 1, checkout
+  c856e84f82815f7d34cfcd1c96218d03e0a1c023. All three jobs SUCCESS;
+  final updated 2026-12-05 15:52:24 UTC (2026-12-06 00:52:24 KST).
+  Windows 145727040493: 907/907 PASS, 0 skip, 877.462s.
+  Ubuntu 145727040473: 897 PASS, 10 expected Windows-native skips,
+  109.688s. Both zero failures/errors and 26/26 PairedOfflineTests.
+  New operational-stop and unmatched-visual/table-conflict regressions,
+  extended full-clip/authorization regression and existing production
+  transaction/hard-fence regression PASS on both. No error/warning
+  annotations found in the inspected logs.
+- Audit 145727001125: PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+  FINAL_SCOPE_PASS changed=9 locked_policy=9aaa942c9814c50aa95c85e9dfd8474530ab762e.
+  No policy change. Raw acceptance JSON SHA-256 independently recomputed
+  from the exact logged ASCII preimages without reserialization; known
+  answer checks for empty string and abc passed. Windows (21118 bytes):
+  6ea8a7611c931b605940c53b738828c463b8d3eda30734e71c0afc7c3441dfa7
+  Ubuntu (2470 bytes):
+  e1fcd19ad8305ff904135b5ac4bce7658eae482b355899e66c824cde74e2765a
+  Both matched logged digests, run/head/checkout/attempt, and
+  required_platform_evidence_complete=true. Run artifact list empty;
+  log-derived integrity evidence, not standalone artifact verification
+  or external attestation. Windows required Native checks 9/9 true:
+  anonymous_pipe, bounded_parent_handles, disposable_production_ledger,
+  job_attribute_failure, job_lifecycle, journal_process_kill, native_faults,
+  native_journal, native_success. Ubuntu journal_process_kill=true.
+  Both model_requests=0, actual_transport=BLOCKED,
+  LIVE_EXECUTION_AUTHORIZED=false, provider_usage=UNKNOWN, release=HOLD.
+
+Disposition against FINAL_SCOPE.md:
+- R01 CODE_BASELINE_FROZEN / ACTUAL_LOCAL_EVIDENCE_REQUIRED. Preserve
+  selected Paddle stack and pins, native evidence and specialist
+  projection. Actual selected-engine fixture outputs and required
+  visual quality targets remain unaccepted. Prior still-corpus replay
+  is development evidence, not independent representative acceptance.
+- R02 CODE_BASELINE_FROZEN / ACTUAL_LOCAL_EVIDENCE_REQUIRED. Reuse
+  existing fixture groups and evaluator. Actual three fixture groups,
+  three authorized representative lecture/coding/math-data videos with
+  independent human gold, >=600s local pause/resume/export and actual
+  resource measurements, independent speech reference as applicable,
+  and required per-type targets remain to be evidenced. No fabricated
+  quality, missing denominator pass, or unsupported throughput claim.
+- R03 CODE_BASELINE_FROZEN / ACTUAL_LOCAL_EVIDENCE_REQUIRED. Existing
+  five-command local CLI, source/checkpoint/bundle/quality/exports and
+  selected-engine binding retained. Actual local selected-engine E2E,
+  honest missing speech or verified reuse, pause/resume and validated
+  export remain to be accepted. Synthetic tests are not that evidence.
+- R04 CODE_BASELINE_FROZEN / OFFLINE_CONTRACT_CI_VERIFIED /
+  ACTUAL_BOUNDARY_UNVERIFIED. Existing bounded manual v2 contract,
+  dormant production writer, activation/intent/receipt/dual-trace
+  preservation and AV comparison retained. CI #353 verifies the four
+  latest required scoring/stop corrections. No newly confirmed
+  offline code defect in the consolidated review; not a proof of
+  absence of all defects. Carbon High is the sole conditional candidate,
+  not verified actual model; no automatic substitution. Independent
+  distribution identity, cost/billing, effective containment and
+  isolated session/media/prompt/transport/closure/settlement evidence
+  remain blocked. Actual R06 paired comparison and owner route
+  decision remain pending; no green fixture establishes provider trust.
+- R05 OFFLINE_ENGINEERING_BASELINE_FROZEN / OFFLINE_PRODUCT_EXIT_BLOCKED.
+  Exact code CI verified; actual R01-R03 evidence and R04 acceptance
+  still required. Do not override offline_product_exit=BLOCKED.
+  R06 NOT AUTHORIZED. Hard fence
+  WP5_PAIRED_V2_ACTUAL_TRANSPORT_UNVERIFIED remains in effect.
+  No final acceptance script is created or executed by this record.
+  Subsequent local evidence collection requires exact authorized inputs
+  and prepared environment; use existing CLI/evaluator, reuse sealed
+  evidence, and never implicitly download/install/connect or dispatch.
+
+Stop condition: no speculative recognition tuning, extra diagnostic
+sweeps, infrastructure, alternate engine/route, duplicated tests or
+additional product changes absent a concrete unmet existing exit
+criterion supported by evidence. If actual acceptance reveals a
+reproducible required failure, limit the correction to that criterion
+and allowed paths, preserve historical bytes and obtain exact new CI
+before re-freezing. Outside-fence changes require explicit owner approval.
+This is a documented commit pin (not Git branch protection or a tag).
+A documentation-only descendant and its CI are distinct from CI #353;
+do not attribute #353 to that descendant or require a new code baseline
+merely for this append. Previous historical freeze records remain intact.
+
+No AGY/ACP launch or connection, actual submission, acquisition,
+reservation, production runtime/ledger write, automatic retry/fallback,
+model substitution, replay, main merge or release performed or approved.
+Historical consumption retained; remaining authorized new slots 0,
+provider internal requests UNKNOWN. RELEASE HOLD.
+
+
+### 2026-12-07 — R01 owner-requested adapter-preserving local firewall candidate
+
+- CI #354 (documentation-only freeze) completed success, run 47539761298
+  attempt 1, head 700916f42388fbd93b370b812e8db6c759f8be2b, checkout
+  d5380bad28f332a581aa186b70ae22e446cb444c. Windows 907/907, Ubuntu
+  897 + 10 expected skips, independently matched exact ASCII log JSON
+  hashes 01f1fb7e8df3b49e5e362ec61373a7b9d3aab98ffd8aaef730356ef91310049c
+  (21118 bytes) and 70da4ef9e07521358864425043e0249749e098593db16b4a6626027aa5fa0920
+  (2470 bytes). Public audit 202 files / 0 violations, scope changed=9.
+- Actual operator preflight: exact CI #353 commit acquired, local HEAD
+  unchanged; 83 code blobs verified, R01 V4 archive match, pinned Paddle
+  asset hashes verified, PyAV 17.1.0/Pillow 12.3.0. Interrupted at explicit
+  RUN LOCAL confirmation before isolation/fixture inference. No product
+  defect or actual OCR result observed. Representative inputs absent.
+- Owner specifically requests adapter-preserving firewall isolation and
+  integrated runner. Primary R01 local execution prerequisite. Retain
+  physical isolation as default. New versioned HOST_FIREWALL_DENY_ALL_SAMPLED_V1
+  candidate requires explicitly selected token and whole-host inbound and
+  outbound blocks on all profiles, independently observed in ActiveStore;
+  verify enabled profiles, running BFE/MpsSvc, enforcement and all scope
+  filters, reject authenticated bypass. No app-path-only rule or flag
+  bypass, no automatic fallback, no change to existing physical identity.
+  Browser/other host network connectivity is NOT preserved by this mode.
+  No claim of continuous WFP/packet attestation or malicious-code sandbox.
+  Actual Windows policy enforcement and operator review required; stop if
+  policy inspection fails. New job identity distinct; existing sealed
+  physical bundles remain readable, incomplete jobs cannot switch modes.
+  The selected-worker, parent, pre-inference and resume checks share the
+  same gate. Only explicit operator wrapper may create/remove exact
+  temporary rules; product code is read-only for firewall. No host
+  adapter/profile changes. No AGY/ACP, download/install, model submission,
+  reservation, production write or release. New exact standard CI pending;
+  no final authorized user execution script until verified. R05 BLOCKED.
+
+
+### 2026-12-07 — CI #355 — verified firewall candidate and final local operator runner
+
+- Primary R01 (local execution prerequisite), R05 exact regression evidence.
+  New executable/test baseline 0457ba4fa7a801e1ce72ba70b25bdc30ec23f887,
+  tree 6af905314921ac9439fc536383281cdc0244e59a, preserves historical
+  CI #353 physical-isolation evidence. CI #355 run 47726279963 attempt 1,
+  checkout 1abbcfa7dced7db780f3fe007309f439a3644a22, all three jobs
+  SUCCESS; final updated 2026-12-07 01:14:20 UTC / 10:14:20 KST.
+  Windows job 146325225960: 909/909 PASS, 0 skipped, 668.429s.
+  Ubuntu job 146325225938: 899 PASS, 10 expected Windows-native skips,
+  200.751s. Both zero failures/errors, 26/26 PairedOfflineTests and
+  both PaddleFirewallContractTests PASS (token not a bypass; legacy and
+  versioned firewall identity). No CI error/warning annotations observed.
+  Audit job 146325182857: PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+  FINAL_SCOPE_PASS changed=13 locked_policy=9aaa942c9814c50aa95c85e9dfd8474530ab762e.
+  PR #31 open/draft; main unchanged 0b56dbec10c55c310e4e29cd357645af899c05ea.
+- Independently recomputed SHA-256 from the unique exact logged ASCII
+  acceptance JSON (no reserialization, empty/abc known-answer tests).
+  Windows 21118 bytes:
+  4778c0850e01150f8b2c0fa391ac977a97146c1c4fe739fcfb73cd200dfc577a
+  Ubuntu 2470 bytes:
+  33fc4f8bc8fbff914354aabbca8d9dffb31dbfadb4facf6d465bbc0a602158b9
+  Both match the recorded digests and run/head/checkout/attempt.
+  required_platform_evidence_complete=true on both. Windows nine
+  required Native checks true; Ubuntu journal_process_kill=true.
+  model_requests=0, LIVE_EXECUTION_AUTHORIZED=false,
+  actual_transport=BLOCKED, provider_usage=UNKNOWN, release=HOLD.
+  No standalone run artifacts. Log integrity, not external attestation.
+  No reproduced CI regression or additional product modification.
+- Final operator artifact ytr-local-acceptance-ci355.py (delivered outside
+  the repository, not a new product path), 37902 bytes, SHA-256
+  9af2abb5fa4c03703e0a72a56aa9a1a984bc4e61a4d8ea758c5326d59a3470ee.
+  Binds exact CI #355 code/tree and verified CI metadata; prior document
+  pin remains historical. Candidate digest independently matched before
+  finalization. Existing CLI, fixture generation, evaluator, sealed
+  local jobs and optional archived speech remain reused. No implicit
+  fetch, download, install, AGY/ACP or production dispatch. If exact
+  code is absent, stop; only separately permitted source synchronization
+  outside the runner may supply the missing Git objects.
+- Runner supports --run --isolation physical (default; RUN LOCAL)
+  and --run --isolation firewall (RUN FIREWALL, local console and
+  non-elevated OCR; explicit UAC for rule management). Firewall mode
+  uses two uniquely named whole-host persistent-store deny rules for
+  the duration of the run, not program-only blocks. Host network access
+  may stop; adapters and pre-existing profile settings stay unchanged.
+  Product's read-only sampled ActiveStore validation remains mandatory.
+  No automatic mode fallback or policy bypass. Only exact owned rules
+  removed after normal completion or confirmed no workload begun;
+  ambiguity retains rules and receipt for explicit recovery after ALL
+  owned workers stop. Unresolved receipt blocks either mode in the
+  same work root; failed cleanup reports STOPPED_OR_BLOCKED.
+  Recovery: --cleanup-firewall TOKEN --work <same private work root>,
+  exact receipt and operator confirmation, verified removal only.
+  Do not run through remote access; persistent rules can survive crash
+  or reboot. Not a continuous packet, WFP, or adversarial containment
+  attestation; actual Windows policy/API compatibility and rule cleanup
+  remain to be observed. No outbound connectivity probe is authorized.
+- Final runner focused offline checks 16/16 PASS (1.599s), Python 3.12
+  grammar/compile checked on available Python 3.13.5, actual disposable
+  local Git archive/tree/blob checks, synthetic CI and UAC/error
+  conditions, token validation, exact rule creation/removal script
+  scope, immutable receipts, inherited-mode rejection, recovery guards
+  and non-Windows fail-closed CLI. PowerShell rule semantics and actual
+  UAC/Windows policy enforcement NOT tested in this environment.
+  This is the final script for a guarded operator acceptance attempt,
+  not a claim of actual firewall acceptance or product readiness.
+- Previous CI #353 operator preflight passed source acquisition/83
+  blobs, R01 archive and pinned Paddle hashes; interrupted at explicit
+  confirmation without fixture inference. Recheck exact new code and
+  assets before use, reuse existing prepared environment, no new
+  dependencies/weights/media. Missing representative inputs and
+  independent gold remain blockers. Actual R01-R03 evidence and
+  semantic review, R04 boundary and owner decision, R05 acceptance
+  remain outstanding. Hard fence WP5_PAIRED_V2_ACTUAL_TRANSPORT_UNVERIFIED
+  unchanged; R06 NOT AUTHORIZED, new authorized submissions/reservations
+  0, provider internal requests UNKNOWN. No main merge or release.
+  Freeze the CI #355 executable baseline against speculative changes;
+  documentation-only descendant CI is distinct and does not change that
+  verified code pin. RELEASE HOLD.
+
+
+### 2026-12-07 — R01 actual firewall preflight failure: progress stream isolation
+
+- Exact CI #355 operator run returned STOPPED_OR_BLOCKED before fixture
+  inference. Return JSON 3242 bytes, SHA-256
+  df650045882673de99203ee70d15dd30276738175c25049dc05399b247b6d6f4.
+  Exact code/tree/83 blobs, R01 archive and pinned Paddle assets verified.
+  AV_PADDLE_FIREWALL_UNVERIFIED; rules created, cleanup REMOVED_VERIFIED
+  with removal receipt confirmed by operator. No results, no OCR started,
+  no AGY/ACP or submission/reservation. Representative inputs absent.
+- Bounded read-only follow-up returned READ_ACCESS_BLOCKED_NO_RULES_CREATED.
+  JSON 516 bytes, SHA-256
+  61aafb013d0ba1174dcafed3ab0c47464a17c7a9a9d616fb18a1dfec3103d6dc.
+  Exit 0, stdout 16 bytes, stderr 4073 bytes, classified
+  UNEXPECTED_POWERSHELL_OUTPUT. No rules created, no network probes,
+  no OCR. The expected success marker READ_ACCESS_OK plus CRLF is
+  16 bytes; actual stdout/stderr contents were not retained. Permission
+  denial and exact gate rejection predicate are NOT established.
+- Windows PowerShell may serialize progress records into redirected
+  stderr (see Microsoft Learn about_Preference_Variables, PowerShell 5.1).
+  Minimal correction to the failing R01 prerequisite: set
+  ProgressPreference=SilentlyContinue before the first query, retain
+  ErrorActionPreference=Stop, exact success marker, zero exit, empty
+  stderr and all effective policy predicates. No XML/diagnostic text
+  allowlist, no stderr discard, no privilege elevation of OCR. Distinct
+  fixed error codes for exit, marker, stderr, timeout and launch failure
+  allow the next actual operator attempt to distinguish the outcomes
+  without leaking raw policy/host data. Existing firewall identity and
+  physical mode unchanged. Extend existing mock regression to prove
+  progress setting is applied before querying and all remaining stderr,
+  including CLIXML, still fails closed. Progress is a plausible cause,
+  not an independently proven description of the 4073 observed bytes;
+  actual Windows policy gate remains unverified.
+- Only av_specialist.py, test_av_specialist.py and this append changed.
+  New full CI required before a revised operator runner is pinned.
+  Prior removed-rule receipt preserved; no additional user execution,
+  install, download, actual firewall mutation, AGY/ACP operation or
+  release by this record. R05 BLOCKED, R06 NOT AUTHORIZED, RELEASE HOLD.
+
+
+### 2026-12-07 — CI #357 — verified R01 progress-stream correction
+
+- Primary R01 local execution prerequisite; R05 exact offline regression
+  evidence only. PR #31 OPEN/DRAFT, development head
+  33d26e5ba081acd620b2e538615079509f454835, main unchanged
+  0b56dbec10c55c310e4e29cd357645af899c05ea. CI #357 run
+  47772669469 attempt 1, actual checkout
+  295f45c4bca85835b0fd482378171cadf39dd1da. All three jobs SUCCESS.
+  CI #356 documentation-only run 47733943228 also reports SUCCESS
+  (workflow metadata only for that run).
+- Windows job 146472599063: 909/909 PASS, 698.461s, no skips.
+  Ubuntu job 146472599097: 899 PASS + 10 expected Windows-only
+  native API/file-handle skips, 198.228s. Zero failures/errors.
+  Both PaddleFirewallContractTests (2/2) and PairedOfflineTests
+  (26/26) individually PASS on each platform. All workflow steps
+  successful or expected OS-specific skips. No error/warning annotations
+  found in the retrieved job logs (not a separate annotation API audit).
+  Audit job 146472515003: PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+  FINAL_SCOPE_PASS changed=13 locked_policy=9aaa942c9814c50aa95c85e9dfd8474530ab762e.
+- Independent SHA-256 calculation of unique exact ASCII log JSON,
+  no reserialization, empty and abc known-answer tests PASS:
+  Windows 21118 bytes:
+  76aa3a7cacd739134dbd99ecdce97b557039d22524e408243b67bf5782429d23
+  Ubuntu 2470 bytes:
+  6eb5ebf03083067e6cc5ce7dd7161b949d95d3f48ff1f9ccd1677aa09fb4e93d
+  Both match logged digests; run/head/checkout/attempt also match.
+  Windows all nine required Native checks true; Ubuntu journal_process_kill
+  true; required_platform_evidence_complete=true on both.
+  model_requests=0, LIVE_EXECUTION_AUTHORIZED=false,
+  actual_transport=BLOCKED, provider_usage=UNKNOWN, RELEASE_READY=false,
+  release=HOLD. Structural CI evidence, not external attestation.
+- Review of actual correction diff confirms progress suppression before
+  first query; all policy predicates retained, strict exit/marker/stderr
+  checks and distinct exit/marker/stderr/timeout/launch failure codes.
+  No reproduced CI regression requiring more product changes.
+  Freeze the CI #357 executable/test baseline; this append is documentary.
+  Do not infer actual firewall success from mock tests or green CI.
+  Prior Windows return reports remain preserved; searchable copies located,
+  but raw-byte materialization unavailable for independent historical hash
+  verification. Prior cleanup REMOVED_VERIFIED is historical evidence.
+  Exact stderr contents remain unknown; progress cause LIKELY_NOT_PROVEN.
+- Next operator runner must reuse the exact CI #355 script (37902 bytes,
+  SHA-256 9af2abb5fa4c03703e0a72a56aa9a1a984bc4e61a4d8ea758c5326d59a3470ee).
+  Its original bytes were not retrievable from available project/library
+  search or runtime; do not reconstruct the firewall/receipt contract
+  from descriptions or the older CI #353 runner. No CI #357 runner
+  finalized or delivered by this record. Obtain the original operator
+  script, verify its digest, update only needed pins and progress/error
+  handling, run focused offline checks before a single guarded local run.
+  Reuse existing assets and media; no new downloads/installation.
+- R01-R03 actual fixture/representative quality, independent gold and
+  long pause/resume/export evidence remain outstanding. R04 actual
+  boundary unverified, R05 BLOCKED, R06 NOT AUTHORIZED. No actual AGY/ACP
+  launch, submission, reservation, production activation, model fallback,
+  retry, replay, main merge or release. New authorized submissions and
+  reservations 0; provider internal requests UNKNOWN. RELEASE HOLD.
+
+
+### 2026-12-07 — R01 CI #357 actual operator gate rejection and bounded observation
+
+- Exact CI #355 runner recovered from operator attachment: 37902 bytes,
+  SHA-256 9af2abb5fa4c03703e0a72a56aa9a1a984bc4e61a4d8ea758c5326d59a3470ee.
+  CI #357 runner delivered (42361 bytes, SHA-256
+  894d0428e883bb257b2f35225bf27de3db22022a6bb446391074edc95c4d2f09).
+  Prior missing-source blocker superseded. Exact executable pin remains
+  33d26e5ba081acd620b2e538615079509f454835. Operator reports matching tree
+  78c770d96cd176bcc37ad7f59b22209b56c1063f and 83 verified blobs.
+  Documentation-only CI #358 run 47777632001 completed SUCCESS; Windows,
+  Ubuntu and public audit job conclusions success (metadata only).
+- Actual operator return JSON 4258 bytes, SHA-256
+  df15fe207370f5cbc673d3c8cc026d2b710da18e5e0f4cd3f7d05d781ee7fee4.
+  R01 ZIP, pinned Paddle assets, existing PyAV/Pillow/FFmpeg prerequisites
+  verified as reported. Standard-user read-access preflight PASS:
+  exit 0, stdout 16 bytes, stderr 0 bytes. This is not isolation evidence.
+  Product gate failed at PRODUCT_FIREWALL_GATE with
+  AV_PADDLE_FIREWALL_UNVERIFIED_EXIT, workload_started=false, results={},
+  firewall_policy_active_sampled=false, cleanup REMOVED_VERIFIED.
+  No inference, actual AGY launch, new model request/reservation/submission.
+  No continuous packet attestation. Numeric original gate exit and
+  specific rejected predicate or query exception not retained; root cause
+  remains UNDETERMINED. Do not assume permission denial, enforcement enum
+  mismatch, or progress-stream output as the new failure cause.
+- Two historical repository cache candidates located, neither validated
+  nor authorized as product Runtime. No representative groups/Gold supplied.
+  Historical repo remains forbidden as a direct Runtime; no copy,
+  acquisition or independent reference fabrication by this record.
+- Operator runner-only revision ytr-local-acceptance-ci357-v2.py:
+  52814 bytes, SHA-256
+  187decc37aa1d9c427355752d86eaa86df7c85ff5cd37850c0d5434465ae3e0c.
+  Retains exact product code/tree/CI, old private root, original gate and
+  receipt lifecycle. On the initial product EXIT failure only, observes
+  one separate read-only diagnostic sample while the owned rules remain
+  present, then rethrows the original failure and follows existing cleanup.
+  Diagnostic source extracted from the verified av_specialist.py Git blob
+  2eabb2db803424f1e5d34308304b4ed0121a0e8d; strict source/anchor checks;
+  first rejection or exception stage, direction, allowlisted value category,
+  exit and stream lengths only. No raw policy/host data, connectivity probe,
+  gate override or retry of product execution; a later diagnostic PASS
+  cannot authorize OCR. If the original gate passes, existing fixture and
+  evaluation path remains in use. Actual Windows semantics not validated.
+  Python 3.12 grammar and compile checked on Python 3.13.5; literal copied
+  from the retrieved gate tested with a test-only fixture blob pin; source
+  mismatch rejection, ten mocked response/transport cases, prior function
+  AST preservation (except main) PASS. No actual PowerShell, UAC, network
+  or OCR execution in authoring environment.
+- Preserve CI #357 executable baseline, strict firewall predicates and
+  all existing hard fences. Root cause must be established before any
+  product predicate correction. R01-R03 actual quality and independent
+  representative Gold pending, R04 boundary unverified, R05 BLOCKED,
+  R06 NOT AUTHORIZED. New authorized submissions/reservations 0; provider
+  internal requests UNKNOWN; RELEASE HOLD. No main merge or release.
+
+
+### 2026-12-07 — R01 owner-approved connected local pinned-model default
+
+- CI #359 run 47782366867 reports completed SUCCESS (workflow metadata).
+  CI #357 v2 actual diagnostic identified RULE_ENFORCEMENT_COUNT,
+  Inbound, MULTIPLE, exit 2, empty stderr; sampled policy rejected,
+  no OCR started, cleanup REMOVED_VERIFIED. Actual array values unknown.
+  The remaining firewall diagnostic/compatibility work is now outside
+  mandatory R01-R05 by explicit owner approval; no predicate relaxation
+  or claim of actual firewall acceptance. Prior reports remain valid.
+- Owner explicitly approved default LOCAL_PINNED_MODELS_V1, host network
+  connected, no UAC or host adapter/firewall changes. Amend locked scope
+  narrowly using the existing policy-transition mechanism and unchanged
+  path allowlist. Local pinned assets, dependencies, model-directory
+  guards, private caches, no download/fallback/remote dispatch unchanged.
+  Connected mode cannot attest zero external traffic; no isolation claim.
+- Three distinct policy identities remain valid for immutable job and
+  bundle verification. New jobs default local; unfinished old jobs need
+  original explicit policy. Invalid/conflicting policy/token fails closed;
+  legacy valid token selects strict firewall mode. No auto fallback.
+  Selected job execution checks policy/gate before started receipt.
+  CLI preview records selected policy. Existing strict gate bodies
+  retained. Tests exercise default/no PowerShell, explicit physical,
+  token conflict/unknown, strict firewall failure, distinct job identity,
+  resume mismatch and cross-policy sealed verification.
+- Standard full Windows/Ubuntu CI required before pinning a revised
+  operator runner or claiming engineering regression pass. No actual
+  inference, AGY/ACP connection, acquisition, package/model installation,
+  production write/reservation/submission or release by this change.
+  R01-R03 actual applicable quality and independent Gold pending,
+  R04 actual boundary unverified, R05 BLOCKED, R06 NOT AUTHORIZED.
+  New model submissions and reservations 0, provider usage UNKNOWN.
+  RELEASE HOLD.
+
+
+### 2026-12-07 — CI #360 verified connected-local baseline and operator runner
+
+- Exact executable head be1072be80bbcac2b725eb7e93b0a9292d87eb95,
+  independently retrieved Git tree 67bbb8ac99635a3b080cea2b293893e2ed3a7980,
+  83 ytresearch blobs, no truncated tree. Scope policy pin
+  52b4e134771a41e8bcd95acd9cef7efe34fb4f48. PR #31 OPEN/DRAFT, main
+  0b56dbec10c55c310e4e29cd357645af899c05ea unchanged.
+- CI #360 run 47784898100 attempt 1, actual checkout
+  47d507b5997665c43570a910caebad435721cc70, all three jobs SUCCESS.
+  Windows job 146512635887: 910/910 PASS, 798.951s, zero skips/errors/failures.
+  Ubuntu job 146512635913: 900 PASS + 10 expected Windows-only skips,
+  160.199s, zero errors/failures. Both platforms individually pass all
+  3 PaddleFirewallContractTests, 4 SelectedIntegrationTests and
+  26 PairedOfflineTests. All existing preflight steps PASS or expected
+  OS-specific installation skip. Audit job 146512555285:
+  PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+  FINAL_SCOPE_PASS changed=8 locked_policy=52b4e134771a41e8bcd95acd9cef7efe34fb4f48.
+  No logged error/warning annotation markers in retrieved logs;
+  not a separate annotation API audit.
+- Unique exact ASCII Acceptance JSON extracted directly, no
+  reserialization, independent SHA-256 with empty/abc known-answer tests:
+  Windows 21118 bytes
+  e24510743e9114a2c3c41dcc7edf8970a4c0e0e9e164d1eddb521bfd9f05247d
+  Ubuntu 2470 bytes
+  6594e52b907e480c03ab2cd5cc2f48ada2825ff57f0108f0aaefb5ae1a7ead26
+  Both match logged digests, exact head/checkout/run/attempt, unit suite
+  counts and required_platform_evidence_complete=true. Nine Windows
+  native checks and one Ubuntu journal_process_kill true. Model requests
+  0, LIVE_EXECUTION_AUTHORIZED=false, actual_transport BLOCKED,
+  provider_usage UNKNOWN, RELEASE_READY=false, release HOLD.
+  Structural evidence only. No reproduced regression to fix.
+- Actual CI #357 v2 return JSON independently rehashed: 4592 bytes,
+  SHA-256 8a891672bcb89db65109fdc7c8684b7a6bbf305c9b43d1c2fb10267cc71c53f3.
+  Inbound RULE_ENFORCEMENT_COUNT/MULTIPLE in second sample, exit 2,
+  stderr 0, workload_started=false, cleanup REMOVED_VERIFIED. Array
+  values unknown. Firewall diagnostic v3 unnecessary under owner policy;
+  optional firewall compatibility remains unresolved and is not accepted.
+- Connected-local operator runner ytr-local-acceptance-ci360.py:
+  32632 bytes, SHA-256
+  19536ab8fe2af7fa49d5f013444634bc4ff514881a0c130885b6acc9535bfda6.
+  Derived from exact CI #357 runner (42361 bytes, SHA-256
+  894d0428e883bb257b2f35225bf27de3db22022a6bb446391074edc95c4d2f09).
+  Twenty unchanged function ASTs; only main/job_run revised, six
+  firewall mutation/query/cleanup helper functions removed, two local
+  policy/history validation functions added. No isolation/cleanup
+  argument, UAC, adapter change, network probe, firewall diagnostics
+  or rule mutation; existing fixed private YTR-local-355 root and lock
+  retained. Read-only paired owner/removal receipt check stops on
+  unresolved/malformed history; no current firewall-state assertion.
+  Explicit RUN LOCAL consent, standard user, exact pinned Git archive,
+  existing R01 ZIP and full Paddle asset verification, no inherited
+  isolation selection or automatic fallback. New jobs and bundle must
+  carry LOCAL_PINNED_MODELS_V1; historical verified reuse retains
+  original policy. Actual absence of library traffic UNVERIFIED.
+  Existing optional reviewed representative input config, fixture
+  generation/reuse, quality evaluation, pause/resume/export and private
+  return-summary contract retained. No automatic acquisition or Gold.
+- Runner focused checks 23/23 PASS (2.495s); Python 3.12 grammar and
+  compile checked on Python 3.13.5; real disposable local Git archive
+  and exact blob verification, historical receipt cases, policy conflict,
+  non-Windows rejection, mock Windows control-flow success, failure,
+  interruption, consent, administrator, missing source and recovery
+  blocks. Actual Windows execution and Paddle inference not performed
+  in authoring environment. Exit 2 on collected evidence intentionally
+  retains review required. Return only private return-summary.json;
+  prior existing code checkout is not changed. Fetch exact new code
+  objects only if absent, separately from runner; no installs/downloads
+  of packages, model assets or media.
+- Freeze executable CI #360 baseline. Documentary descendant does not
+  change verified executable pin. R01 actual fixtures and per-type
+  targets, R02 independent representative Gold and >=600s evidence,
+  R03 actual bundle/pause/resume/export, R04 actual boundary remain
+  outstanding. R05 BLOCKED, R06 NOT AUTHORIZED. No AGY/ACP launch,
+  external AI dispatch, production write/reservation, retry, replay,
+  main merge or release. Authorized new submissions/reservations 0,
+  provider internal requests UNKNOWN; RELEASE HOLD.
+
+
+### 2026-12-08 — R01 connected-local historical receipt classifier correction
+
+- CI #361 documentation-only run 47829529513 completed SUCCESS
+  (workflow metadata only). Executable baseline remains verified CI #360
+  be1072be80bbcac2b725eb7e93b0a9292d87eb95. User fetched exact objects,
+  verified runner SHA and tree, preserved existing local checkout.
+  First invocation stopped OPERATOR_NOT_APPROVED, no work started.
+  Subsequent RUN LOCAL approval accepted; actual return JSON 4113 bytes,
+  SHA-256 f34c337c095c3e1d61533fb4be48cb538f31fb0d32f27978c06926d8ad8c1803
+  independently computed from attached bytes. 83 blobs and prepared
+  assets verified as reported; LOCAL_PINNED_MODELS_V1 identity correct.
+  HISTORICAL_RECEIPT_CHECK rejected HISTORICAL_RECEIPT_NAME_INVALID,
+  workload_started=false, results={}, no network adapter/firewall change,
+  host diagnostics, AGY launch or new model requests.
+- Runner defect: firewall-*.json glob also captures the historical
+  read-only failure-check report namespace. Reproduced original rejection
+  in a disposable directory using the previously recorded
+  firewall-failure-check-<12 lowercase hex>.json naming format and
+  synthetic paired receipts. Actual offending filename was not recorded
+  in the latest report; this explains a concrete false-rejection path,
+  not proof of the exact local directory contents.
+- Corrected runner ytr-local-acceptance-ci360-v2.py, 33145 bytes,
+  SHA-256 69477e98f527a42dd3c2f51c30d86f9369c80fbfacfedce0331084b4545558b3.
+  Classify only the exact diagnostic namespace as non-receipt regular
+  files, still reject links and malformed/unknown names. Diagnostic
+  content cannot satisfy either ownership/removal pairing side.
+  Report non_receipt_diagnostic_count; no host query or file mutation.
+  Owner/removal schema and token pairing checks unchanged, unresolved
+  pairs still block. Exact CI pins, fixed work root, consent, assets,
+  existing fixture and quality contracts unchanged.
+  Focused tests 15/15 PASS (0.020s), Python 3.12 grammar and compile
+  PASS on authoring Python; 22 other function ASTs unchanged. Only
+  receipt classifier and main report schema changed. Actual Windows
+  execution not tested in authoring environment. No product code change,
+  no new full product regression needed solely for this runner revision.
+  Do not delete or rename old diagnostic reports or receipts.
+- Reuse already fetched Git objects and prepared assets for the next
+  authorized connected-local run. No new downloads, installations,
+  isolation, actual AGY/ACP, production writes/reservations/submissions,
+  retry of consumed AGY slots or release. Representative groups/Gold
+  absent; R01-R03 actual quality still pending, R04 actual boundary
+  unverified, R05 BLOCKED, R06 NOT AUTHORIZED. RELEASE HOLD.
+
+
+### 2026-12-08 — R01 actual connected-local lecture failure and evidence preservation
+
+- CI #362 documentation-only run 47954497275 completed SUCCESS
+  (workflow metadata, not independently rehashed). Executable pin
+  remains CI #360 be1072be80bbcac2b725eb7e93b0a9292d87eb95.
+- Actual v2 return-summary JSON 4334 bytes, SHA-256
+  4f10509ced96c42e000c9dc703455dd47241700b42dfe5126d52d1550ae77e23
+  from attached bytes. Actual historical receipt classifier PASS:
+  3 owner / 3 removal / 1 non-receipt diagnostic, no current firewall
+  query, local policy verified. Workload started, fixture-lecture
+  FIXTURE_EXECUTION stopped with generic Stop, no completed results.
+- Subsequent owner read-only console evidence for the existing run:
+  CLI returncode 1, status BLOCKED, failure_code ValueError, elapsed
+  67.563s, stdout 129 bytes, stderr 0, pause_requested=false.
+  Matching local job
+  8a49dbe52443ed8e853df8171086cb4d707b292f2901b13ffe613499f2be1214
+  started=true, scan.json present, 9 checkpoints, 0 OCR JSON files,
+  visual.json and manifest.json absent. This proves observed scan
+  completion and no persisted OCR result, not successful inference or
+  a particular worker failure. Do not reset the job or redo the scan.
+- Source review: av_cli.dispatch catches exceptions and
+  research_batch.public_error_code returns generic ValueError for
+  product ValueError; runner Stop(ValueError) loses the class again.
+  PaddleWorker.close cleans temporary exchange including worker.log.
+  Underlying exception is unknown; no speculative model/product fix.
+- Runner-only correction ytr-local-acceptance-ci360-v3.py, 40245 bytes,
+  SHA-256 5ab757c3a918ffa9e457307afee92fb2d3fdb8abebdbbb8f88986852cbcb9c43.
+  Preserve original CLI result and explicit generic error class;
+  observe original public_error_code and PaddleWorker.close in
+  the archived child CLI without changing its return, exception,
+  inference or cleanup behavior. Observation is best effort, not
+  product acceptance. Only exact AV codes found in verified source,
+  allowed exception classes, product module/function/line and bounded
+  worker state/log metadata enter failure summary; retain up to 64 KiB
+  raw worker tail privately if available before cleanup, never upload
+  it automatically. Successful execution emits no failure diagnostic.
+  Preserve existing scan/checkpoints and compare preexisting hashes
+  around resume; no automatic retry of failed work. Explicit RUN LOCAL
+  remains required. No product source alteration. Seven focused tests
+  PASS (4.250s): actual subprocess using synthetic fake CLI/worker,
+  generic/worker/projection error, success, bounded tail, code and
+  function preservation; Python 3.12 grammar/compile checked. Twenty
+  unchanged function ASTs; four modified, one added. No actual Windows
+  or Paddle inference tested during runner authoring.
+- Next local invocation resumes existing exact job via original
+  extract-resume contract and returns summary including safe observation
+  if failure recurs. Prior execution/receipts retained; no model or
+  dependency installation, network isolation, AGY/ACP launch, provider
+  request, reservation, production write or release. R01 actual OCR
+  and quality pending; R02 representative Gold/long run missing;
+  R03 actual bundle pending; R04 actual boundary unverified;
+  R05 BLOCKED, R06 NOT AUTHORIZED. RELEASE HOLD.
+
+
+### 2026-12-08 — R01 correct version-specific Paddle model initialization lifecycle
+
+Primary R01; actual fixture-lecture blocked before first OCR persistence.
+Minimum allowed files: av_specialist.py, test_av_specialist.py and this
+append-only record. Scope lock, CI wiring and asset/engine identity
+unchanged. CI #363 documentation-only run 47999611565 completed SUCCESS
+(metadata only); previous executable baseline CI #360 remains verified.
+
+- Actual v3 return-summary: 6089 bytes SHA-256
+  99197717c1ab743206c0f1b6f042e88b30846f70c90a39545f31eb163580816f.
+  Existing scan SHA-256
+  2efc826d057b564ba1c25e7adf97215c5b7141e24771c360b4f97f4a7c4676c9
+  and all 9 preexisting checkpoints reported preserved. Elapsed 47.109s,
+  CLI exit 1 ValueError, parent AV_PADDLE_WORKER_STOPPED during __enter__,
+  worker log observed AV_PADDLE_LOADED_MODELS, exit 1, READY absent,
+  zero parent frame requests. Full private tail 2972 bytes SHA-256
+  bf768289ff270b88427c38d15612cb5a56e8aa23854072a3056ad99f3ebf6210
+  remains on operator PC; creation-name counts not directly acquired.
+- Recovered exact embedded Python source from historical V4 PowerShell
+  script text in Library (decoded 15197 bytes); same PPStructureV3
+  constructor and pinned guarded model creation. V4 checks chart skip
+  immediately but records loaded models in finally after warm-up and
+  12 frame predictions. Prior independently verified V4 report records
+  11 distinct models / 13 creation entries, not the constructor-time set.
+  Original ZIP located but raw-byte access unavailable this turn.
+- Version-matched vendor source PaddleX v3.3.12
+  paddlex/inference/pipelines/table_recognition/pipeline_v2.py lines
+  150-153 sets table_orientation_classify_model=None; lines 1159-1165
+  creates it inside predict, and 1207-1217 may lazily create a duplicate
+  OCR pipeline. Layout parsing pipeline_v2.py lines 1185-1206 calls
+  table recognition with orientation flag forwarded; result key
+  table_res_list at 1302. PaddleOCR v3.3.2 PPStructureV3 predict defaults
+  to use_table_orientation_classify=True. The product's constructor-time
+  equality of all 11 is incompatible with this lifecycle; it rejects a
+  valid 10-eager-model startup. Actual per-name creation log unavailable,
+  so additional runtime mismatch is not ruled out.
+- Fix: require all ten eager models and allow only the single known
+  deferred PP-LCNet_x1_0_doc_ori before READY; require all eleven when
+  a frame produces table results before sealing raw output. Explicitly
+  retain table orientation=True. Deferred model creation is restricted
+  to _TableRecognitionPipelineV2; exact local paths, approved model set,
+  no genai config, fallback rejection, reparse validation and full
+  before/after asset hash checks preserved. Duplicate approved OCR
+  constructors remain valid. No extra warm-up or model acquisition.
+  No change to projection schema, immutable Job Identity, network
+  policy, asset hashes, existing scan or checkpoint contract.
+- Added four worker-lifecycle regression tests (ten synthetic cases):
+  lecture without unused orientation, second-frame table with all 11
+  and 13 constructor calls, missing eager/chart/lazy model rejection,
+  wrong owner/path, remote config, unknown model and fallback rejection.
+  In a local Python harness containing the corrected worker source,
+  mocked prepared-asset/environment and vendor modules, 4/4 tests passed
+  (0.057s). Standard Windows/Ubuntu full CI required for exact committed
+  code. Actual Windows Paddle inference not performed in this turn.
+  No relaxation of quality threshold or requirement to demonstrate
+  actual table recognition, and no claim of current real model loading.
+- Preserve the existing Lecture job and nine checkpoints; use only
+  exact newly verified code after CI and explicit operator approval.
+  R01-R03 actual quality pending, representative groups/Gold missing;
+  R04 actual boundary unverified; R05 BLOCKED; R06 NOT AUTHORIZED.
+  AGY/ACP launches, external AI dispatch, downloads, installation,
+  production reservation/submission all zero. RELEASE HOLD.
+
+
+### 2026-12-08 — R01 CI #364 committed test syntax correction
+
+- Exact CI #364 run 48002480824, head
+  994c93eb02b3bd7ea49f7b9c94d69dfaf9cb8693, merge checkout
+  87130e5743907cd99774e6790c1cf27e2f3d1af9, completed FAILURE.
+  Windows job 147260757576 and Ubuntu job 147260757578 both fail
+  Compile source and tests: tests/test_av_specialist.py line 308,
+  SyntaxError: unterminated string literal. Unit suite, all preflights,
+  and safe Acceptance summary skipped. No new test counts or
+  Acceptance hash exist for this failed run. Audit job 147260701803
+  SUCCESS: PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+  FINAL_SCOPE_PASS changed=8 locked_policy=52b4e134771a41e8bcd95acd9cef7efe34fb4f48.
+- The committed added test class contained a broken regex assertion
+  across lines 308-309, unlike the separately tested local harness.
+  Reproduced that exact syntax failure in the extracted class.
+  Fix only the two broken lines: assertRaises(ValueError) followed by
+  exact exception-message equality. This retains error-class and
+  exact-code assertions without regex replacement ambiguity.
+  Existing test scenarios, production av_specialist.py, pinned assets,
+  scope policy and workflow untouched. Use literal split/join for the
+  single exact edit, not replacement-string interpolation.
+- Corrected added class (6383 ASCII bytes, FNV-1a 74ef2503) and
+  unchanged worker excerpt (5828 ASCII bytes, FNV-1a 1e4d469b)
+  matched the local focused harness's corresponding source fragments
+  after trimming trailing whitespace and adding LF (worker excerpt
+  excludes the initial def validate_paddle_loaded token). Python 3.12
+  grammar parse and compile passed on local Python 3.13.5 for the
+  harness files; all four lifecycle tests / ten subcases passed in
+  0.046s. This is a focused synthetic test, not full repository
+  compilation or real Paddle/Windows verification. FNV comparison
+  is a non-cryptographic consistency check, not acceptance evidence.
+  Full exact-commit Windows/Ubuntu CI still required.
+- CI #360 remains last independently verified executable baseline.
+  CI #364 is not usable as a new baseline. Preserve the existing
+  Lecture scan and nine checkpoints. No operator rerun before a
+  successful new CI baseline and revised runner; no AGY/ACP launch,
+  model requests, new reservation, download of weights/dependencies,
+  production modification, merge or release. R01-R03 actual quality
+  pending, R04 actual boundary unverified, R05 BLOCKED,
+  R06 NOT AUTHORIZED. RELEASE HOLD.
+
+
+### 2026-12-08 — R01 CI #365 verified deferred-model lifecycle baseline
+
+- Exact executable head 23a81fb8217a9c6b9894c44c361de7aa2e042bf2,
+  Git tree 395addad1aff8dc57975ffe6d8b184ba3dd8f68b, 83 ytresearch
+  blobs, untruncated tree. Product av_specialist.py blob
+  4d21801660b33ea33b7d524ce214e729e2632e65 unchanged from R01 fix.
+  Scope pin 52b4e134771a41e8bcd95acd9cef7efe34fb4f48 unchanged.
+  PR #31 OPEN/DRAFT; main 0b56dbec10c55c310e4e29cd357645af899c05ea.
+- CI #365 run 48003168737 attempt 1, actual merge checkout
+  3665822a28b1e37e7dfe4119966d7cdcf2b9ff31, all three jobs SUCCESS.
+  Windows job 147262996122: 914/914 PASS, 885.087s, zero skips,
+  failures or errors. Ubuntu job 147262995921: 904 PASS + 10
+  expected platform skips, 124.461s, zero failures/errors.
+  Both platforms PASS all four PaddleLoadingLifecycleTests,
+  three PaddleFirewallContractTests, four SelectedIntegrationTests
+  and 26 PairedOfflineTests. Compilation and all existing WP4/WP5
+  preflights PASS. CI #364 syntax regression resolved. Audit job
+  147262943343: PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+  FINAL_SCOPE_PASS changed=8 locked_policy=52b4e134771a41e8bcd95acd9cef7efe34fb4f48.
+  No error/warning annotation markers in retrieved logs; not a
+  separate annotation API audit.
+- Unique exact ASCII WP5_OFFLINE_ACCEPTANCE JSON independently
+  SHA-256 hashed without reserialization (empty and abc known-answer
+  tests passed). Windows 21118 bytes:
+  f7b72cfa73ef23e2cdb2f49ce02271d50811799a88c4ff4b69206ad3edb9ac9b
+  Ubuntu 2470 bytes:
+  ec1792a6a35c72741ff2ab2a0894a6cc1d119a995fdaba0213c2ce8040ca2ae6
+  Both match logged digests, run/attempt/head/checkout, unit counts,
+  required_platform_evidence_complete=true. Windows nine required
+  native checks true; Ubuntu journal_process_kill=true.
+  model_requests=0, LIVE_EXECUTION_AUTHORIZED=false,
+  actual_transport=BLOCKED, provider_usage=UNKNOWN,
+  RELEASE_READY=false, release=HOLD. Structural evidence only.
+- No new observed regression requiring source or test changes.
+  Freeze executable CI #365 baseline; this append-only documentation
+  descendant does not change it. The deferred-model correction is
+  verified in synthetic regression, not yet actual Windows Paddle
+  inference. Existing CI #360 v3 runner remains pinned to old code;
+  revise and verify its pins before any separately approved local
+  continuation. Preserve Lecture scan and nine checkpoints; do not
+  redo selection, acquire assets, or reset existing evidence.
+  R01-R03 actual applicable quality pending, representative groups
+  and independent Gold missing, R04 actual boundary unverified,
+  R05 BLOCKED, R06 NOT AUTHORIZED. No actual OCR, AGY/ACP launch,
+  provider dispatch, reservation, production write, merge or release
+  performed by this verification. RELEASE HOLD.
+
+
+### 2026-12-08 — R01 exact CI #365 operator continuation runner
+
+- Operator runner ytr-local-acceptance-ci365.py: 42493 bytes, 643 lines,
+  SHA-256 cb3eab1ae9597721694ca5591e6754acf47621089446ddd099274e684505972f.
+  Derived from rehashed CI #360 v3 runner (40245 bytes, SHA-256
+  5ab757c3a918ffa9e457307afee92fb2d3fdb8abebdbbb8f88986852cbcb9c43).
+  Exact verified CI #365 executable pin/tree/checkout/run/digests/counts,
+  83 product blobs, unchanged scope pin and prior documentation pin
+  7d2eec7502b07d34dcb9f867581323faa48d3c29. Schema
+  ytr_local_acceptance_ci365_v1. No product source or test change.
+- Existing private YTR-local-355 root, lock, historical receipt check,
+  fixture inputs and existing prepared assets retained. Refuse to
+  regenerate missing fixture inputs. Bind fixture-lecture directly to
+  the exact previously observed job
+  8a49dbe52443ed8e853df8171086cb4d707b292f2901b13ffe613499f2be1214,
+  using product load/digest, source, selected-engine identity, no speech,
+  started receipt presence and pinned scan SHA-256
+  2efc826d057b564ba1c25e7adf97215c5b7141e24771c360b4f97f4a7c4676c9.
+  Require nine existing bNNNNNN.json bucket files (inferred from
+  previously observed nine checkpoints and zero persisted OCR; actual
+  bucket filenames not yet independently observed). Stop on mismatch,
+  never create a replacement Lecture job or redo its completed scan.
+  Prior individual bucket hashes are not available in returned evidence;
+  compare all current existing checkpoint hashes before/after resume.
+  Original product verifies scan/index/source/PNG and OCR reuse; preserve
+  completed verified bundles. Existing later fixture/representative
+  paths and optional independent Gold config unchanged. No forced
+  retry on failure. Original bounded private worker tail observation
+  retained. Report actual network absence UNVERIFIED.
+- Runner focused 18/18 PASS (4.754s) in Python 3.13.5 with Python 3.12
+  grammar/compile. Six previous observation tests including real child
+  processes with synthetic worker, nine resume tests including missing
+  or changed scan/bucket, source/identity mismatch, exact existing job
+  and simulated failure/mutation, three baseline/receipt/archive tests
+  including real disposable local Git archive without checkout change.
+  23 unchanged function ASTs; only job_run/main modified, one helper
+  added. Actual Windows execution and Paddle inference still pending.
+- Run under existing standard-user Python 3.12.10 -I -B, verify runner
+  SHA and exact CI #365 tree; fetch only missing exact Git objects
+  separately. Explicit RUN LOCAL consent. Return only return-summary.json;
+  no raw private worker log submission. CI #366 documentation-only
+  run 48006489354 last observed IN_PROGRESS; executable pin remains
+  independently verified CI #365. No new AGY/ACP connection, model
+  submission, reservation, asset download, installation, production
+  write, main merge or release. R01-R03 actual applicable quality
+  pending, R04 boundary unverified, R05 BLOCKED, R06 NOT AUTHORIZED.
+  RELEASE HOLD.
+
+
+### 2026-12-08 — R01-R03 actual CI #365 fixture completion, quality remains open
+
+- Owner return-summary(6).json, 22273 bytes, independent SHA-256
+  2b5d98b26a71fb3c487eff98cde9a7e28dcc5d6ae977df55061f62e2767a34a7.
+  Schema ytr_local_acceptance_ci365_v1, exact CI #365 pins, 83 blobs,
+  pinned assets and local policy verified as reported. Status
+  LOCAL_EVIDENCE_COLLECTED_REVIEW_REQUIRED. All three actual local
+  Paddle fixture jobs completed with verified export. Previous
+  AV_PADDLE_LOADED_MODELS startup blocker no longer observed.
+  Lecture exact existing job resumed, same pinned scan and nine
+  preexisting checkpoint files preserved as reported. No observed
+  timing gaps over policy, no audio streams; not actual long
+  pause/resume or speech quality evidence. Model requests and AGY
+  launches 0; provider internal requests UNKNOWN; actual network
+  absence UNVERIFIED.
+- Lecture 8440ms, 216.594s elapsed, 18 decoded frames/5 unique PNGs,
+  manifest caf68ce00e35fb14e12a1f8113e9f1238356a0923500f6ba768a7b3436c86a4a.
+  No applicable fixture threshold failure: raw/normalized CER 0,
+  slide 18/18, salient text states 4/4, brief 1/1. Not independent
+  semantic review or generalizable representative quality acceptance.
+- Coding 8040ms, 164.563s, 17 decoded frames/4 unique PNGs,
+  job 84e4ea9804938c8f51135fe6179415dbc122324f8b8ed0b9e21c9f3384f4d8c3,
+  manifest 6c12f86ec324b922ef0f4d59d8449f4d6ddb7747b5fe0c0c1cda5d2c831b5088.
+  Normalized CER 2/170=1.176%, raw 50/218=22.936%.
+  Code 9/10, terminal 2/3, salient text states 2/4.
+  Failed code_exact, terminal_required, salient_text_state_recall.
+- Math/data 8040ms, 191.000s, 17 decoded frames/4 unique PNGs,
+  job aeffcd8a373d0d8080c61f598dc0e4e0e83b32a4514915c9f5230468822b4cc6,
+  manifest 0727bff303846a08c775199e29500ffb68d51e2f3131203edff3b08def050f91.
+  Normalized CER 87/123=70.732%, raw 105/123=85.366%.
+  Formula exact 2/3; formula tokens 31 correct of 41 expected and
+  61 predicted; table cells 11/12, spans 9/10; chart labels 2/16,
+  axis labels 12/12, calibrated chart points 0/6 (pixel errors
+  4.5..7.25), chart series 0/6; diagram 1/1; salient states 0/4.
+  Seven reported fixture failures. Table cell and chart-series
+  numbers also below locked target, even if not separately listed
+  by applicable evaluator; do not declare PASS or alter denominators.
+- Total three execute elapsed 572.157s; not whole-run wall time or
+  resource benchmark. No peak memory or actual long-run evidence.
+  R01 initialization defect resolved on actual fixture execution;
+  R01 quality exit OPEN, R02 OPEN, R03 short synthetic bundle/export
+  evidenced but exit OPEN. Three representative human-Gold groups
+  and >=600s pause/resume missing, independent semantic review pending.
+- Do not rerun OCR merely to diagnose quality. Need only the two
+  failed synthetic fixtures' exact sealed raw OCR, frame PNGs,
+  projections, timeline and Gold to distinguish engine error from
+  projection/evaluator defects. Local read-only collector
+  ytr-ci365-quality-evidence.py, 7477 bytes, SHA-256
+  f700cc7945d9ceff1a443ab26da9e9a13fd948300577a2e21bbe7be97bba1f9e.
+  Fixed job/manifest/Gold/source identities; verify all manifest
+  artifacts, export narrow subset plus index, maximum 8 MiB;
+  no full media or representative videos included. Raw JSON can
+  retain local paths: owner reviews before upload. Seven synthetic
+  collector tests PASS; Python 3.12 grammar/compile PASS on authoring
+  interpreter; real Windows collector not yet executed.
+  No product modifications without actual discrepancy evidence;
+  retain immutable completed jobs. R04 actual boundary unverified,
+  R05 BLOCKED, R06 NOT AUTHORIZED. RELEASE HOLD.
+
+
+### 2026-12-08 — R02 actual failed-fixture evidence and chart label metric fix
+
+Primary R02: exact visible chart label evaluation, concrete false
+negative caused by comparing unlocated strings in incompatible orders.
+Only av_quality.py, test_av_quality.py, and append-only DEVELOPMENT.md
+changed; no projection, raw OCR, job, manifest, Gold, policy or
+threshold alteration. Existing CI #365 remains executable baseline.
+
+- Owner ZIP ci365-quality-evidence-d2a20c8c742a.zip, 142957 bytes,
+  SHA-256 3edf80dcd28b309cc14680a10708fa16d8011fd91938017ec2d1452e3bcaebfd.
+  45 ZIP entries, 668036 uncompressed bytes; CRC PASS, all 44 indexed
+  entry hashes/sizes match. Independently checked both pinned Gold
+  and Manifest and job hashes; 19/30 and 19/36 included manifest
+  artifacts independently match. Omitted artifacts only attested
+  by the owner collector, not independently rechecked. Inspected
+  eight unique PNGs and 18 stored raw OCR JSONs.
+- Coding: raw value = theta vs visible zero; raw demo. py vs
+  visible demo.py. Existing code scroll indentation geometry works.
+  Math/data: raw ltem vs visible Item; matrix adds empty cells and
+  array controls. Do not replace ambiguous characters or matrix
+  cells by Gold, lexical guessing or unverified semantic repair.
+  Table cells and spans share the header error. Formula fraction
+  and superscript already correctly recognized. Diagram link correct.
+- Chart frame f000005: 16 raw OCR labels and projected label texts
+  all equal Gold multiset, but reference enumerates by plot while
+  observations enumerate by screen row. Old positional score 2/16;
+  exact text multiset 16/16. Reference lacks label coordinates or
+  plot IDs for this list; content-only match is distinct from spatial
+  assignment. Retain exact per-window multiplicity/case, axis/plot
+  metric and chart point tolerance unchanged. Legacy evaluator
+  keeps positional metric. Selected report retains old ordered
+  score as chart_labels_ordered, declares chart_label_matching and
+  chart_label_spatial_assignment_verified=false; no semantic pass.
+  No change to 95% targets, denominator, first observation rule,
+  missing/duplicate/wrong label penalties or other scores.
+- Focused standalone Python excerpt tests 3/3 PASS (0.003s):
+  actual submitted sealed chart, order contrast, duplicates/wrong
+  labels, cross-window and empty reference. Python 3.12 grammar
+  and compile PASS for excerpt. Two corresponding source tests
+  added; exact full CI pending. Recalculated only chart-label
+  content metric, not full evaluator or complete acceptance.
+- Existing SCREEN_TEXT concatenates OCR boxes, not visual rows;
+  actual table/diagram/chart row grouping and math LaTeX versus
+  literal screen text require representation-aware projection
+  design preserving sealed v1 evidence. Chart point sampling uses
+  OCR label center as x anchor and saturated blue column, not
+  independently visible x tick; observed errors 4.5..7.25px remain
+  above locked 2px fixture tolerance. No calibration fit to Gold
+  or tolerance expansion. Remaining OCR errors need justified
+  pixel-based local recognition, not text substitutions. No OCR
+  or provider call this turn. All remaining R01/R02/R03 exits
+  OPEN, R04 actual boundary unverified, R05 BLOCKED,
+  R06 NOT AUTHORIZED, RELEASE HOLD.
+
+
+### 2026-12-08 — R01 read-only versioned projection review on actual retained evidence
+
+Primary R01: physical row reconstruction, separate literal vs formula
+observations, and chart pixel calibration. Concrete unmet fixture targets.
+Allowed specialist/evaluator modules and their existing tests only, plus
+this append-only record. New review candidate schema, NOT a replacement
+for immutable v1 job identity, projection, checkpoints or manifest.
+
+- Exact previous uploaded ZIP and existing CI #365 retained projections,
+  PNGs and Gold reused; no new OCR or inference. Eight first-window
+  native images examined; candidate function receives no Gold.
+  7143 ASCII byte specialist helper SHA-256
+  b3c755c33b22a864501d7b9358e6f15b72fde6e4f59bcb94f779950fbf2b5d1b
+  in local source; consistency check FNV-1a 489f5df9.
+  Nine focused local tests PASS including actual chart and synthetic
+  rows/formula/ticks/ambiguous/absent trace and no mutation; Python
+  3.12 grammar and compile PASS on authoring interpreter. Existing
+  projection v1 implementation unchanged.
+- Row review groups overlapping vertical OCR boxes with fixed anchor,
+  original member words/confidences and candidate-only reading order.
+  Formula engine LaTeX duplicates with matching region geometry are
+  separated from literal screen OCR; two missing literal formula
+  regions in first formula observation explicitly recorded. No
+  guessed glyph, matrix cells, spelling or whitespace correction.
+  Pixel calibration re-centers visible dark axis strokes and y ticks;
+  x ticks preferred, else origin-aligned label candidate only, partial
+  or ambiguous ticks or missing trace retain unresolved v1 candidate.
+  Same existing scoring tolerance; no fit to Gold.
+- Independent first-window replay of submitted actual evidence:
+  Coding CER 2/170=1.176% and salient 2/4 unchanged. Math/data
+  CER 20/123=16.260% (prior 87/123=70.732%), salient 2/4 (prior 0/4).
+  Chart label content 16/16 (R02 correction); all six point candidates
+  within 2px under the candidate fit, errors 0.5..1.5px versus
+  4.5..7.25px before. Both actual plots lack explicit x ticks;
+  origin-aligned label estimate only, not independently verified
+  numeric/plot accuracy. Formula, code, terminal, table raw errors
+  remain. This is partial read-only replay, not a full sealed-bundle
+  evaluator invocation on the incomplete ZIP or general acceptance.
+- Existing av_quality CLI --review-projection-v2 explicitly opts in:
+  verify original v1 bundle, rehash exact PNG, in-memory review only,
+  score same first observation / Gold / thresholds. Report distinct
+  candidate_thresholds_met; fixture_thresholds_met is always false
+  in review mode, exit 2 even if candidate scores pass. Old default
+  evaluation unchanged except earlier R02 metric correction. New
+  specialist tests and existing synthetic selected-bundle integration
+  assertions cover no-clobber and tamper. Full exact CI pending;
+  integration assertions not executed on authoring host. No new
+  CLI command or automatic promotion. No actual user PC work this turn.
+- Discuss AGY only: local candidate remains below locked visual
+  targets. Existing R06 maximum two separately approved manual
+  attempt slots, same 300s A speech-only then B joint AV only after
+  A settles and passes independent review. Do not use extra attempts,
+  per-region remote retries or automatic fallback. If owner wishes
+  to permit a joint feasibility experiment before local quality
+  exit, explicitly amend the R05/R06 prerequisite without waiving
+  actual transport, Gold, fidelity, budget or release constraints.
+  No scope amendment or launch/connection/submission authorized
+  by this discussion. R01-R03 OPEN, R04 actual boundary unverified,
+  R05 BLOCKED, R06 NOT AUTHORIZED. RELEASE HOLD.
+
+
+### 2026-12-08 — R01 CI #370 verified projection-review regression baseline
+
+- Exact executable head 23d7a50030d948a58bdcbdc20c951b71e1071231,
+  tree 23bcdc218bb4a7fbbb5e7d7579f66aa56dbcefd6, 83 ytresearch
+  blobs in untruncated tree. av_specialist.py blob
+  cbc83099701287604c2f4eed77001137f2150614; av_quality.py blob
+  a711991db4aec136c369045111d746d9118e2f52.
+  Scope pin 52b4e134771a41e8bcd95acd9cef7efe34fb4f48 unchanged.
+  PR #31 OPEN/DRAFT; main 0b56dbec10c55c310e4e29cd357645af899c05ea.
+- CI #370 run 48015192765 attempt 1, merge checkout
+  3478d63f2da54f6a65436a6f5028f552a4d8a6bb; all three jobs SUCCESS.
+  Windows job 147302567868: 921/921 PASS, 963.525s, zero skips.
+  Ubuntu job 147302567788: 911 PASS + 10 expected Windows-specific
+  skips (nine native API, one native file handle), 200.793s.
+  Zero failures/errors on both. Both pass all five
+  PaddleReviewProjectionTests, two selected chart-label MetricTests,
+  four SelectedIntegrationTests (including extended sealed-bundle
+  review/no-clobber/tamper assertions), four PaddleLoadingLifecycleTests,
+  three PaddleFirewallContractTests and 26 PairedOfflineTests.
+  Compilation and all existing WP4/WP5 preflights PASS.
+  Audit job 147302490357: PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+  FINAL_SCOPE_PASS changed=10 locked_policy=52b4e134771a41e8bcd95acd9cef7efe34fb4f48.
+  No error/warning annotation markers in retrieved logs; not a
+  separate annotation API audit.
+- Unique exact ASCII WP5_OFFLINE_ACCEPTANCE JSON independently
+  SHA-256 hashed without reserialization (empty and abc known-answer
+  tests passed). Windows 21118 bytes:
+  3be42019e91c4fb3a24d9706e7b91703701ee24e2b735a9517b6f1f4955f2e63
+  Ubuntu 2470 bytes:
+  55411506e4c7b7505b87b576747891994c8e142bbd12cf19d3686969faca6662
+  Both match logged digests, exact head/checkout/run/attempt, unit
+  counts and required_platform_evidence_complete=true. Windows nine
+  native checks true; Ubuntu journal_process_kill=true.
+  model_requests=0, LIVE_EXECUTION_AUTHORIZED=false,
+  actual_transport=BLOCKED, provider_usage=UNKNOWN,
+  RELEASE_READY=false, release=HOLD. Structural evidence only.
+- No observed regression requires further source/test changes.
+  Freeze CI #370 code baseline for read-only projection review;
+  CI #365 remains provenance of actual sealed fixture jobs. No
+  promotion of review-v2 candidates to actual product results.
+  Prior partial actual-evidence replay remains Math/data CER
+  20/123=16.260% vs locked <=5%, salient 2/4; chart point candidate
+  6/6 is not independent spatial calibration. Raw OCR errors
+  unresolved. Full actual sealed-bundle v2 review not performed
+  this turn. Representative independent Gold and >=600s run missing.
+  No new OCR, AGY/ACP launch, provider dispatch, reservation,
+  production write, merge or release. R01-R03 OPEN, R04 actual
+  boundary unverified, R05 BLOCKED, R06 NOT AUTHORIZED. No scope
+  amendment: early paired feasibility requires separate owner
+  decision; existing max two manual slots and all hard fences remain.
+  RELEASE HOLD.
+
+
+### 2026-12-08 — Owner-approved FINAL_SCOPE_V4 early feasibility and offline architecture contract
+
+Primary R04; actual local visual quality failure despite CI #370; owner
+explicitly approved scope v4 and offline implementation only. Exact
+transition base ecf0f4f1c0e8b1cdc44868bedbf9b5512e8c246a; policy pin 0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1.
+Policy commit changes only FINAL_SCOPE.md, AGENTS.md, checker; mutable
+path allowlist unchanged; existing workflow two pin literals only.
+Historical v1/v2/v3 ancestry, development history and live hard fence
+unchanged. No added budget, model, replay route or ledger.
+
+- Existing A SPEECH_ONLY and B JOINT_AV exact 300s V2 submission contract
+  unchanged, max two PROJECT_AGY_ATTEMPT_SLOT, A review PASS before B,
+  manual, no retries/substitution, actual authority zero. R06 may precede
+  R05 solely for the bounded early feasibility exception, after actual
+  R04 and independent Gold/native evidence gates and separate approvals.
+- AGY_ARCHITECTURE_COMPARISON_V1 binds exact existing V2 contract, source,
+  Gold, frame index, Paddle manifest, code/CI, policy, and pre-A local
+  observations derived from CI #370 v2 review projection. New immutable
+  architecture-prepare, architecture-merge, architecture-compare sidecars
+  use existing AV owner lock, safe paths and no-clobber verification.
+  No new CLI command, dependency, OCR, network or provider call.
+- AV_HYBRID_MERGE_V1 is conservative automatic candidate only:
+  same retained frame/containing B interval; exact agreement deduplicates;
+  single-source requires review; incompatible whole text or typed
+  family abstains. Tables and charts kept atomic. No Gold passed to
+  merge, no human conflict override or guessed repair. Independent
+  supplied blind native review binds P/B/H candidate hashes. A supplied
+  review boolean is not authenticated provenance. All candidates and
+  raw evidence remain distinct; no automatic selection/acceptance.
+- Common first-retained-frame metrics use exact chart-label multiset,
+  explicit visible table cells and spans, exact other types and
+  identical independent calibrated chart-value tolerance; unmatched B
+  claims retained as hybrid penalties. Existing historical V2 scoring
+  default unchanged. P+A, B, H+B compared, B speech gates for B/H,
+  operational failure/critical fabrication stops. Hybrid can be
+  candidate even when P and B individual visual scores fail. A/B
+  review and native links checked; all comparison reports HOLD.
+- Existing readiness digest incorporates verified pre-A extension hash
+  when present, so existing production proposals/records bind it
+  without a new ledger or changing V2 contract fields. Explicit
+  architecture-readiness rejects absent extension and checks canonical
+  history; no actual authority. Existing dormant production compare
+  requires exact canonical A/B/review matches to new sidecars for an
+  extension-bound pair; existing unconditional actual transport fence
+  stays first. Actual provenance, attachment/session, billing,
+  containment and original-source lineage remain unverified.
+- Added eight focused synthetic architecture tests in existing
+  test_av_speech.py and extended the existing exact 300s mocked-OCR
+  CLI integration test through pre-A freeze, supplied A/B merge,
+  common comparison, canonical input binding, idempotence and tamper
+  rejection. Corrected a nonexistent helper call before publication.
+  These tests are authored, not yet run; exact full CI pending; no local full
+  repository execution in this turn (container GitHub DNS unavailable).
+  Coarse whole-frame/family conflict abstention may limit quality;
+  no claim of actual hybrid accuracy or human-assisted automation.
+  R01-R03 OPEN, R04 actual transport BLOCKED, R05 BLOCKED,
+  R06 NOT AUTHORIZED. Representative Gold, exact fresh 300s input and
+  >=600s acceptance missing. New submissions/reservations 0, RELEASE HOLD.
+
+
+### 2026-12-09 — R04 CI #372 verified scope-v4 architecture regression baseline
+
+- Exact executable head 7af5b469975bf51a13a6ea0fafe4f994e4a9fdde,
+  tree 86fe9863be7187e4b0cb7af7c91ef35c5f88c5b3, 83 ytresearch
+  blobs in untruncated tree. Scope v4 pin
+  0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1, transition parent
+  ecf0f4f1c0e8b1cdc44868bedbf9b5512e8c246a. PR #31 OPEN/DRAFT,
+  main 0b56dbec10c55c310e4e29cd357645af899c05ea.
+- CI #372 run 48022578299 attempt 1, actual merge checkout
+  0d0409511009e7d8cc121b7db050a230fa1655c8. All three jobs SUCCESS.
+  Windows job 147327161687: 929/929 PASS, 905.893s, zero skips.
+  Ubuntu job 147327161595: 919 PASS plus 10 expected Windows-only
+  skips (nine native API, one native file handle), 205.488s.
+  Zero errors/failures. Both pass all 34 PairedOfflineTests including
+  eight newly added architecture tests, and expanded
+  test_paired_cli_real_local_bundle_supplied_capture_only.
+  Compilation and all existing WP4/WP5 preflights PASS.
+  Audit job 147327089877: PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+  FINAL_SCOPE_PASS changed=7 locked_policy=0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1.
+  No error/warning annotation markers in retrieved logs; not an
+  independent annotation API audit.
+- Unique exact ASCII WP5_OFFLINE_ACCEPTANCE JSON independently
+  SHA-256 hashed without reserialization (empty and abc known-answer
+  tests passed). Windows 21118 bytes:
+  c026f852672f29f82080c52ea3bf2acbb9c46d6eae46448bc6b4687b13fc7c61
+  Ubuntu 2470 bytes:
+  4b7bf066b2c43b79b1ce1f583a805617c4c9c80ad9682de9a5ad8c2df57df398
+  Both match logged digest, exact head/checkout/run/attempt, unit
+  counts and required_platform_evidence_complete=true. Windows nine
+  checks true, Ubuntu journal_process_kill=true. model_requests=0,
+  LIVE_EXECUTION_AUTHORIZED=false, actual_transport=BLOCKED,
+  provider_usage=UNKNOWN, RELEASE_READY=false, release=HOLD.
+  Structural evidence, not actual provider operation or quality.
+- Protected production_controller.py blob
+  32bb540d1703bae6b30be1afd4eed432a923806e,
+  wp5_authorization.py abe4b008016f6aaf2f9421d5175b716844969438,
+  wp5_tui_launch.py 6b4c9a688c07b64ca8372ebffb098b6ec82cc2df
+  remain identical to pre-amendment baseline. No observed regression
+  requires a code/test fix. Freeze CI #372 as current verified code
+  baseline; this append-only documentation update is not a new
+  executable baseline. CI #365 remains actual fixture provenance,
+  CI #370 projection review provenance. No actual hybrid result or
+  source-lineage/transport proof established by synthetic tests.
+- Early feasibility policy is active, not actual execution authority.
+  Same fresh lawful 300s embedded-audio source, independent Gold,
+  same-input local baseline, pre-A comparison freeze and real R04
+  provenance/containment/billing/attachment/session gates still pending.
+  Existing hard fence remains. Maximum two manual attempt slots A/B,
+  zero new submissions/reservations authorized, zero AGY/ACP launches
+  or connections in this verification. R01-R04 OPEN, R05 BLOCKED,
+  R06 NOT AUTHORIZED. No actual OCR, production write, main merge
+  or release. RELEASE HOLD.
+
+
+### 2026-12-09 — R04 pre-A scoring readiness closure and remaining-scope classification
+
+Primary R04: the v4 early feasibility gate requires a frozen evaluable
+same-input baseline before the first attempt. Static review of CI #372
+found that preview calibrates Gold ticks but does not check every
+reference point is inside that calibration until calibrated_scores,
+and first-frame coverage, native timing gaps and common evaluator
+denominators are otherwise checked only at comparison. This can consume
+a scarce A/B slot on an input that cannot be evaluated. Minimal change
+within already mutable av_speech, release acceptance and existing tests.
+No new phase, transport, diagnostics series, policy, ledger or workflow.
+
+- architecture_input_preflight checks exact retained frame correspondence,
+  timing gaps, every Gold evaluation window, actual local and reference
+  typed-unit schemas, Gold point bounds in frozen calibration, and
+  nonempty common reference denominators. Reuses architecture_sample,
+  score_visual(common_metrics=True) and calibrated_scores on the
+  existing local projection; reports score digest and CER, not accepted
+  recognition. Poor local quality is explicitly NOT a readiness blocker.
+  Candidate result is exposed by existing architecture-prepare and
+  recomputed before any extension-bound readiness proposal; a blocked
+  input produces AGY_V2_ARCH_INPUT_PREFLIGHT_BLOCKED. Preflight report
+  is bound in readiness digest. No mutation of V2 contract, original
+  Bundle or prepared sidecar artifact set; no historical V2 gate change.
+- Exact 3226 ASCII-byte new helper SHA-256
+  83dad130087e3683c07d063f9194354dbe0045cfd35e7d9daf8c2bafd2c9e838,
+  FNV-1a 4369e538 matched locally authored fragment. Python 3.12 grammar
+  and compile PASS under Python 3.13.5; six isolated helper tests using
+  stub metrics PASS (including zero authority and no mutation).
+  Added five full-module regression tests and extended existing CLI
+  integration assertion, authored but not yet executed on exact repo.
+  Full Windows/Ubuntu CI required; no actual user-PC run in this turn.
+- Consolidated remaining classification against FINAL_SCOPE_V4:
+  R01 local fixture engine path evidenced; selection-dependent quality
+  remains OPEN, no further blind OCR tuning. R02 actual 300s fresh
+  lawful source, independent human Gold, retained same-input local run,
+  three representative groups and >=600s long run unavailable.
+  R03 short actual local exports evidenced, actual selected route and
+  long pause/resume/export remain OPEN. R04 offline candidate contracts
+  and CI #372 regression evidence exist; this concrete pre-A gap fixed,
+  exact new CI pending. Actual executable/distribution, historical
+  original-source lineage, enforced containment, actual attachment and
+  session correlation, billing, authenticated operational evidence and
+  real transport cannot be inferred from code or supplied hashes.
+  Existing hard fence remains. R05 BLOCKED on actual selected-route
+  quality and explicit owner acceptance; R06 NOT AUTHORIZED.
+- Next owner inputs: an authorized fresh original source (not merely a
+  re-encoded historically reserved source), exact 300s MP4 with audible
+  speech and required visible types, independent human-reviewed speech/
+  visual Gold including brief states and native chart tick calibration,
+  matching local sealed Paddle bundle, real history and required local
+  executable/config evidence. Existing prepare/architecture-prepare/
+  architecture-readiness cover structural checks; missing real evidence
+  must be supplied, not simulated. No new diagnostic sweep or speculative
+  product enhancement. No actual OCR, download, AGY/ACP launch or
+  connection, new reservation/submission, private runtime/production
+  write, main merge or release. Current authorizations zero. RELEASE HOLD.
+
+
+### 2026-12-09 — R04 CI #374 final offline regression acceptance and baseline freeze
+
+Owner authorized the append-only official development record and offline
+baseline freeze after exact CI #374 review. This is a code/regression
+baseline, not actual R01-R06 closure, provider attestation or release.
+
+- Frozen executable head 64fd1c48a07a50e4f4efc30fefc7503ceff951c8,
+  tree 91a14b76d75ee8f8531950eda053f5f9e9241ba4, untruncated tree
+  with 202 tracked blobs and 83 ytresearch blobs. PR #31 OPEN/DRAFT,
+  main 0b56dbec10c55c310e4e29cd357645af899c05ea. Scope FINAL_SCOPE_V4,
+  policy pin 0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1.
+  av_speech.py blob 7c6fcb1b9ba3730b55376699dd9a8e905187adc2;
+  wp5_release_acceptance.py blob 285f2d18ba4cca0da313a6cb1e148f6a6f49b9f2.
+- CI #374 run 48246860235 attempt 1, merge checkout
+  bfd3e8454f1486c4e4cd58ec2bf8fe2d528929f9, completed SUCCESS
+  2026-12-09T07:05:16Z (last run update). All three jobs SUCCESS.
+  Windows job 148107531554: 934/934 PASS, 814.241s, zero skips.
+  Ubuntu job 148107531576: 924 PASS + 10 expected Windows-specific
+  skips, 208.859s. Zero failures/errors. Both pass all 39
+  PairedOfflineTests, all five new architecture_input_preflight tests
+  (poor local quality allowed, empty denominator, invalid typed units,
+  missing frame/timing gap, out-of-plot reference), and extended
+  test_paired_cli_real_local_bundle_supplied_capture_only.
+  Compilation and existing WP4/WP5 preflights PASS.
+  Audit job 148107431568: PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+  FINAL_SCOPE_PASS changed=7 locked_policy=0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1.
+  CI #373 was cancelled, not a verified executable baseline.
+- Exact logged ASCII WP5_OFFLINE_ACCEPTANCE JSON independently SHA-256
+  hashed without reserialization (abc known-answer test passed).
+  Windows 21118 bytes:
+  b9c92b857468b2623c6c68a0384d1457a087139d206450c8ef540b77e0f02fd8
+  Ubuntu 2470 bytes:
+  ca477d9937221d0fb4e194e851992e04e963cd41889394fa99c533206057413a
+  Both match logged digests, independently extracted raw evidence,
+  unit summaries, exact head/checkout/run/attempt and all required
+  platform checks. Windows nine checks true; Ubuntu one true.
+  Six Windows ConPTY fault scenarios verified, all remain
+  SYNTHETIC_TRANSPORT_UNKNOWN; parent handles 231 before and all
+  eight samples, delta 0. Journal crash evidence four Windows/one
+  Ubuntu independently checked for expected phase/receipt counts
+  and no replay. Native journal first/final/reopen reserved 2/5/5,
+  settled 2/4/4, new native attempts 2/3/0; disposable synthetic
+  ledger attempts 2, reopen 0. No actual provider work inferred.
+  No artifact ZIP published; evidence source is CI job logs.
+  Full Python reducer not independently rerun; no external signature,
+  independent annotation API audit or actual PC validation. Keep
+  original report fields VERIFY_EXTERNALLY and PENDING_EXACT_FULL_CI
+  unchanged; external workflow metadata supplies the SUCCESS result.
+- No confirmed regression requiring a code/test fix. Freeze CI #374
+  head above as current verified offline executable baseline. This
+  documentation-only append is not a new executable baseline; any
+  resulting documentation CI is separately identified. Preserve
+  historical CI #365 actual fixture provenance, CI #370 projection
+  review provenance and CI #372 scope-v4 architecture provenance.
+  Protected production_controller.py, wp5_authorization.py,
+  wp5_tui_launch.py, scope policy, checker and workflow remain outside
+  this change. No speculative product enhancement or blind OCR tuning.
+- Next stage: fresh lawful original-source lineage, exact 300s MP4,
+  independent human-reviewed Gold, matching sealed local Paddle
+  observations and pre-A evaluation readiness. Prior local visual
+  quality failure is not waived for release; no actual selected-route
+  quality or hybrid accuracy claim. Representative groups, >=600s
+  run, selected-route pause/resume/export and actual R04 executable,
+  distribution, containment, session/attachment, cost and transport
+  evidence remain outstanding. R01-R04 OPEN, R05 BLOCKED,
+  R06 NOT AUTHORIZED, RELEASE HOLD.
+- Preserve actual transport hard fence and all manual A/B constraints:
+  maximum two PROJECT_AGY_ATTEMPT_SLOT, A speech-only then B joint AV
+  after A settlement and independent review PASS, no extra hybrid
+  submission, retries, replay, fallback or substitution. Current new
+  reservations/submissions authorized=0. CI model_requests=0;
+  LIVE_EXECUTION_AUTHORIZED=false, actual_transport=BLOCKED,
+  provider_usage=UNKNOWN, RELEASE_READY=false, release=HOLD.
+  No new actual OCR, AGY/ACP launch/connection, model request,
+  reservation/submission, production write, main merge or release
+  in this verification and documentation freeze.
+
+### 2026-12-09 — R04 cached media exclusion and independent synthetic input strategy
+
+Owner approved recording the existing-cache exclusion and switching input
+preparation to a new independently generated synthetic AV candidate.
+This is preparation under the existing FINAL_SCOPE_V4 early feasibility
+exception, not a scope change, live authorization, or R05/R06 exit.
+
+- Frozen executable remains CI #374 head
+  64fd1c48a07a50e4f4efc30fefc7503ceff951c8. Documentation CI #375
+  run 48250174639 SUCCESS on 9845173a8b3a1c07b6eec8c817aa79a4b9576c1c:
+  Windows 934 PASS; Ubuntu 924 PASS + 10 expected skips; public
+  audit and scope PASS. The 83 product blobs remained unchanged.
+- Owner-returned read-only survey report, independently parsed and
+  hashed: 65923 bytes, SHA-256
+  7e74281fbabefbf40ff06253c68c9a7bba7b2ecd1414c323bc2880968ce412d9.
+  Schema ytr_media_selection_report_v1; pinned 83 blobs verified.
+  Four observed roots, 60 directories, 98 observed records; 23 unique
+  media assets at 49 locations, all REJECTED_HISTORICAL_USE.
+  Two original YouTube sources account for 17 and 5 assets,
+  respectively; one previously claimed 30s asset has unresolved
+  original lineage. Four original cache renditions lack embedded
+  audio; 19 historical derivatives have audio, including two exact
+  300s derivatives. Distinct raw hashes do not establish freshness.
+  No eligible or conditional shortlist, no selected candidate.
+- Actual prior production root observed PASS_UNLOCKED_OBSERVATION:
+  two generations, two consumed or reserved production slots,
+  38 individual claim observations; returned deduplicated records
+  contain 25 batch/media claim entries and 2 reservation entries,
+  19 unique historical media hashes. History digest
+  b6721721a8f010461331fb64aa6467e0ea8e2e211a3640e9ff348c62daf056dd.
+  Two existing derived reports verified. No production lock taken;
+  observation is not atomic and not the final canonical verification.
+  Provider usage UNKNOWN; claim/reservation counts are not provider
+  execution counts. Keep all previous attempts consumed as recorded.
+- Remaining evidence: unresolved claimed media SHA-256
+  e978c15432741bf76ac0353b13bc0043a8a649e4e4f99fb51443b45a6fab22f4
+  and PATH_OUTSIDE_ROOT at one legacy manifest in the observed private
+  source root. Prior archived synthetic comparison may provide the
+  exact lineage; verify original bytes, archive manifest and batch
+  links locally, do not presume identity or repair the old manifest.
+  Inventory_complete and historical_lineage_verified remain false.
+  Preserve all prior inputs and evidence; stop repeating broad surveys.
+- Prepare one newly authored synthetic 300000ms local MP4 with embedded
+  speech (local Korean/English TTS if already available), legible
+  slide/code/formula/table/chart/diagram, terminal, explicit spans,
+  axes/points, sustained and brief salient states, and silence.
+  Local tool may generate media, authored reference candidates and
+  render provenance, and perform targeted read-only lineage checks
+  outside production. No download, package/model installation or
+  provider call. No historical footage, audio, claims or captions as
+  new source. Retain exact new source bytes/hash and creation evidence.
+  Gold remains candidate-only until independent human review of actual
+  rendered video and audible speech, actual retained frame binding
+  and calibrated chart scoring. Keep Gold out of extraction/AGY.
+  If local voices/fonts/encoders or required lineage evidence are
+  unavailable, report the exact blockers; no hidden substitution.
+- A synthetic candidate is a controlled feasibility input, not evidence
+  of three authorized representative videos or >=600s actual local
+  run, nor a guarantee of actual selected-route quality. Final
+  eligibility requires rights, historical completeness, same-source
+  sealed Paddle baseline, architecture input preflight, exact CI,
+  operational gates and separate owner consent under current scope.
+  R01-R04 OPEN; R05 BLOCKED; R06 NOT_AUTHORIZED; RELEASE HOLD.
+- This append changes documentation only. One-off local preparation
+  tool stays outside the product/repository. No product/test/workflow
+  or policy mutation, no main merge, no actual AGY/ACP launch,
+  connection, model request, new approval, reservation or submission.
+  Maximum two prospective paired slots, no additional hybrid slot,
+  no retry/replay/fallback; actual new authorization remains zero.
+
+### 2026-12-11 — R04 actual synthetic input preparation and history recheck acceptance
+
+Owner authorized the append-only record of actual local synthetic-media
+generation and corrected history comparison. Close only the observed
+cache-selection, synthetic generation and hash-comparison repair tasks;
+do not close final historical-lineage acceptance, Gold, R01-R06 or release.
+
+- Executable baseline remains CI #374 head
+  64fd1c48a07a50e4f4efc30fefc7503ceff951c8, tree
+  91a14b76d75ee8f8531950eda053f5f9e9241ba4. Documentation-only parent
+  59d25614dbbcb01d5e12f2d4380e841b2fbd908a; CI #376 run
+  48260648734 observed completed/success in workflow metadata on
+  2026-12-11. This record does not constitute a separate full job-log
+  or acceptance-reducer audit of CI #376.
+- Owner-returned actual preparation report (2026-12-09T08:38:34Z),
+  schema ytr_synthetic_preparation_v1, 13082 bytes, SHA-256
+  5bb29761161bb5ced407436ddcd87a81a98feedc229018b9c43becdcb50d6525.
+  Run 3a1ea6e9ccff4c608647a149d257038c, GENERATED_REVIEW_REQUIRED.
+  Preparation tool SHA-256
+  001ddf63ff77da53381728db3f3a7b1412422d1ec7c34cdc996db4531a166dbc.
+  Actual recheck report returned 2026-12-11, schema
+  ytr_synthetic_history_recheck_v1, 6559 bytes, SHA-256
+  da0583d4fd1936184027270982964d1686080bffe7df8b8cb8e2f460af28fd96.
+  Recheck tool SHA-256
+  c5c78125cf71e636733ca8a3080cd6c002affd71a49db9a04558972fb73283ba.
+  Both raw report and tool-file digests independently recomputed;
+  parsed report chain binds the exact earlier 65923-byte survey
+  (7e74281fbabefbf40ff06253c68c9a7bba7b2ecd1414c323bc2880968ce412d9).
+  Both reports identify the pinned baseline; recheck verifies 83 blobs.
+  No external signature or direct reviewer access to the PC media,
+  native tools, or original ledger; local observations are owner-returned
+  evidence, not independently rerun native operations.
+- Freeze existing candidate bytes for further offline review:
+  media/experiment.mp4, 2432469 bytes, SHA-256
+  251a255998db93255da7635005b2cf48c697034357d269443347729be043a98a;
+  original_source_id local-authored with that media digest (candidate
+  identity, not conclusive original-source or rights attestation).
+  Frozen source contract SHA-256
+  79853a7e729629383abf05c9bc957d5c33a9909b59b43841f1dbc93c0f0e3731;
+  unreviewed Gold candidate SHA-256
+  9ec628caf7f662a3ddb6b02dc7d913a3a7e1d4f5a29cb40a432f61e066c8a8d6.
+  Reported video and embedded audio both 300000ms, start 0ms,
+  H.264/AAC, 1920x1080, 30 FPS, 9000 frames. Local Windows System.Speech
+  SAPI Korean Heami and English Zira voices, 12 segment WAVs,
+  13230044-byte narration WAV; no external footage reported.
+  Seven actual decoded-frame samples include the 49800ms brief state;
+  max mean absolute pixel difference 0.20696228780864198 on 0-255
+  scale. Sample comparison is encoding evidence, not recognition or
+  full frame/semantic coverage. Actual intelligibility, exact audible
+  transcript, rights and human Gold remain unverified.
+  Recheck PASS_EXISTING_BYTES_ONLY: exact media/source/Gold digests
+  match preparation; 24 review artifacts verified. No regeneration.
+- Correct one-off preparation tool history comparison defect: original
+  selector stores digest(canon(snapshot)) in survey history_sha256;
+  preparation erroneously compared the internal snapshot history_sha256
+  against the entire snapshot digest, causing HISTORY_CHANGED_SINCE_SURVEY
+  before and after. Standalone recheck compares the whole canonical
+  snapshot against the survey digest and retains the internal ledger
+  digest separately. Source inspection confirms the two different hash
+  domains; no product, ledger or original-report mutation.
+  Actual recheck before/after objects identical, each 7/7 checks true:
+  whole snapshot digest, claim count/set, reservation count/set,
+  generation count, consumed-or-reserved count. Both
+  PASS_UNLOCKED_OBSERVATION. Snapshot digest matches the original survey:
+  b6721721a8f010461331fb64aa6467e0ea8e2e211a3640e9ff348c62daf056dd.
+  Internal ledger digest:
+  2c82aebf40edc00b6783f7416b4ee63fd57bfa4278fce6ae7e27448fbe630ea9.
+  Two generations, 38 claimed jobs, two consumed or reserved slots,
+  two reservations, four existing derived-report verification operations.
+  No omitted report writes or audit-guard denials reported. Repair is
+  verified on actual returned recheck; no evidence of a changed observed
+  snapshot. Non-atomic observation, no production lock acquired; does
+  not establish continuous immutability or final locked readiness.
+- Historical 30s unresolved media e978c15432741bf76ac0353b13bc0043a8a649e4e4f99fb51443b45a6fab22f4:
+  ARCHIVE_CASE_BYTE_LINK_VERIFIED, comparison/case and three claimed
+  research batches linked; UPSTREAM_AUDIO_AND_TRUTH_BYTE_LINK_VERIFIED.
+  Archive manifest SHA-256
+  10d1b60f2bb29e57a0c08b9be1f93ff4e25e464b5b40b908f253af24c430e27e;
+  upstream MP3 SHA-256
+  24c2e5478941a9671f008ab63fb002941fb855d8c5bcb9e0c51e4f7dd93c59ae;
+  truth manifest SHA-256
+  6f847de5bf4c8dbf4d6555d278f5fb043119014562da6c654b2865296b451316.
+  Exact diagnostic objects match preparation and recheck. Creation
+  recipe not independently verified; owner review required; remains
+  excluded from fresh experiment input.
+- Legacy manifest identified as data/pilot_candidate_1_manifest.json,
+  digest da297d852b99770fbf5043c54e252863065cf1422b756c37e362cde824ffe47e.
+  All four declared external assets (primary video, high-resolution
+  video, audio, subtitle) EXTERNAL_BYTES_MATCH in both reports.
+  Existing manifest unchanged; canonical validation remains
+  BLOCKED_PATH_OUTSIDE_ROOT. This historical excluded input does not
+  require repair or import for the new candidate. Keep inventory_complete
+  and historical_lineage_verified false; owner must confirm history
+  completeness, original-source provenance and rights. Do not repeat
+  completed broad inventory, generation or byte-link checks absent
+  changed evidence or a reproducible defect.
+- Next: independently review actual displayed frames and audible
+  speech, confirm ownership/rights and lineage, freeze Gold against
+  exact media and actual retained frames with independent chart tick
+  calibration. Execute the pinned local Paddle pipeline on the same
+  bytes, preserve sealed evidence and perform architecture input
+  preflight. Keep authored Gold, speech scripts and review assets out
+  of extraction and AGY inputs; directory separation is not OS isolation.
+  No automatic human attestation, no local quality waiver for release,
+  no claim of representative three-video or >=600s acceptance. Early
+  paired feasibility still requires all applicable R04 actual safety
+  and authority evidence and separate owner approvals; not automatic.
+- Standalone local tools are not product changes. Both returned reports
+  record zero new OCR runs, AGY launches/connections, model requests,
+  new reservations/submissions and production writes. No new media
+  generation in recheck. Provider usage UNKNOWN. New authorization
+  remains zero, eligible_for_selection=false, live_execution_authorized=false.
+  Preserve FINAL_SCOPE_V4, maximum two prospective project attempt
+  slots, A independent review PASS before separate B approval, no
+  retry/replay/substitution/fallback or additional hybrid submission.
+  R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED, RELEASE HOLD.
+  Documentation-only append; no product, policy, tests, workflow,
+  main merge, actual OCR or provider operation authorized by this record.
+
+### 2026-12-11 — R01 explicit TEXT_DET_MAX640_V1 inference profile
+
+Owner approved formal integration of the observed mitigation, without
+another diagnostic experiment. Primary R01, reproducible required
+native inference failure, not a new engine or threshold sweep. Prior
+executable CI #374 remains the last fully verified executable baseline
+until exact new full Windows/Ubuntu CI is independently reviewed.
+
+- Owner-returned local acceptance and resume reports (SHA-256
+  095dc575135ff17f03f2b51a429dedfd8660bb5a9c5dffd7232a675984807efe,
+  3b45769c6e900ff560210497ca0453cd7575c28c450ed2298968917d7319a286)
+  report 9000 decoded frames, 382 retained frames, 26 unique PNGs,
+  zero policy timing gaps, 7 reviewed evaluation frames, 11 reference
+  types, 8 measured calibration anchors; operator Gold attestation
+  recorded, identity not independently authenticated. Job
+  638c0377ba8589da7267baaa1c48b9fa9ee5efa4dfa8fe4f8109bb0ffe757a30,
+  index 6e07f13d5ccb0ac2730cacfbef75470d095da3f2dfd67b41c4ef946e7c91f472,
+  Gold 5cb823954298a13bb92c25f8544206420254ad83576515ec8fb14c649f4fa311,
+  pre-OCR seal 1f08ed941e7b5d17f6768132773d414f1c78058611c98e323721669f38f71b47.
+  Two actual crashes, no completed OCR checkpoint; owner-returned
+  Windows Application Error records 11232/11237 report phi.dll,
+  0xC0000005, fault offset 0xA3889A, same WER bucket. Existing
+  selected_worker/PaddleWorker source identical between CI #365 and #374.
+- Single-frame crash trace SHA-256
+  a444dc0e8b9cf90bc5deb3a67300023c47b042880456a24ca23abdb47d7cf339:
+  READY, one request, TextDetPredictor -> PaddleInferChainLegacy
+  static_infer.py:260 native run, no return, natural 0xC0000005 exit.
+  Installed phi.dll SHA-256
+  37dbfda161d38a97a1e92e143f554abe35bdc31c70cfbe5923ee28188225dfea,
+  installed RECORD matches; vendor wheel independently unverified.
+  Exact C++ kernel/root cause remains unknown.
+- Actual one-request mitigation report, 8139 bytes, independently
+  hashed SHA-256
+  f70f812e849b7f6d8be50305eb8a77cea276f8cc588a32f83276fc83f83d4b03.
+  Same native f000001 (1920x1080, 120817 bytes, SHA-256
+  b51d1ff23a59d3577880d6e21d48c4f49efa090c11529f952d6be617d821e29e),
+  same pinned assets and phi.dll, existing two TextDet configurations
+  min=736, max_side_limit=4000. Explicit predict overrides max=640
+  observed resize [352,640,3], native run returned, 304 trace events,
+  result saved, natural exit 0; verified diagnostic raw SHA-256
+  9128b8dcf6dc5e6d340467be5672b34cb5ad5ab949561dbf5cbe555d62c0988c.
+  DIAGNOSTIC_REQUEST_PASS_NOT_ACCEPTANCE. No product job writes.
+  This supports the mitigation, not a proved exact native root cause,
+  full video stability, text accuracy or actual table recognition.
+- New explicit job inference profile TEXT_DET_MAX640_V1 binds
+  predict_overrides text_det_limit_side_len=640 and
+  text_det_limit_type=max in the specialist identity and therefore the
+  canonical job key, visual engine contract and sealed manifest.
+  Use extract-video --paddle-root PATH --paddle-profile TEXT_DET_MAX640_V1
+  or prepare(...,paddle_profile=...). Omitted profile retains historical
+  LEGACY_PINNED_V4 behavior and exact serialized identities (including
+  all three network policies); no implicit migration or fallback.
+  Worker subprocess receives the job-selected profile, applies exact
+  overrides to predict and emits a corresponding READY marker; resume
+  uses sealed job identity, not a caller override. Reject unknown or
+  mismatched profile and profile without engine. No model installation,
+  config file edits, native frame resize, thread/precision change,
+  network-policy change, or chart model activation.
+- Scope: av_specialist.py, av_checkpoint.py, av_cli.py,
+  test_av_specialist.py, test_av_acceptance.py, append-only this document.
+  Existing lifecycle tests now cover profile-specific predict arguments
+  and marker, exact legacy/new identity checks for all network policies,
+  rejection of malformed/unknown profile, distinct new job, sealed
+  engine contract, no old manifest mutation, no completed-job relaunch
+  and explicit CLI selector. Actual OCR is NOT executed by standard CI;
+  full new CI remains required. Keep old failed job and diagnostic
+  outputs untouched. Reuse exact original MP4, native scan/frame and
+  pre-OCR Gold review only after verification against new job/source/
+  policy; new profile needs actual independent product OCR output and
+  common quality/preflight, not diagnostic raw import. No further
+  resolution/engine sweep authorized or necessary before that run.
+- No scope policy, pinned model files, dependency, production controller,
+  authorization, transport, workflow or main changes. No new actual
+  inference, AGY/ACP launch/connection, model request, reservation,
+  submission or production write in this development. Historical
+  lineage, rights, actual R04 transport and paired authority remain
+  unverified. New authorization zero, maximum two prospective slots,
+  provider usage UNKNOWN. R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED,
+  RELEASE HOLD.
+
+### 2026-12-11 — CI #378 independently verified executable baseline freeze
+
+- Freeze executable HEAD 634accc9ae811f0997c2b14b7fc924d0672c161e,
+  tree 0116f66e8d2a264befee0dde2a12d54e091e0540, PR #31 OPEN Draft.
+  Run 48698474135, attempt 1, completed SUCCESS 2026-12-11T02:40:23Z.
+  Checkout eab9d139fab3859ee5cca6d91575ead18f67d809 has parents
+  main 0b56dbec10c55c310e4e29cd357645af899c05ea and executable HEAD;
+  untruncated recursive tree comparison: 202 tracked blobs, 83 product
+  blobs, zero path/mode/blob differences. No main merge.
+- Jobs: public-source-audit 149691720619 SUCCESS, Windows 149691794222
+  SUCCESS, Ubuntu 149691794311 SUCCESS. Public snapshot 202 files,
+  zero violations; FINAL_SCOPE_PASS changed=10 (cumulative);
+  locked policy 0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1 unchanged.
+  Windows 937/937 passed, no skip/error/fail, 588.306s. Ubuntu
+  927 passed, ten expected Windows-only skips, no error/fail,
+  178.033s. Exact 937 unique test identifiers on each platform;
+  compared with executable CI #374: 934 retained, three additions,
+  zero removals or duplicate identifiers, unchanged skip set.
+  PairedOfflineTests 39/39 each. Phase 5E 16/16 and 5F 7/7 each;
+  remaining standalone synthetic preflights and all required jobs
+  successful. The three profile-specific additions plus the selected
+  integration and CLI tests passed on both platforms.
+- Acceptance schema wp5_v9_ci_acceptance_v1, evidence_origin
+  CI_JOB_LOG_STRUCTURAL_EVIDENCE. Exact ASCII log payloads (no
+  reserialization): Windows 21118 bytes, SHA-256
+  a898e99e5584a1e47995a8e358773fb06fadb60c256c4978930eea0e53b07be8;
+  Ubuntu 2470 bytes, SHA-256
+  88dcf44cc45d06eed8d9751cf9349fc3de7106f92d0690726db5b6b0adfc76a3.
+  Independent SHA-256 calculation matches both unique declared hashes;
+  all context and suite fields match actual logs and run metadata.
+  All 20 Windows and one Linux raw records match nested evidence;
+  independently reimplemented structural predicates match nine
+  Windows checks and one Linux check, all true. Windows six fault
+  scenarios pass; four journal kill stages pass (Linux before_worker);
+  owned parent handle baseline 231, eight samples all 231, delta 0;
+  disposable ledger consumed/reserved 2, remaining 1, reopen attempts 0.
+  No unsafe affirmative live/approval/reservation/replay or model
+  request fields found. These are synthetic fixture records, not actual
+  AGY transport, external attestation or kernel-wide cleanup.
+  No downloadable CI artifacts; evidence was retrieved from job logs.
+  Independent re-evaluation did not rerun Native tests or the complete
+  Python reducer. OFFLINE_REGRESSION_VERIFIED=UNIT_SUITE_PASS_ONLY,
+  OFFLINE_IMPLEMENTATION_COMPLETE=REQUIRED_SCOPE_IMPLEMENTED_UNVERIFIED,
+  offline_scope_exit=PENDING_EXACT_FULL_CI, FULL_WORKFLOW_CONCLUSION
+  and PUBLIC_SOURCE_AUDIT=VERIFY_EXTERNALLY are intentionally
+  non-promoting internal labels; this external review confirms exact
+  full workflow and audit success. No regression correction needed.
+- Executable baseline frozen at CI #378, not the subsequent
+  documentation-only commit. TEXT_DET_MAX640_V1 is the selected
+  explicit local acceptance profile; legacy identities remain intact.
+  Local integration script ytr-ci378-max640-local-av-acceptance.py,
+  64149 bytes, SHA-256
+  c8e8c97ea578582d68e6f8cedbb1bbd68d02b3cc53313769ef1bbd594443bced,
+  18/18 targeted tests (synthetic/fixture and returned report binding);
+  local execution must remain pinned to the above executable tree.
+  No additional diagnostic sweep required.
+- Subsequent owner console reports actual max640 product OCR completed
+  and reached semantic review after sealed bundle verification and
+  evaluation/preflight calculation. This is preliminary local evidence,
+  not final local acceptance: final report, independent quality and
+  preflight disposition, semantic review and rights/lineage are pending.
+  No inferred zero critical fabrication count or semantic PASS.
+  Actual R04 distribution/billing/containment/attachment/session and
+  current locked history remain required. No source, model, policy,
+  workflow, production or main changes in this freeze record.
+  New AGY launches/connections/requests/reservations/submissions 0
+  in this documentation operation; authorized new slots 0,
+  prospective maximum 2, provider usage UNKNOWN, actual transport
+  BLOCKED. R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED, RELEASE HOLD.
+
+### 2026-12-11 — Actual max640 local baseline and comparison input preflight
+
+- Owner-returned final local report local-av-acceptance-20261211-132954-b72652.json,
+  20192 bytes, independently recomputed SHA-256
+  d913efa837325d7c7272bd2f4ec871686fbe85560315e873fb0ca008b3eb1b65.
+  Schema ytr_ci378_max640_local_av_acceptance_v1; status
+  LOCAL_COMPARISON_INPUT_PREFLIGHT_PASS_REVIEW_REQUIRED. Executable
+  CI #378 HEAD 634accc9ae811f0997c2b14b7fc924d0672c161e, tree
+  0116f66e8d2a264befee0dde2a12d54e091e0540, verified product blobs 83.
+  Prior documentation-only CI #379 (run 48712569408) workflow metadata
+  SUCCESS; no independent full log audit of #379 in this record.
+  Exact actual input SHA-256
+  251a255998db93255da7635005b2cf48c697034357d269443347729be043a98a.
+  Local report metadata-only CI gate is distinct from prior independent
+  complete CI #378 log review.
+- Actual execution finished 2026-12-11T04:29:54.541674Z, elapsed
+  1980.094s, Paddle elapsed 774.5s. Job
+  56618b85f03aabcfacc3a342b5a43152e700ebb365a7cb2eb1aea1d5002532f1.
+  TEXT_DET_MAX640_V1, pinned 11 models, unchanged CPU4/FP32 and
+  LOCAL_PINNED_MODELS_V1. Worker exit 0, 26 actual inference requests,
+  382 sealed OCR records and paired checkpoint paths, no unmatched
+  raw/checkpoint paths, no wait failure or abort. 356/382 retained
+  observations reuse exact native-image results (93.19% reduction
+  in requests versus one request per retained frame).
+  Bundle manifest SHA-256
+  9ce6241463701e7ac8ade54335963254568a1d8fcd09ba620bbf66783546bb08.
+  Worker log 2883 bytes, declared SHA-256
+  9987bef061e35989250c83561e869c473e5314fd599f59b8bd196c1458f9103a.
+  RESOLVED_FOR_TESTED_INPUT for the reproducible phi.dll crash;
+  exact C++ kernel unknown, no claim of universal stability.
+- Native scan and Gold preserved: 9000 decoded, 382 retained,
+  26 unique PNGs, 375 buckets, no policy gaps, seven reviewed
+  frames, 11 required reference types, eight measured chart anchors.
+  Migration imported zero OCR records, old job writes zero, no
+  re-scan or Gold re-review. Frame index SHA-256
+  6e07f13d5ccb0ac2730cacfbef75470d095da3f2dfd67b41c4ef946e7c91f472;
+  Gold 5cb823954298a13bb92c25f8544206420254ad83576515ec8fb14c649f4fa311;
+  migration b0da46e620288850396dc1db262d9851f10078c6eef46d4699583d709336b655;
+  new pre-OCR seal cbb1fd944c50effeec38191c571b993357f320ce1bebebed26acfd0ff2b0ec50.
+  Human Gold operator attestation preserved, identity not authenticated.
+  Prior independent review compared report chain, migration/seal,
+  seven observation groups, all 382 reconstructed observations and
+  common score hash. Inspection JSON 90472 bytes, SHA-256
+  4f61ce8684d442e3feade39eb4d0d5b9a287d81a305d8d246b40c72092ad11f5.
+  Full raw OCR files, native PNGs, bundle manifest and worker log
+  bytes not returned; local verification claims are not independent
+  reexecution or direct validation of every underlying artifact.
+- Actual common visual normalized CER 88/537 = 16.387337% (limit 5%);
+  raw CER 103/541 = 19.038817%, WER 54/116 = 46.551724%.
+  Salient >=1s 3/6, brief 0/1, missing frame windows zero.
+  Exact typed correct/expected/predicted: slide 0/11/0, code 0/4/2,
+  formula 0/2/2, formula tokens 47/57/81, terminal 0/2/0,
+  table 8/8/8, table spans 7/7/7, visible cells 7/7/7,
+  chart labels 14/16/17, chart axis labels 0/12/0,
+  chart series 0/6/0, diagram 0/2/0. Calibrated points 0/6/0,
+  precision undefined for empty predictions. Chart reference tick
+  calibration successful, actual chart extraction failed. Preserve
+  all original denominators, exact string and token distinctions,
+  missing structure and uncertainty; no score inflation for similar
+  formulas or visible unstructured text. Base threshold checks 6/20
+  true, 14 false including unmeasured speech/fixture-marker checks.
+  Speech PENDING_NO_ASR_OR_AGY, not an observed speech error rate.
+  Local selected route NOT ACCEPTED. Common score SHA-256
+  26135f5f3638b5545dc306c19e34911ef6ab694764cab1d3951efa520c74437a;
+  local observations SHA-256
+  e74e126515403a85ee0568bd8587cd3e76be3eddec12609e7e99577588c0a602.
+- Architecture input preflight ready=true, blockers=[], no empty
+  applicable references, missing windows, typed unit errors or chart
+  references outside windows. local_quality_pass_required=false;
+  actual_authority_verified=false. Under existing early feasibility
+  exception, preserve this actual failed-quality P baseline for
+  separated, joint and hybrid comparison; no repeated OCR, parameter
+  sweep or additional diagnosis absent a concrete new defect.
+  P semantic review unrecorded, critical fabrication count null,
+  owner lineage and rights unverified, historical observation not
+  a current locked snapshot, pair contract not created. No actual
+  AGY operation or selection authority. Provider usage UNKNOWN.
+
+### 2026-12-11 — Owner direction: personal-use source-faithful extraction scope reduction
+
+Owner states that the purpose is personal video extraction and acquisition
+of original text, and that security and safety features are to be excluded.
+Record this as an explicit product-scope direction, not a request for new
+security engineering or a declaration that previous operational gates passed.
+
+Proposed narrow interpretation for the next explicit Scope Lock revision:
+- Keep the single-video URL/local MP4 to chronological source-faithful
+  speech and visible text/structure output, native evidence, honest gaps,
+  objective scoring, export, and the bounded comparison needed to select
+  the extraction route. Do not add summary or translation as substitutes.
+- Exclude standalone security/safety product features and additional
+  enterprise-style hardening, network isolation/firewall/adapter controls,
+  elaborate trust/attestation or general security audit subsystems from
+  the remaining personal-use product backlog. Retain existing historical
+  implementation, tests and evidence; do not delete code as a byproduct.
+- Distinguish extraction correctness and basic operational controls from
+  optional product security features: source fidelity, no invented content,
+  evidence identity, recoverability, input rights, explicit consent for
+  external transfer or spending, no unintended duplicate submission, and
+  existing bounded attempt budget remain relevant to the personal-use goal.
+  Do not send independent Gold into extraction or conflate data with
+  instructions; this is also evaluation validity. Do not infer permission
+  to disclose private files or bypass provider/tool permissions.
+- The precise change to mandatory R04/R06 evidence predicates, policy pin,
+  executable dispatch contract and remaining acceptance criteria must be
+  separately enumerated in a coherent scope amendment before any change
+  to the active machine-enforced contract. Owner product direction alone
+  is not an actual operation authorization. No claim that an excluded
+  product feature has already been removed from the implementation.
+  This append changes documentation only. FINAL_SCOPE_V4 remains active;
+  current hard fence WP5_PAIRED_V2_ACTUAL_TRANSPORT_UNVERIFIED retained,
+  actual launches/connections/model requests/reservations/submissions
+  zero in this operation, new authority zero, prospective maximum two
+  slots unchanged. R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED,
+  RELEASE HOLD. No main merge or actual provider operation.
+
+### 2026-12-11 — FINAL_SCOPE_V5 personal extraction transition and shortest remaining path
+
+Owner explicitly approved V5 design and repository transition after actual
+max640 completion and preflight PASS. Policy pin 333b21c5bf6d71151c696d7375d7493287c0dae3,
+transition base cadce1ce797b36cdc06f19b68b7687090da1a259, previous pin 0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1.
+Personal source-faithful speech/visible-text and structured extraction,
+not independent security/safety feature development. Retire prospective
+enterprise-style attestation, standalone isolation/firewall/adapter,
+extra trust/audit and security diagnostic backlog. Existing historical
+code, tests, ledger, evidence, optional modes and V2 hard fence preserved.
+No blanket permission bypass or reinterpretation of unknown facts.
+No change to quality targets, representative/long-run requirements,
+two-slot budget, separate A/B approval, no retry/replay, exact input/
+capture and Gold independence. No actual operation authorized.
+
+Remaining shortest path, using existing work IDs only:
+1. R04: implement a distinct prospective personal-use minimum manual
+   readiness/dispatch contract using existing AV/WP5 modules and shared
+   ledger lock/budget; review affected tests and full exact CI. Current
+   wp5_tui_launch.require_paired_live_transport unconditionally blocks
+   paired_production_append; V5 policy alone does not enable execution.
+   Do not change old v2 behavior or fabricate its required evidence.
+2. R04: combine existing P semantic review (critical count UNKNOWN),
+   synthetic-source provenance/rights confirmation and no-submit
+   installed executable/config/cost/attachment/session preparation.
+   Lock-based relevant historical exclusion and exact binding, normal
+   supported permissions and limited input exposure; no extra enterprise
+   attestation or OCR repeat. Freeze common Gold/P and architecture/
+   merge before A. Stop if actual supported boundary is unavailable.
+3. R06 early feasibility: after actual readiness and separate A consent,
+   one speech-only submission; review/settle A before separate B
+   approval. B one joint AV submission. Preserve strict full/short trace
+   capture; score A+P, B, B+P without third call. Owner selects simplest
+   passing route; if none passes, blocked, no automatic retry.
+4. R01-R03: only actual selected-route deficiencies, retain exact
+   extraction quality metrics and native evidence. Reuse earlier
+   representative data where valid, actual end-to-end and >=600s
+   contiguous acceptance, pause/resume and export; no additional
+   remote operation authorized by this plan.
+5. R05 then R06 final: one consolidated exact CI/quality/integration/
+   evidence review, actual remaining acceptance only with separate
+   consent, explicit owner release. No security-specific exit.
+
+CI #378 is last independently verified executable baseline; V5 changes
+policy, checker and pin plus append-only documentation only. No product
+implementation changes, no new workflow, no live approval, reservation,
+launch, connection or request. R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED,
+RELEASE HOLD; provider usage UNKNOWN. Verify new exact policy transition
+CI before any further implementation. No main merge.
+
+### 2026-12-11 — FINAL_SCOPE_V5 exact CI #381 independently verified freeze
+
+Policy/CI baseline HEAD 638c83f207cfbf583daec3fc04ab71be6655f092,
+tree fdd09cd44add70887bc264d44156e72e98a1a601, V5 policy pin
+333b21c5bf6d71151c696d7375d7493287c0dae3. Run 48716307958,
+attempt 1, completed SUCCESS 2026-12-11T05:05:17Z. Actual checkout
+b8492c02f64ed17a6ca2b02872169c908672073a, parents main
+0b56dbec10c55c310e4e29cd357645af899c05ea and exact HEAD.
+Untruncated recursive tree comparison: 202 blobs, 83 product blobs
+unchanged from executable CI #378, no checkout path/mode/blob delta.
+Only policy, agent instructions, checker, workflow pin and development
+history changed since #378. PR #31 OPEN Draft, no main merge.
+
+Public audit job 149751616527 SUCCESS, 202 files/0 violations;
+FINAL_SCOPE_PASS changed=2 locked_policy=333b21c5bf6d71151c696d7375d7493287c0dae3.
+Windows job 149751675532: 937/937 PASS, 743.285s.
+Ubuntu job 149751675548: 927 PASS + 10 expected Windows-only skips,
+138.475s. No failures/errors, identical 937 unique test identifiers on
+both platforms and against #378; no additions/removals or skip drift.
+PairedOfflineTests 39/39 each; max640 and existing selected integration
+tests PASS; Phase 5E 16/16 and Phase 5F 7/7 each; all standalone
+preflight and required workflow steps successful.
+
+Exact ASCII WP5_OFFLINE_ACCEPTANCE log payloads, independently hashed:
+Windows 21118 bytes,
+e613eaf1c98823f6050f8a142f0d396edf5e741f2ca04f8de448f35b40315ec2;
+Ubuntu 2470 bytes,
+098c04a6112fb3086933a5acdd625275995766c6e539f936e90a6039bedfe817.
+Unique payload/hash, CI context and suite counts match; 20 Windows
+and one Linux raw evidence records exactly match nested evidence.
+Independently re-evaluated nine Windows and one Ubuntu structural
+predicates, all true and equal product checks. Six native faults,
+four Windows and one Linux crash stages PASS; parent handle 231
+before and all eight samples, delta 0. Disposable ledger consumed/
+reserved 2, remaining 1, reopen attempts 0. No unsafe affirmative
+live/approval/reservation/replay or nonzero request fields found in
+the checked Acceptance objects. No downloadable artifacts; logs
+are the evidence source. Independent structural re-evaluation is
+not a second native execution or full Python reducer rerun.
+Internal VERIFY_EXTERNALLY and PENDING_EXACT_FULL_CI labels remain
+unchanged; this external review confirms exact full CI and audit.
+No regression correction needed.
+
+Freeze #381 as verified V5 policy/regression baseline; #378 remains
+actual max640 executable evidence baseline. No additional OCR or
+enterprise security development required. This record is documentation
+only; the existing V2 transport fence remains closed. Prospective
+personal manual contract requires actual supported client boundary,
+separate explicit slot approval and real evidence, not supplied flags.
+New actual launches/connections/requests/reservations/submissions 0,
+new authority 0, prospective max 2; provider usage UNKNOWN.
+R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED, RELEASE HOLD.
+
+### 2026-12-11 — R04 V5 personal manual preparation and supplied comparison integration
+
+Primary R04; minimum distinct personal-use offline review contract.
+No additional enterprise containment/billing/distribution attestation
+subsystem. Existing V2 hard fence, old ledger semantics and two-slot
+limit unchanged. Added personal configuration and owner notes, strict
+source/executable/current locked history and frozen architecture
+readiness, A-only candidate proposal (no B shortcut), personal stage,
+strict shared Full/Short capture classifier and trace preimage validation,
+separate personal observation review without fabricated V2 containment
+fields. Common speech metrics and architecture score/merge reused;
+personal review-only comparison preserves actual source and Gold binding,
+native review and unchanged thresholds. Failed operational B blocks
+route scoring, not a fallback. All supplied results are candidates,
+not real receipts or dispatch authority.
+
+Files: av_speech.py, wp5_tui_launch.py, wp5_release_acceptance.py,
+wp5_authorization.py, test_av_speech.py, append-only DEVELOPMENT.md.
+Targeted tests cover distinct config and review schemas, no permission
+bypass, identical metrics, stage and trace tamper rejection, strict
+Full Primary conflict rejection, A-only proposal and old hard fence.
+Actual supported client boundary and durable shared writer still BLOCKED:
+no caller flag or supplied capture can enable actual production writes.
+No new parallel journal or budget. No actual launch, connection,
+submission, reservation, model call, installation or OCR. Exact new CI
+pending; no claim of offline or actual acceptance before verified
+results. Remaining minimum actual readiness and live writer integration
+must be based on supported client boundary evidence and separately
+approved operation, not dummy evidence or unbounded security research.
+R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED, RELEASE HOLD.
+
+Additional offline integration: production_controller.personal_manual_reduce
+uses the existing paired_replay/paired_event synthetic state machine as
+the single in-memory budget/order reducer. Exact personal record chain,
+slot-specific proposal/consent, reservation, stage, intent, raw capture,
+derived receipt, inactive settlement, result review and failed-A stop
+are validated. No persistent personal ledger or production writer exists;
+supplied rehearsal records cannot grant live authority. Read-only
+personal_manual_comparison_rehearsal binds the completed structural
+pair to existing common comparison scoring. Added six targeted tests
+total, including full-primary positive/negative trace and both complete
+and failed-A transaction. Production controller legacy functions untouched.
+
+### 2026-12-11 — R04 CI #383 failed consent fixture and exact correction
+
+CI #383 run 48733960058 attempt 1, HEAD
+12094014065420421b3a145835b3142f76323734, checkout
+7a3c5783d335bd5c00f786736847cf76b0f6e2e5, completed FAILURE
+2026-12-11T07:25:57Z. Exact recursive tree comparison 202 blobs,
+zero checkout differences. Public audit job 149809756372 PASS
+202 files/0 violations; FINAL_SCOPE_PASS changed=8, V5 pin
+333b21c5bf6d71151c696d7375d7493287c0dae3 unchanged.
+Windows job 149809836544: 942 passed, one error, 927.150s.
+Ubuntu job 149809836447: 932 passed, one error, ten expected skips,
+162.998s. Both ran 943 tests; 943 unique identifiers each, identical
+sets, all 937 previous CI #381 identifiers retained plus six new,
+unchanged skip set. Five of six personal tests passed on both.
+
+Only observed error: test_personal_transaction_reuses_budget_and_stops_failed_a
+at APPROVE, auth.validate_paired_production_consent -> shared
+transcript_controller.review_digest -> WP4_CONTROLLER_REVIEW_ATTESTATION_REQUIRED.
+Exact fixture reason "synthetic only" is 14 characters, below the
+existing 25-character stripped minimum. Correct only the fixture
+to a descriptive synthetic reason; add explicit negative 14/24-character
+cases and unchanged state assertions within the same test. Preserve
+the actual validation, all product code, test count and assertions.
+The original failure occurred before reservation; downstream parts of
+the failed test were not reached. New full CI is required to verify
+the fix and remaining state transitions. No local execution claimed.
+
+Failure Acceptance payloads, independently recomputed exact ASCII hashes:
+Windows 21041 bytes,
+66bbeada61d3b2668fff15070947787494544808475c32737d2dc7e038a9a70c;
+Ubuntu 2392 bytes,
+c655a01969a0cddf76ef548c0d0b4ea106146741a338229bf2b9bfe63ac044f5.
+Unique payloads and declarations match; 20+1 raw evidence records
+match nested records. Independent structural predicates match all nine
+Windows and one Ubuntu checks. No nonzero model request or unsafe
+affirmative live/approval/reservation/replay fields in checked records.
+Both correctly report unit_suite=null and OFFLINE_REGRESSION_VERIFIED
+=FAILED_OR_UNKNOWN despite required_platform_evidence_complete=true.
+Standalone preflights after unit suite skipped, no downloadable artifacts.
+No false PASS or promotion. Independent log review is not a native
+rerun. CI #381 remains verified policy baseline; CI #378 actual OCR
+baseline unchanged. No actual AGY/ACP operation, approval, reservation,
+submission, OCR or main merge; new authority zero, RELEASE HOLD.
+
+
+### 2026-12-11 — R04 prospective shared personal manual Writer integration
+
+Primary R04: immutable personal record reader and next-record validation,
+prospective writer using the existing PAIRED_V2 exclusive path, controller
+lock, and personal reducer's existing two-slot order/budget. No independent
+journal or counter. Foreign/partial records, stale tips and noncanonical
+bytes block. Readiness context reloads the exact preparation/history;
+read-only personal-pre-a returns the A proposal (not consent), and
+personal-status reads the structural chain without automatic continuation.
+Exact supplied full/short trace file import reuses the existing classifier.
+Existing comparison evaluation and V2 gate unchanged. New separate V5
+transport gate remains unconditional until actual supported client evidence
+and separate owner authority are established. Do not remove the gate merely
+to make a synthetic record writable. No actual Writer activation claimed.
+Files: production_controller.py, wp5_release_acceptance.py, wp5_tui_launch.py,
+av_cli.py, test_av_speech.py and this append. Scope/CI policy unchanged.
+Targeted regression cases cover exact shared journal reading, stale tip,
+foreign format, tamper, no-mutation live gate, exact trace import and CLI
+read-only routing. CI #384 exact remote HEAD e0649f285bf6663097d23f66ca07ee24b030fccf
+reported success (run 48736946469); new full CI required, no local execution
+claimed. Actual installed client boundary, operator rights/semantic evidence,
+separate consent and actual activation remain blocked; comparison is still
+structural only. New actual launches/connections/reservations/submissions 0;
+provider usage UNKNOWN. R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED,
+RELEASE HOLD. No main merge.
+
+
+### 2026-12-11 — R04 CI #385 independent regression review and offline Writer baseline freeze
+
+Exact executable HEAD f65b4b3e115a57232a26d080a0595166b5ea80df,
+tree ac764133f71954fd46597a60f3d44c4dea9c520b, CI run 48741583866
+attempt 1, completed SUCCESS 2026-12-11T08:15:03Z. Actual checkout
+03673c6a264bf2b38d440f87933a6eadab5a3744, parents main
+0b56dbec10c55c310e4e29cd357645af899c05ea and exact executable HEAD.
+Recursive tree responses untruncated; 202 blobs, identical path/mode/blob
+sets between HEAD and checkout. PR #31 OPEN Draft; no main merge.
+Public audit job 149834879147 SUCCESS, 202 files/0 violations;
+FINAL_SCOPE_PASS changed=9 locked_policy=333b21c5bf6d71151c696d7375d7493287c0dae3.
+All required standalone preflight steps successful on both platforms.
+
+Windows job 149834943192: 946/946 PASS, 554.630s.
+Ubuntu job 149834943191: 936 PASS + 10 expected skips, 129.907s.
+Zero errors/failures; 946 unique test identifiers per platform, identical
+sets. Against CI #384 (run 48736946469, Windows 943 PASS 715.764s,
+Ubuntu 933 PASS + 10 skips 205.451s), all existing identifiers and skip
+sets retained. Exactly three additions: test_personal_capture_file_import_is_exact,
+test_personal_pre_a_cli_routes_read_only, test_personal_writer_blocks_before_mutation.
+PairedOfflineTests 48/48 and personal tests 9/9 on each platform.
+Existing transaction test includes canonical shared journal read, stale tip,
+foreign format and noncanonical-record rejection. CLI routing test mocks
+the readiness/status targets; it is not an actual local Pre-A execution.
+
+Exact ASCII WP5_OFFLINE_ACCEPTANCE log payloads, independently SHA-256
+recomputed and matched to unique declarations:
+Windows 21117 bytes,
+d4155048cde64dde89279ee0b04e07e240a74f1d4a38f836e6548bf0dd40dfb8;
+Ubuntu 2470 bytes,
+42a0eed69c9cbcb90eae85613ccc6d8abf5a1a40fd513487af6558ead56dd082.
+Context and unit-suite counts match; 20 Windows and one Ubuntu original
+evidence record exactly match nested evidence. Independent key structural
+predicate checks agree with all nine Windows and one Ubuntu product
+checks; this is not a complete Python reducer rerun or a second native
+execution. Six native fault scenarios, four Windows crash stages and
+one Linux crash stage checked. Parent handles 231 before and all eight
+samples, delta 0. Disposable legacy synthetic ledger native attempts 2,
+consumed/reserved 2, remaining 1, reopen attempts 0; not personal A/B
+budget consumption. No nonzero request or unsafe affirmative execution,
+approval, reservation, replay or fallback fields found in checked reports.
+No downloadable artifacts; job logs are evidence source. Internal
+VERIFY_EXTERNALLY and PENDING_EXACT_FULL_CI labels remain unchanged.
+
+Freeze #385 as verified executable offline personal Writer integration
+baseline. No observed regression requiring source correction. This
+append alone is documentation, not verification of a subsequent CI run.
+Actual personal_manual_append remains gated before mutation by
+WP5_PERSONAL_ACTUAL_CLIENT_BOUNDARY_UNVERIFIED; legacy V2 fence unchanged.
+Do not confuse structural state replay, supplied traces, mocked CLI or
+successful CI with actual client-boundary evidence or a live receipt.
+Remaining R04: supported installed-client manual boundary and distinct
+actual readiness/approval/dispatch integration under the same lock,
+exclusive journal and existing shared two-slot budget; exact full CI
+and consolidated no-submit local Pre-A readiness before separate A consent.
+No removal of gate based on caller booleans or synthetic evidence.
+If no supported boundary is established, keep BLOCKED. No additional
+security subsystem, OCR rerun, dependency sweep or new work ID.
+New actual launches/connections/reservations/submissions/model requests 0,
+new actual authority 0, provider usage UNKNOWN. R01-R04 OPEN,
+R05 BLOCKED, R06 NOT_AUTHORIZED, RELEASE HOLD. No main merge.
+
+
+### 2026-12-11 — R04 consolidated no-submit Pre-A observations
+
+Primary R04 unmet criterion: the existing Pre-A CLI routes to the real
+local preparation but CI #385 only tested its mocked routing. The report
+also did not distinguish an exact frozen CI reference from the current
+local checkout or explicitly list the actual evidence still missing.
+Add a separate read-only Pre-A observation projection, without changing
+the frozen readiness/proposal hash or any historical record schema.
+Recheck the tracked checkout HEAD and cleanliness with local Git only
+(no fetch, no AGY/ACP); report mismatch or unavailable, never remote CI
+proof. Existing frozen preparation revalidation, source bytes, history,
+P bundle, native index, Gold, rights and exact requested prompt/executable
+identities remain bound. Report the supplied P semantic review separately
+from local quality (passing P quality is not required before A).
+Owner notes and supplied reviews are not authenticated receipts. Report
+the actual client boundary, remote CI/scope review, rights/Gold and
+cost/access/session obligations explicitly as unresolved, and the actual
+readiness as BLOCKED_NOT_ACTUAL_READY. No change to the V2 or personal
+live fence, existing shared journal, budget or capture/settlement rules.
+
+Minimum files: wp5_release_acceptance.py, tests/test_av_acceptance.py,
+this append. Extend the existing actual local synthetic MP4/bundle test
+to exercise the real legacy inventory, frozen personal preparation,
+actual Pre-A CLI and local executable hash check (fake executable bytes,
+no client invocation); verify the proposal digest, no ledger mutation,
+no additional OCR inference, and changed-executable rejection. Add one
+unavailable-Git observation regression. Existing tests retained. Exact
+new full CI and independent Acceptance review required; no local test
+execution or actual user-PC readiness claimed by this commit.
+
+At initial and repeat remote check CI #386, run 48743831343 for frozen
+doc HEAD d8d623cffd9a9ffd0da68e326eccab4d0d4a7fd9, public audit and Ubuntu
+jobs SUCCESS; Windows still in progress. No final CI #386 verdict here.
+Historical media experiments and TUI/ACP candidate code do not establish
+a currently installed supported manual attachment/session boundary.
+Do not reuse permission-bypass arguments or infer effective access from
+the sandbox label. The personal Writer remains BLOCKED until actual
+supported boundary evidence and separate approval. No separate ledger,
+new provider submission path, diagnostics or extra infrastructure.
+Actual AGY/ACP launches/connections/reservations/submissions/model requests
+0, new actual authority 0, provider usage UNKNOWN. R01-R04 OPEN,
+R05 BLOCKED, R06 NOT_AUTHORIZED, RELEASE HOLD. No main merge.
+
+
+### 2026-12-11 — R04 CI #387 independent failure review and fixture correction
+
+CI #387 run 48745908184 attempt 1 completed FAILURE at
+2026-12-11T08:47:45Z. Exact HEAD 8e2b9b9868a5b5bfa9d8004f8bcbda02c4f1071f,
+checkout 592095c008e22b943057b96c926f608650931885; both trees
+eb899983a8d09015456aff625a4c85c9469efe11, 202 identical path/mode/blob
+entries, untruncated. Public audit job 149849323553 SUCCESS.
+Windows job 149849419878: 947 tests, 946 passed, one error, 777.738s.
+Ubuntu job 149849419902: 947 tests, 936 passed, one error, 10 expected
+skips, 213.398s. Same error in both: test_paired_cli_real_local_bundle_supplied_capture_only
+at real personal_manual_readiness, AGY_V2_PERSONAL_INPUT_PREFLIGHT.
+All 946 previous identifiers retained (CI #385 and #386 both independently
+re-extracted); exact 947 cross-platform identifiers, unchanged Ubuntu
+skip set, one addition test_personal_pre_a_checkout_unavailable_is_not_ci_proof.
+48 PairedOfflineTests and ten test_personal_* tests each passed.
+Standalone preflights after the unit suite skipped. No artifacts.
+
+Independent SHA-256 of exact ASCII Acceptance payloads matches declarations:
+Windows 21041 bytes,
+fb650bd1d144060676984e4473e9f0fdfccd292462cc9dfbd44c1d92038809f2;
+Ubuntu 2392 bytes,
+716a6cae8af04d58f456d740b88828f0491f18d858f05f63be878594243e2edb.
+20+1 original evidence records exactly match nested records. Context
+matches. All reported nine Windows and one Ubuntu checks true;
+six fault records, four Windows/one Ubuntu crash stages, no replay,
+eight parent handle samples all 231 (initial 231, delta 0), disposable
+legacy ledger attempts/consumed 2/2, remaining 1, reopen attempts 0.
+No unsafe affirmative execution, approval, reservation, replay or
+fallback flags or nonzero model request fields found. Both unit_suite
+null and OFFLINE_REGRESSION_VERIFIED FAILED_OR_UNKNOWN correctly preserved.
+This is log evidence comparison and targeted structural review, not
+an independent full native rerun or provider attestation.
+
+Primary R04 correction: the existing synthetic integration video is
+300s at 1 fps, hence its final decoded timestamp is 299000ms, but the
+original brief Gold window starts at 299500ms. The actual Pre-A input
+gate requires a retained frame in every reference window. This is a
+fixture mismatch, not justification to loosen readiness. The precise
+inner blocker was not printed in the failed job; source analysis
+predicts MISSING_EVALUATION_FRAMES for w2. Keep the original fixture
+and assert the negative real readiness/CLI rejection and absence of
+proposal/journal. For the positive path, use a separate synthetic
+Gold partition with the 500ms brief window beginning at the retained
+10000ms periodic frame and a remaining long window; bind its new Gold
+review and recomputed quality to a new contract. Assert all windows
+have frames and the actual preflight is ready before the positive
+CLI assertions. Reuse the sealed bundle, no additional OCR, preserve
+old test assertions and test count. No production code changed.
+Minimum files tests/test_av_acceptance.py and this append.
+Closure requires new exact full CI and Acceptance review; local
+execution not performed. No real AGY/ACP launch, connection, approval,
+reservation, submission or model request. Actual client boundary still
+unverified, no new authority, provider usage UNKNOWN. RELEASE HOLD.

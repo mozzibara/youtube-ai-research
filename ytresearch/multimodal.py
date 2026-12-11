@@ -2701,7 +2701,9 @@ def run_agy_flash_multimodal_analyzer(
     """Execute Gemini 3.8 Flash via AGY CLI on curated high-res visual evidence boards + JSON3 timeline."""
     from .agent import Agy
     from .diagnostics import archive_agy_attempt
+    from . import research_batch as b
 
+    b.require_live_model_verification(model, effort)
     runner = Agy(root)
     abs_boards: List[str] = [str(Path(bp).resolve()).replace("\\", "/") for bp in board_paths]
 
@@ -2814,7 +2816,7 @@ def run_agy_flash_multimodal_analyzer(
         "--agent", agent_name,
         "--output-format", "stream-json",
         "--print-timeout", runner.config.get("print_timeout", "10m"),
-        "--disable-slash-commands",
+        "--disable-slash-commands", "--sandbox", "--dangerously-skip-permissions",
     ]
 
     started_dt = datetime.now(timezone.utc)
@@ -2871,7 +2873,9 @@ def run_agy_argon_selective_verifier(
     """Conditionally invoke Gemini 4 Argon ONLY on uncertain/high-density UI intervals and their 4K crops."""
     from .agent import Agy
     from .diagnostics import archive_agy_attempt
+    from . import research_batch as b
 
+    b.require_live_model_verification(model, effort)
     runner = Agy(root)
     schema_path = root / "data" / "schema_cache" / "multimodal_analysis.json"
     schema_path.parent.mkdir(parents=True, exist_ok=True)
@@ -2905,7 +2909,7 @@ def run_agy_argon_selective_verifier(
         "--agent", agent_name,
         "--output-format", "stream-json",
         "--print-timeout", runner.config.get("print_timeout", "10m"),
-        "--disable-slash-commands",
+        "--disable-slash-commands", "--sandbox", "--dangerously-skip-permissions",
     ]
 
     started_dt = datetime.now(timezone.utc)
