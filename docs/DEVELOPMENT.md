@@ -7464,3 +7464,66 @@ separate consent and actual activation remain blocked; comparison is still
 structural only. New actual launches/connections/reservations/submissions 0;
 provider usage UNKNOWN. R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED,
 RELEASE HOLD. No main merge.
+
+
+### 2026-12-11 — R04 CI #385 independent regression review and offline Writer baseline freeze
+
+Exact executable HEAD f65b4b3e115a57232a26d080a0595166b5ea80df,
+tree ac764133f71954fd46597a60f3d44c4dea9c520b, CI run 48741583866
+attempt 1, completed SUCCESS 2026-12-11T08:15:03Z. Actual checkout
+03673c6a264bf2b38d440f87933a6eadab5a3744, parents main
+0b56dbec10c55c310e4e29cd357645af899c05ea and exact executable HEAD.
+Recursive tree responses untruncated; 202 blobs, identical path/mode/blob
+sets between HEAD and checkout. PR #31 OPEN Draft; no main merge.
+Public audit job 149834879147 SUCCESS, 202 files/0 violations;
+FINAL_SCOPE_PASS changed=9 locked_policy=333b21c5bf6d71151c696d7375d7493287c0dae3.
+All required standalone preflight steps successful on both platforms.
+
+Windows job 149834943192: 946/946 PASS, 554.630s.
+Ubuntu job 149834943191: 936 PASS + 10 expected skips, 129.907s.
+Zero errors/failures; 946 unique test identifiers per platform, identical
+sets. Against CI #384 (run 48736946469, Windows 943 PASS 715.764s,
+Ubuntu 933 PASS + 10 skips 205.451s), all existing identifiers and skip
+sets retained. Exactly three additions: test_personal_capture_file_import_is_exact,
+test_personal_pre_a_cli_routes_read_only, test_personal_writer_blocks_before_mutation.
+PairedOfflineTests 48/48 and personal tests 9/9 on each platform.
+Existing transaction test includes canonical shared journal read, stale tip,
+foreign format and noncanonical-record rejection. CLI routing test mocks
+the readiness/status targets; it is not an actual local Pre-A execution.
+
+Exact ASCII WP5_OFFLINE_ACCEPTANCE log payloads, independently SHA-256
+recomputed and matched to unique declarations:
+Windows 21117 bytes,
+d4155048cde64dde89279ee0b04e07e240a74f1d4a38f836e6548bf0dd40dfb8;
+Ubuntu 2470 bytes,
+42a0eed69c9cbcb90eae85613ccc6d8abf5a1a40fd513487af6558ead56dd082.
+Context and unit-suite counts match; 20 Windows and one Ubuntu original
+evidence record exactly match nested evidence. Independent key structural
+predicate checks agree with all nine Windows and one Ubuntu product
+checks; this is not a complete Python reducer rerun or a second native
+execution. Six native fault scenarios, four Windows crash stages and
+one Linux crash stage checked. Parent handles 231 before and all eight
+samples, delta 0. Disposable legacy synthetic ledger native attempts 2,
+consumed/reserved 2, remaining 1, reopen attempts 0; not personal A/B
+budget consumption. No nonzero request or unsafe affirmative execution,
+approval, reservation, replay or fallback fields found in checked reports.
+No downloadable artifacts; job logs are evidence source. Internal
+VERIFY_EXTERNALLY and PENDING_EXACT_FULL_CI labels remain unchanged.
+
+Freeze #385 as verified executable offline personal Writer integration
+baseline. No observed regression requiring source correction. This
+append alone is documentation, not verification of a subsequent CI run.
+Actual personal_manual_append remains gated before mutation by
+WP5_PERSONAL_ACTUAL_CLIENT_BOUNDARY_UNVERIFIED; legacy V2 fence unchanged.
+Do not confuse structural state replay, supplied traces, mocked CLI or
+successful CI with actual client-boundary evidence or a live receipt.
+Remaining R04: supported installed-client manual boundary and distinct
+actual readiness/approval/dispatch integration under the same lock,
+exclusive journal and existing shared two-slot budget; exact full CI
+and consolidated no-submit local Pre-A readiness before separate A consent.
+No removal of gate based on caller booleans or synthetic evidence.
+If no supported boundary is established, keep BLOCKED. No additional
+security subsystem, OCR rerun, dependency sweep or new work ID.
+New actual launches/connections/reservations/submissions/model requests 0,
+new actual authority 0, provider usage UNKNOWN. R01-R04 OPEN,
+R05 BLOCKED, R06 NOT_AUTHORIZED, RELEASE HOLD. No main merge.
