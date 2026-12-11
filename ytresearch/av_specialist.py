@@ -609,26 +609,62 @@ def paddle_network_policy():
     return policy
 
 
-def paddle_identity(network_policy=PADDLE_LOCAL_POLICY):
+# The historical profile intentionally has no additional identity fields.
+# A separately selected mitigation is bound to each new job and worker.
+PADDLE_LEGACY_PROFILE = "LEGACY_PINNED_V4"
+PADDLE_MAX640_PROFILE = "TEXT_DET_MAX640_V1"
+PADDLE_PROFILES = (PADDLE_LEGACY_PROFILE, PADDLE_MAX640_PROFILE)
+
+
+def paddle_predict_overrides(profile):
+    if profile == PADDLE_LEGACY_PROFILE:
+        return {}
+    if profile == PADDLE_MAX640_PROFILE:
+        return {"text_det_limit_side_len": 640, "text_det_limit_type": "max"}
+    raise ValueError("AV_PADDLE_INFERENCE_PROFILE")
+
+
+def paddle_ready_marker(profile):
+    paddle_predict_overrides(profile)
+    return "READY" if profile == PADDLE_LEGACY_PROFILE else "READY:" + profile
+
+
+def paddle_identity(network_policy=PADDLE_LOCAL_POLICY, *, profile=PADDLE_LEGACY_PROFILE):
     if network_policy not in (PADDLE_LOCAL_POLICY, PADDLE_PHYSICAL_POLICY, PADDLE_FIREWALL_POLICY):
         raise ValueError("AV_PADDLE_NETWORK_POLICY")
-    return {'engine':'PP_STRUCTURE_V3_LOCAL','versions':{'paddlepaddle':'3.2.0','paddleocr':'3.3.2','paddlex':'3.3.12'},
+    overrides=paddle_predict_overrides(profile)
+    identity={'engine':'PP_STRUCTURE_V3_LOCAL','versions':{'paddlepaddle':'3.2.0','paddleocr':'3.3.2','paddlex':'3.3.12'},
             'python':'3.12.10','device':'cpu','cpu_threads':4,'precision':'fp32',
             'asset_hashes':dict(PADDLE_FILES),'models':sorted(PADDLE_MODELS),
             'projection_schema':PADDLE_PROJECTION,'network_policy':network_policy,
             'chart_model_enabled':False,'automatic_fallback':False}
+    if profile != PADDLE_LEGACY_PROFILE:
+        identity.update(inference_profile=profile,predict_overrides=overrides)
+    return identity
 
 
-def runtime_paddle_identity():
-    return paddle_identity(paddle_network_policy())
+def runtime_paddle_identity(*, profile=PADDLE_LEGACY_PROFILE):
+    return paddle_identity(paddle_network_policy(),profile=profile)
 
 
 def valid_paddle_identity(identity):
-    # Historical physical-isolation records remain byte-compatible and
-    # readable independently of the currently selected execution mode.
-    return identity in (paddle_identity(PADDLE_LOCAL_POLICY),
-                        paddle_identity(PADDLE_PHYSICAL_POLICY),
-                        paddle_identity(PADDLE_FIREWALL_POLICY))
+    # Historical identities remain byte-compatible; accept only exact
+    # known profile/policy combinations, not arbitrary runtime overrides.
+    if not isinstance(identity,dict):
+        return False
+    if "predict_overrides" in identity:
+        overrides=identity["predict_overrides"]
+        if not isinstance(overrides,dict) or type(overrides.get("text_det_limit_side_len")) is not int:
+            return False
+    return any(identity == paddle_identity(policy,profile=profile)
+               for policy in (PADDLE_LOCAL_POLICY,PADDLE_PHYSICAL_POLICY,PADDLE_FIREWALL_POLICY)
+               for profile in PADDLE_PROFILES)
+
+
+def paddle_profile(identity):
+    if not valid_paddle_identity(identity):
+        raise ValueError("AV_PADDLE_INFERENCE_PROFILE")
+    return identity.get("inference_profile",PADDLE_LEGACY_PROFILE)
 
 
 def file_digest(path):
@@ -801,9 +837,10 @@ def validate_paddle_loaded(loaded, skipped, *, table_observed=False):
         raise ValueError('AV_PADDLE_LOADED_MODELS')
 
 
-def selected_worker(asset_root, exchange):
+def selected_worker(asset_root, exchange, *, profile=PADDLE_LEGACY_PROFILE):
     """One owned interpreter in the existing isolated R01 venv; local JSON only."""
     import sys,json,os,platform,struct,importlib.metadata as md
+    overrides=paddle_predict_overrides(profile)
     if sys.version_info[:3]!=(3,12,10) or struct.calcsize('P')!=8 or platform.machine().lower() not in ('amd64','x86_64'):
         raise ValueError('AV_PADDLE_PYTHON_VERSION')
     root=Path(asset_root).absolute();exchange=Path(exchange)
@@ -862,13 +899,15 @@ def selected_worker(asset_root, exchange):
         pipeline=PPStructureV3(paddlex_config=cfg,device='cpu',cpu_threads=4,enable_hpi=False,enable_mkldnn=False,enable_cinn=False,precision='fp32')
         validate_paddle_loaded(loaded,skipped)
         offline_gate()
-        (exchange/'ready').write_text('READY',encoding='ascii')
+        ready_tmp=exchange/'ready.tmp'
+        ready_tmp.write_text(paddle_ready_marker(profile),encoding='ascii')
+        ready_tmp.replace(exchange/'ready')
         for i,line in enumerate(sys.stdin,1):
             req=json.loads(line)
             p=Path(req['frame'])
             if not p.is_file() or p.is_symlink() or file_digest(p)!=req['sha256']:raise ValueError('AV_PADDLE_FRAME_CHANGED')
             offline_gate()
-            results=pipeline.predict(str(p),use_doc_orientation_classify=False,use_doc_unwarping=False,use_textline_orientation=False,use_seal_recognition=False,use_table_recognition=True,use_formula_recognition=True,use_chart_recognition=False,use_region_detection=True,use_table_orientation_classify=True)
+            results=pipeline.predict(str(p),use_doc_orientation_classify=False,use_doc_unwarping=False,use_textline_orientation=False,use_seal_recognition=False,use_table_recognition=True,use_formula_recognition=True,use_chart_recognition=False,use_region_detection=True,use_table_orientation_classify=True,**overrides)
             if len(results)!=1:raise ValueError('AV_PADDLE_RESULT_COUNT')
             validate_paddle_loaded(loaded,skipped,table_observed=bool(results[0]['table_res_list']))
             path=exchange/('%06d.json'%i)
@@ -889,7 +928,9 @@ def selected_worker(asset_root, exchange):
 
 class PaddleWorker:
     """Persistent single local model instance, bounded and monitored by parent."""
-    def __init__(self,root):
+    def __init__(self,root,*,profile=PADDLE_LEGACY_PROFILE):
+        paddle_predict_overrides(profile)
+        self.profile=profile
         self.root=Path(root).absolute();self.proc=None;self.temp=None;self.count=0
     def __enter__(self):
         import subprocess
@@ -899,10 +940,14 @@ class PaddleWorker:
         self.exchange=Path(self.temp.name)
         self.log=(self.exchange/'worker.log').open('wb')
         try:
-            self.proc=subprocess.Popen([str(py),'-I','-B',str(Path(__file__).resolve()),
-                                        '--local-paddle-worker',str(self.root),str(self.exchange)],
-                                        stdin=subprocess.PIPE,stdout=self.log,stderr=subprocess.STDOUT)
+            args=[str(py),'-I','-B',str(Path(__file__).resolve()),
+                  '--local-paddle-worker',str(self.root),str(self.exchange)]
+            if self.profile != PADDLE_LEGACY_PROFILE:
+                args.append(self.profile)
+            self.proc=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=self.log,stderr=subprocess.STDOUT)
             self.wait(self.exchange/'ready',600)
+            if (self.exchange/'ready').read_text(encoding='ascii') != paddle_ready_marker(self.profile):
+                raise ValueError("AV_PADDLE_WORKER_PROFILE_MISMATCH")
             return self
         except BaseException:
             self.close(abort=True)
@@ -1002,5 +1047,6 @@ def selected_events(frame, p):
 
 if __name__=='__main__':
     import sys
-    if len(sys.argv)!=4 or sys.argv[1]!='--local-paddle-worker':raise SystemExit(2)
-    selected_worker(sys.argv[2],sys.argv[3])
+    if len(sys.argv) not in (4,5) or sys.argv[1]!='--local-paddle-worker':raise SystemExit(2)
+    selected_worker(sys.argv[2],sys.argv[3],
+                    profile=sys.argv[4] if len(sys.argv)==5 else PADDLE_LEGACY_PROFILE)

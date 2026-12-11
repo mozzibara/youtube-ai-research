@@ -149,7 +149,11 @@ def verify(root,key):
 
 def prepare(root,source_root,doc,*,ocr=False,language="eng",speech=None,
             sample_ms=1000,max_frames=3000,max_decoded=v.MAX_DECODED,
-            max_evidence_bytes=512*1024**2,scan_timeout=3600,paddle_root=None):
+            max_evidence_bytes=512*1024**2,scan_timeout=3600,paddle_root=None,
+            paddle_profile=sp.PADDLE_LEGACY_PROFILE):
+    sp.paddle_predict_overrides(paddle_profile)
+    s.need(paddle_root is not None or paddle_profile==sp.PADDLE_LEGACY_PROFILE,
+           "AV_PADDLE_PROFILE_REQUIRES_ENGINE")
     root=b.safe_root(root)
     s.recheck(source_root,doc)
     s.need(type(ocr) is bool and isinstance(language,str) and
@@ -163,7 +167,7 @@ def prepare(root,source_root,doc,*,ocr=False,language="eng",speech=None,
     if paddle_root is not None:
         s.need(not ocr,"AV_SINGLE_VISUAL_ENGINE_REQUIRED")
         sp.check_prepared(paddle_root)
-        obj.update(schema="av_job_v5",structure_schema="av_structure_paddle_v1",specialist=sp.runtime_paddle_identity())
+        obj.update(schema="av_job_v5",structure_schema="av_structure_paddle_v1",specialist=sp.runtime_paddle_identity(profile=paddle_profile))
     raw=b.json_bytes(obj)
     key=b.digest(raw)
     base=Path("av-jobs")/key
@@ -173,7 +177,7 @@ def prepare(root,source_root,doc,*,ocr=False,language="eng",speech=None,
     return key
 
 
-def extract_selected(root,base,index,j,paddle_root):
+def extract_selected(root,base,index,j,paddle_root,*,profile=sp.PADDLE_LEGACY_PROFILE):
     from contextlib import ExitStack
     records=[];missing=[];previous=None;raw_total=record_total=0;cached={}
     with ExitStack() as stack:
@@ -193,7 +197,7 @@ def extract_selected(root,base,index,j,paddle_root):
                 if frame["sha256"] in cached:
                     raw=b.read_bytes(b.safe_path(root,base/cached[frame["sha256"]]),limit=sp.PADDLE_RAW_LIMIT)
                 else:
-                    if worker is None:worker=stack.enter_context(sp.PaddleWorker(paddle_root))
+                    if worker is None:worker=stack.enter_context(sp.PaddleWorker(paddle_root,profile=profile))
                     raw=worker.predict(b.safe_path(root,base/frame["path"]),frame["sha256"])
                 rec=sp.projection_record(root,base,frame,raw,previous)
                 b.write_once(root,base/rel,raw)
@@ -205,7 +209,7 @@ def extract_selected(root,base,index,j,paddle_root):
             if not previous["screen_lines"] and not previous["blocks"]:
                 missing.append({"frame_id":frame["id"],"reason":"NO_PADDLE_OBSERVATION"})
     return {"schema":"av_visual_candidates_v2","ocr_requested":True,"language":"kor+eng",
-            "engine":"PP_STRUCTURE_V3_LOCAL","engine_contract":sp.runtime_paddle_identity(),
+            "engine":"PP_STRUCTURE_V3_LOCAL","engine_contract":sp.runtime_paddle_identity(profile=profile),
             "records":records,"missing":missing,"visual_completeness_verified":False}
 
 
@@ -220,7 +224,8 @@ def execute(root,source_root,key,*,resume=False,paddle_root=None):
         selected=job["schema"]=="av_job_v5"
         s.need((paddle_root is not None)==selected,"AV_PADDLE_ROOT_REQUIRED_OR_UNEXPECTED")
         if selected:
-            s.need(job["specialist"] == sp.runtime_paddle_identity(), "AV_PADDLE_NETWORK_POLICY_MISMATCH")
+            profile=sp.paddle_profile(job["specialist"])
+            s.need(job["specialist"] == sp.runtime_paddle_identity(profile=profile), "AV_PADDLE_NETWORK_POLICY_MISMATCH")
             sp.check_prepared(paddle_root)
             sp.offline_gate()
         if exists(root,base/"started"):
@@ -246,7 +251,7 @@ def execute(root,source_root,key,*,resume=False,paddle_root=None):
         if exists(root,base/"visual.json"):
             visual=read(root,base/"visual.json")
         else:
-            visual=(extract_selected(root,base,index,j,paddle_root) if selected else
+            visual=(extract_selected(root,base,index,j,paddle_root,profile=profile) if selected else
                     e.extract(root,base,index,ocr=job["ocr"],language=job["language"],checkpoint=j))
             seal(root,base/"visual.json",visual)
         s.need(visual.get("engine_contract")==job["specialist"] if selected else visual["schema"]=="av_visual_candidates_v1","AV_SPECIALIST_JOB_BINDING")

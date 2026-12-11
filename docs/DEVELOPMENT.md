@@ -6981,3 +6981,83 @@ do not close final historical-lineage acceptance, Gold, R01-R06 or release.
   R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED, RELEASE HOLD.
   Documentation-only append; no product, policy, tests, workflow,
   main merge, actual OCR or provider operation authorized by this record.
+
+### 2026-12-11 — R01 explicit TEXT_DET_MAX640_V1 inference profile
+
+Owner approved formal integration of the observed mitigation, without
+another diagnostic experiment. Primary R01, reproducible required
+native inference failure, not a new engine or threshold sweep. Prior
+executable CI #374 remains the last fully verified executable baseline
+until exact new full Windows/Ubuntu CI is independently reviewed.
+
+- Owner-returned local acceptance and resume reports (SHA-256
+  095dc575135ff17f03f2b51a429dedfd8660bb5a9c5dffd7232a675984807efe,
+  3b45769c6e900ff560210497ca0453cd7575c28c450ed2298968917d7319a286)
+  report 9000 decoded frames, 382 retained frames, 26 unique PNGs,
+  zero policy timing gaps, 7 reviewed evaluation frames, 11 reference
+  types, 8 measured calibration anchors; operator Gold attestation
+  recorded, identity not independently authenticated. Job
+  638c0377ba8589da7267baaa1c48b9fa9ee5efa4dfa8fe4f8109bb0ffe757a30,
+  index 6e07f13d5ccb0ac2730cacfbef75470d095da3f2dfd67b41c4ef946e7c91f472,
+  Gold 5cb823954298a13bb92c25f8544206420254ad83576515ec8fb14c649f4fa311,
+  pre-OCR seal 1f08ed941e7b5d17f6768132773d414f1c78058611c98e323721669f38f71b47.
+  Two actual crashes, no completed OCR checkpoint; owner-returned
+  Windows Application Error records 11232/11237 report phi.dll,
+  0xC0000005, fault offset 0xA3889A, same WER bucket. Existing
+  selected_worker/PaddleWorker source identical between CI #365 and #374.
+- Single-frame crash trace SHA-256
+  a444dc0e8b9cf90bc5deb3a67300023c47b042880456a24ca23abdb47d7cf339:
+  READY, one request, TextDetPredictor -> PaddleInferChainLegacy
+  static_infer.py:260 native run, no return, natural 0xC0000005 exit.
+  Installed phi.dll SHA-256
+  37dbfda161d38a97a1e92e143f554abe35bdc31c70cfbe5923ee28188225dfea,
+  installed RECORD matches; vendor wheel independently unverified.
+  Exact C++ kernel/root cause remains unknown.
+- Actual one-request mitigation report, 8139 bytes, independently
+  hashed SHA-256
+  f70f812e849b7f6d8be50305eb8a77cea276f8cc588a32f83276fc83f83d4b03.
+  Same native f000001 (1920x1080, 120817 bytes, SHA-256
+  b51d1ff23a59d3577880d6e21d48c4f49efa090c11529f952d6be617d821e29e),
+  same pinned assets and phi.dll, existing two TextDet configurations
+  min=736, max_side_limit=4000. Explicit predict overrides max=640
+  observed resize [352,640,3], native run returned, 304 trace events,
+  result saved, natural exit 0; verified diagnostic raw SHA-256
+  9128b8dcf6dc5e6d340467be5672b34cb5ad5ab949561dbf5cbe555d62c0988c.
+  DIAGNOSTIC_REQUEST_PASS_NOT_ACCEPTANCE. No product job writes.
+  This supports the mitigation, not a proved exact native root cause,
+  full video stability, text accuracy or actual table recognition.
+- New explicit job inference profile TEXT_DET_MAX640_V1 binds
+  predict_overrides text_det_limit_side_len=640 and
+  text_det_limit_type=max in the specialist identity and therefore the
+  canonical job key, visual engine contract and sealed manifest.
+  Use extract-video --paddle-root PATH --paddle-profile TEXT_DET_MAX640_V1
+  or prepare(...,paddle_profile=...). Omitted profile retains historical
+  LEGACY_PINNED_V4 behavior and exact serialized identities (including
+  all three network policies); no implicit migration or fallback.
+  Worker subprocess receives the job-selected profile, applies exact
+  overrides to predict and emits a corresponding READY marker; resume
+  uses sealed job identity, not a caller override. Reject unknown or
+  mismatched profile and profile without engine. No model installation,
+  config file edits, native frame resize, thread/precision change,
+  network-policy change, or chart model activation.
+- Scope: av_specialist.py, av_checkpoint.py, av_cli.py,
+  test_av_specialist.py, test_av_acceptance.py, append-only this document.
+  Existing lifecycle tests now cover profile-specific predict arguments
+  and marker, exact legacy/new identity checks for all network policies,
+  rejection of malformed/unknown profile, distinct new job, sealed
+  engine contract, no old manifest mutation, no completed-job relaunch
+  and explicit CLI selector. Actual OCR is NOT executed by standard CI;
+  full new CI remains required. Keep old failed job and diagnostic
+  outputs untouched. Reuse exact original MP4, native scan/frame and
+  pre-OCR Gold review only after verification against new job/source/
+  policy; new profile needs actual independent product OCR output and
+  common quality/preflight, not diagnostic raw import. No further
+  resolution/engine sweep authorized or necessary before that run.
+- No scope policy, pinned model files, dependency, production controller,
+  authorization, transport, workflow or main changes. No new actual
+  inference, AGY/ACP launch/connection, model request, reservation,
+  submission or production write in this development. Historical
+  lineage, rights, actual R04 transport and paired authority remain
+  unverified. New authorization zero, maximum two prospective slots,
+  provider usage UNKNOWN. R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED,
+  RELEASE HOLD.

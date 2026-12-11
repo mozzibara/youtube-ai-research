@@ -19,6 +19,8 @@ class SelectedIntegrationTests(unittest.TestCase):
                          capture_output=True,text=True,timeout=30)
         self.assertEqual(r.returncode,0,r.stderr)
         self.assertIn("--paddle-root",r.stdout)
+        self.assertIn("--paddle-profile",r.stdout)
+        self.assertIn("TEXT_DET_MAX640_V1",r.stdout)
 
     def test_selected_job_checkpoint_bundle_and_tamper(self):
         with tempfile.TemporaryDirectory(prefix="avp",dir=os.environ.get("RUNNER_TEMP") if os.name=="nt" else None) as temp:
@@ -88,6 +90,28 @@ class SelectedIntegrationTests(unittest.TestCase):
                 self.assertEqual(reviewed["screen_text"],original["screen_text"])
                 self.assertEqual((out/base/"manifest.json").read_bytes(),manifest_before)
                 self.assertEqual(fake.predict.call_count,1)
+                # Same source and same sampling; a distinct inference profile
+                # must create a separate job, run OCR there, and keep old bytes.
+                repaired=c.prepare(out,src,doc,paddle_root=root,paddle_profile=sp.PADDLE_MAX640_PROFILE)
+                self.assertNotEqual(repaired,key)
+                self.assertEqual(c.load(out,repaired)[2]["specialist"],
+                                 sp.paddle_identity(profile=sp.PADDLE_MAX640_PROFILE))
+                self.assertFalse((out/"av-jobs"/repaired/"ocr").exists())
+                fake.predict.reset_mock()
+                fake.predict.side_effect=None
+                fake.predict.return_value=raw
+                with patch.object(sp,"PaddleWorker",return_value=fake) as launch:
+                    self.assertEqual(c.execute(out,src,repaired,paddle_root=root)["status"],
+                                     "REVIEW_REQUIRED_COMPLETE")
+                    launch.assert_called_once_with(root,profile=sp.PADDLE_MAX640_PROFILE)
+                self.assertEqual(fake.predict.call_count,1)
+                self.assertEqual(c.verify(out,repaired)["visual_engine_contract"],
+                                 sp.paddle_identity(profile=sp.PADDLE_MAX640_PROFILE))
+                self.assertEqual((out/base/"manifest.json").read_bytes(),manifest_before)
+                with patch.object(sp,"PaddleWorker",side_effect=AssertionError("completed profile relaunched")):
+                    c.execute(out,src,repaired,resume=True,paddle_root=root)
+                with self.assertRaisesRegex(b.BatchError,"AV_PADDLE_PROFILE_REQUIRES_ENGINE"):
+                    c.prepare(out,src,doc,paddle_profile=sp.PADDLE_MAX640_PROFILE)
                 record=c.read(out,base/"visual.json")["records"][0]
                 (out/base/record["raw_path"]).write_bytes(b"{}")
                 with self.assertRaises(b.BatchError):c.verify(out,key)

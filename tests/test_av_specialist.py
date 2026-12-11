@@ -239,7 +239,7 @@ class PaddleFirewallContractTests(unittest.TestCase):
 
 
 class PaddleLoadingLifecycleTests(unittest.TestCase):
-    def run_worker_case(self, case, expected=None):
+    def run_worker_case(self, case, expected=None, *, profile=s.PADDLE_LEGACY_PROFILE):
         # Exact version-specific lifecycle, synthetic models only. No Paddle imports,
         # model weights, network or user environment are used by standard CI.
         import importlib.metadata, io, json, os, sys
@@ -282,6 +282,13 @@ class PaddleLoadingLifecycleTests(unittest.TestCase):
                 def predict(self,path,**kwargs):
                     test.assertTrue((exchange/'ready').is_file())
                     test.assertIs(kwargs['use_table_orientation_classify'],True)
+                    if profile == s.PADDLE_MAX640_PROFILE:
+                        test.assertEqual(kwargs['text_det_limit_side_len'],640)
+                        test.assertEqual(kwargs['text_det_limit_type'],'max')
+                    else:
+                        test.assertNotIn('text_det_limit_side_len',kwargs)
+                        test.assertNotIn('text_det_limit_type',kwargs)
+                    test.assertEqual((exchange/'ready').read_text(encoding='ascii'),s.paddle_ready_marker(profile))
                     predictions.append(path)
                     if case=='fallback':manager[lazy]
                     if case=='bad_owner':self.layout.create_model(models[lazy])
@@ -306,10 +313,10 @@ class PaddleLoadingLifecycleTests(unittest.TestCase):
                  patch.object(s,'check_prepared',return_value=Path(sys.executable)) as assets:
                 if expected:
                     with self.assertRaises(ValueError) as caught:
-                        s.selected_worker(root,exchange)
+                        s.selected_worker(root,exchange,profile=profile)
                     self.assertEqual(str(caught.exception),expected)
                 else:
-                    s.selected_worker(root,exchange)
+                    s.selected_worker(root,exchange,profile=profile)
                     self.assertEqual(assets.call_count,2)
                     self.assertTrue(all(c.kwargs=={'full':True} for c in assets.call_args_list))
             self.assertIs(BasePipeline.create_model,original)
@@ -318,6 +325,58 @@ class PaddleLoadingLifecycleTests(unittest.TestCase):
             self.assertEqual((exchange/'ready').is_file(),case not in ('missing_eager','missing_chart'))
             if expected:self.assertNotIn(lazy,created)
             return created,predictions
+
+    def test_max640_worker_explicit_overrides_and_lazy_table(self):
+        created,predictions=self.run_worker_case('table',profile=s.PADDLE_MAX640_PROFILE)
+        self.assertEqual(set(created),s.PADDLE_MODELS)
+        self.assertEqual(len(predictions),2)
+
+    def test_max640_identity_and_unknown_profile_rejected(self):
+        for policy in (s.PADDLE_LOCAL_POLICY,s.PADDLE_PHYSICAL_POLICY,s.PADDLE_FIREWALL_POLICY):
+            legacy=s.paddle_identity(policy)
+            self.assertNotIn("inference_profile",legacy)
+            self.assertEqual(s.paddle_profile(legacy),s.PADDLE_LEGACY_PROFILE)
+            repaired=s.paddle_identity(policy,profile=s.PADDLE_MAX640_PROFILE)
+            self.assertEqual(repaired,{**legacy,"inference_profile":"TEXT_DET_MAX640_V1",
+                         "predict_overrides":{"text_det_limit_side_len":640,"text_det_limit_type":"max"}})
+            self.assertTrue(s.valid_paddle_identity(repaired))
+            self.assertEqual(s.paddle_profile(repaired),s.PADDLE_MAX640_PROFILE)
+            self.assertFalse(s.valid_paddle_identity({**repaired,"predict_overrides":{"text_det_limit_side_len":736,"text_det_limit_type":"min"}}))
+            self.assertFalse(s.valid_paddle_identity({**repaired,"predict_overrides":{"text_det_limit_side_len":640.0,"text_det_limit_type":"max"}}))
+            with self.assertRaisesRegex(ValueError,"AV_PADDLE_INFERENCE_PROFILE"):
+                s.paddle_profile({**legacy,"inference_profile":"TEXT_DET_MAX640_V1"})
+        with self.assertRaisesRegex(ValueError,"AV_PADDLE_INFERENCE_PROFILE"):
+            s.PaddleWorker(".",profile="UNKNOWN")
+        with self.assertRaisesRegex(ValueError,"AV_PADDLE_INFERENCE_PROFILE"):
+            s.selected_worker(".",".",profile="UNKNOWN")
+
+    def test_worker_launch_argv_and_ready_profile_mismatch(self):
+        import subprocess, sys
+        for profile,marker,accepted in (
+            (s.PADDLE_LEGACY_PROFILE,"READY",True),
+            (s.PADDLE_MAX640_PROFILE,"READY:TEXT_DET_MAX640_V1",True),
+            (s.PADDLE_MAX640_PROFILE,"READY",False),
+        ):
+            worker=s.PaddleWorker(".",profile=profile)
+            with patch.object(s,"offline_gate"),patch.object(s,"check_prepared",return_value=Path(sys.executable)), \
+                 patch("subprocess.Popen") as popen,patch.object(worker,"close") as close, \
+                 patch.object(worker,"wait",side_effect=lambda path,timeout:path.write_text(marker,encoding="ascii")):
+                try:
+                    if accepted:
+                        self.assertIs(worker.__enter__(),worker)
+                        close.assert_not_called()
+                    else:
+                        with self.assertRaisesRegex(ValueError,"AV_PADDLE_WORKER_PROFILE_MISMATCH"):
+                            worker.__enter__()
+                        close.assert_called_once_with(abort=True)
+                    popen.assert_called_once()
+                    args=popen.call_args.args[0]
+                    self.assertEqual(args[1:3],["-I","-B"])
+                    self.assertEqual(args[4],"--local-paddle-worker")
+                    self.assertEqual(args[7:],[profile] if profile==s.PADDLE_MAX640_PROFILE else [])
+                finally:
+                    worker.log.close()
+                    worker.temp.cleanup()
 
     def test_lecture_needs_no_unused_lazy_model(self):
         created,predictions=self.run_worker_case('lecture')
