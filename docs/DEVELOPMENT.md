@@ -7297,3 +7297,56 @@ implementation changes, no new workflow, no live approval, reservation,
 launch, connection or request. R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED,
 RELEASE HOLD; provider usage UNKNOWN. Verify new exact policy transition
 CI before any further implementation. No main merge.
+
+### 2026-12-11 — FINAL_SCOPE_V5 exact CI #381 independently verified freeze
+
+Policy/CI baseline HEAD 638c83f207cfbf583daec3fc04ab71be6655f092,
+tree fdd09cd44add70887bc264d44156e72e98a1a601, V5 policy pin
+333b21c5bf6d71151c696d7375d7493287c0dae3. Run 48716307958,
+attempt 1, completed SUCCESS 2026-12-11T05:05:17Z. Actual checkout
+b8492c02f64ed17a6ca2b02872169c908672073a, parents main
+0b56dbec10c55c310e4e29cd357645af899c05ea and exact HEAD.
+Untruncated recursive tree comparison: 202 blobs, 83 product blobs
+unchanged from executable CI #378, no checkout path/mode/blob delta.
+Only policy, agent instructions, checker, workflow pin and development
+history changed since #378. PR #31 OPEN Draft, no main merge.
+
+Public audit job 149751616527 SUCCESS, 202 files/0 violations;
+FINAL_SCOPE_PASS changed=2 locked_policy=333b21c5bf6d71151c696d7375d7493287c0dae3.
+Windows job 149751675532: 937/937 PASS, 743.285s.
+Ubuntu job 149751675548: 927 PASS + 10 expected Windows-only skips,
+138.475s. No failures/errors, identical 937 unique test identifiers on
+both platforms and against #378; no additions/removals or skip drift.
+PairedOfflineTests 39/39 each; max640 and existing selected integration
+tests PASS; Phase 5E 16/16 and Phase 5F 7/7 each; all standalone
+preflight and required workflow steps successful.
+
+Exact ASCII WP5_OFFLINE_ACCEPTANCE log payloads, independently hashed:
+Windows 21118 bytes,
+e613eaf1c98823f6050f8a142f0d396edf5e741f2ca04f8de448f35b40315ec2;
+Ubuntu 2470 bytes,
+098c04a6112fb3086933a5acdd625275995766c6e539f936e90a6039bedfe817.
+Unique payload/hash, CI context and suite counts match; 20 Windows
+and one Linux raw evidence records exactly match nested evidence.
+Independently re-evaluated nine Windows and one Ubuntu structural
+predicates, all true and equal product checks. Six native faults,
+four Windows and one Linux crash stages PASS; parent handle 231
+before and all eight samples, delta 0. Disposable ledger consumed/
+reserved 2, remaining 1, reopen attempts 0. No unsafe affirmative
+live/approval/reservation/replay or nonzero request fields found in
+the checked Acceptance objects. No downloadable artifacts; logs
+are the evidence source. Independent structural re-evaluation is
+not a second native execution or full Python reducer rerun.
+Internal VERIFY_EXTERNALLY and PENDING_EXACT_FULL_CI labels remain
+unchanged; this external review confirms exact full CI and audit.
+No regression correction needed.
+
+Freeze #381 as verified V5 policy/regression baseline; #378 remains
+actual max640 executable evidence baseline. No additional OCR or
+enterprise security development required. This record is documentation
+only; the existing V2 transport fence remains closed. Prospective
+personal manual contract requires actual supported client boundary,
+separate explicit slot approval and real evidence, not supplied flags.
+New actual launches/connections/requests/reservations/submissions 0,
+new authority 0, prospective max 2; provider usage UNKNOWN.
+R01-R04 OPEN, R05 BLOCKED, R06 NOT_AUTHORIZED, RELEASE HOLD.
