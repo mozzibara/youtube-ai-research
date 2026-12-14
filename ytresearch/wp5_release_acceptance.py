@@ -775,6 +775,81 @@ def personal_manual_context_locked(root,av_root,source_root,job_id,contract_sha,
         return contract,readiness,gold,avc.read(av_root,base/"visual-index.json")
 
 
+def personal_manual_prepare(root,av_root,source_root,evidence_root,job_id):
+    """One no-submit preparation using existing evidence and both locks.
+
+    Only the two existing AV preparation sidecars may be sealed. Owner
+    notes remain observations. Neither actual approval nor a personal
+    production record is written, and no installed client is executed.
+    """
+    from . import av_speech as m, av_checkpoint as avc
+    from . import wp5_tui_launch as tui
+    root,av_root,source_root,evidence_root=map(b.safe_root,
+                                              (root,av_root,source_root,evidence_root))
+    # Preserve existing source/AV/production root layout. Only the
+    # private supplied review evidence must be separate from each.
+    m.require(all(not evidence_root.is_relative_to(path) and
+                  not path.is_relative_to(evidence_root)
+                  for path in (root,av_root,source_root)),
+              "PERSONAL_PREPARE_ROOT_SEPARATION")
+    names={"prepare.json","gold.json","rights.json","gold-review.json",
+           "paddle-review.json","owner.json"}
+    # Read exactly the supplied evidence names. No history or full config
+    # supplied by the caller can replace the current shared inventory.
+    inputs=m.read_evidence(evidence_root,names)
+    owner=m.strict_json(inputs.pop("owner.json"))
+    m.fields(owner,("schema","owner","source_provenance_note","cost_setting_note",
+                    "access_scope_note","manual_submission","sandbox",
+                    "permission_bypass","no_extra_paid_usage"),"PERSONAL_OWNER_FIELDS")
+    m.require(owner["schema"]=="wp5_personal_owner_notes_v1","PERSONAL_OWNER_SCHEMA")
+    prep=m.strict_json(inputs["prepare.json"])
+    m.fields(prep,("executable_sha256","code_head","ci_run_id","timeout_seconds"),
+             "PREPARE_FIELDS")
+    with c.controller_lock(root) as root:
+        history=p.paired_history_locked(root)
+        av_root,base,_=avc.load(av_root,job_id)
+        with avc.owner(av_root,base):
+            source=avc.read(av_root,base/"source.json")
+            source_sha=source["visual"]["sha256"]
+            prior={x["media_sha256"] for x in history["reservations"]+history["claimed_batches"]}
+            m.require(source_sha not in prior,"HISTORICAL_MEDIA_REUSE")
+            tui.resolve(prep["executable_sha256"])
+            config={**owner,"schema":m.PERSONAL_CONFIG_SCHEMA,
+                    "source_sha256":source_sha,
+                    "executable_sha256":prep["executable_sha256"],
+                    "history_sha256":m.digest(history)}
+            inputs.update({"config.json":b.json_bytes(config),"history.json":b.json_bytes(history)})
+            proposal,artifacts=m.prepare_artifacts(av_root,source_root,job_id,inputs)
+            contract=proposal["contract"];contract_sha=proposal["contract_sha256"]
+            m.personal_config(contract,contract_sha,config)
+            gold=m.strict_json(artifacts["gold.json"])
+            local=m.architecture_local(av_root,job_id,contract,contract_sha)
+            extension=m.architecture_contract(contract,contract_sha,local)
+            arch={"architecture-contract.json":b.json_bytes(extension),
+                  "local-observations.json":b.json_bytes(local)}
+            index=avc.read(av_root,base/"visual-index.json")
+            preflight=m.architecture_input_preflight(local,gold,index)
+            m.require(preflight["ready"],"PERSONAL_INPUT_PREFLIGHT")
+            m.require(not any(b.safe_path(av_root,m.pair_dir(job_id,contract_sha,phase)).exists()
+                              for phase in ("review-a","compare","production-compare",
+                                            "architecture-merge","architecture-compare")),
+                      "PERSONAL_READINESS_AFTER_A")
+            # Validate any prior immutable sidecars before creating either.
+            # A crash/partial seal remains a blocker, never repaired here.
+            for phase,expected in (("prepare",artifacts),("architecture-prepare",arch)):
+                if b.safe_path(av_root,m.pair_dir(job_id,contract_sha,phase)).exists():
+                    m.require(m.read_sidecar(av_root,job_id,contract_sha,phase)==expected,
+                              "SIDECAR_CONFLICT")
+            m.seal_sidecar(av_root,job_id,contract_sha,"prepare",artifacts)
+            m.seal_sidecar(av_root,job_id,contract_sha,"architecture-prepare",arch)
+    # Re-open using the ordinary Pre-A path, not an alternate readiness
+    # predicate. Any intervening history/source change fails closed.
+    report=personal_manual_pre_a(root,av_root,source_root,job_id,contract_sha)
+    return {**report,"contract_sha256":contract_sha,
+            "preparation_sidecars":["prepare","architecture-prepare"],
+            "owner_notes_supplied_only":True,"production_records_written":False}
+
+
 def personal_manual_readiness(root,av_root,source_root,job_id,contract_sha):
     """Read-only V5 candidate readiness under the existing shared lock."""
     with c.controller_lock(root) as root:

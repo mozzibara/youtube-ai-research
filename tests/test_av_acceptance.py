@@ -322,6 +322,20 @@ class SelectedIntegrationTests(unittest.TestCase):
                 "source_provenance_note":"synthetic test","cost_setting_note":"subscription only",
                 "access_scope_note":"ordinary permissions","manual_submission":True,
                 "sandbox":True,"permission_bypass":False,"no_extra_paid_usage":True})
+            # New consolidated preparation derives the existing config and
+            # current history, not a caller-authored substitute.
+            owner={k:v for k,v in m.strict_json((inputs/"config.json").read_bytes()).items()
+                   if k not in ("schema","source_sha256","executable_sha256","history_sha256")}
+            owner["schema"]="wp5_personal_owner_notes_v1"
+            put("owner.json",owner)
+            prepare_argv=["extract-export",key,"--root",str(out),"--source-root",str(src),
+                          "--paired-production-root",str(production),"--paired-evidence-root",
+                          str(inputs),"--paired-phase","personal-prepare"]
+            def prepare_cli(expected):
+                stream=StringIO()
+                with redirect_stdout(stream):
+                    self.assertEqual(av_cli.main(prepare_argv),expected)
+                return json.loads(stream.getvalue())
             # The original 1 fps fixture has no frame in [299500,300000).
             # Keep its failure path: architecture preparation can report a
             # blocker, but actual Pre-A must not create a proposal from it.
@@ -348,6 +362,7 @@ class SelectedIntegrationTests(unittest.TestCase):
                 self.assertEqual(rejected["failure_code"],"AGY_V2_PERSONAL_INPUT_PREFLIGHT")
                 self.assertNotIn("proposal",rejected)
                 self.assertFalse((production/prod.PAIRED_V2).exists())
+                self.assertEqual(prepare_cli(1)["failure_code"],"AGY_V2_PERSONAL_INPUT_PREFLIGHT")
 
             # Positive structural path: same sealed video/index/OCR, a
             # distinct synthetic Gold partition with the brief interval
@@ -366,7 +381,32 @@ class SelectedIntegrationTests(unittest.TestCase):
             put("gold-review.json",{**data["gold-review.json"],"gold_sha256":m.digest(personal_gold)})
             put("paddle-review.json",{**data["paddle-review.json"],
                 "gold_sha256":m.digest(personal_gold),"quality_sha256":m.digest(personal_quality)})
+            with patch.object(tui.shutil,"which",side_effect=which):
+                # Bad notes and overlapping evidence roots must not create
+                # sidecars. Caller-supplied history/config are ignored.
+                put("owner.json",{**owner,"permission_bypass":True})
+                self.assertEqual(prepare_cli(1)["failure_code"],"AGY_V2_PERSONAL_CONFIG_BINDING")
+                put("owner.json",owner)
+                arg_pos=prepare_argv.index("--paired-evidence-root")+1
+                prepare_argv[arg_pos]=str(src)
+                self.assertEqual(prepare_cli(1)["failure_code"],"AGY_V2_PERSONAL_PREPARE_ROOT_SEPARATION")
+                prepare_argv[arg_pos]=str(inputs)
+                old_history=(inputs/"history.json").read_bytes()
+                old_config=(inputs/"config.json").read_bytes()
+                put("history.json",{"not":"current history"})
+                put("config.json",{"not":"canonical config"})
+                combined=prepare_cli(0)
+                self.assertTrue(combined["proposal_is_not_consent"])
+                self.assertFalse(combined["production_records_written"])
+                self.assertFalse(combined["live_execution_authorized"])
+                self.assertEqual(combined["authorized_reservations"],0)
+                self.assertEqual(combined["pre_a_observations"]["status"],"BLOCKED_NOT_ACTUAL_READY")
+                self.assertEqual(combined["preparation_sidecars"],["prepare","architecture-prepare"])
+                self.assertEqual(combined["history_sha256"],m.digest(history))
+                (inputs/"history.json").write_bytes(old_history)
+                (inputs/"config.json").write_bytes(old_config)
             valid_sha=run("prepare")["contract_sha256"]
+            self.assertEqual(combined["contract_sha256"],valid_sha)
             self.assertNotEqual(valid_sha,personal_sha)
             personal_sha=valid_sha
             valid=run("architecture-prepare",personal_sha)["input_preflight"]
@@ -396,6 +436,97 @@ class SelectedIntegrationTests(unittest.TestCase):
                 self.assertNotIn("--dangerously-skip-permissions",obs["requested_arguments"])
                 exe.write_bytes(b"changed executable")
                 self.assertEqual(cli(1)["failure_code"],"WP5_TUI_EXECUTABLE_CHANGED")
+                self.assertEqual(prepare_cli(1)["failure_code"],"WP5_TUI_EXECUTABLE_CHANGED")
+            # Close the remaining offline connection from the existing
+            # personal reducer into the actual native-bundle comparison.
+            # All 14 records below exist ONLY in memory, not the real
+            # shared journal; no actual stage, consent or receipt.
+            from ytresearch import wp5_authorization as auth
+            contract,_,_,ext,local_personal=m.load_architecture_preparation(out,src,key,personal_sha)
+            raw_a,raw_b=b.json_bytes(capture("A")),b.json_bytes(capture("B"))
+            obj=m.parse("B",raw_b)
+            native_personal={"contract_sha256":personal_sha,"response_sha256":b.digest(raw_b),
+                "windows":[]}
+            for g in personal_gold["windows"]:
+                f=m.first_frame(index,g)
+                pos=next(i for i,r in enumerate(obj["visual_events"])
+                         if r["start_ms"]<=f["time_ms"]<r["end_ms"])
+                box=[0,0,f["width"],f["height"]]
+                native_personal["windows"].append({"window_id":g["id"],"event_index":pos,
+                    "frame_id":f["id"],"frame_sha256":f["sha256"],"bbox":box,
+                    "crop_rgb_sha256":m.crop_digest(out,base,f,box),"claims_reviewed":True})
+            records=[]
+            def state():
+                return prod.personal_manual_reduce(contract,personal_sha,ready,personal_gold,index,records)
+            def add(slot,action,evidence):
+                rec,_=prod.personal_manual_transition(contract,personal_sha,ready,personal_gold,index,
+                    records,slot,action,evidence,state()["tip_sha256"])
+                records.append(rec)
+                return m.digest(rec)
+            for slot,raw,operator in (("A",raw_a,{"synthetic_fixture":"A"}),
+                                       ("B",raw_b,native_personal)):
+                previous=state()
+                proposal=auth._personal_manual_proposal(contract,personal_sha,ready,slot,
+                    previous["tip_sha256"],None if slot=="A" else previous["links"]["A"]["REVIEW"])
+                approval=add(slot,"APPROVE",{"proposal":proposal,"consent":{
+                    "proposal_sha256":m.digest(proposal),"actor":"fixture",
+                    "reason":"Synthetic comparison rehearsal only","confirmation":"APPROVE ONE "+slot}})
+                attempt=("a" if slot=="A" else "b")*64
+                reserved=add(slot,"RESERVE",{"approval_sha256":approval,"attempt_sha256":attempt})
+                media=[{"name":"fixture.mp4"}]
+                observation={"schema":"wp5_personal_manual_stage_v1",
+                    "session_sha256":("2" if slot=="A" else "3")*64,
+                    "prompt_sha256":b.digest(m.PROMPTS[slot].encode("utf-8")),
+                    "attachment_sha256":source_sha,"executable_sha256":exe_sha,
+                    "observed_model":m.MODEL,"observed_effort":m.EFFORT,
+                    "media_envelope_sha256":m.digest(media),"access_scope_review_pass":True,
+                    "cost_review_pass":True,"no_substitution":True}
+                trace=b"\n".join(b.json_bytes(r).strip() for r in (
+                    {"type":"USER_INPUT","source":"USER_EXPLICIT","status":"DONE",
+                     "content":m.PROMPTS[slot],"media":media},
+                    {"type":"PLANNER_RESPONSE","source":"MODEL","status":"DONE",
+                     "content":raw.decode("utf-8")}))
+                staged=add(slot,"STAGE",{"reservation_sha256":reserved,"attempt_sha256":attempt,
+                    "observation":observation})
+                intent=add(slot,"INTENT",{"stage_sha256":staged,"attempt_sha256":attempt,
+                    "session_sha256":observation["session_sha256"],"manual_confirmation":"SUBMIT ONE "+slot})
+                captured=add(slot,"CAPTURE",{"capture":tui.personal_capture_payload(
+                    contract,personal_sha,slot,observation,intent,trace,trace)})
+                receipt=state()["links"][slot]["receipt"]
+                settled=add(slot,"SETTLE",{"capture_sha256":captured,"receipt_sha256":receipt,
+                    "inactive_confirmed":True})
+                supplied=review(slot,raw,m.digest(operator))
+                supplied.pop("containment_review_pass")
+                supplied.update(schema=m.PERSONAL_REVIEW_SCHEMA,contract_sha256=personal_sha,
+                                receipt_sha256=receipt,access_scope_review_pass=True)
+                add(slot,"REVIEW",{"settlement_sha256":settled,"review":supplied,
+                                   "operator_review":operator})
+            self.assertEqual(state()["states"],{"A":"REVIEW_PASS","B":"REVIEW_PASS"})
+            self.assertEqual(state()["consumed_slots"],2)
+            hybrid_personal=m.architecture_merge(local_personal,obj)
+            architecture_review={"schema":"av_architecture_native_review_v1",
+                "architecture_contract_sha256":m.digest(ext),"gold_blind":True,
+                "reviewer_identity_sha256":"9"*64,
+                "candidates":{k:{"candidate_sha256":m.digest(v),"native_claims_reviewed":True,
+                    "semantic_review_pass":True,"critical_fabrication_count":0}
+                    for k,v in (("P",local_personal),("B",obj),("H",hybrid_personal))}}
+            compared=release.personal_manual_comparison_rehearsal(
+                out,src,key,personal_sha,ready,records,architecture_review)
+            self.assertEqual(set(compared["common_scores"]),{"P","B","H"})
+            self.assertEqual(compared["speech_delta"],0)
+            self.assertEqual(compared["engine_selection_candidate"],"BLOCKED_QUALITY")
+            self.assertTrue(compared["structural_rehearsal_only"])
+            self.assertFalse(compared["actual_settlement_verified"])
+            self.assertFalse(compared["live_execution_authorized"])
+            self.assertEqual(compared["model_requests"],0)
+            self.assertEqual(compared["rehearsal_journal_tip_sha256"],state()["tip_sha256"])
+            with self.assertRaisesRegex(b.BatchError,"PERSONAL_PAIR_NOT_REVIEWED"):
+                release.personal_manual_comparison_rehearsal(
+                    out,src,key,personal_sha,ready,records[:-1],architecture_review)
+            with self.assertRaisesRegex(b.BatchError,"ARCH_REVIEW_SCOPE"):
+                release.personal_manual_comparison_rehearsal(
+                    out,src,key,personal_sha,ready,records,
+                    {**architecture_review,"gold_blind":False})
             self.assertEqual(prod.inspect(production),before)
             self.assertFalse((production/prod.PAIRED_V2).exists())
             self.assertEqual((out/base/"manifest.json").read_bytes(),original)

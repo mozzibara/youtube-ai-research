@@ -7709,3 +7709,100 @@ settlement and independent REVIEW_PASS. New actual AGY/ACP launches,
 connections, approvals, reservations, submissions and model requests
 0; provider usage UNKNOWN. R01-R04 OPEN (R04 actual activation BLOCKED),
 R05 BLOCKED, R06 NOT_AUTHORIZED, RELEASE HOLD. No main merge.
+
+
+### 2026-12-14 — R04 consolidated no-submit personal preparation and remaining contract disposition
+
+Primary work ID R04. Unmet concrete criterion: reduce the existing
+history/prepare/architecture-prepare/personal-pre-a sequence to one
+explicit local preparation, and cover the existing personal rehearsal
+chain through common native-bundle comparison in the integration test.
+No actual client boundary established by this change. The frozen #388
+independently verified executable baseline remains historical; #389
+run 49194327852 on documentation HEAD
+f1fefd0b71dac12839481e6e6bed5e92c8f45420 completed SUCCESS. Original job
+logs: public 151336615019 202/0, FINAL_SCOPE_PASS changed=10, checkout
+2f5509c5efdb0b9d4e4e6ae9626957d9d54f3a8b; Windows 151336667470 947 PASS
+1014.853s, Ubuntu 151336667402 937 PASS + 10 skips 223.572s, both
+947 unique IDs. This is metadata and log summary verification of #389,
+not a fresh full independent Acceptance hash/predicate certification.
+
+New extract-export --paired-phase personal-prepare requires the
+existing AV job id/root, original source root, existing shared
+production root and separate private supplied review evidence root.
+No prior contract hash is supplied to this phase. Example (placeholders,
+not permission to operate):
+    python -m ytresearch extract-export JOB_ID --root AV_ROOT --source-root SOURCE_ROOT --paired-production-root EXISTING_PRODUCTION_ROOT --paired-evidence-root REVIEW_ROOT --paired-phase personal-prepare
+
+Exactly six named input files are read from REVIEW_ROOT:
+- prepare.json: executable_sha256, code_head, ci_run_id, timeout_seconds
+  (same existing preparation fields; expected current executable hash
+  and exact separately reviewed CI candidate, no client launch).
+- gold.json: existing reviewed Gold for the exact source; no re-review
+  or Gold creation by this command.
+- rights.json, gold-review.json, paddle-review.json: existing exact
+  owner/human review schemas and hashes, no manufactured approval.
+  The supplied P quality hash must match recomputed existing evidence
+  quality; poor P quality alone is not a structural preflight veto.
+- owner.json: schema wp5_personal_owner_notes_v1; owner,
+  source_provenance_note, cost_setting_note, access_scope_note,
+  manual_submission, sandbox, permission_bypass, no_extra_paid_usage.
+  These are explicit supplied observations, not independent proof.
+  Existing personal config validation enforces nonempty bounded notes,
+  manual_submission/sandbox/no_extra_paid_usage true and
+  permission_bypass false; no assumption of effective permission or
+  billing. No caller-supplied history/config can replace derived values.
+
+Reuse current controller lock then AV owner lock, terminal legacy
+inventory, prior media exclusion, installed executable hash-only
+resolve, exact existing prepare_artifacts and personal_config.
+Private evidence root is disjoint from source/AV/production roots;
+existing other root layout preserved. Derive canonical history/config
+from current data, use sealed local source/bundle/native index,
+predeclared reviewed Gold and P evidence. Validate both sidecars and
+preflight before sealing. Only the existing prepare and
+architecture-prepare AV sidecars are written; prior partial/conflicting
+sidecars fail closed and are not repaired, exact sealed sidecars can
+be reused. No production event/receipt, no OCR inference, no media
+acquisition, no client launch or model request. Ordinary personal
+Pre-A reopens and validates the sealed evidence and current history
+after lock release; intervening inconsistency stops. Its proposal is
+not consent and its checkout is an observation, not remote CI proof.
+A new contract hash is returned; personal-status and personal-pre-a
+remain unchanged for later read-only checks.
+
+Minimum changed files: ytresearch/wp5_release_acceptance.py,
+ytresearch/av_cli.py, tests/test_av_acceptance.py, this append.
+Extend existing SelectedIntegrationTests fixture, retaining original
+negative/positive Pre-A cases; assert consolidated negative missing
+frame, permission bypass rejection, evidence root overlap rejection,
+ignored caller history/config, exact same contract and both sealed
+sidecars, no journal change, no additional OCR, changed executable
+rejection. Add in-memory 14-record A/B rehearsal of existing reducer,
+strict raw traces, review receipt binding, native crop binding and
+common P/B/H comparison; assert quality-blocked candidate, no actual
+settlement/authority, incomplete B chain and non-gold-blind review
+rejection. No new work ID, format, ledger or test deletion. Closure
+requires exact new full CI and independent Acceptance review; no local
+test execution claimed.
+
+R04 remaining disposition: existing structural proposal, approval,
+reserve, stage, intent, capture, settle, review, shared journal replay
+and capture-file import remain offline implemented; actual writer
+integration remains deliberately dormant. Consolidated preparation
+and comparison coverage are the current bounded offline changes.
+Actual supported installed client access/attachment/fresh-session/
+submission boundary, cost setting and source lineage/human evidence
+cannot be independently accepted here. An actual versioned readiness/
+authority and writer entry must enforce that accepted boundary before
+any reservation or submission-capable action; no boolean, supplied
+note, fixture or synthetic receipt can enable it. Do not claim the
+remaining actual-dependent contract implemented or activate it merely
+because offline CI passes. Keep both existing hard fences. Do not
+repeat OCR, historical surveys, diagnostics or add a second budget.
+R01-R04 OPEN, actual R04 activation BLOCKED; R05 BLOCKED,
+R06 NOT_AUTHORIZED. Maximum two prospective shared project attempt
+slots, one concurrent, manual, zero retry, separate B approval after
+actual A REVIEW_PASS. No real AGY/ACP launch, connection, approval,
+reservation, submission or model request; provider usage UNKNOWN;
+RELEASE HOLD. No main merge.
