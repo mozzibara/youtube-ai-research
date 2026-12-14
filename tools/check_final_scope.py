@@ -31,8 +31,8 @@ def git(*args):
 
 
 V1_PIN = "ccb2c2b5871706d53470b8998d077bc4bbe75ac5"
-PREVIOUS_PIN = "0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1"
-TRANSITION_BASE = "cadce1ce797b36cdc06f19b68b7687090da1a259"
+PREVIOUS_PIN = "333b21c5bf6d71151c696d7375d7493287c0dae3"
+TRANSITION_BASE = "e466c85fb0db63a854cbf99b5a2b14e2b19b4cec"
 POLICY_PATHS = frozenset({"docs/FINAL_SCOPE.md", "AGENTS.md", "tools/check_final_scope.py"})
 
 
@@ -41,7 +41,7 @@ def expected_workflow(raw, pin):
     old = f"git show {PREVIOUS_PIN}:tools/check_final_scope.py | python - {PREVIOUS_PIN}".encode("ascii")
     new = f"git show {pin}:tools/check_final_scope.py | python - {pin}".encode("ascii")
     if raw.count(old) != 1 or raw.count(PREVIOUS_PIN.encode("ascii")) != 2:
-        raise ValueError("SCOPE_V5_WORKFLOW_ANCHOR")
+        raise ValueError("SCOPE_V6_WORKFLOW_ANCHOR")
     return raw.replace(old, new, 1)
 
 def names(raw):
@@ -51,14 +51,15 @@ def names(raw):
 def main(pin):
     if len(pin) != 40 or any(c not in "0123456789abcdef" for c in pin):
         raise ValueError("SCOPE_PIN_INVALID")
-    git("merge-base", "--is-ancestor", V1_PIN, PREVIOUS_PIN)
+    git("merge-base", "--is-ancestor", V1_PIN, "0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1")
+    git("merge-base", "--is-ancestor", "0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1", PREVIOUS_PIN)
     git("merge-base", "--is-ancestor", PREVIOUS_PIN, TRANSITION_BASE)
     git("merge-base", "--is-ancestor", pin, "HEAD")
     if git("rev-parse", pin + "^").decode("ascii").strip() != TRANSITION_BASE:
-        raise ValueError("SCOPE_V5_TRANSITION_PARENT")
+        raise ValueError("SCOPE_V6_TRANSITION_PARENT")
     transition = names(git("diff", "--name-only", "--no-renames", "-z", TRANSITION_BASE, pin))
     if transition != POLICY_PATHS:
-        raise ValueError("SCOPE_V5_TRANSITION_PATHS")
+        raise ValueError("SCOPE_V6_TRANSITION_PATHS")
     changed = names(git("diff", "--name-only", "--no-renames", "-z", pin, "HEAD"))
     deleted = names(git("diff", "--name-only", "--no-renames", "--diff-filter=D", "-z", pin, "HEAD"))
     disallowed = changed - MUTABLE - {WORKFLOW}

@@ -1,12 +1,16 @@
-# Final product scope lock (v5, personal source-faithful video extraction)
+# Final product scope lock (v6, minimal personal source-faithful video extraction)
 
-Status: ACTIVE / LOCKED. Owner amendment: 2026-12-11 (KST).
+Status: ACTIVE / LOCKED upon exact V6 pin transition. Owner amendment: 2026-12-14 (KST).
+FINAL_SCOPE_V6 / PERSONAL_EXTRACTION_SCOPE_V2 / MINIMAL_PRODUCT_COMPLETION_V1.
 Canonical remaining scope for PR #31, feature/wp1-research-batch.
-The owner explicitly approved personal-use extraction scope reduction and
-repository policy transition. FINAL_SCOPE_V4 is preserved at immutable
-policy commit 0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1; its historical decisions, records and
-implementation are not rewritten. V5 supersedes its prospective product
-backlog and mandatory acceptance sequencing only as specified below.
+The owner explicitly approved recommendation A: minimal personal product
+completion, development exclusions, consolidated verification, combined
+representative coverage and conditional limited personal pilot.
+FINAL_SCOPE_V5 is preserved at immutable policy commit
+333b21c5bf6d71151c696d7375d7493287c0dae3; V4 at 0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1.
+V6 supersedes prospective development and acceptance only as explicitly
+specified here; all historical decisions, records and executable
+contracts remain intact. No pilot, actual operation or release is approved.
 No actual AGY/ACP launch, connection, submission, acquisition, approval
 or reservation authorized by this amendment. RELEASE HOLD.
 
@@ -37,6 +41,40 @@ outputs, source/receipt identity, bounded resources, no clobber, recoverable
 checkpoints and duplicate/cost controls. Do not implement a permission
 bypass, fake evidence, or claim security properties not verified.
 
+## 1A. Minimal product completion and stop rules (V6)
+
+The product is the existing single-video CLI, not a research platform.
+Its functional classification F01-F10 is descriptive only, not new
+work IDs: URL/local MP4, speech, screen/slides, code/terminal, equations,
+tables/charts/diagrams, timeline, existing export, pause/resume, and
+manual AGY/result collection. R01-R06 are the only development IDs.
+The existing five extract-* commands and formats remain the interface.
+No web/GUI, new format, service, multi-user, deployment or release automation.
+
+Exclude standalone security development AND separate security acceptance:
+firewalls, network adapters, physical isolation, OS isolation proofs,
+custom sandboxes/VMs/containers, enterprise trust/attestation, supply-chain
+audits, gateways/hooks. Use LOCAL_PINNED_MODELS_V1 and ordinary supported
+client permission settings. Freeze general ConPTY/ACP/native automation,
+77-source research, multi-worker queues, enterprise approvals/settlement,
+separate recovery/audit platforms and claim/report research features.
+Keep existing code/tests and history; use shared dependencies as needed.
+No cleanup project, deletion, restructuring, generic refactor or rewrite.
+Normal file permissions, intended input identity, Gold separation,
+original bytes/timing, consent, cost/duplicate controls and basic
+checkpoint recovery are functional minimums, not a new security project.
+
+Every change must identify (1) one existing primary R01-R06 criterion,
+(2) a concrete defect, missing mandatory function or observed blocker,
+(3) why existing code/tests/evidence cannot already resolve it, and
+(4) finite closure evidence. Stop at satisfaction; no speculative
+improvements, diagnostics, synthetic infrastructure, new model/engine
+sweeps or abstraction layers. Existing exact path allowlist remains
+binding: any new module or dependency outside it requires separate
+scope approval; necessity alone does not grant it. Only minimum changes
+within allowed paths for concrete criteria. No new Work IDs.
+Existing Linear BAK-2..BAK-7 are tracking aliases, not extra scope.
+
 ## 2. Verified baseline and completed work (do not repeat)
 
 Executable CI #378 HEAD 634accc9ae811f0997c2b14b7fc924d0672c161e,
@@ -45,6 +83,13 @@ attempt 1. Windows 937 PASS, Ubuntu 927 PASS + 10 expected skips,
 39/39 paired offline tests each, public audit 202/0, prior scope PASS,
 21 raw Acceptance evidence records independently matched and checked.
 See append-only DEVELOPMENT.md for full hashes and limitations.
+CI #391 executable HEAD 9f8ad89e0cf889a59a70e44ea01e7be3d19deaa7,
+run 49217017694, independently verified Windows 947 PASS / Ubuntu
+937 PASS + 10 skips, 48/48 paired offline tests each. Documentation
+freeze HEAD e466c85fb0db63a854cbf99b5a2b14e2b19b4cec, CI #392 run 49223543010 all three jobs SUCCESS;
+metadata and job steps checked, not a new independent raw Acceptance
+audit. Reuse #391 execution evidence only after exact source/test
+identity is confirmed. Actual personal Writer remains BLOCKED.
 CI #374 remains historical. Prior CI #303/308/316/319 and WP1-WP5
 foundations, all earlier tests, ledger and old jobs are maintenance-only.
 No new tests or code unless necessary for a concrete remaining criterion.
@@ -75,7 +120,11 @@ R01-R06 remain exhaustive. No new project, work ID or optional task.
 First complete minimum R04 manual comparison readiness (offline and
 no-submit), then R06 bounded early A/B feasibility, then select a route
 and complete only its actual deficiencies under R01-R03 and R05.
-R06 final release is distinct from R06 early feasibility. No need
+R06 final release is distinct from R06 early feasibility. Track the
+four steps through existing BAK-2/3 (R04), BAK-4 (R06 early pair),
+BAK-5/6 (R01-R03 selected route), BAK-7 (R05/R06 final).
+No work on losing routes beyond maintaining existing compatibility.
+No need
 to make the losing P baseline pass before A or before selecting B/hybrid.
 
 ### R04 - Minimum personal-use manual AGY comparison readiness
@@ -122,6 +171,13 @@ actual readiness evidence is:
   fallback, retry, unexpected tools, concurrent submission or extra
   credit. Ambiguous dispatch consumes slot and stops.
 
+Use the installed supported client manually: prepare exact media/prompt,
+observe intended model/attachment/session, obtain separate explicit
+consent and reserve/record intent before submission-capable action,
+operator submits, preserve original Full/Short response evidence,
+settle/review and reuse existing parser/export. No new click automation,
+ACP adapter, terminal controller or OS proof. If no supported boundary
+can be established proportionately, stop BLOCKED and report.
 Implement only the necessary versioned readiness/dispatch integration in
 existing allowed R04/AV modules and affected existing tests. New live
 entry must actually enforce the above, share current ledger lock and
@@ -202,10 +258,32 @@ denominators or missing claims cannot PASS. Keep existing three
 representative groups (mixed Korean/English lecture, coding, math/data),
 independently reviewed held-out Gold and one actual contiguous >=600s
 run including two 300s speech windows, bounded resources, pause/resume,
-verified export. Reuse earlier applicable actual evidence and the same
-video where valid; do not multiply fixtures or create redundant corpus.
+verified export. Coverage, not separate video count, is required:
+one actual video may cover multiple groups, with compatible earlier
+actual evidence covering remaining types; record explicit group/type
+coverage and equivalent selected-route configuration, reviewed Gold
+and applicable denominators. No reduction in thresholds, actual
+representative coverage, held-out review or contiguous duration.
+Reuse earlier applicable actual evidence and the same video where valid;
+do not multiply fixtures or create redundant corpus.
 No extra remote runs authorized by these requirements; separately
 approve any necessary post-pair actual acceptance. If missing, BLOCKED.
+
+### R06 - Conditional limited personal pilot (not final release)
+
+After both actual 300s slots complete under the existing contract,
+the selected simplest route passes its applicable quality and
+operational criteria and the owner explicitly selects it, the owner
+may separately approve LIMITED_PERSONAL_PILOT, limited to the actual
+validated media/content, duration and configuration capabilities.
+Record exact scope, evidence, limitations and owner decision. Unknown
+or unvalidated features are not accepted; mark missing/uncertain.
+This is not RELEASE_ACCEPTED, not a waiver of R01-R05, not an expansion
+of the two-slot budget, not authorization for any further submission,
+acquisition, connection, reservation or model call. Each such operation
+requires separate actual authority under the preserved contracts.
+If pilot criteria are unmet, remain BLOCKED; RELEASE HOLD continues
+until full acceptance including >=600s actual contiguous run.
 
 ### R03 - Minimal single-video integration and output
 
@@ -235,23 +313,55 @@ review with separate approval for any required remaining actual
 operation. Do not equate the two-slot feasibility run with release.
 RELEASE HOLD until actual accepted scope and explicit owner decision.
 
+## 3A. Consolidated verification, records and completion (V6)
+
+Batch related mandatory changes into meaningful implementation units.
+Run relevant existing tests, then existing standard Windows/Ubuntu CI
+and applicable Acceptance at each substantive closure and final intake.
+Do not remove or mask legacy tests, reduce thresholds or weaken CI.
+CI remains unchanged except the exact immutable policy pin replacement.
+For documentation-only changes, compare exact before/after executable
+source, test, dependency and workflow blobs; if identical, reuse the
+prior applicable independently verified execution evidence, explicitly
+record current CI metadata and changed docs. Policy/pin changes require
+the exact new scope check and standard CI; prior evidence is not a
+claim of new exact CI PASS. Investigate any failure or changed
+execution input. Do not automatically repeat historical raw Acceptance
+audits or make separate documentation-only commits merely to repeat CI.
+Substantive R04 closure requires exact CI and affected Acceptance;
+actual pair requires actual raw captures and scoring; final R05/R06
+requires consolidated exact CI and real product acceptance.
+
+Append concise DEVELOPMENT.md records: primary work ID, unmet criterion,
+change and affected files, verification/evidence references, residual
+limitations, closure decision. Do not replicate historical logs or
+hashes unnecessarily. Preserve existing bytes; no rewrite.
+Final acceptance requires selected route and actual authorized URL/local
+MP4 input, speech and visual/type quality, chronological integration,
+existing exports, pause/resume, representative coverage and contiguous
+>=600s run, exact Windows/Ubuntu CI and explicit owner acceptance.
+Validate each input path as applicable; no inflated claims. Once accepted,
+stop new feature development; only actual defects and necessary
+compatibility maintenance within approved scope. Do not equate pilot,
+offline rehearsal or a successful CI with final release.
+
 ## 4. Change control and policy transition
 
-Owner-approved FINAL_SCOPE_V5 / PERSONAL_EXTRACTION_SCOPE_V1
-transition from exact parent cadce1ce797b36cdc06f19b68b7687090da1a259,
-previous V4 pin 0b7de28695968fe34d6f19cdb9100fb2dc9ee7b1. All older ancestry and
-historical policy contracts remain immutable. Policy commit changes only
-docs/FINAL_SCOPE.md, AGENTS.md and tools/check_final_scope.py. Next commit
-substitutes exactly the two previous workflow pin literals and appends
-DEVELOPMENT.md. Preserve existing exact mutable-path allowlist, no wider
-paths, no file deletion, no main merge, no other workflow changes.
-V4 checker and historical policy are retained at previous pin.
-
-Every later change cites exactly one primary R01-R06 ID, concrete
-unmet criterion or reproduced defect, minimum affected files/tests,
-closure evidence. No generic "finish" expansion, separate security
-development, new framework, refactor, dependency or model sweep,
-additional comparison or release automation. Stop when criterion passes.
-If scope changes again require explicit owner approval. No actual
-operation authority in this transition. All new actual approvals zero;
-provider usage UNKNOWN. RELEASE HOLD.
+Owner-approved FINAL_SCOPE_V6 / PERSONAL_EXTRACTION_SCOPE_V2 /
+MINIMAL_PRODUCT_COMPLETION_V1, recommendation A, 2026-12-14 (KST).
+Exact transition parent e466c85fb0db63a854cbf99b5a2b14e2b19b4cec,
+previous V5 pin 333b21c5bf6d71151c696d7375d7493287c0dae3.
+All older ancestry, execution restrictions and historical policy
+contracts remain immutable. The policy commit changes exactly
+docs/FINAL_SCOPE.md, AGENTS.md and tools/check_final_scope.py.
+The next commit changes exactly the two previous workflow pin literals
+and appends DEVELOPMENT.md. Preserve the existing exact mutable-path
+allowlist, no new paths, no deletion, no main merge, no other workflow
+changes. V5 checker is preserved at the previous pin.
+Every later change cites exactly one primary R01-R06 ID and the four
+minimal-development conditions in section 1A. No generic expansion.
+Stop at closure. A further scope change requires explicit owner approval.
+This amendment grants zero new AGY/ACP launches, connections, approvals,
+reservations, submissions, model requests or acquisitions. No permission
+bypass, retry, fallback or replay; both existing hard fences remain.
+Provider usage UNKNOWN. RELEASE HOLD until separate actual acceptance.
