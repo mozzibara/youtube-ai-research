@@ -7955,3 +7955,12 @@ concurrency one, MANUAL, retry zero; separately approve B only after
 actual A REVIEW_PASS. New actual AGY/ACP launches, connections,
 approvals, reservations, submissions and model requests zero;
 provider usage UNKNOWN; RELEASE HOLD. No main merge.
+
+
+## 2026-12-14 — FINAL_SCOPE_V6 owner-approved minimal product completion
+
+- Owner approved recommendation A (development exclusions, consolidated verification, combined representative coverage, conditional limited personal pilot, anti-overdevelopment contract). Policy: FINAL_SCOPE_V6 / PERSONAL_EXTRACTION_SCOPE_V2 / MINIMAL_PRODUCT_COMPLETION_V1.
+- Exact transition parent `e466c85fb0db63a854cbf99b5a2b14e2b19b4cec`; historical V5 pin `333b21c5bf6d71151c696d7375d7493287c0dae3`; V6 policy pin `57586e660aeb37ff9f94960d2eaa23af83323267`. Policy commit exactly FINAL_SCOPE.md, AGENTS.md and check_final_scope.py; activation exactly two workflow pin literals and this append. No product/test/dependency change, deletion, or wider allowlist.
+- CI #391 independently verified execution evidence remains applicable to unchanged code/tests/dependencies: #391 to parent tree differs only DEVELOPMENT.md. CI #392 run 49223543010 SUCCESS (all three jobs; metadata/steps, not independently re-audited raw Acceptance). V6 exact scope and standard CI pending at activation; no claim of PASS yet.
+- Only R01-R06; existing Linear BAK-2/3 -> BAK-4 -> BAK-5/6 -> BAK-7. Reuse exact existing evidence, complete minimum manual Writer, select one passing route, correct only observed deficiencies, consolidate acceptance and stop at closure. No separate security/enterprise/automation work or redundant research. Existing quality thresholds, three-group actual coverage and contiguous >=600s full acceptance unchanged; combined video evidence permitted. LIMITED_PERSONAL_PILOT requires separate owner acceptance after actual passing pair, is not release or extra operation authority.
+- All historical contracts, both hard fences, two-slot sequential MANUAL/retry-zero shared budget, ordinary supported permissions, explicit consent and data fidelity preserved. New AGY/ACP launches/connections/approvals/reservations/submissions/model requests/acquisitions: 0; provider usage UNKNOWN. No main merge or release; HOLD.
