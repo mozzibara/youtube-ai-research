@@ -7864,3 +7864,94 @@ model request. Two shared slots, one concurrent, manual, retry zero,
 separate B consent after actual A REVIEW_PASS. Provider usage UNKNOWN.
 R04 actual activation BLOCKED, R05 BLOCKED, R06 NOT_AUTHORIZED.
 RELEASE HOLD; no main merge.
+
+
+### 2026-12-14 — R04 CI #391 independent acceptance and offline integration freeze
+
+Primary work ID R04. Closure criterion: exact full CI and independent
+Acceptance review of the consolidated personal preparation and A/B
+structural comparison integration, including the #390 JSONL fixture
+regression. No new product defect requiring source correction found.
+Document-only append; no new test methods or policy changes.
+
+Executable HEAD 9f8ad89e0cf889a59a70e44ea01e7be3d19deaa7,
+tree 62cd76155d7062f4df8b1356cc966e523151a295, parent
+cea2945931f4274c2ff4a07550c4f9630a975d9b. Run 49217017694 (#391),
+attempt 1, completed SUCCESS, updated 2026-12-14T05:23:44Z.
+All three job logs identify checkout
+0992d3c206fc0cf653ad767187bbeb9a98413618, whose tree equals HEAD;
+checkout parents exact main 0b56dbec10c55c310e4e29cd357645af899c05ea
+and executable HEAD. Recursive tree not truncated, 202 regular
+100644 blobs, 11 directory entries, 213 unique paths. Locked policy
+333b21c5bf6d71151c696d7375d7493287c0dae3 unchanged. AGENTS, scope,
+checker, development and regression-test blobs match handoff.
+PR 31 open draft, main unchanged. Public audit job 151409702227
+SUCCESS; PUBLIC_SNAPSHOT_PASS files=202 violations=0;
+FINAL_SCOPE_PASS changed=10. Windows 151409774702: 947/947 PASS,
+875.674s. Ubuntu 151409774673: 937 PASS + 10 expected skips,
+167.503s. Five independent post-suite preflights and final summary
+successful on both. Exact 947 unique test identifiers extracted from
+each of eight #388-391 platform logs; identical sets, no added/deleted
+methods, identical Ubuntu skip set. PairedOfflineTests 48/48 and
+test_personal_* 10/10 per platform. No downloadable artifacts.
+
+Exact Acceptance JSON and declared SHA-256 each unique per log.
+Independently recalculated SHA-256 over original UTF-8 JSON bytes
+(no terminal newline); implementation checked against SHA-256 abc.
+Windows 21118 bytes:
+bc9468865b8ec6268fcbe10647d18040c4ae19bd922eedb37095b38bc8a1514e
+Ubuntu 2470 bytes:
+dd377f686562829f0940d3d23ab9fa1f2a5498345f020c9342b5299a0839e38e
+All 20 Windows and one Ubuntu raw evidence objects match their
+nested JSON, preserving array order; separately evaluated nine
+Windows and one Ubuntu key structural predicate groups all pass.
+Six ConPTY fault scenarios, four Windows and one Ubuntu crash stages
+confirmed, zero new reopen attempts. Parent handles before 231, all
+eight samples 231, delta 0. Disposable legacy ledger native attempts
+2, consumed/reserved 2, remaining 1, reopen attempts 0. Synthetic
+journal first reserved/settled/remaining 2/2/4, final 5/4/1,
+reopen 5/4/1 with no new attempt. No actual authority, reservation,
+replay, fallback, production ledger modification or nonzero model
+request in checked evidence. Context and unit-suite counts agree.
+Acceptance retains UNIT_SUITE_PASS_ONLY, VERIFY_EXTERNALLY,
+PENDING_EXACT_FULL_CI, ACTUAL_AGY_TRANSPORT_VERIFIED UNKNOWN,
+LIVE_EXECUTION_AUTHORIZED false, RELEASE_READY false, provider
+usage UNKNOWN and release HOLD. External full workflow reviewed
+separately; no claim of actual transport, full independent Python
+reducer rerun or native process rerun.
+
+Both platforms pass
+test_av_acceptance.SelectedIntegrationTests.test_paired_cli_real_local_bundle_supplied_capture_only.
+Review of exact test source confirms consolidated personal-prepare,
+negative preflight/owner/root/identity controls, canonical history
+and configuration, compact two-row JSONL, exact response bytes and
+rejection of pretty trace, 14 in-memory A/B transitions through
+REVIEW_PASS, native frame/crop binding, common P/B/H comparison
+retaining BLOCKED_QUALITY, incomplete B and non-gold-blind review
+rejection, unchanged production inspection/manifest and unchanged
+single synthetic OCR call count. Fixture failure #390 closed.
+Freeze #391 as verified executable offline integration baseline;
+this documentation commit and its later CI are separate, not
+pre-certified. Structural rehearsal is not actual Writer activation.
+
+R04 offline integration verified. Remaining actual local Pre-A inputs
+and review: locate existing #378 source/AV bundle/private evidence and
+shared production root, validate exact known hashes and inventory;
+reuse actual P, no new OCR or video. Existing personal-prepare is
+the consolidated local entry, with six supplied evidence files.
+Actual owner rights/provenance, Gold/P semantic review, supported
+installed client boundary, cost/access/fresh session/attachment
+observations still required. Do not create affirmative evidence
+from handoff, fake values, executable hash, or synthetic receipts.
+No client execution for static discovery; any live no-submit
+observation requires separate authorization and any submission-capable
+action requires prior durable slot approval/reservation/intent.
+Actual readiness/authority and shared Writer integration BLOCKED
+until supported boundary accepted; retain both personal and V2 hard
+fences. No scope expansion or generic extra infrastructure.
+R01-R04 OPEN (R04 actual activation BLOCKED), R05 BLOCKED,
+R06 NOT_AUTHORIZED. Maximum two shared PROJECT_AGY_ATTEMPT_SLOT,
+concurrency one, MANUAL, retry zero; separately approve B only after
+actual A REVIEW_PASS. New actual AGY/ACP launches, connections,
+approvals, reservations, submissions and model requests zero;
+provider usage UNKNOWN; RELEASE HOLD. No main merge.
