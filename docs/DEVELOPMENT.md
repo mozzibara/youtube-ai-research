@@ -7626,3 +7626,86 @@ Closure requires new exact full CI and Acceptance review; local
 execution not performed. No real AGY/ACP launch, connection, approval,
 reservation, submission or model request. Actual client boundary still
 unverified, no new authority, provider usage UNKNOWN. RELEASE HOLD.
+
+
+### 2026-12-14 — R04 CI #388 independent regression acceptance and offline baseline freeze
+
+Freeze the exact verified executable offline regression baseline, not an
+actual Writer activation or release. CI #388 run 48748834708 attempt 1,
+completed SUCCESS 2026-12-11T09:13:07Z. Executable HEAD
+d84d96dbfbce846d9be7956f3a7b224c1ae1127f, tree
+01393fc3b052e4ba40bc3e684a96d1c7a5b1bf48. Actual checkout
+25540a72c9103b469bf5e93ae66a7c64d16f873c, parents main
+0b56dbec10c55c310e4e29cd357645af899c05ea and exact executable HEAD.
+Recursive trees untruncated; all 202 path/mode/blob entries identical.
+PR #31 remains OPEN Draft; no main merge.
+Public audit job 149859188683 SUCCESS, 202 files/0 violations;
+FINAL_SCOPE_PASS changed=10 locked_policy=333b21c5bf6d71151c696d7375d7493287c0dae3.
+All five post-suite standalone preflights and final summary steps passed
+on both platforms. No downloadable artifacts; actual job logs are the
+evidence origin.
+
+Windows job 149859262002: 947/947 PASS, 1093.377s.
+Ubuntu job 149859261988: 937 PASS + 10 expected skips, 176.537s.
+Zero failures/errors. Independently extracted all 947 unique identifiers
+per platform; exact matching sets, no additions/removals versus #387,
+and unchanged Ubuntu skip identifiers. PairedOfflineTests 48/48 and
+test_personal_* 10/10 on each platform. The prior failing
+test_paired_cli_real_local_bundle_supplied_capture_only now passes on
+both platforms, as does test_personal_pre_a_checkout_unavailable_is_not_ci_proof.
+The corrected integration fixture asserts missing-frame Preflight
+rejection/no proposal, a separate valid synthetic Gold partition,
+real readiness/CLI execution, exact evidence binding, changed executable
+rejection, unchanged ledger and no additional OCR inference. This is
+synthetic integration, not actual user-PC or provider evidence. No
+production source was changed by the #387 fixture correction.
+Windows full-suite elapsed time increased from 777.738s to 1093.377s;
+Ubuntu decreased from 213.398s to 176.537s. No confirmed product
+performance regression; no unrelated optimization initiated.
+
+Exact ASCII WP5_OFFLINE_ACCEPTANCE payloads independently SHA-256
+recomputed against unique declarations:
+Windows 21119 bytes,
+173cd7d8c09f76f3701f20176bc3c27174b1a83a4e58efb09ae9b875047d1cda;
+Ubuntu 2470 bytes,
+c56ea998d6cf440fc0b17fac25c5963ca4611af585ac785388bf8bdb3b3f87ec.
+Run/head/checkout/attempt and unit-suite counts agree. All 20 Windows
+and one Ubuntu original evidence records match nested JSON records.
+Separate key structural predicates agree with all nine Windows and
+one Ubuntu checks: native success, six faults, owned job lifecycle,
+anonymous pipe, journal transitions, crash recovery, disposable legacy
+ledger, denied job attribute and bounded handles as applicable.
+Four Windows crash stages and one Ubuntu stage verified; zero reopen
+attempts. Native journal reserved/settled/remaining: 2/2/4, 5/4/1,
+5/4/1 on reopen with zero new attempts. Disposable legacy ledger
+attempts/consumed 2/2, remaining 1, reopen attempts 0. These are distinct
+synthetic ledgers, not personal A/B consumption. Parent handles initial
+231 and eight samples all 231, delta 0 (current parent scope only).
+No nonzero request or unsafe affirmative execution/approval/reservation/
+replay/fallback fields found in checked reports. Independent review
+is log comparison, SHA-256 recomputation and key predicate re-evaluation,
+not a full independent Python reducer rerun or native process rerun.
+Keep original UNIT_SUITE_PASS_ONLY, VERIFY_EXTERNALLY,
+PENDING_EXACT_FULL_CI and REQUIRED_SCOPE_IMPLEMENTED_UNVERIFIED fields;
+external review does not rewrite the evidence or establish live authority.
+
+Result: CI #388 INDEPENDENTLY VERIFIED for offline regression; #387
+fixture regression closed. No new regression requiring source correction.
+Document-only append freezes the verified executable baseline above;
+a later documentation CI is a separate execution and not pre-certified.
+CI #378 actual max640 P baseline and FINAL_SCOPE_V5 unchanged.
+Pre-A observations/CLI integration verified offline, actual user-PC
+Pre-A not run. R04 actual client boundary and actual shared Writer
+activation, authority, settlement/review and comparison remain BLOCKED.
+Retain WP5_PERSONAL_ACTUAL_CLIENT_BOUNDARY_UNVERIFIED and
+WP5_PAIRED_V2_ACTUAL_TRANSPORT_UNVERIFIED; do not unlock from synthetic
+fixtures, notes, hashes or booleans. Remaining work: supported manual
+client boundary, distinct actual evidence/authority and shared Writer
+integration, consolidated local preparation and separate Slot A consent.
+No new ledger/budget, OCR rerun, expanded security subsystem or new
+work ID. Maximum two new PROJECT_AGY_ATTEMPT_SLOT, concurrency one,
+MANUAL, retry zero; Slot B separately approved only after actual A
+settlement and independent REVIEW_PASS. New actual AGY/ACP launches,
+connections, approvals, reservations, submissions and model requests
+0; provider usage UNKNOWN. R01-R04 OPEN (R04 actual activation BLOCKED),
+R05 BLOCKED, R06 NOT_AUTHORIZED, RELEASE HOLD. No main merge.
