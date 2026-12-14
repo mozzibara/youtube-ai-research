@@ -481,11 +481,22 @@ class SelectedIntegrationTests(unittest.TestCase):
                     "observed_model":m.MODEL,"observed_effort":m.EFFORT,
                     "media_envelope_sha256":m.digest(media),"access_scope_review_pass":True,
                     "cost_review_pass":True,"no_substitution":True}
-                trace=b"\n".join(b.json_bytes(r).strip() for r in (
+                # Trace envelopes are JSONL, unlike the pretty-printed
+                # canonical JSON used for journal and response bytes.
+                trace=b"\n".join(json.dumps(r,ensure_ascii=False,separators=(",",":")).encode("utf-8")
+                                  for r in (
                     {"type":"USER_INPUT","source":"USER_EXPLICIT","status":"DONE",
                      "content":m.PROMPTS[slot],"media":media},
                     {"type":"PLANNER_RESPONSE","source":"MODEL","status":"DONE",
                      "content":raw.decode("utf-8")}))
+                self.assertEqual(len(trace.splitlines()),2)
+                self.assertEqual(json.loads(trace.splitlines()[1])["content"].encode("utf-8"),raw)
+                # The old pretty-printed envelopes must remain rejected.
+                pretty=b"\n".join(b.json_bytes(json.loads(row)).strip()
+                                   for row in trace.splitlines())
+                with self.assertRaisesRegex(b.BatchError,"PRODUCTION_TRACE_TURN_COUNT"):
+                    tui.personal_capture_payload(contract,personal_sha,slot,observation,"f"*64,
+                                                 pretty,pretty)
                 staged=add(slot,"STAGE",{"reservation_sha256":reserved,"attempt_sha256":attempt,
                     "observation":observation})
                 intent=add(slot,"INTENT",{"stage_sha256":staged,"attempt_sha256":attempt,

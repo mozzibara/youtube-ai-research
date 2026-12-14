@@ -7806,3 +7806,61 @@ slots, one concurrent, manual, zero retry, separate B approval after
 actual A REVIEW_PASS. No real AGY/ACP launch, connection, approval,
 reservation, submission or model request; provider usage UNKNOWN;
 RELEASE HOLD. No main merge.
+
+
+### 2026-12-14 — R04 CI #390 independent failure review and JSONL fixture correction
+
+CI #390 run 49209412631 attempt 1 FAILURE 2026-12-14T04:13:28Z.
+HEAD cea2945931f4274c2ff4a07550c4f9630a975d9b, checkout
+99f3b80e443d4587a3f67708e3fa9bfb1eff745d, both trees
+9fee3a31b40c63a7d910b92b915149fc6a228478; exact 202 path/mode/blob
+entries, untruncated. Public audit 151385331216 SUCCESS, 202/0,
+FINAL_SCOPE_PASS changed=10 pin 333b21c5bf6d71151c696d7375d7493287c0dae3.
+Windows 151385385100: 947 tests, 946 PASS, one error, 616.971s.
+Ubuntu 151385385120: 947 tests, 936 PASS, one error, ten expected
+skips, 222.408s. Exact 947 IDs each, unchanged #389 ID/skip sets.
+48 PairedOfflineTests and ten test_personal_* each passed.
+Five later standalone preflights skipped; no downloadable artifacts.
+
+Both errors test_paired_cli_real_local_bundle_supplied_capture_only,
+line 493, personal_capture_payload -> _trace_pair -> _trace_rows,
+AGY_V2_PRODUCTION_TRACE_TURN_COUNT. New consolidated preparation
+assertions preceded the failure; A/B comparison not yet validated.
+The synthetic trace incorrectly used b.json_bytes (indent=2) for
+each JSONL envelope. Fix only test fixture with compact json.dumps
+UTF-8 per outer row; preserve inner response bytes. Assert exactly
+two lines, exact response byte round trip, rejection of old indented
+trace. No product parser, authority, receipt, scoring or fence change.
+No test deletion or new methods. Closure requires exact new full CI
+and independent Acceptance review; no local Python/native run claimed.
+
+Exact ASCII Acceptance independent SHA-256 matches:
+Windows 21041 bytes
+b757d44685beb9e33b7d5bb97bec5737d521a57671cd23f1a81f5f461d326d86;
+Ubuntu 2392 bytes
+e810f099086e1e107597e733704cc2a1dd21bee1c2a2a53a76d38c66b03e5dbb.
+All 20+1 raw records match nested JSON; separate key predicate
+re-evaluation agrees 9+1 checks. Six faults, four Windows/one Ubuntu
+crash stages, zero reopen attempts; parent handle 231 all eight
+samples, delta zero. Synthetic legacy ledger attempts/consumed 2/2,
+remaining 1; journal reserved/settled/remaining 2/2/4 then 5/4/1,
+reopen 5/4/1 with zero new attempts. unit_suite null and
+FAILED_OR_UNKNOWN retained; context exact; no unsafe affirmative
+authority or nonzero model request fields.
+
+Additional #389 independent review: Windows 947 PASS 1014.853s,
+Ubuntu 937 PASS + 10 skips 223.572s; 947 exact ID sets.
+Windows 21119 bytes SHA-256
+7dd8d86335e81e14e97cdd58713c707e48ba6ae009206385e2d0fa5a83a31b5b;
+Ubuntu 2470 bytes
+fbbe6f69b5aec189007ed8f09dec51a7f551ff2069f54924b721381f18148a66.
+Both hashes, 20+1 raw records, 9+1 key checks, context and suite
+counts agree. Log/predicate review, not full Python reducer or
+native rerun. Prior #388 frozen executable baseline remains;
+#390 not accepted. Minimum tests/test_av_acceptance.py and append.
+Actual boundary unverified; both hard fences retained. No new actual
+AGY/ACP launch, connection, approval, reservation, submission or
+model request. Two shared slots, one concurrent, manual, retry zero,
+separate B consent after actual A REVIEW_PASS. Provider usage UNKNOWN.
+R04 actual activation BLOCKED, R05 BLOCKED, R06 NOT_AUTHORIZED.
+RELEASE HOLD; no main merge.
