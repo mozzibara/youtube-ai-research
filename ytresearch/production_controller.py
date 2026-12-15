@@ -1831,6 +1831,7 @@ if __name__ == "__main__":
 # only state/budget counter used here. No second persistent journal, real
 # reservation, actual settlement or writer is created or exposed.
 PERSONAL_RECORD_SCHEMA = "wp5_personal_manual_record_v1"
+PERSONAL_PLAN_RECORD_SCHEMA = "wp5_personal_manual_record_v2"
 
 
 def personal_manual_reduce(contract,contract_sha,readiness,gold,index,records):
@@ -1841,6 +1842,9 @@ def personal_manual_reduce(contract,contract_sha,readiness,gold,index,records):
     # Validate even an empty rehearsal. A proposal remains a candidate.
     auth.personal_manual_proposal(contract,contract_sha,readiness)
     m.require(isinstance(records,list) and len(records)<=16,"PERSONAL_RECORD_LIMIT")
+    m.require(not records or isinstance(records[0],dict),"PERSONAL_RECORD_FIELDS")
+    schema=records[0].get("schema") if records else PERSONAL_RECORD_SCHEMA
+    m.require(schema in (PERSONAL_RECORD_SCHEMA,PERSONAL_PLAN_RECORD_SCHEMA),"PERSONAL_RECORD_SCHEMA")
     previous=contract_sha
     projected=[]
     links={"A":{},"B":{}}
@@ -1849,7 +1853,7 @@ def personal_manual_reduce(contract,contract_sha,readiness,gold,index,records):
         m.fields(rec,("schema","sequence","previous_sha256","contract_sha256",
                       "readiness_sha256","slot","action","evidence"),"PERSONAL_RECORD_FIELDS")
         slot,action,e=rec["slot"],rec["action"],rec["evidence"]
-        m.require(rec["schema"]==PERSONAL_RECORD_SCHEMA and type(rec["sequence"]) is int and
+        m.require(rec["schema"]==schema and type(rec["sequence"]) is int and
                   rec["sequence"]==seq and rec["previous_sha256"]==previous and
                   rec["contract_sha256"]==contract_sha and rec["readiness_sha256"]==ready_sha and
                   slot in ("A","B") and action in PAIRED_ACTIONS,"PERSONAL_RECORD_CHAIN")
@@ -1878,7 +1882,8 @@ def personal_manual_reduce(contract,contract_sha,readiness,gold,index,records):
             shape("reservation_sha256","attempt_sha256","observation")
             bound("reservation_sha256","RESERVE");bound("attempt_sha256","attempt")
             m.require(prior=="RESERVED","PERSONAL_STAGE_ORDER")
-            tui.personal_stage(contract,contract_sha,slot,e["observation"])
+            stage_check=(tui.personal_stage_plan if schema==PERSONAL_PLAN_RECORD_SCHEMA else tui.personal_stage)
+            stage_check(contract,contract_sha,slot,e["observation"])
             ref["observation"]=e["observation"];ref["session"]=e["observation"]["session_sha256"]
             payload={"reservation_sha256":synthetic["RESERVE"],"transport_sha256":m.digest(e["observation"]),
                      "session_sha256":ref["session"]}
@@ -1891,8 +1896,12 @@ def personal_manual_reduce(contract,contract_sha,readiness,gold,index,records):
             shape("capture")
             cap=e["capture"]
             m.require(prior=="INTENT_RECORDED" and isinstance(cap,dict) and
-                      cap.get("intent_sha256")==ref.get("INTENT") and
-                      cap.get("observation")==ref.get("observation"),"PERSONAL_CAPTURE_ORDER")
+                      cap.get("intent_sha256")==ref.get("INTENT"),"PERSONAL_CAPTURE_ORDER")
+            if schema==PERSONAL_PLAN_RECORD_SCHEMA:
+                tui.personal_capture_matches_plan(contract,contract_sha,slot,
+                                                   ref["observation"],cap.get("observation"))
+            else:
+                m.require(cap.get("observation")==ref.get("observation"),"PERSONAL_CAPTURE_ORDER")
             raw=tui.personal_capture_bytes(contract,contract_sha,slot,cap)
             ref["capture"]=cap;ref["raw"]=raw
             ref["receipt"]=m.digest({"schema":"wp5_personal_manual_receipt_v1",
@@ -1940,7 +1949,8 @@ def personal_manual_reduce(contract,contract_sha,readiness,gold,index,records):
         previous=m.digest(rec);ref[action]=previous
     state=paired_replay(contract,contract_sha,projected,domain="SYNTHETIC")
     recovery=paired_recovery_disposition(contract,contract_sha,projected,domain="SYNTHETIC")
-    return {"schema":"wp5_personal_manual_rehearsal_v1","states":state["states"],
+    return {"schema":("wp5_personal_manual_rehearsal_v2" if schema==PERSONAL_PLAN_RECORD_SCHEMA
+                      else "wp5_personal_manual_rehearsal_v1"),"states":state["states"],
             "links":links,"tip_sha256":previous,"consumed_slots":state["consumed_slots"],
             "event_count":len(records),"recovery_disposition":recovery["disposition"],
             "structural_rehearsal_only":True,"actual_settlement_verified":False,
@@ -1978,12 +1988,16 @@ def personal_manual_records(root,contract,contract_sha,readiness,gold,index):
 
 
 def personal_manual_transition(contract,contract_sha,readiness,gold,index,records,
-                               slot,action,evidence,expected_tip):
-    """Validate the exact next immutable record without writing or dispatch."""
+                               slot,action,evidence,expected_tip,*,record_schema=PERSONAL_RECORD_SCHEMA):
+    """Validate the exact next immutable record without writing or dispatch.
+
+    V2 explicitly selects planned input before intent and actual capture
+    after it. V1 retains its original pre-observed-envelope semantics.
+    """
     from . import av_speech as m
     before=personal_manual_reduce(contract,contract_sha,readiness,gold,index,records)
     m.require(expected_tip==before["tip_sha256"],"PERSONAL_STALE_TIP")
-    rec={"schema":PERSONAL_RECORD_SCHEMA,"sequence":len(records)+1,
+    rec={"schema":record_schema,"sequence":len(records)+1,
          "previous_sha256":expected_tip,"contract_sha256":contract_sha,
          "readiness_sha256":m.digest(readiness),"slot":slot,"action":action,"evidence":evidence}
     after=personal_manual_reduce(contract,contract_sha,readiness,gold,index,records+[rec])

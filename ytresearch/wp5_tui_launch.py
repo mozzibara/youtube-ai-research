@@ -350,15 +350,9 @@ def paired_capture_payload(contract,contract_sha,slot,observation,intent_sha,ful
             "trace_sha256":b.digest(full),"alias_hex":short.hex(),"alias_sha256":b.digest(short)}
 
 
-def paired_read_session_capture(contract,contract_sha,slot,observation,baseline,intent_sha):
-    """Read a uniquely fresh, stable named local trace pair; no AGY call.
-
-    Dormant until the actual transport boundary is established. A caller
-    cannot use a supplied observation or baseline to activate this path.
-    """
+def _read_fresh_trace_pair(observation,baseline):
+    """Read only the two stable traces of the uniquely fresh session."""
     from . import av_speech as m
-    require_paired_live_transport()
-    m.require(m.sha(intent_sha),"PRODUCTION_INTENT_HASH")
     session=b.session_from_baseline(baseline)
     m.require(session is not None and m.digest({"session_name":session.name})==
               observation["session_sha256"],"PRODUCTION_SESSION_IDENTITY")
@@ -372,8 +366,20 @@ def paired_read_session_capture(contract,contract_sha,slot,observation,baseline,
     m.require(all(b.read_bytes(path,b.MAX_LOG)==snapshots[name] for name,path in named.items()) and
               b.session_from_baseline(baseline)==session and
               b.scoped_session_candidates(session)==paths,"PRODUCTION_TRACE_PAIR_CHANGED")
-    return paired_capture_payload(contract,contract_sha,slot,observation,intent_sha,
-                                  snapshots["transcript_full.jsonl"],snapshots["transcript.jsonl"])
+    return snapshots["transcript_full.jsonl"],snapshots["transcript.jsonl"]
+
+
+def paired_read_session_capture(contract,contract_sha,slot,observation,baseline,intent_sha):
+    """Read a uniquely fresh, stable named local trace pair; no AGY call.
+
+    Dormant until the actual transport boundary is established. A caller
+    cannot use a supplied observation or baseline to activate this path.
+    """
+    from . import av_speech as m
+    require_paired_live_transport()
+    m.require(m.sha(intent_sha),"PRODUCTION_INTENT_HASH")
+    full,short=_read_fresh_trace_pair(observation,baseline)
+    return paired_capture_payload(contract,contract_sha,slot,observation,intent_sha,full,short)
 
 
 def require_paired_live_transport():
@@ -400,6 +406,58 @@ def personal_stage(contract,contract_sha,slot,observation):
               all(observation[k] is True for k in
                   ("access_scope_review_pass","cost_review_pass","no_substitution")),
               "PERSONAL_STAGE_IDENTITY")
+
+
+def personal_stage_plan(contract,contract_sha,slot,plan):
+    """V2 pre-dispatch plan: bind intended bytes, not an unobserved envelope.
+
+    This is candidate evidence only. It neither proves attachment delivery
+    nor authorizes the operator to attach, launch or submit anything.
+    """
+    from . import av_speech as m
+    m.validate(contract,contract_sha)
+    m.fields(plan,("schema","session_sha256","prompt_sha256","intended_media_sha256",
+                   "executable_sha256","observed_model","observed_effort",
+                   "access_scope_review_pass","cost_review_pass","no_substitution"),
+             "PERSONAL_STAGE_PLAN_FIELDS")
+    m.require(slot in ("A","B") and plan["schema"]=="wp5_personal_manual_stage_plan_v2" and
+              m.sha(plan["session_sha256"]) and
+              plan["prompt_sha256"]==next(x["prompt_sha256"] for x in contract["slots"] if x["id"]==slot) and
+              plan["intended_media_sha256"]==contract["source_sha256"] and
+              plan["executable_sha256"]==contract["executable_sha256"] and
+              plan["observed_model"]==m.MODEL and plan["observed_effort"]==m.EFFORT and
+              all(plan[k] is True for k in
+                  ("access_scope_review_pass","cost_review_pass","no_substitution")),
+              "PERSONAL_STAGE_PLAN_IDENTITY")
+
+
+def personal_capture_matches_plan(contract,contract_sha,slot,plan,observation):
+    """Require the observed post-intent attachment to match the prior plan.
+
+    The envelope digest still comes from actual capture evidence. Supplied
+    observations remain unauthenticated and cannot open the live fence.
+    """
+    from . import av_speech as m
+    personal_stage_plan(contract,contract_sha,slot,plan)
+    personal_stage(contract,contract_sha,slot,observation)
+    expected={k:v for k,v in observation.items()
+              if k not in ("schema","attachment_sha256","media_envelope_sha256")}
+    expected.update(schema="wp5_personal_manual_stage_plan_v2",
+                    intended_media_sha256=observation["attachment_sha256"])
+    m.require(plan==expected,"PERSONAL_CAPTURE_PLAN_MISMATCH")
+
+
+def personal_capture_from_session(contract,contract_sha,slot,plan,observation,baseline,intent_sha):
+    """Read-only candidate import, tied to a fresh native session.
+
+    No dispatch or production mutation. Supplied baseline, plan and
+    observation are not actual receipt authority.
+    """
+    from . import av_speech as m
+    personal_capture_matches_plan(contract,contract_sha,slot,plan,observation)
+    m.require(m.sha(intent_sha),"PERSONAL_INTENT_HASH")
+    full,short=_read_fresh_trace_pair(observation,baseline)
+    return personal_capture_payload(contract,contract_sha,slot,observation,intent_sha,full,short)
 
 
 def personal_capture_payload(contract,contract_sha,slot,observation,intent_sha,full,short):

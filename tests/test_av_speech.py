@@ -1118,6 +1118,96 @@ class PairedOfflineTests(unittest.TestCase):
         self.assertEqual(state()["consumed_slots"],1)
         with self.assertRaisesRegex(b.BatchError,"PERSONAL_SLOT_ORDER"):run("B")
 
+    def test_personal_plan_before_intent_and_observation_after(self):
+        from ytresearch import production_controller as p, wp5_authorization as auth, wp5_tui_launch as tui
+        ready={"schema":"wp5_personal_manual_readiness_v1","contract_sha256":self.sha,
+               "history_sha256":self.contract["history_sha256"],"architecture_contract_sha256":"e"*64,
+               "status":"PERSONAL_MANUAL_PREPARED_NOT_AUTHORIZED","actual_authority_verified":False,
+               "live_execution_authorized":False,"authorized_submissions":0,"authorized_reservations":0}
+        records=[]
+        def state():return p.personal_manual_reduce(self.contract,self.sha,ready,self.gold,self.index,records)
+        def add(action,evidence,*,schema=p.PERSONAL_PLAN_RECORD_SCHEMA):
+            rec,after=p.personal_manual_transition(self.contract,self.sha,ready,self.gold,self.index,
+                       records,"A",action,evidence,state()["tip_sha256"],record_schema=schema)
+            records.append(rec)
+            return m.digest(rec)
+        proposal=auth.personal_manual_proposal(self.contract,self.sha,ready)
+        approved=add("APPROVE",{"proposal":proposal,"consent":{"proposal_sha256":m.digest(proposal),
+            "actor":"fixture","reason":"Synthetic pre-dispatch ordering regression only",
+            "confirmation":"APPROVE ONE A"}})
+        attempt="a"*64
+        reserved=add("RESERVE",{"approval_sha256":approved,"attempt_sha256":attempt})
+        obs,trace=self.personal_trace("A",self.capture())
+        plan={k:v for k,v in obs.items() if k not in ("schema","attachment_sha256","media_envelope_sha256")}
+        plan.update(schema="wp5_personal_manual_stage_plan_v2",intended_media_sha256=self.contract["source_sha256"])
+        stage={"reservation_sha256":reserved,"attempt_sha256":attempt,"observation":plan}
+        before=state()
+        for bad in ({**plan,"media_envelope_sha256":obs["media_envelope_sha256"]},
+                    {**plan,"intended_media_sha256":"f"*64}):
+            with self.assertRaises(b.BatchError):add("STAGE",{**stage,"observation":bad})
+        with self.assertRaises(b.BatchError):add("STAGE",stage,schema=p.PERSONAL_RECORD_SCHEMA)
+        self.assertEqual(state(),before)
+        staged=add("STAGE",stage)
+        with self.assertRaises(b.BatchError):
+            add("CAPTURE",{"capture":tui.personal_capture_payload(self.contract,self.sha,"A",obs,"f"*64,trace,trace)})
+        intent=add("INTENT",{"stage_sha256":staged,"attempt_sha256":attempt,
+                             "session_sha256":plan["session_sha256"],"manual_confirmation":"SUBMIT ONE A"})
+        before=state()
+        wrong={**obs,"session_sha256":"f"*64}
+        with self.assertRaisesRegex(b.BatchError,"PERSONAL_CAPTURE_PLAN_MISMATCH"):
+            add("CAPTURE",{"capture":tui.personal_capture_payload(self.contract,self.sha,"A",wrong,intent,trace,trace)})
+        self.assertEqual(state(),before)
+        captured=add("CAPTURE",{"capture":tui.personal_capture_payload(self.contract,self.sha,"A",obs,intent,trace,trace)})
+        receipt=state()["links"]["A"]["receipt"]
+        settled=add("SETTLE",{"capture_sha256":captured,"receipt_sha256":receipt,"inactive_confirmed":True})
+        operator={"fixture":"A"}
+        review={**self.personal_review(self.capture()),"receipt_sha256":receipt,
+                "operator_review_sha256":m.digest(operator)}
+        add("REVIEW",{"settlement_sha256":settled,"review":review,"operator_review":operator})
+        result=state()
+        self.assertEqual(result["states"],{"A":"REVIEW_PASS","B":"NEW"})
+        self.assertEqual(result["consumed_slots"],1)
+        self.assertFalse(result["actual_settlement_verified"])
+        self.assertFalse(result["live_execution_authorized"])
+        self.assertEqual(result["authorized_reservations"],0)
+
+    def test_personal_native_session_capture_exact_fresh_pair(self):
+        from unittest import mock
+        from ytresearch import wp5_tui_launch as tui
+        obs,trace=self.personal_trace("A",self.capture())
+        obs["session_sha256"]=m.digest({"session_name":"fresh"})
+        plan={k:v for k,v in obs.items() if k not in ("schema","attachment_sha256","media_envelope_sha256")}
+        plan.update(schema="wp5_personal_manual_stage_plan_v2",intended_media_sha256=self.contract["source_sha256"])
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            brain=root/".gemini"/"antigravity-cli"/"brain"
+            (brain/"old").mkdir(parents=True)
+            with mock.patch.object(b.Path,"home",return_value=root):
+                baseline=b.fresh_brain_dirs()
+                session=brain/"fresh";session.mkdir()
+                full=session/"transcript_full.jsonl";short=session/"transcript.jsonl"
+                full.write_bytes(trace)
+                def capture():
+                    return tui.personal_capture_from_session(self.contract,self.sha,"A",plan,obs,baseline,"f"*64)
+                with self.assertRaisesRegex(b.BatchError,"PRODUCTION_TRACE_PAIR_MISSING"):capture()
+                sub=session/"nested";sub.mkdir()
+                (sub/short.name).write_bytes(trace)
+                with self.assertRaisesRegex(b.BatchError,"PRODUCTION_TRACE_PAIR_DIRECTORY"):capture()
+                (sub/short.name).unlink();sub.rmdir();short.write_bytes(trace)
+                self.assertEqual(capture(),tui.personal_capture_payload(self.contract,self.sha,"A",obs,"f"*64,trace,trace))
+                read=b.read_bytes
+                def changed(path,limit):
+                    raw=read(path,limit)
+                    if path==full:full.write_bytes(raw+b" ")
+                    return raw
+                with mock.patch.object(b,"read_bytes",side_effect=changed):
+                    with self.assertRaisesRegex(b.BatchError,"PRODUCTION_TRACE_PAIR_CHANGED"):capture()
+                full.write_bytes(trace)
+                (brain/"another").mkdir()
+                with self.assertRaisesRegex(b.BatchError,"AMBIGUOUS_NEW_SESSION"):capture()
+        with self.assertRaisesRegex(b.BatchError,"WP5_PERSONAL_ACTUAL_CLIENT_BOUNDARY_UNVERIFIED"):
+            tui.require_personal_live_transport()
+
     def test_personal_writer_blocks_before_mutation(self):
         from ytresearch import production_controller as p, wp5_tui_launch as tui
         with tempfile.TemporaryDirectory() as temp:
