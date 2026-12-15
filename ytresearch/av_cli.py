@@ -104,7 +104,7 @@ def add_parsers(sub):
         if name=="extract-export":
             cmd.add_argument("--paired-phase",choices=("prepare","review-a","compare","history","readiness","production-compare",
                                                        "architecture-prepare","architecture-merge","architecture-compare","architecture-readiness",
-                                                       "personal-prepare","personal-pre-a","personal-status"),
+                                                       "personal-prepare","personal-pre-a","personal-status","personal-v7-prepare"),
                              help="Explicit offline AGY pair evidence export; never dispatches")
             cmd.add_argument("--paired-evidence-root",help="Separate private supplied evidence root")
             cmd.add_argument("--paired-production-root",help="Existing production root for offline history/readiness only")
@@ -127,6 +127,16 @@ def dispatch(args):
         elif args.command=="extract-resume":
             result=c.execute(args.root,args.source_root,args.job_id,resume=True,paddle_root=args.paddle_root)
         else:
+            if args.paired_phase=="personal-v7-prepare":
+                s.need(args.paired_production_root and args.paired_evidence_root and
+                       args.source_root and args.paired_contract_sha256,
+                       "AV_PERSONAL_V7_PREPARE_SCOPE")
+                from . import wp5_release_acceptance as release
+                result=release.personal_v7_prompt_prepare(args.paired_production_root,args.root,
+                            args.source_root,args.paired_evidence_root,args.job_id,
+                            args.paired_contract_sha256)
+                print(json.dumps(result,ensure_ascii=True,sort_keys=True))
+                return 0
             if args.paired_phase=="personal-prepare":
                 s.need(args.paired_production_root and args.paired_evidence_root and
                        args.source_root and not args.paired_contract_sha256,

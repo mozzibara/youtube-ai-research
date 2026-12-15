@@ -1245,6 +1245,57 @@ class PairedOfflineTests(unittest.TestCase):
                 self.assertEqual(av_cli.main(argv+[phase]),0)
                 call.assert_called_once_with("prod","av","source",self.contract["job_id"],self.sha)
 
+    def test_v7_prompt_bytes_match_locked_policy(self):
+        import re
+        policy=(Path(__file__).resolve().parents[1]/"docs"/"FINAL_SCOPE.md").read_text(encoding="utf-8")
+        def block(name):
+            return re.search("BEGIN "+name+r"\n\n([\s\S]*?)\n\nEND "+name,policy)[1]
+        common=block("COMMON_SPEECH_V7").rstrip("\n")
+        prompts=m.v7_prompt_bytes()
+        self.assertEqual(prompts["common"],common.encode("utf-8"))
+        for slot,name in (("A","SPEECH_ONLY_V7"),("B","JOINT_VISUAL_V7")):
+            expected=(common+"\n\n"+block(name).rstrip("\n")+"\n").encode("utf-8")
+            self.assertEqual(prompts[slot],expected)
+            self.assertTrue(prompts[slot].startswith(prompts["common"]+b"\n\n"))
+            self.assertNotIn(b"\r",prompts[slot])
+            self.assertFalse(prompts[slot].startswith(b"\xef\xbb\xbf"))
+            self.assertNotEqual(prompts[slot],m.PROMPTS[slot].encode("utf-8"))
+        m.validate(self.contract,self.sha)
+
+    def test_v7_prompt_preparation_binding_no_legacy_authority(self):
+        prepare={k:self.contract[k] for k in ("executable_sha256","code_head","ci_run_id","timeout_seconds")}
+        prepare.update(code_head="b"*40,ci_run_id=2)
+        bound,files=m.v7_prompt_artifacts(self.contract,self.sha,"9"*64,prepare)
+        key=m.digest(bound)
+        self.assertEqual(bound["legacy_contract_sha256"],self.sha)
+        self.assertEqual(bound["architecture_contract_sha256"],"9"*64)
+        self.assertEqual(bound["common_prompt_sha256"],b.digest(files["prompt-common.txt"]))
+        for row in bound["slots"]:
+            self.assertEqual(row["prompt_sha256"],b.digest(files["prompt-"+row["id"].lower()+".txt"]))
+        self.assertEqual(bound["authorized_reservations"],0)
+        self.assertFalse(bound["live_execution_authorized"])
+        self.assertEqual(bound["model_requests"],0)
+        with self.assertRaises(b.BatchError):
+            m.validate(bound,key)
+        for altered in ({**prepare,"executable_sha256":"0"*64},
+                        {**prepare,"ci_run_id":True},{**prepare,"timeout_seconds":601}):
+            with self.assertRaises(b.BatchError):
+                m.v7_prompt_artifacts(self.contract,self.sha,"9"*64,altered)
+        changed,_=m.v7_prompt_artifacts(self.contract,self.sha,"9"*64,{**prepare,"ci_run_id":3})
+        self.assertNotEqual(m.digest(changed),key)
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            path=m.seal_sidecar(root,self.contract["job_id"],key,m.V7_PREP_PHASE,files)
+            self.assertEqual(m.read_sidecar(root,self.contract["job_id"],key,m.V7_PREP_PHASE),files)
+            self.assertEqual(m.seal_sidecar(root,self.contract["job_id"],key,m.V7_PREP_PHASE,files),path)
+            with self.assertRaises(b.BatchError):
+                m.seal_sidecar(root,self.contract["job_id"],key,m.V7_PREP_PHASE,
+                               {**files,"prompt-a.txt":files["prompt-a.txt"]+b"x"})
+            (root/path/"prompt-a.txt").write_bytes(files["prompt-a.txt"]+b"x")
+            with self.assertRaises(b.BatchError):
+                m.read_sidecar(root,self.contract["job_id"],key,m.V7_PREP_PHASE)
+        m.validate(self.contract,self.sha)
+
     def test_workflow_pin_only(self):
         old=f"git show {fence.PREVIOUS_PIN}:tools/check_final_scope.py | python - {fence.PREVIOUS_PIN}".encode()
         raw=b"before\n"+old+b"\nafter\n"

@@ -850,6 +850,61 @@ def personal_manual_prepare(root,av_root,source_root,evidence_root,job_id):
             "owner_notes_supplied_only":True,"production_records_written":False}
 
 
+def personal_v7_prompt_prepare(root,av_root,source_root,evidence_root,job_id,contract_sha):
+    """Seal only a V7 prompt preparation against the existing personal inputs.
+
+    No AGY launch, connection, consent, reservation or production record.
+    The legacy preparation remains immutable. Remote CI and installed-client
+    actual support still require separate independent review.
+    """
+    from . import av_speech as m, av_checkpoint as avc
+    root,av_root,source_root,evidence_root=map(b.safe_root,
+                                              (root,av_root,source_root,evidence_root))
+    m.require(all(not evidence_root.is_relative_to(path) and
+                  not path.is_relative_to(evidence_root)
+                  for path in (root,av_root,source_root)),
+              "PERSONAL_PREPARE_ROOT_SEPARATION")
+    prepare=m.strict_json(m.evidence_bytes(evidence_root,"prepare.json"))
+    with c.controller_lock(root) as root:
+        contract,readiness,_,_=personal_manual_context_locked(
+            root,av_root,source_root,job_id,contract_sha)
+        bound,artifacts=m.v7_prompt_artifacts(contract,contract_sha,
+                            readiness["architecture_contract_sha256"],prepare)
+        checkout=personal_pre_a_checkout(prepare["code_head"])
+        m.require(checkout["status"]=="MATCH" and
+                  checkout["observed_head"]==prepare["code_head"] and
+                  checkout["tracked_clean"] is True,"V7_EXACT_LOCAL_CHECKOUT_REQUIRED")
+        bound_sha=m.digest(bound)
+        av_root,base,_=avc.load(av_root,job_id)
+        with avc.owner(av_root,base):
+            # Recheck sealed identities at the write boundary. The source,
+            # Gold and local projection were already validated by context;
+            # no new OCR or scan and no alteration of the old sidecars.
+            old=m.read_sidecar(av_root,job_id,contract_sha,"prepare")
+            arch=m.read_sidecar(av_root,job_id,contract_sha,"architecture-prepare")
+            m.require(old["contract.json"]==b.json_bytes(contract) and
+                      m.digest(m.strict_json(arch["architecture-contract.json"]))==
+                      bound["architecture_contract_sha256"],"V7_BASE_PREPARATION_CHANGED")
+            relative=m.seal_sidecar(av_root,job_id,bound_sha,m.V7_PREP_PHASE,artifacts)
+    return {"status":"PERSONAL_V7_PROMPTS_PREPARED_NOT_AUTHORIZED",
+            "job_id":job_id,"contract_sha256":bound_sha,
+            "legacy_contract_sha256":contract_sha,
+            "architecture_contract_sha256":bound["architecture_contract_sha256"],
+            "sidecar_relative_path":relative,
+            "common_prompt_sha256":bound["common_prompt_sha256"],
+            "prompt_sha256":{row["id"]:row["prompt_sha256"] for row in bound["slots"]},
+            "code_checkout":checkout,"ci_run_id_candidate":prepare["ci_run_id"],
+            "remote_ci_verified":False,"supported_client_boundary_verified":False,
+            "actual_authority_verified":False,"actual_settlement_verified":False,
+            "production_records_written":False,"authorized_submissions":0,
+            "authorized_reservations":0,"live_execution_authorized":False,
+            "model_requests":0,"provider_usage":"UNKNOWN","release":"HOLD",
+            "blockers":[*readiness["blockers"],"EXACT_REMOTE_CI_AND_SCOPE_REVIEW_REQUIRED",
+                        "OWNER_SOURCE_RIGHTS_AND_GOLD_REVIEW_REQUIRED",
+                        "ACTUAL_COST_ACCESS_AND_SESSION_BOUNDARY_REQUIRED",
+                        "V7_ACTUAL_WRITER_NOT_IMPLEMENTED"]}
+
+
 def personal_manual_readiness(root,av_root,source_root,job_id,contract_sha):
     """Read-only V5 candidate readiness under the existing shared lock."""
     with c.controller_lock(root) as root:

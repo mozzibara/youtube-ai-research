@@ -434,6 +434,43 @@ class SelectedIntegrationTests(unittest.TestCase):
                 self.assertEqual(report["authorized_reservations"],0)
                 self.assertEqual(report["model_requests"],0)
                 self.assertNotIn("--dangerously-skip-permissions",obs["requested_arguments"])
+                # V7 preparation reuses this verified local bundle and old
+                # sidecars. It never writes production records or starts AGY.
+                legacy_files=m.read_sidecar(out,key,personal_sha,"prepare")
+                legacy_arch=m.read_sidecar(out,key,personal_sha,"architecture-prepare")
+                old_prepare=(inputs/"prepare.json").read_bytes()
+                v7_input={**m.strict_json(old_prepare),"code_head":"b"*40,"ci_run_id":2}
+                put("prepare.json",v7_input)
+                v7_args=[*prepare_argv[:-1],"personal-v7-prepare",
+                         "--paired-contract-sha256",personal_sha]
+                def v7_cli(expected):
+                    stream=StringIO()
+                    with redirect_stdout(stream):
+                        self.assertEqual(av_cli.main(v7_args),expected)
+                    return json.loads(stream.getvalue())
+                with patch.object(release,"personal_pre_a_checkout",
+                                  return_value={"status":"MISMATCH","observed_head":"a"*40,
+                                                "tracked_clean":True,"remote_ci_verified":False}):
+                    self.assertEqual(v7_cli(1)["failure_code"],"AGY_V2_V7_EXACT_LOCAL_CHECKOUT_REQUIRED")
+                with patch.object(release,"personal_pre_a_checkout",
+                                  return_value={"status":"MATCH","observed_head":"b"*40,
+                                                "tracked_clean":True,"remote_ci_verified":False}):
+                    v7=v7_cli(0)
+                    self.assertEqual(v7["status"],"PERSONAL_V7_PROMPTS_PREPARED_NOT_AUTHORIZED")
+                    self.assertEqual(v7["legacy_contract_sha256"],personal_sha)
+                    self.assertFalse(v7["remote_ci_verified"])
+                    self.assertFalse(v7["production_records_written"])
+                    self.assertFalse(v7["live_execution_authorized"])
+                    self.assertEqual(v7["authorized_reservations"],0)
+                    self.assertEqual(v7["model_requests"],0)
+                    v7_files=m.read_sidecar(out,key,v7["contract_sha256"],m.V7_PREP_PHASE)
+                    self.assertEqual(v7_files["prompt-a.txt"],m.v7_prompt_bytes()["A"])
+                    self.assertEqual(v7_files["prompt-b.txt"],m.v7_prompt_bytes()["B"])
+                    self.assertEqual(v7_cli(0),v7)
+                (inputs/"prepare.json").write_bytes(old_prepare)
+                self.assertEqual(m.read_sidecar(out,key,personal_sha,"prepare"),legacy_files)
+                self.assertEqual(m.read_sidecar(out,key,personal_sha,"architecture-prepare"),legacy_arch)
+                self.assertFalse((production/prod.PAIRED_V2).exists())
                 exe.write_bytes(b"changed executable")
                 self.assertEqual(cli(1)["failure_code"],"WP5_TUI_EXECUTABLE_CHANGED")
                 self.assertEqual(prepare_cli(1)["failure_code"],"WP5_TUI_EXECUTABLE_CHANGED")
