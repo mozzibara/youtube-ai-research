@@ -31,8 +31,8 @@ def git(*args):
 
 
 V1_PIN = "ccb2c2b5871706d53470b8998d077bc4bbe75ac5"
-PREVIOUS_PIN = "57586e660aeb37ff9f94960d2eaa23af83323267"
-TRANSITION_BASE = "8c9fc7e58ec0db0dc8c49a81e21e0cccef162187"
+PREVIOUS_PIN = "81515d8bc4de0fd2b099e275339ce8fc54d45ab6"
+TRANSITION_BASE = "8e53eb466993fb2476ebf5290a13d621aeb572f7"
 POLICY_PATHS = frozenset({"docs/FINAL_SCOPE.md", "AGENTS.md", "tools/check_final_scope.py"})
 
 
@@ -41,7 +41,7 @@ def expected_workflow(raw, pin):
     old = f"git show {PREVIOUS_PIN}:tools/check_final_scope.py | python - {PREVIOUS_PIN}".encode("ascii")
     new = f"git show {pin}:tools/check_final_scope.py | python - {pin}".encode("ascii")
     if raw.count(old) != 1 or raw.count(PREVIOUS_PIN.encode("ascii")) != 2:
-        raise ValueError("SCOPE_V7_WORKFLOW_ANCHOR")
+        raise ValueError("SCOPE_V8_WORKFLOW_ANCHOR")
     return raw.replace(old, new, 1)
 
 def names(raw):
@@ -57,10 +57,10 @@ def main(pin):
     git("merge-base", "--is-ancestor", PREVIOUS_PIN, TRANSITION_BASE)
     git("merge-base", "--is-ancestor", pin, "HEAD")
     if git("rev-parse", pin + "^").decode("ascii").strip() != TRANSITION_BASE:
-        raise ValueError("SCOPE_V7_TRANSITION_PARENT")
+        raise ValueError("SCOPE_V8_TRANSITION_PARENT")
     transition = names(git("diff", "--name-only", "--no-renames", "-z", TRANSITION_BASE, pin))
     if transition != POLICY_PATHS:
-        raise ValueError("SCOPE_V7_TRANSITION_PATHS")
+        raise ValueError("SCOPE_V8_TRANSITION_PATHS")
     changed = names(git("diff", "--name-only", "--no-renames", "-z", pin, "HEAD"))
     deleted = names(git("diff", "--name-only", "--no-renames", "--diff-filter=D", "-z", pin, "HEAD"))
     disallowed = changed - MUTABLE - {WORKFLOW}

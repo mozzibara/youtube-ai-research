@@ -1,3 +1,85 @@
+# FINAL_SCOPE_V8 — personal local manual AGY product
+
+Owner direction 2026-12-15 (KST): finish simply; depend on AGY for extraction,
+determine unsupported features through one consolidated real test, develop
+only locally implementable missing functions. Exclude standalone safety,
+security and independent regression acceptance from the personal product.
+This explicit prospective amendment takes precedence over the archived V7
+text below. Preserve historical code, records, tests, old prompts and both
+old live transport fences; do not alter or bypass either legacy execution API.
+
+## Product and practical acceptance
+
+One local single-video CLI. Existing URL acquisition/local MP4 resolution;
+prepare native AV chunks (default 300s, no overlap, actual duration noted);
+AGY primary native audiovisual extraction of speech, screen, code, terminal,
+formula, table, chart and diagram. User personally attaches the intended MP4,
+pastes the provided prompt, submits and saves the actual complete response.
+Python does NOT launch, connect to, control or submit to AGY/ACP; no new
+Writer, SDK, GUI automation, approval/settlement platform, diagnostic,
+security feature or independent regression audit. No automatic fallback.
+Ordinary AGY permissions and actual provider settings are used. Never
+execute video-derived commands. Preserve original response bytes, timings,
+unsupported/missing content and practical source correspondence; no fake
+provider/session/receipt or quality claims. Gold never goes to AGY.
+Use existing V7 exact JOINT_AV prompt for 300s, derive duration-only variant
+for other clip lengths; preserve legacy parser default semantics. Local
+result import is operator-supplied, not legacy authenticated capture or
+settlement; no proof of hidden provider usage. Export partial/invalid/missing
+outcomes explicitly. Retain Markdown, TXT, JSON, CSV and local frame images.
+Reuse existing OCR only for a concrete deficiency observed in real test.
+
+## R04/R06 consolidated practical test
+
+Replace the prospective V7 A-then-B research prerequisite, exact live
+Writer and pre-test installed-client-proof gate with one manual JOINT_AV
+product trial using the existing authorized 300s fixture (same original
+hash). Verify attachment, actual model/effort and ordinary permissions,
+response capture, all modalities and output in the same operator session.
+No documentation search to declare feature support, no empty diagnostic
+session. Initial practical test at most one direct human submission; if
+unsupported/failure record it, no automated retry. The previous two-slot
+maximum is not increased: this trial uses at most one of the two remaining
+project attempts; any further test requires owner decision. No independent
+attempt budget or mutation of the historical paired ledger; operator-reported
+attempts are recorded as such, never claimed as legacy settled receipts.
+Normal user account/subscription only; no permission bypass or extra paid
+usage. User owns any actual AGY operation. The development environment
+cannot perform it on their PC. New program is an offline preparation/import
+tool only. Real test and release outcomes remain unverified until returned.
+Retain earlier A/B research and quality metrics as historical/optional
+comparison evidence; no need for an extra speech-only submission before
+testing the actual integrated product. Existing independent Gold scoring
+may be reused locally if exact evidence is available; no quality inflation.
+
+## Remaining implementation and completion
+
+R03: simple prepare/import/status/pause/resume/export using the existing five
+CLI commands and existing allowed modules. Keep original file and raw
+responses, clear local missing/invalid results; no elaborate operational
+records. R01/R02: only fix demonstrated unsupported/deficient mandatory
+extraction locally; retain actual quality reporting. R05/R06: practical
+user test and working output, then only needed corrections and explicit
+owner acceptance. Do not require separate enterprise security or repeated
+independent CI/Acceptance audits to progress. Keep existing historical
+automatic workflow and tests intact (automatic results may be reported,
+no new regression gate or extra tests/re-runs solely for audit). Basic
+functional execution and honest error reporting remain necessary.
+No new modules/dependencies/commands, keep the existing 29 allowed paths.
+Policy transition exactly docs/FINAL_SCOPE.md, AGENTS.md, scope checker;
+next change updates only prior workflow pin literals plus allowed product
+files and append-only development record. Historical V7 prompt blocks
+below remain exact, not a second active policy. Main merge/release not
+authorized by this change.
+
+Previous immutable V7 pin 81515d8bc4de0fd2b099e275339ce8fc54d45ab6; accepted CI #397 executable
+02252e8052d57080b328caba54c6e1fe52363d91; frozen document HEAD 8e53eb466993fb2476ebf5290a13d621aeb572f7.
+Release HOLD until actual product test and owner decision.
+
+---
+
+# Historical FINAL_SCOPE_V7 (superseded prospective rules; retained verbatim)
+
 # Final product scope lock (v7, AGY-primary personal source-faithful video extraction)
 
 Status: ACTIVE / LOCKED upon exact V7 pin transition. Owner amendment: 2026-12-15 (KST).
