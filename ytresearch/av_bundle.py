@@ -211,14 +211,73 @@ def verify(root, base):
 
 # V8 manual AV export. Original operator response remains intact; typed
 # observations are never masqueraded as OCR, provider proof or Gold.
-def build_manual(root,base,key,job,results):
+def local_added_lines(visual,observations):
+    """Candidate-only additions within one AGY state; no Gold or new OCR."""
+    import unicodedata
+    def compact(value):
+        return "".join(unicodedata.normalize("NFC",value).split())
+    def lines(value):
+        return {compact(line):line for line in value.splitlines() if compact(line)}
+    out=[];previous=None;position=0;seen=set()
+    visual=sorted(visual,key=lambda row:row["start_ms"])
+    for row in sorted(observations,key=lambda row:row["time_ms"]):
+        time=row["time_ms"]
+        while position<len(visual) and time>=visual[position]["end_ms"]:
+            position+=1
+        if position==len(visual):break
+        claim=visual[position]
+        if time<claim["start_ms"]:
+            previous=None
+            continue
+        current=lines(row["raw_content"])
+        claimed=lines(claim["text"])
+        if previous and previous[0]==position:
+            prior=previous[1]
+            # Only append-only text changes with a matching known baseline;
+            # do not substitute uncertain OCR for already extracted content.
+            if prior and set(prior)<=set(current) and set(prior)<=set(claimed):
+                added=[line for k,line in current.items()
+                       if k not in prior and k not in claimed and (position,k) not in seen]
+                if added:
+                    out.append({"time_ms":time,"frame_id":row["frame_id"],
+                                "frame_sha256":row["frame_sha256"],
+                                "text":"\n".join(added),"agy_start_ms":claim["start_ms"],
+                                "agy_end_ms":claim["end_ms"],"review_required":True})
+                    seen.update((position,compact(line)) for line in added)
+        previous=(position,current)
+    return out
+
+
+def manual_local_supplement(local_root,local_job,doc):
+    """Reuse an explicitly selected completed local OCR job for the same video."""
+    from . import av_checkpoint as checkpoint
+    local_root,local_base,old=checkpoint.load(local_root,local_job)
+    need_source=old["source"]["visual"]["sha256"]==doc["visual"]["sha256"]
+    s.need(need_source and old["source"]["duration_ms"]==doc["duration_ms"],
+           "AV_MANUAL_SUPPLEMENT_SOURCE_MISMATCH")
+    manifest=verify(local_root,local_base)
+    def read(name):
+        return b.parse_json(b.read_bytes(b.safe_path(local_root,local_base/name),limit=MAX_JSON))
+    timeline=read("timeline.json")
+    index=read("visual-index.json")
+    rows=[row for row in timeline["events"] if row["type"]=="SCREEN_TEXT"]
+    return {"root":local_root,"base":local_base,"job_id":local_job,
+            "manifest_sha256":b.digest(b.json_bytes(manifest)),
+            "observations":rows,"frames":{f["id"]:f for f in index["frames"]}}
+
+
+def build_manual(root,base,key,job,results,*,supplement=None):
     import shutil
     import subprocess
     identity=[{"index":c["index"],"state":state,
                "response_sha256":b.digest(raw) if raw is not None else None,
                "error":error,**({"format_recovery":recovery} if recovery else {})}
               for c,state,raw,obj,error,recovery in results]
-    export_key=b.digest(b.json_bytes({"job_id":key,"responses":identity}))
+    export_identity={"job_id":key,"responses":identity}
+    if supplement is not None:
+        export_identity["local_supplement"]={"version":"added_lines_v1",
+            "job_id":supplement["job_id"],"manifest_sha256":supplement["manifest_sha256"]}
+    export_key=b.digest(b.json_bytes(export_identity))
     target=base/"exports"/export_key[:20]
     manifest_path=b.safe_path(root,target/"manifest.json")
     if manifest_path.exists():
@@ -302,6 +361,25 @@ def build_manual(root,base,key,job,results):
                 files["charts/c%04d-%04d.csv"%(i,j)]=table_csv(
                     [["plot_index","observed_x","observed_y","independently_verified"]]+
                     [[*point,False] for point in units["chart_series"]])
+    local_candidates=[]
+    if supplement is not None:
+        local_candidates=local_added_lines(visual,supplement["observations"])
+        for row in local_candidates:
+            frame=supplement["frames"][row["frame_id"]]
+            s.need(frame["sha256"]==row["frame_sha256"],"AV_MANUAL_SUPPLEMENT_FRAME_MISMATCH")
+            path="supplemental-images/"+row["frame_id"]+".png"
+            raw=b.read_bytes(b.safe_path(supplement["root"],supplement["base"]/frame["path"]),limit=MAX_JSON)
+            s.need(b.digest(raw)==row["frame_sha256"],"AV_MANUAL_SUPPLEMENT_FRAME_CHANGED")
+            files[path]=raw
+            row["image"]=path
+            timeline.append({**row,"type":"LOCAL_SCREEN_TEXT_CANDIDATE",
+                             "start_ms":row["time_ms"],"end_ms":row["time_ms"]})
+        files["supplemental-text.json"]=b.json_bytes({"schema":"av_manual_local_additions_v1",
+            "local_job_id":supplement["job_id"],"local_manifest_sha256":supplement["manifest_sha256"],
+            "observations":local_candidates,"review_required":True})
+        if local_candidates:
+            limitations.append({"note":"LOCAL_TEXT_ADDITIONS_REVIEW_REQUIRED",
+                                "count":len(local_candidates)})
     timeline.sort(key=lambda row:(row["time_ms"],row["type"]))
     speech.sort(key=lambda row:row["time_ms"])
     status="MANUAL_EXPORT_REVIEW_REQUIRED" if all(x["state"]=="COMPLETE" for x in identity) and not limitations else "MANUAL_EXPORT_PARTIAL_OR_REVIEW_REQUIRED"
@@ -310,6 +388,7 @@ def build_manual(root,base,key,job,results):
              "visual_events":len(visual),"frame_images":len(images),
              "accuracy_verified":False,"actual_client_support_verified":False,
              "provider_usage":"UNKNOWN","program_model_requests":0}
+    if supplement is not None:quality["local_text_candidate_count"]=len(local_candidates)
     report=["# AGY manual video extraction — REVIEW REQUIRED",
             "Operator-supplied results, not independently verified accuracy. Times are milliseconds.",
             "Chart values are reported observations, not calibrated source data."]
@@ -320,6 +399,9 @@ def build_manual(root,base,key,job,results):
             for kind,values in event["expected"].items():
                 if values:report.extend([kind+":",literal(b.json_bytes(values).decode("utf-8"))])
             if event["image"]:report.append("![Local frame at requested time]("+event["image"]+")")
+        elif event["type"]=="LOCAL_SCREEN_TEXT_CANDIDATE":
+            report.append("Local OCR addition candidate; observation time only, not an AGY claim.")
+            report.append("![Local observed frame]("+event["image"]+")")
     if limitations:report.extend(["## Limitations",literal(b.json_bytes(limitations).decode("utf-8"))])
     files.update({"source.json":b.json_bytes(job["source"]),
                   "timeline.json":b.json_bytes({"schema":"av_manual_timeline_v1","events":timeline}),

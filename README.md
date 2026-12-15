@@ -118,3 +118,10 @@ python -m ytresearch extract-video --agy-manual --local-media lecture.mp4 --sour
 ````
 
 Read the returned job_id and chunks. Attach the indicated media in your ordinary AGY client and paste the indicated prompt. For the first practical trial use the existing authorized 300s fixture, one JOINT_AV submission only. Save the actual complete JSON response (no editing) as the indicated response_path (UTF-8). If unsupported, leave missing or save actual invalid response for inspection. Do not share Gold with AGY. Python does not run AGY or count provider calls. Check `extract-status JOB_ID --root C:\\private-output`, then `extract-export JOB_ID --root C:\\private-output` for report.md, transcript.txt, timeline.json, structure.json, typed JSON, tables/charts CSV, frame images, quality.json and raw responses. Partial export is allowed and explicitly marked. `extract-pause` / `extract-resume` retain files without auto submission. URL acquisition uses the existing acquisition-key and explicit download flow with --agy-manual. Actual accuracy and current AGY feature support require the real user trial. Existing historical paired/Writer paths are unchanged.
+
+If an existing local OCR job for the exact same video is available, optionally add
+reviewable text changes missed within AGY screen intervals to a new export:
+`extract-export JOB_ID --root OUTPUT_ROOT --local-visual-root OCR_ROOT --local-visual-job OCR_JOB_ID`.
+No new OCR or AGY request is performed. The additional observations are kept
+separate in supplemental-text.json and supplemental-images, with observation
+timestamps and review-required flags. No replacement of the original AGY text.

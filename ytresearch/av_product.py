@@ -200,9 +200,11 @@ def manual_pause(root,key,paused=True):
     return manual_status(root,key)
 
 
-def manual_export(root,key):
+def manual_export(root,key,*,local_visual_root=None,local_visual_job=None):
     root,base,job,chunks=manual_load(root,key)
-    return f.build_manual(root,base,key,job,manual_results(root,chunks))
+    s.need(bool(local_visual_root)==bool(local_visual_job),"AV_MANUAL_SUPPLEMENT_INPUT")
+    supplement=f.manual_local_supplement(local_visual_root,local_visual_job,job["source"]) if local_visual_root else None
+    return f.build_manual(root,base,key,job,manual_results(root,chunks),supplement=supplement)
 
 
 def main(argv=None):
