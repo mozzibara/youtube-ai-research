@@ -695,6 +695,53 @@ def parse_manual(raw,duration_ms):
     return _parse_duration("B",raw,duration_ms)
 
 
+def manual_import(raw,duration_ms):
+    """Local-only format recovery; never change captured bytes or legacy parsing."""
+    try:
+        return parse_manual(raw,duration_ms),None
+    except b.BatchError as exc:
+        if str(exc)!="AGY_V2_INVALID_JSON":
+            raise
+    text=raw.decode("utf-8","strict")
+    counts={"joined_wrapped_strings":0,"escaped_latex_commands":0,"matrix_row_separators":0}
+    tokens=[];end=0;previous="";formula=False
+    for match in re.finditer(r'"(?:\\[\s\S]|[^"\\])*"',text):
+        between=text[end:match.start()]
+        if formula and "]" in between:
+            formula=False
+        if previous=='"formula"' and re.fullmatch(r"\s*:\s*\[\s*",between):
+            formula=True
+        token=match.group()
+        fixed,n=re.subn(r"\r?\n[ \t]+"," ",token)
+        counts["joined_wrapped_strings"]+=n
+        if formula:
+            def escape_command(item):
+                value=item.group()
+                if value=="\\\\":
+                    return value
+                counts["escaped_latex_commands"]+=1
+                return "\\"+value
+            fixed=re.sub(r"\\\\|\\(?:text|frac|begin|end)(?=\{)",escape_command,fixed)
+        tokens.extend((between,fixed))
+        previous=token;end=match.end()
+    tokens.append(text[end:])
+    require(any(counts.values()),"MANUAL_FORMAT_UNRECOVERABLE")
+    obj=parse_manual("".join(tokens).encode("utf-8"),duration_ms)
+    for event in obj["visual_events"]:
+        formulas=event["expected"].get("formula",[])
+        for i,value in enumerate(formulas):
+            # Observed clipboard representation of a matrix row delimiter.
+            # This is an inferred formatting repair, not source verification.
+            if "\\begin{bmatrix}" in value and "\\end{bmatrix}" in value:
+                value,n=re.subn(r"(?<=\s)(?<!\\)\\(?!\\)(?=\s)",lambda _:"\\\\",value)
+                formulas[i]=value;counts["matrix_row_separators"]+=n
+    normalized=b.json_bytes(obj)
+    obj=parse_manual(normalized,duration_ms)
+    return obj,{"schema":"av_manual_format_recovery_v1","changes":counts,
+                "original_sha256":b.digest(raw),"normalized_sha256":b.digest(normalized),
+                "review_required":True,"source_accuracy_verified":False}
+
+
 def _parse_duration(slot, raw, duration_ms):
     require(slot in PROMPTS, "SLOT")
     obj = strict_json(raw)

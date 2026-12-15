@@ -161,31 +161,31 @@ def manual_results(root,chunks):
     from . import av_speech as m
     rows=[]
     for chunk in chunks:
-        raw=None;obj=None;error=None
+        raw=None;obj=None;error=None;recovery=None
         path=b.safe_path(root,chunk["response"])
         if path.exists():
             try:
                 raw=b.read_bytes(path,limit=m.LIMIT)
-                obj=m.parse_manual(raw,chunk["duration_ms"])
+                obj,recovery=m.manual_import(raw,chunk["duration_ms"])
             except (ValueError,OSError,TypeError,KeyError) as exc:
                 error=b.public_error_code(exc)
         state=obj["status"] if obj is not None else "INVALID" if error else "MISSING"
-        rows.append((chunk,state,raw,obj,error))
+        rows.append((chunk,state,raw,obj,error,recovery))
     return rows
 
 
 def manual_status(root,key):
     root,base,job,chunks=manual_load(root,key)
     rows=[]
-    for chunk,state,raw,obj,error in manual_results(root,chunks):
-        rows.append({**chunk,"state":state,"error":error,
+    for chunk,state,raw,obj,error,recovery in manual_results(root,chunks):
+        rows.append({**chunk,"state":state,"error":error,"format_recovery":recovery,
                      "response_sha256":b.digest(raw) if raw is not None else None,
                      "media_path":str(b.safe_path(root,chunk["media"])),
                      "prompt_path":str(b.safe_path(root,chunk["prompt"])),
                      "response_path":str(b.safe_path(root,chunk["response"]))})
     paused=b.safe_path(root,base/"paused").exists()
     return {"status":"MANUAL_PAUSED" if paused else
-            "MANUAL_RESULTS_READY" if all(x["state"]=="COMPLETE" for x in rows)
+            "MANUAL_RESULTS_READY" if all(x["state"]=="COMPLETE" and not x["format_recovery"] for x in rows)
             else "MANUAL_INPUT_OR_REVIEW_REQUIRED","job_id":key,"chunks":rows,
             "duration_ms":job["source"]["duration_ms"],"job_path":str(b.safe_path(root,base)),
             "program_model_requests":0,"model_requests":0,

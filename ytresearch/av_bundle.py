@@ -216,7 +216,8 @@ def build_manual(root,base,key,job,results):
     import subprocess
     identity=[{"index":c["index"],"state":state,
                "response_sha256":b.digest(raw) if raw is not None else None,
-               "error":error} for c,state,raw,obj,error in results]
+               "error":error,**({"format_recovery":recovery} if recovery else {})}
+              for c,state,raw,obj,error,recovery in results]
     export_key=b.digest(b.json_bytes({"job_id":key,"responses":identity}))
     target=base/"exports"/export_key[:20]
     manifest_path=b.safe_path(root,target/"manifest.json")
@@ -229,12 +230,19 @@ def build_manual(root,base,key,job,results):
                 "provider_usage":"UNKNOWN","release":"HOLD"}
     timeline=[];speech=[];visual=[];limitations=[];images=[];files={}
     ffmpeg=shutil.which("ffmpeg")
-    for chunk,state,raw,obj,error in results:
+    for chunk,state,raw,obj,error,recovery in results:
         i=chunk["index"];offset=chunk["start_ms"];duration=chunk["duration_ms"]
         media=b.safe_path(root,chunk["media"])
         s.need(b.sha(media)==chunk["media_sha256"],"AV_MANUAL_MEDIA_CHANGED")
         digest=b.digest(raw) if raw is not None else None
         if raw is not None:files["responses/%04d.json"%i]=raw
+        if recovery:
+            normalized=b.json_bytes(obj)
+            s.need(b.digest(normalized)==recovery["normalized_sha256"],"AV_MANUAL_NORMALIZED_MISMATCH")
+            files["normalized-responses/%04d.json"%i]=normalized
+            files["normalization/%04d.json"%i]=b.json_bytes(recovery)
+            limitations.append({"chunk":i,"note":"FORMAT_RECOVERY_REVIEW_REQUIRED",
+                                "format_recovery":recovery})
         if state!="COMPLETE" or chunk["boundary_delta_ms"]:
             limitations.append({"chunk":i,"state":state,"error":error,
                                 "planned_end_ms":chunk["end_ms"],
