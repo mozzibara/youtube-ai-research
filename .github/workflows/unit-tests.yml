@@ -35,7 +35,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          git show 81515d8bc4de0fd2b099e275339ce8fc54d45ab6:tools/check_final_scope.py | python - 81515d8bc4de0fd2b099e275339ce8fc54d45ab6
+          git show 0acf9c276a31833b5a99b55999cf2aff261f80cc:tools/check_final_scope.py | python - 0acf9c276a31833b5a99b55999cf2aff261f80cc
 
   offline-tests:
     needs: public-source-audit

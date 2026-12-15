@@ -57,6 +57,154 @@ def run(root, source_root, *, local_media=None, video=None, ocr=False, language=
             "live_execution_authorized":False,"release":"HOLD"}
 
 
+
+# V8 personal local manual product. This never launches or submits to AGY.
+# A user's saved response is an operator-supplied observation, not a legacy
+# capture, approval, provider receipt or settlement.
+MANUAL_SCHEMA = "av_manual_product_v1"
+
+
+def manual_base(key):
+    from . import av_speech as m
+    s.need(m.sha(key),"AV_MANUAL_JOB_ID")
+    return Path("av-manual")/key
+
+
+def manual_exists(root,key):
+    # Do not inspect legacy roots before their own dispatcher/validation.
+    from . import av_speech as m
+    if not m.sha(key) or not (Path(root)/"av-manual"/key/"job.json").is_file():
+        return False
+    return b.safe_path(root,manual_base(key)/"job.json").is_file()
+
+
+def manual_load(root,key):
+    root=b.safe_root(root)
+    base=manual_base(key)
+    job=b.parse_json(b.read_bytes(b.safe_path(root,base/"job.json")))
+    s.need(job["schema"]==MANUAL_SCHEMA and b.digest(b.json_bytes(job))==key,
+           "AV_MANUAL_JOB_CHANGED")
+    chunks=b.parse_json(b.read_bytes(b.safe_path(root,base/"chunks.json")))
+    s.need(len(chunks)==len(job["windows"]) and
+           all(all(row[k]==window[k] for k in ("index","start_ms","end_ms"))
+               for row,window in zip(chunks,job["windows"],strict=True)),
+           "AV_MANUAL_CHUNKS_CHANGED")
+    return root,base,job,chunks
+
+
+def manual_prepare(root,source_root,doc):
+    """Prepare native-size clips and prompts. No OCR, network or AGY call."""
+    import shutil
+    import subprocess
+    from . import av_speech as m, transcript_workflow as w
+    root,source_root=b.safe_root(root),b.safe_root(source_root)
+    s.recheck(source_root,doc)
+    s.need(doc["audio_status"] in ("EMBEDDED_AUDIO","NO_AUDIO_STREAM",
+                                   "NO_EMBEDDED_AUDIO_OR_UNSUPPORTED_SIDECAR"),
+           "AV_MANUAL_EMBEDDED_AUDIO_REQUIRED")
+    windows=w.windows(doc["duration_ms"],"efficiency")
+    job={"schema":MANUAL_SCHEMA,"source":doc,"windows":windows,
+         "prompt_version":"V7_JOINT_AV_DURATION_ONLY","common_prompt_sha256":
+         b.digest(m.v7_prompt_bytes()["common"])}
+    key=b.digest(b.json_bytes(job))
+    base=manual_base(key)
+    b.write_once(root,base/"job.json",b.json_bytes(job))
+    if b.safe_path(root,base/"chunks.json").exists():
+        return manual_status(root,key)
+    source=b.safe_path(source_root,doc["visual"]["path"])
+    chunks=[]
+    for window in windows:
+        i=window["index"]
+        length=window["end_ms"]-window["start_ms"]
+        relative=base/"media"/("%04d.mp4"%i)
+        dest=b.safe_path(root,relative)
+        if len(windows)==1:
+            b.copy_media(root,relative,source,doc["visual"]["sha256"])
+        elif not dest.exists():
+            exe=shutil.which("ffmpeg")
+            s.need(exe is not None,"FFMPEG_REQUIRED")
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            temp=dest.with_suffix(".part.mp4")
+            try:
+                subprocess.run([exe,"-hide_banner","-loglevel","error","-nostdin","-y",
+                    "-ss",str(window["start_ms"]/1000),"-i",str(source),
+                    "-t",str(length/1000),"-map","0:v:0","-map","0:a:0?",
+                    "-c:v","libx264","-preset","fast","-crf","15",
+                    "-fps_mode","passthrough","-c:a","aac","-b:a","192k",
+                    "-movflags","+faststart",str(temp)],check=True,capture_output=True,
+                    timeout=1800)
+                temp.replace(dest)
+            finally:
+                if temp.exists():temp.unlink()
+        asset=s.inspect(root,relative)
+        meta=asset["metadata"]
+        s.need(meta["width"]==doc["visual"]["metadata"]["width"] and
+               meta["height"]==doc["visual"]["metadata"]["height"] and
+               (doc["audio_status"]!="EMBEDDED_AUDIO" or meta["audio"] is not None),
+               "AV_MANUAL_CHUNK_STREAMS")
+        actual=meta["duration_ms"]
+        s.need(abs(actual-length)<=1000,"AV_MANUAL_CHUNK_DURATION")
+        prompt=m.manual_prompt(actual)
+        prompt_path=base/"prompts"/("%04d.txt"%i)
+        b.write_once(root,prompt_path,prompt)
+        chunks.append({**window,"duration_ms":actual,"boundary_delta_ms":actual-length,
+                       "media":relative.as_posix(),"media_sha256":asset["sha256"],
+                       "prompt":prompt_path.as_posix(),"prompt_sha256":b.digest(prompt),
+                       "response":(base/"incoming"/("%04d.json"%i)).as_posix()})
+    s.recheck(source_root,doc)
+    b.safe_path(root,base/"incoming").mkdir(parents=True,exist_ok=True)
+    b.write_once(root,base/"chunks.json",b.json_bytes(chunks))
+    return manual_status(root,key)
+
+
+def manual_results(root,chunks):
+    from . import av_speech as m
+    rows=[]
+    for chunk in chunks:
+        raw=None;obj=None;error=None
+        path=b.safe_path(root,chunk["response"])
+        if path.exists():
+            try:
+                raw=b.read_bytes(path,limit=m.LIMIT)
+                obj=m.parse_manual(raw,chunk["duration_ms"])
+            except (ValueError,OSError,TypeError,KeyError) as exc:
+                error=b.public_error_code(exc)
+        state=obj["status"] if obj is not None else "INVALID" if error else "MISSING"
+        rows.append((chunk,state,raw,obj,error))
+    return rows
+
+
+def manual_status(root,key):
+    root,base,job,chunks=manual_load(root,key)
+    rows=[]
+    for chunk,state,raw,obj,error in manual_results(root,chunks):
+        rows.append({**chunk,"state":state,"error":error,
+                     "response_sha256":b.digest(raw) if raw is not None else None,
+                     "media_path":str(b.safe_path(root,chunk["media"])),
+                     "prompt_path":str(b.safe_path(root,chunk["prompt"])),
+                     "response_path":str(b.safe_path(root,chunk["response"]))})
+    paused=b.safe_path(root,base/"paused").exists()
+    return {"status":"MANUAL_PAUSED" if paused else
+            "MANUAL_RESULTS_READY" if all(x["state"]=="COMPLETE" for x in rows)
+            else "MANUAL_INPUT_OR_REVIEW_REQUIRED","job_id":key,"chunks":rows,
+            "duration_ms":job["source"]["duration_ms"],"job_path":str(b.safe_path(root,base)),
+            "program_model_requests":0,"model_requests":0,
+            "provider_usage":"UNKNOWN","live_execution_authorized":False,"release":"HOLD"}
+
+
+def manual_pause(root,key,paused=True):
+    root,base,_,_=manual_load(root,key)
+    marker=b.safe_path(root,base/"paused")
+    if paused:b.write_once(root,base/"paused",b"PAUSED\n")
+    elif marker.exists():marker.unlink()
+    return manual_status(root,key)
+
+
+def manual_export(root,key):
+    root,base,job,chunks=manual_load(root,key)
+    return f.build_manual(root,base,key,job,manual_results(root,chunks))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command",required=True)

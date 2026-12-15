@@ -106,3 +106,15 @@ existing full 300s window without re-encoding or approving a submission.
 Release-specific approval/step commands are wired to the existing hard live
 fence and one-slot policy; predecessor review and verified export are required.
 They remain blocked until a trusted real TUI model/media contract exists.
+
+
+## FINAL_SCOPE_V8: personal manual AGY product
+
+Use an existing private source/output directory outside the repository.
+Prepare a local MP4 (path relative to source root):
+
+```powershell
+python -m ytresearch extract-video --agy-manual --local-media lecture.mp4 --source-root C:\\private-source --root C:\\private-output
+````
+
+Read the returned job_id and chunks. Attach the indicated media in your ordinary AGY client and paste the indicated prompt. For the first practical trial use the existing authorized 300s fixture, one JOINT_AV submission only. Save the actual complete JSON response (no editing) as the indicated response_path (UTF-8). If unsupported, leave missing or save actual invalid response for inspection. Do not share Gold with AGY. Python does not run AGY or count provider calls. Check `extract-status JOB_ID --root C:\\private-output`, then `extract-export JOB_ID --root C:\\private-output` for report.md, transcript.txt, timeline.json, structure.json, typed JSON, tables/charts CSV, frame images, quality.json and raw responses. Partial export is allowed and explicitly marked. `extract-pause` / `extract-resume` retain files without auto submission. URL acquisition uses the existing acquisition-key and explicit download flow with --agy-manual. Actual accuracy and current AGY feature support require the real user trial. Existing historical paired/Writer paths are unchanged.

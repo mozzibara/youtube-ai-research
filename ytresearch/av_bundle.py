@@ -208,3 +208,128 @@ def verify(root, base):
         s.need(path.is_file() and path.stat().st_size==info["size_bytes"]
                and b.sha(path)==info["sha256"],"AV_BUNDLE_ARTIFACT_CHANGED")
     return doc
+
+# V8 manual AV export. Original operator response remains intact; typed
+# observations are never masqueraded as OCR, provider proof or Gold.
+def build_manual(root,base,key,job,results):
+    import shutil
+    import subprocess
+    identity=[{"index":c["index"],"state":state,
+               "response_sha256":b.digest(raw) if raw is not None else None,
+               "error":error} for c,state,raw,obj,error in results]
+    export_key=b.digest(b.json_bytes({"job_id":key,"responses":identity}))
+    target=base/"exports"/export_key[:20]
+    manifest_path=b.safe_path(root,target/"manifest.json")
+    if manifest_path.exists():
+        manifest=b.parse_json(b.read_bytes(manifest_path,limit=MAX_JSON))
+        s.need(manifest["export_sha256"]==export_key,"AV_MANUAL_EXPORT_CONFLICT")
+        return {"status":manifest["status"],"job_id":key,
+                "output_path":str(b.safe_path(root,target)),
+                "quality":manifest["quality"],"model_requests":0,
+                "provider_usage":"UNKNOWN","release":"HOLD"}
+    timeline=[];speech=[];visual=[];limitations=[];images=[];files={}
+    ffmpeg=shutil.which("ffmpeg")
+    for chunk,state,raw,obj,error in results:
+        i=chunk["index"];offset=chunk["start_ms"];duration=chunk["duration_ms"]
+        media=b.safe_path(root,chunk["media"])
+        s.need(b.sha(media)==chunk["media_sha256"],"AV_MANUAL_MEDIA_CHANGED")
+        digest=b.digest(raw) if raw is not None else None
+        if raw is not None:files["responses/%04d.json"%i]=raw
+        if state!="COMPLETE" or chunk["boundary_delta_ms"]:
+            limitations.append({"chunk":i,"state":state,"error":error,
+                                "planned_end_ms":chunk["end_ms"],
+                                "observed_end_ms":offset+duration})
+        if obj is None:
+            row={"type":"SPEECH","time_ms":offset,"start_ms":offset,
+                 "end_ms":chunk["end_ms"],"state":"MISSING","text":"",
+                 "precision_ms":None,"chunk":i,"response_sha256":digest}
+            speech.append(row);timeline.append(row)
+            timeline.append({"type":"VISUAL_MISSING","time_ms":offset,
+                             "start_ms":offset,"end_ms":chunk["end_ms"],"chunk":i,
+                             "state":state,"response_sha256":digest})
+            continue
+        limitations.extend({"chunk":i,"note":note} for note in obj["limitations"])
+        end=0
+        for event in obj["speech_events"]:
+            row={**event,"type":"SPEECH","time_ms":offset+event["start_ms"],
+                 "start_ms":offset+event["start_ms"],"end_ms":offset+event["end_ms"],
+                 "chunk":i,"response_sha256":digest}
+            speech.append(row);timeline.append(row);end=event["end_ms"]
+        if end<duration:
+            row={"type":"SPEECH","time_ms":offset+end,"start_ms":offset+end,
+                 "end_ms":offset+duration,"state":"MISSING","text":"",
+                 "precision_ms":None,"chunk":i,"response_sha256":digest}
+            speech.append(row);timeline.append(row)
+        if offset+duration<chunk["end_ms"]:
+            row={"type":"SPEECH","time_ms":offset+duration,"start_ms":offset+duration,
+                 "end_ms":chunk["end_ms"],"state":"MISSING","text":"",
+                 "precision_ms":None,"chunk":i,"response_sha256":digest}
+            speech.append(row);timeline.append(row)
+        for j,event in enumerate(obj["visual_events"],1):
+            row={**event,"type":"VISUAL","time_ms":offset+event["start_ms"],
+                 "start_ms":offset+event["start_ms"],"end_ms":offset+event["end_ms"],
+                 "chunk":i,"response_sha256":digest,"image":None}
+            name="images/%04d-%04d.png"%(i,j)
+            if ffmpeg:
+                try:
+                    cp=subprocess.run([ffmpeg,"-hide_banner","-loglevel","error","-nostdin",
+                        "-ss",str(event["start_ms"]/1000),"-i",str(media),
+                        "-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1"],
+                        capture_output=True,check=True,timeout=60)
+                    if cp.stdout.startswith(bytes((137,80,78,71,13,10,26,10))):
+                        files[name]=cp.stdout
+                        row["image"]=name
+                        images.append({"path":name,"sha256":b.digest(cp.stdout),
+                                       "requested_time_ms":row["start_ms"],
+                                       "actual_frame_time_verified":False})
+                except (OSError,subprocess.SubprocessError):
+                    pass
+            if row["image"] is None:
+                limitations.append({"chunk":i,"visual_event":j,"note":"LOCAL_FRAME_UNAVAILABLE"})
+            visual.append(row);timeline.append(row)
+            units=event["expected"]
+            if units.get("table"):
+                files["tables/t%04d-%04d.csv"%(i,j)]=table_csv(units["table"])
+            if units.get("chart_series"):
+                files["charts/c%04d-%04d.csv"%(i,j)]=table_csv(
+                    [["plot_index","observed_x","observed_y","independently_verified"]]+
+                    [[*point,False] for point in units["chart_series"]])
+    timeline.sort(key=lambda row:(row["time_ms"],row["type"]))
+    speech.sort(key=lambda row:row["time_ms"])
+    status="MANUAL_EXPORT_REVIEW_REQUIRED" if all(x["state"]=="COMPLETE" for x in identity) and not limitations else "MANUAL_EXPORT_PARTIAL_OR_REVIEW_REQUIRED"
+    quality={"status":status,"duration_ms":job["source"]["duration_ms"],
+             "chunks":identity,"limitations":limitations,"speech_events":len(speech),
+             "visual_events":len(visual),"frame_images":len(images),
+             "accuracy_verified":False,"actual_client_support_verified":False,
+             "provider_usage":"UNKNOWN","program_model_requests":0}
+    report=["# AGY manual video extraction — REVIEW REQUIRED",
+            "Operator-supplied results, not independently verified accuracy. Times are milliseconds.",
+            "Chart values are reported observations, not calibrated source data."]
+    for event in timeline:
+        report.append("## %d–%d ms | %s"%(event["start_ms"],event["end_ms"],event["type"]))
+        report.append(literal(event.get("text") or "["+event.get("state",event["type"])+"]"))
+        if event["type"]=="VISUAL":
+            for kind,values in event["expected"].items():
+                if values:report.extend([kind+":",literal(b.json_bytes(values).decode("utf-8"))])
+            if event["image"]:report.append("![Local frame at requested time]("+event["image"]+")")
+    if limitations:report.extend(["## Limitations",literal(b.json_bytes(limitations).decode("utf-8"))])
+    files.update({"source.json":b.json_bytes(job["source"]),
+                  "timeline.json":b.json_bytes({"schema":"av_manual_timeline_v1","events":timeline}),
+                  "structure.json":b.json_bytes({"events":visual}),
+                  "visual-index.json":b.json_bytes({"frames":images}),
+                  "quality.json":b.json_bytes(quality),
+                  "report.md":("\n\n".join(report)+"\n").encode("utf-8"),
+                  "transcript.txt":("\n".join("[%d-%d] %s"%(r["start_ms"],r["end_ms"],
+                     r["text"] or "["+r["state"]+"]") for r in speech)+"\n").encode("utf-8")})
+    for kind in ("slide","code","terminal","formula","table","table_spans",
+                 "chart_labels","chart_axis_labels","chart_series","diagram"):
+        files[kind+".json"]=b.json_bytes([{"start_ms":r["start_ms"],"end_ms":r["end_ms"],
+             "chunk":r["chunk"],"values":r["expected"][kind]} for r in visual
+             if r["expected"].get(kind)])
+    for name,raw in files.items():b.write_once(root,target/name,raw)
+    manifest={"schema":"av_manual_bundle_v1","export_sha256":export_key,"status":status,
+              "quality":quality,"artifacts":{name:{"sha256":b.digest(raw),"size_bytes":len(raw)}
+                                             for name,raw in files.items()}}
+    b.write_once(root,target/"manifest.json",b.json_bytes(manifest))
+    return {"status":status,"job_id":key,"output_path":str(b.safe_path(root,target)),
+            "quality":quality,"model_requests":0,"provider_usage":"UNKNOWN","release":"HOLD"}

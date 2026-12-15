@@ -42,6 +42,11 @@ def start(args):
                         max_bytes=args.max_bytes)
             return {**plan,"next_action":"EXPLICIT_ACQUISITION_KEY_AND_DOWNLOAD_CONSENT",
                     "release":"HOLD"}
+    if getattr(args,"agy_manual",False):
+        s.need(not any(refs) and not args.ocr and not args.paddle_root and
+               not args.run_local,"AV_MANUAL_ENGINE_SCOPE")
+        from . import av_product
+        return av_product.manual_prepare(root,source,doc)
     speech=None
     if args.speech_plan:
         speech=f.archived_speech(root,source,doc,*refs)
@@ -75,6 +80,7 @@ def add_parsers(sub):
     start=sub.add_parser("extract-video",help="Plan or run local audiovisual extraction")
     start.add_argument("url",nargs="?")
     start.add_argument("--local-media")
+    start.add_argument("--agy-manual",action="store_true",help="Prepare clips for direct manual AGY use; no dispatch")
     start.add_argument("--root",required=True)
     start.add_argument("--source-root",required=True)
     start.add_argument("--acquisition-key")
@@ -116,10 +122,24 @@ def add_parsers(sub):
 COMMANDS={"extract-video","extract-status","extract-pause","extract-resume","extract-export"}
 
 
+def _manual_job(args):
+    from . import av_product
+    return av_product.manual_exists(args.root,args.job_id)
+
+
 def dispatch(args):
     try:
         if args.command=="extract-video":
             result=start(args)
+        elif args.command in ("extract-status","extract-pause","extract-resume","extract-export") and _manual_job(args):
+            from . import av_product as manual
+            if args.command=="extract-status":result=manual.manual_status(args.root,args.job_id)
+            elif args.command=="extract-pause":result=manual.manual_pause(args.root,args.job_id)
+            elif args.command=="extract-resume":result=manual.manual_pause(args.root,args.job_id,False)
+            else:
+                s.need(not any((args.paired_phase,args.paired_evidence_root,args.paired_production_root,
+                                args.paired_contract_sha256)),"AV_MANUAL_EXPORT_SCOPE")
+                result=manual.manual_export(args.root,args.job_id)
         elif args.command=="extract-status":
             result=c.progress(args.root,args.job_id)
         elif args.command=="extract-pause":

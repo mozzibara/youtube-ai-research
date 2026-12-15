@@ -645,12 +645,12 @@ def v7_prompt_artifacts(contract,contract_sha,architecture_sha,prepare):
                   "prompt-a.txt":prompts["A"],"prompt-b.txt":prompts["B"]}
 
 
-def interval(row, end, partition):
+def interval(row, end, partition, duration_ms=DURATION):
     require(type(row.get("start_ms")) is int and type(row.get("end_ms")) is int
             and (row["start_ms"] == end if partition else row["start_ms"] >= end)
-            and row["start_ms"] < row["end_ms"] <= DURATION
+            and row["start_ms"] < row["end_ms"] <= duration_ms
             and type(row.get("precision_ms")) is int
-            and 1 <= row["precision_ms"] <= DURATION,
+            and 1 <= row["precision_ms"] <= duration_ms,
             "TIME_RANGE")
     return row["end_ms"]
 
@@ -679,6 +679,23 @@ def unit_shape(key, value):
 
 
 def parse(slot, raw):
+    return _parse_duration(slot,raw,DURATION)
+
+
+def manual_prompt(duration_ms):
+    """V8 manual product: exact V7 B at 300s, duration-only adaptation."""
+    require(type(duration_ms) is int and 0<duration_ms<=301000,"MANUAL_DURATION")
+    return v7_prompt_bytes()["B"].decode("utf-8").replace(
+        "300-second",f"{duration_ms/1000:g}-second").replace(
+        "300000",str(duration_ms)).encode("utf-8")
+
+
+def parse_manual(raw,duration_ms):
+    require(type(duration_ms) is int and 0<duration_ms<=301000,"MANUAL_DURATION")
+    return _parse_duration("B",raw,duration_ms)
+
+
+def _parse_duration(slot, raw, duration_ms):
     require(slot in PROMPTS, "SLOT")
     obj = strict_json(raw)
     fields(obj, ("status","speech_events","visual_events","limitations"), "RESPONSE_SCHEMA")
@@ -690,19 +707,19 @@ def parse(slot, raw):
     end=0
     for row in obj["speech_events"]:
         fields(row,("start_ms","end_ms","state","text","precision_ms"),"SPEECH_SCHEMA")
-        end=interval(row,end,True)
+        end=interval(row,end,True,duration_ms)
         require(row["state"] in ("SPEECH","SILENCE","NONVERBAL","MISSING") and
                 isinstance(row["text"],str) and len(row["text"])<=20000 and
                 (bool(q.norm(row["text"])) if row["state"]=="SPEECH" else row["text"]==""),
                 "SPEECH_STATE")
     require(obj["status"]!="COMPLETE" or
-            (end==DURATION and all(x["state"]!="MISSING" for x in obj["speech_events"])),
+            (end==duration_ms and all(x["state"]!="MISSING" for x in obj["speech_events"])),
             "INCOMPLETE_SPEECH")
     require(slot!="A" or not obj["visual_events"], "A_VISUAL_FORBIDDEN")
     end=0
     for row in obj["visual_events"]:
         fields(row,("start_ms","end_ms","precision_ms","text","expected"),"VISUAL_SCHEMA")
-        end=interval(row,end,False)
+        end=interval(row,end,False,duration_ms)
         require(isinstance(row["text"],str) and len(row["text"])<=20000 and
                 isinstance(row["expected"],dict) and set(row["expected"])<=set(KEYS),
                 "VISUAL_FIELDS")
