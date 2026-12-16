@@ -107,6 +107,9 @@ def add_parsers(sub):
         if name=="extract-resume":
             cmd.add_argument("--source-root",required=True)
             cmd.add_argument("--paddle-root")
+            cmd.add_argument("--agy-auto",action="store_true",help="Explicit native ACP audiovisual execution")
+            cmd.add_argument("--chunk-index",type=int,help="Select one missing clip")
+            cmd.add_argument("--max-chunks",type=int,default=1,help="Explicit maximum pending clips; default one")
         if name=="extract-export":
             cmd.add_argument("--paddle-root",help="Explicit manual-product local OCR supplement; uses original source root")
             cmd.add_argument("--local-visual-root",help="Optional completed local OCR bundle root for same-video additions")
@@ -138,7 +141,15 @@ def dispatch(args):
             from . import av_product as manual
             if args.command=="extract-status":result=manual.manual_status(args.root,args.job_id)
             elif args.command=="extract-pause":result=manual.manual_pause(args.root,args.job_id)
-            elif args.command=="extract-resume":result=manual.manual_pause(args.root,args.job_id,False)
+            elif args.command=="extract-resume":
+                if getattr(args,"agy_auto",False):
+                    s.need(not args.paddle_root,"AV_ACP_OCR_SEPARATE")
+                    result=manual.manual_auto(args.root,args.job_id,chunk_index=args.chunk_index,
+                                              max_chunks=args.max_chunks)
+                else:
+                    s.need(getattr(args,"chunk_index",None) is None and
+                           getattr(args,"max_chunks",1)==1,"AV_ACP_OPTION_SCOPE")
+                    result=manual.manual_pause(args.root,args.job_id,False)
             else:
                 s.need(not any((args.paired_phase,args.paired_evidence_root,args.paired_production_root,
                                 args.paired_contract_sha256)),"AV_MANUAL_EXPORT_SCOPE")
@@ -151,6 +162,8 @@ def dispatch(args):
         elif args.command=="extract-pause":
             result=c.pause(args.root,args.job_id)
         elif args.command=="extract-resume":
+            s.need(not getattr(args,"agy_auto",False) and getattr(args,"chunk_index",None) is None
+                   and getattr(args,"max_chunks",1)==1,"AV_ACP_MANUAL_JOB_REQUIRED")
             result=c.execute(args.root,args.source_root,args.job_id,resume=True,paddle_root=args.paddle_root)
         else:
             s.need(not any((getattr(args,"local_visual_root",None),
@@ -216,7 +229,8 @@ def dispatch(args):
                     "model_requests":0,"release":"HOLD"}
     except (Exception,KeyboardInterrupt) as exc:
         result={"status":"BLOCKED","failure_code":b.public_error_code(exc),
-                "model_requests":0,"live_execution_authorized":False,"release":"HOLD"}
+                "model_requests":"UNKNOWN" if getattr(args,"agy_auto",False) else 0,
+                "provider_usage":"UNKNOWN","live_execution_authorized":False,"release":"HOLD"}
     print(json.dumps(result,ensure_ascii=True,sort_keys=True))
     return 1 if result["status"] in ("BLOCKED","LOCAL_STOPPED_OR_BLOCKED") else 0
 

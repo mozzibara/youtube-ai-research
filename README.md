@@ -372,3 +372,34 @@ try {
 } finally { Pop-Location }
 ```
 <!-- END YTR_PERSONAL_PS1 -->
+
+## FINAL_SCOPE_V9: automatic native ACP extraction
+
+AGY >=1.5.27 officially supports video embedded resources in ACP session/prompt:
+https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.27.
+Existing capped media preparation and optional OCR/export remain unchanged.
+The V9 product uses the installed agy executable, a fresh ACP stdio session,
+existing advertised model/effort selectors, one native Base64 video/mp4
+resource plus exact V7 prompt, and terminal response streaming. It does not
+use a GUI, clipboard, file-reading workaround, permission bypass or API key.
+
+For the first explicitly authorized single-clip actual test, prepare with
+existing capped V8 workflow, then run:
+
+```powershell
+python -m ytresearch extract-resume JOB_ID --root OUTPUT_ROOT --source-root SOURCE_ROOT --agy-auto --chunk-index 1
+```
+
+A selected missing clip is attempted once. Existing responses are retained.
+The actual request metadata, exact returned turn bytes, stderr and capture
+summary are under av-manual/JOB_ID/acp/0001; the original joined assistant
+message is stored at incoming/0001.json after end_turn. Thought text is not
+included. A failed/ambiguous attempt is not replayed. No actual provider
+usage, effective model, received media bytes or source accuracy claim.
+Normal user subscription, ordinary permissions; no automatic approval of
+server requests. Initial remaining research trial max one selected clip;
+after explicit owner acceptance, normal personal use may request a bounded
+number of missing clips using --max-chunks N. No automatic retries.
+Use extract-export, with optional existing or new local OCR as before.
+Actual Windows ACP video turn and general automatic launcher are not yet
+verified. The old manual launcher is retained as historical recovery.

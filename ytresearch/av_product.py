@@ -211,6 +211,7 @@ def manual_status(root,key):
     rows=[]
     for chunk,state,raw,obj,error,recovery in manual_results(root,chunks):
         rows.append({**chunk,"state":state,"error":error,"format_recovery":recovery,
+                     "acp_attempt_exists":b.safe_path(root,base/"acp"/("%04d"%chunk["index"])).exists(),
                      "response_sha256":b.digest(raw) if raw is not None else None,
                      "media_path":str(b.safe_path(root,chunk["media"])),
                      "prompt_path":str(b.safe_path(root,chunk["prompt"])),
@@ -230,6 +231,269 @@ def manual_pause(root,key,paused=True):
     if paused:b.write_once(root,base/"paused",b"PAUSED\n")
     elif marker.exists():marker.unlink()
     return manual_status(root,key)
+
+
+# V9: independent personal product route. Historical no-prompt ACP probes
+# and legacy production dispatch fences are deliberately not modified.
+ACP_MIN_VERSION = (1,5,27)
+ACP_TURN_TIMEOUT = 1800
+
+
+def acp_media_frame(sid,rid,media,prompt):
+    """One standard ACP embedded resource; no path-only media substitution."""
+    import base64
+    from . import av_speech as m
+    raw=b.read_bytes(media,limit=MANUAL_MEDIA_LIMIT)
+    s.need(0<len(raw)<=MANUAL_MEDIA_LIMIT,"AV_ACP_MEDIA_LIMIT")
+    s.need(isinstance(sid,str) and 0<len(sid)<=256 and type(rid) is int
+           and 2<=rid<=4 and isinstance(prompt,bytes) and 0<len(prompt)<=m.LIMIT,
+           "AV_ACP_PROMPT_SCOPE")
+    obj={"jsonrpc":"2.0","id":rid,"method":"session/prompt","params":{
+        "sessionId":sid,"prompt":[
+            {"type":"resource","resource":{"uri":media.as_uri(),"mimeType":"video/mp4",
+                                           "blob":base64.b64encode(raw).decode("ascii")}},
+            {"type":"text","text":prompt.decode("utf-8","strict")}]}}
+    frame=json.dumps(obj,ensure_ascii=True,separators=(",",":"),allow_nan=False).encode("ascii")+b"\n"
+    return frame,b.digest(raw)
+
+
+def acp_collect_turn(stream,wire,sid,rid,model):
+    """Reuse the existing ACP frame/response parser for the V7 AV response.
+
+    Store exact incoming turn bytes. A terminal response is mandatory;
+    never append thought chunks, never approve server requests.
+    """
+    from . import wp5_acp_transport as t, wp5_structured_observer as observer
+    from . import wp5_offline_review as review, av_speech as m
+    chunks=[];size=0;total=0;message_id=None;thoughts=0
+    for index in range(t.MAX_TURN_FRAMES):
+        raw=stream.readline(review.MAX_ARTIFACT+2)
+        s.need(bool(raw),"AV_ACP_EOF_NO_REPLAY")
+        wire.write(raw);wire.flush()
+        total+=len(raw)
+        s.need(total<=b.MAX_LOG,"AV_ACP_TURN_LIMIT")
+        obj=observer.read_frame(raw)
+        if "method" not in obj:
+            result=observer._response(obj,rid)
+            if result is None:
+                code=obj.get("error",{}).get("code")
+                raise b.BatchError("AV_ACP_INVALID_PARAMS_NO_REPLAY" if code==-32602
+                                   else "AV_ACP_RPC_ERROR_NO_REPLAY")
+            s.need(result.get("stopReason")=="end_turn" and bool(chunks),
+                   "AV_ACP_NONCOMPLETE_NO_REPLAY")
+            return b"".join(chunks),{"terminal_reason":"end_turn",
+                "frames":index+1,"message_chunks":len(chunks),
+                "thought_chunks_ignored":thoughts}
+        s.need(set(obj)=={"jsonrpc","method","params"} and obj.get("jsonrpc")=="2.0"
+               and obj["method"]=="session/update" and isinstance(obj["params"],dict),
+               "AV_ACP_SERVER_REQUEST_OR_UNEXPECTED_RPC")
+        params=obj["params"]
+        update=params.get("update")
+        s.need(params.get("sessionId")==sid and isinstance(update,dict),
+               "AV_ACP_SESSION_MISMATCH")
+        kind=update.get("sessionUpdate")
+        if kind=="config_option_update":
+            opts=t.candidate_options({"configOptions":update.get("configOptions")},model)
+            s.need(opts["model_label_state"]=="LABEL_MATCH_CANDIDATE" and
+                   opts["effort_label_state"]=="LABEL_MATCH_CANDIDATE",
+                   "AV_ACP_CONFIG_CHANGED")
+            continue
+        if kind in ("usage_update","session_info_update","available_commands_update"):
+            continue
+        s.need(kind in ("agent_message_chunk","agent_thought_chunk"),
+               "AV_ACP_UNEXPECTED_UPDATE_NO_REPLAY")
+        content=update.get("content")
+        s.need(isinstance(content,dict) and content.get("type")=="text"
+               and isinstance(content.get("text"),str),"AV_ACP_CONTENT_INVALID")
+        if kind=="agent_thought_chunk":
+            thoughts+=1
+            continue
+        mid=update.get("messageId")
+        if mid is not None:
+            s.need(isinstance(mid,str) and 0<len(mid)<=256 and
+                   (message_id is None or message_id==mid),"AV_ACP_MESSAGE_ID_CONFLICT")
+            message_id=mid
+        text=content["text"].encode("utf-8","strict")
+        size+=len(text)
+        s.need(size<=m.LIMIT,"AV_ACP_RESPONSE_LIMIT")
+        if text:chunks.append(text)
+    raise b.BatchError("AV_ACP_FRAME_COUNT_LIMIT")
+
+
+def _acp_product_exchange(proc,root,attempt,cwd,chunk,media,prompt):
+    from . import wp5_acp_transport as t, wp5_acp_selection as selector
+    from . import wp5_structured_observer as observer, av_speech as m
+    methods=[];notifications=[];updates=[]
+    model=m.MODEL+"-"+m.EFFORT
+    t._send_metadata(proc,methods,0,"initialize",{"protocolVersion":1,"clientCapabilities":{}})
+    init=observer._response(t._receive(proc.stdout,0,notifications),0)
+    s.need(isinstance(init,dict) and init.get("protocolVersion")==1,"AV_ACP_PROTOCOL_REQUIRED")
+    caps=init.get("agentCapabilities",{}).get("promptCapabilities",{})
+    s.need(isinstance(caps,dict) and caps.get("embeddedContext") is not False,
+           "AV_ACP_EMBEDDED_CONTEXT_NOT_ADVERTISED")
+    t._send_metadata(proc,methods,1,"session/new",{"cwd":str(cwd),"mcpServers":[]},cwd=cwd)
+    session=observer._response(t._receive(proc.stdout,1,notifications,config_updates=updates),1)
+    s.need(isinstance(session,dict),"AV_ACP_SESSION_REQUIRED")
+    sid=session.get("sessionId")
+    s.need(isinstance(sid,str) and 0<len(sid)<=256,"AV_ACP_SESSION_REQUIRED")
+    s.need(all(h==b.digest(sid.encode("utf-8")) for h,_ in notifications),
+           "AV_ACP_SESSION_MISMATCH")
+    selection=selector.select(proc,session,model,methods,notifications,updates)
+    rid=len(methods)
+    frame,media_hash=acp_media_frame(sid,rid,media,prompt)
+    s.need(media_hash==chunk["media_sha256"],"AV_ACP_MEDIA_CHANGED")
+    b.write_once(root,attempt/"session.json",b.json_bytes({
+        "session_candidate_sha256":b.digest(sid.encode("utf-8")),
+        "prompt_capabilities":caps,"selection":selection,"request_id":rid}))
+    # Only this distinct V9 product path sends generation. Metadata-only
+    # helpers remain closed to session/prompt. The large frame is intentional.
+    b.write_once(root,attempt/"send.json",b.json_bytes({
+        "media_sha256":media_hash,"prompt_sha256":b.digest(prompt),
+        "request_sha256":b.digest(frame),"request_bytes":len(frame),
+        "request_id":rid,"provider_usage":"UNKNOWN"}))
+    with b.safe_path(root,attempt/"turn.jsonl").open("xb") as wire:
+        written=proc.stdin.write(frame)
+        s.need(written==len(frame),"AV_ACP_SHORT_WRITE_NO_REPLAY")
+        proc.stdin.flush()
+        b.write_once(root,attempt/"sent.json",b.json_bytes({"frame_bytes_written":written}))
+        del frame
+        return acp_collect_turn(proc.stdout,wire,sid,rid,model)
+
+
+def _acp_product_once(root,base,chunk,exe,env,version):
+    """One child process and one intended prompt, with original stream retained."""
+    import os
+    import queue
+    import subprocess
+    import threading
+    from . import av_speech as m
+    media=b.safe_path(root,chunk["media"])
+    prompt=b.read_bytes(b.safe_path(root,chunk["prompt"]),limit=m.LIMIT)
+    s.need(media.stat().st_size<=MANUAL_MEDIA_LIMIT and b.sha(media)==chunk["media_sha256"]
+           and b.digest(prompt)==chunk["prompt_sha256"],"AV_ACP_MEDIA_OR_PROMPT_CHANGED")
+    incoming=b.safe_path(root,chunk["response"])
+    s.need(not incoming.exists(),"AV_ACP_EXISTING_RESPONSE_NO_REPLAY")
+    attempt=base/"acp"/("%04d"%chunk["index"])
+    folder=b.safe_path(root,attempt)
+    folder.mkdir(parents=True,exist_ok=False)
+    cwd=folder/"work";cwd.mkdir()
+    b.write_once(root,attempt/"attempt.json",b.json_bytes({
+        "schema":"av_acp_product_attempt_v1","chunk":chunk["index"],
+        "media_sha256":chunk["media_sha256"],"prompt_sha256":chunk["prompt_sha256"],
+        "cli_version":version,"executable_sha256":b.sha(exe),
+        "requested_model":m.MODEL,"requested_effort":m.EFFORT,
+        "provider_usage":"UNKNOWN"}))
+    result=queue.Queue(maxsize=1)
+    state="AV_ACP_PROCESS_FAILED_NO_REPLAY";response=None;summary=None;stopped=False
+    with (folder/"stderr.log").open("xb") as err:
+        proc=subprocess.Popen([str(exe),"acp","--sandbox"],cwd=cwd,env=env,
+                              stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                              stderr=err,shell=False)
+        def worker():
+            try:
+                raw,info=_acp_product_exchange(proc,root,attempt,cwd,chunk,media,prompt)
+                result.put(("CAPTURED",raw,info))
+            except Exception as exc:
+                result.put((b.public_error_code(exc),None,None))
+        thread=threading.Thread(target=worker,daemon=True)
+        thread.start()
+        try:
+            try:state,response,summary=result.get(timeout=ACP_TURN_TIMEOUT)
+            except queue.Empty:state="AV_ACP_TIMEOUT_NO_REPLAY"
+            except KeyboardInterrupt:state="AV_ACP_INTERRUPTED_NO_REPLAY"
+        finally:
+            # Only the owned process; never kill unrelated AGY sessions.
+            try:
+                if proc.poll() is None:
+                    if not thread.is_alive():
+                        proc.stdin.close()
+                        try:proc.wait(timeout=3)
+                        except subprocess.TimeoutExpired:proc.kill()
+                    else:proc.kill()
+                proc.wait(timeout=5)
+                stopped=True
+            except (OSError,subprocess.SubprocessError):pass
+            thread.join(timeout=3)
+            if not thread.is_alive():
+                for stream in (proc.stdin,proc.stdout):
+                    if stream and not stream.closed:stream.close()
+    if not stopped or thread.is_alive():
+        state="AV_ACP_CLEANUP_UNKNOWN_NO_REPLAY"
+    row={"chunk":chunk["index"],"status":state,"attempt_path":str(folder),
+         "prompt_send_attempted":(folder/"send.json").is_file(),
+         "prompt_frame_written":(folder/"sent.json").is_file(),
+         "owned_child_stopped":stopped,"provider_usage":"UNKNOWN"}
+    if response is not None:
+        b.write_once(root,chunk["response"],response)
+        row.update(response_sha256=b.digest(response),turn=summary)
+        try:
+            obj,recovery=m.manual_import(response,chunk["duration_ms"])
+            row.update(response_state=obj["status"],format_recovery=recovery)
+        except (ValueError,OSError,TypeError,KeyError,RecursionError):
+            row["response_state"]="INVALID"
+    if (folder/"turn.jsonl").is_file():
+        row["wire_sha256"]=b.sha(folder/"turn.jsonl")
+    b.write_once(root,attempt/"capture.json",b.json_bytes(row))
+    return row
+
+
+def manual_auto(root,key,*,chunk_index=None,max_chunks=1):
+    """Explicit sequential ACP use; no automatic retry, no hidden call count."""
+    import os
+    import re
+    import shutil
+    import subprocess
+    root,base,job,chunks=manual_load(root,key)
+    s.need(type(max_chunks) is int and 1<=max_chunks<=len(chunks) and
+           (chunk_index is None or (type(chunk_index) is int and max_chunks==1)),
+           "AV_ACP_CHUNK_LIMIT")
+    if chunk_index is not None:
+        selected=[c for c in chunks if c["index"]==chunk_index]
+        s.need(len(selected)==1,"AV_ACP_CHUNK_INDEX")
+        s.need(not b.safe_path(root,selected[0]["response"]).exists(),
+               "AV_ACP_EXISTING_RESPONSE_NO_REPLAY")
+    else:
+        selected=[c for c in chunks if not b.safe_path(root,c["response"]).exists()][:max_chunks]
+    if not selected:
+        result=manual_status(root,key)
+        result.update(acp_attempts=[],program_prompt_send_attempts=0,
+                      program_prompt_frames_written=0)
+        return result
+    # Validate all selected media first; old oversized jobs must be re-prepared.
+    for chunk in selected:
+        s.need(b.safe_path(root,chunk["media"]).stat().st_size<=MANUAL_MEDIA_LIMIT,
+               "AV_ACP_MEDIA_LIMIT_REPREPARE")
+        s.need(not b.safe_path(root,base/"acp"/("%04d"%chunk["index"])).exists(),
+               "AV_ACP_ATTEMPT_EXISTS_NO_REPLAY")
+    executable=shutil.which("agy")
+    s.need(executable is not None,"AV_ACP_AGY_REQUIRED")
+    exe=Path(executable).resolve()
+    s.need(exe.is_file() and exe.name.lower()==("agy.exe" if os.name=="nt" else "agy"),
+           "AV_ACP_NATIVE_EXECUTABLE_REQUIRED")
+    env=dict(os.environ,AGY_CLI_DISABLE_AUTO_UPDATE="true")
+    cp=subprocess.run([str(exe),"--version"],cwd=b.safe_path(root,base),env=env,
+                      capture_output=True,timeout=15,check=True)
+    match=re.search(rb"(?<![\d.])(\d+)\.(\d+)\.(\d+)(?![\d.])",cp.stdout+cp.stderr)
+    s.need(match is not None and tuple(int(v) for v in match.groups())>=ACP_MIN_VERSION,
+           "AV_ACP_VERSION_1_5_27_REQUIRED")
+    version=match.group().decode("ascii")
+    paused=b.safe_path(root,base/"paused")
+    if paused.exists():paused.unlink()
+    attempts=[]
+    for chunk in selected:
+        row=_acp_product_once(root,base,chunk,exe,env,version)
+        attempts.append(row)
+        if row["status"]!="CAPTURED" or row.get("response_state")!="COMPLETE":break
+    result=manual_status(root,key)
+    result.update(acp_attempts=attempts,cli_version=version,
+                  program_prompt_send_attempts=sum(r["prompt_send_attempted"] for r in attempts),
+                  program_prompt_frames_written=sum(r["prompt_frame_written"] for r in attempts),
+                  program_model_requests="UNKNOWN",model_requests="UNKNOWN",
+                  provider_usage="UNKNOWN",effective_model="UNKNOWN",
+                  effective_effort="UNKNOWN",provider_received_media_sha256="UNKNOWN")
+    if attempts[-1]["status"]!="CAPTURED":
+        result.update(status="BLOCKED",failure_code=attempts[-1]["status"])
+    return result
 
 
 def manual_export(root,key,*,local_visual_root=None,local_visual_job=None,
