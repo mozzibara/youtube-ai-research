@@ -403,3 +403,179 @@ number of missing clips using --max-chunks N. No automatic retries.
 Use extract-export, with optional existing or new local OCR as before.
 Actual Windows ACP video turn and general automatic launcher are not yet
 verified. The old manual launcher is retained as historical recovery.
+
+### V9 single PowerShell launcher
+
+Save the following as `ytr-personal-v3.ps1` outside the repository.
+The downloadable script is ASCII/LF, 9071 bytes, SHA-256
+`07f22beadab112d616d2bee7e58ff3c05d70d377ddcae7cb33abc6862dfb840f`.
+It pins product code 6d338988eb1e00425c468859e729d76d576bc44b. It keeps the same source/output roots and
+reuses existing valid acquisition receipts. For a previous oversized job,
+enter the original URL or MP4 again; the capped preparation uses a new job.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$HOME\Downloads\ytr-personal-v3.ps1" -PrepareOnly
+```
+
+-PrepareOnly runs no AGY operation. Without it, the launcher displays the
+pending clip count and requests RUN once, then calls native ACP with no
+clipboard actions, GUI or per-clip operator input. Initial actual test is
+one clip only (-MaxChunks 1, default); any further use is an owner decision.
+-JobId resumes existing work; -ExportOnly -JobId exports saved responses
+without AGY. Existing -NoOCR / -PaddleRoot / -LocalVisualRoot and
+-LocalVisualJob remain usable. Automatic retries are absent; inspect the
+attempt directory on failure. Optional OCR failure retains base output.
+The launcher and actual native ACP video turn have not been executed on
+Windows in development. No provider usage or accuracy claim.
+
+<!-- BEGIN YTR_PERSONAL_V3_PS1 -->
+```powershell
+# V9 personal native ACP video extraction. Windows PowerShell 5.1 / PowerShell 7.
+[CmdletBinding()]
+param(
+    [string]$Video,
+    [string]$JobId,
+    [string]$Repo = 'C:\kmj-ai-agent\YouTube-AI-Research-Public',
+    [string]$Root = (Join-Path $env:LOCALAPPDATA 'YTR-Local'),
+    [string]$SourceRoot = (Join-Path $env:LOCALAPPDATA 'YTR-Source'),
+    [string]$PaddleRoot,
+    [string]$LocalVisualRoot,
+    [string]$LocalVisualJob,
+    [switch]$NoOCR,
+    [switch]$ExportOnly,
+    [switch]$PrepareOnly,
+    [ValidateRange(1,10000)][int]$MaxChunks = 1
+)
+$ErrorActionPreference = 'Stop'
+$Pin = '6d338988eb1e00425c468859e729d76d576bc44b'
+$DefaultPaddle = Join-Path $env:LOCALAPPDATA 'YouTube-AI-Research-R01\run-3ebeef987c58'
+function File-Sha([string]$Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
+function Invoke-Ytr([string[]]$Arguments) {
+    $lines = @(& $Python -B -m ytresearch @Arguments)
+    $code = $LASTEXITCODE
+    try { $r = ConvertFrom-Json -InputObject ($lines -join "`n") -ErrorAction Stop }
+    catch { throw "YTR did not return JSON (exit $code): $($lines -join ' ')" }
+    if ($code -ne 0) { throw "YTR failed (exit $code): $($r.status) $($r.failure_code)" }
+    return $r
+}
+if ($Video -and $JobId) { throw 'Use -Video or -JobId, not both.' }
+if ([bool]$LocalVisualRoot -ne [bool]$LocalVisualJob) { throw 'Provide both local OCR root and job ID.' }
+if (($PaddleRoot -and $LocalVisualRoot) -or ($NoOCR -and ($PaddleRoot -or $LocalVisualRoot))) { throw 'Choose only one OCR mode.' }
+if ($ExportOnly -and -not $JobId) { throw '-ExportOnly requires -JobId.' }
+if ($ExportOnly -and $PrepareOnly) { throw 'Choose only one of -ExportOnly or -PrepareOnly.' }
+$Repo = [IO.Path]::GetFullPath($Repo)
+$Root = [IO.Path]::GetFullPath($Root)
+$SourceRoot = [IO.Path]::GetFullPath($SourceRoot)
+$Python = Join-Path $Repo '.venv\Scripts\python.exe'
+if (-not (Test-Path -LiteralPath $Python -PathType Leaf)) { throw 'Existing YTR Python environment not found. Set -Repo.' }
+Push-Location -LiteralPath $Repo
+try {
+    $head = (& git rev-parse HEAD).Trim()
+    if ($LASTEXITCODE -ne 0) { throw 'Not a Git checkout.' }
+    if ($head -ne $Pin) {
+        if (@(& git status --porcelain).Count -ne 0) { throw 'Repository has local changes; preserve them before updating.' }
+        & git fetch origin feature/wp1-research-batch
+        if ($LASTEXITCODE -ne 0) { throw 'Git fetch failed.' }
+        & git checkout --detach $Pin
+        if ($LASTEXITCODE -ne 0) { throw 'Git checkout failed.' }
+    }
+    New-Item -ItemType Directory -Force -Path $Root,$SourceRoot | Out-Null
+    if (-not $JobId -and -not $Video) {
+        $Video = (Read-Host 'YouTube URL, local MP4 path, or existing 64-character job ID').Trim().Trim('"')
+        if ($Video -match '^[0-9a-f]{64}$') { $JobId=$Video; $Video=$null }
+    }
+    if (-not $JobId) {
+        if ([string]::IsNullOrWhiteSpace($Video)) { throw 'No video selected.' }
+        $Video = $Video.Trim().Trim('"')
+        $common = @('extract-video','--agy-manual','--root',$Root,'--source-root',$SourceRoot)
+        if ($Video -match '^https?://') {
+            $state = Invoke-Ytr -Arguments ($common + @($Video))
+            if ($state.status -eq 'ACQUISITION_PLANNED_NO_NETWORK') {
+                $receipt = Join-Path $SourceRoot ("av-acq\{0}\receipt.json" -f $state.acquisition_key)
+                $download = @('--acquisition-key',[string]$state.acquisition_key)
+                if (-not (Test-Path -LiteralPath $receipt -PathType Leaf)) {
+                    if ((Read-Host 'Download the selected YouTube video? Type YES') -cne 'YES') { return }
+                    $download += '--confirm-download'
+                }
+                $state = Invoke-Ytr -Arguments ($common + @($Video) + $download)
+            }
+        } else {
+            $file = Get-Item -LiteralPath $Video
+            if ($file.PSIsContainer -or $file.Extension -ine '.mp4') { throw 'Select an existing MP4 file.' }
+            $hash = File-Sha $file.FullName
+            $name = "$hash.mp4"
+            $staged = Join-Path $SourceRoot $name
+            if (-not (Test-Path -LiteralPath $staged -PathType Leaf)) {
+                $temp = "$staged.part-$([Guid]::NewGuid().ToString('N'))"
+                try { [IO.File]::Copy($file.FullName,$temp); if ((File-Sha $temp) -ne $hash) { throw 'Source copy changed.' }; [IO.File]::Move($temp,$staged) }
+                finally { if (Test-Path -LiteralPath $temp -PathType Leaf) { Remove-Item -LiteralPath $temp } }
+            }
+            if ((File-Sha $staged) -ne $hash) { throw 'Existing source copy changed.' }
+            $state = Invoke-Ytr -Arguments ($common + @('--local-media',$name))
+        }
+        $JobId = [string]$state.job_id
+    } else {
+        if ($JobId -notmatch '^[0-9a-f]{64}$') { throw 'Invalid job ID.' }
+        $state = Invoke-Ytr -Arguments @('extract-status',$JobId,'--root',$Root)
+    }
+    if ($state.status -eq 'MANUAL_PAUSED' -and -not $ExportOnly) {
+        $state = Invoke-Ytr -Arguments @('extract-resume',$JobId,'--root',$Root,'--source-root',$SourceRoot)
+    }
+    if ($JobId -notmatch '^[0-9a-f]{64}$' -or -not $state.chunks) { throw 'Manual preparation incomplete. Re-run the same input to continue.' }
+    Write-Host "Job: $JobId | $(@($state.chunks).Count) chunks | $($state.duration_ms) ms"
+    Write-Host 'Keep this job ID to resume. ACP uses the installed AGY account; no clipboard or retry.'
+    foreach ($chunk in @($state.chunks)) {
+        $bytes = (Get-Item -LiteralPath $chunk.media_path).Length
+        Write-Host ("Chunk {0}: {1}, {2:N2} MiB" -f $chunk.index,$chunk.state,($bytes / 1MB))
+    }
+    if ($PrepareOnly) { $state | ConvertTo-Json -Depth 40; return }
+    $autoFailed = $false
+    if (-not $ExportOnly) {
+        $pending = @($state.chunks | Where-Object { $_.state -eq 'MISSING' })
+        $count = [Math]::Min($MaxChunks,$pending.Count)
+        if ($count -gt 0) {
+            $selected = @($pending | Select-Object -First $count)
+            foreach ($chunk in $selected) {
+                if ($chunk.acp_attempt_exists) { throw 'Prior ACP attempt exists. Inspect existing evidence; do not resubmit.' }
+                if ((Get-Item -LiteralPath $chunk.media_path).Length -gt 52428800) { throw 'Legacy clip exceeds AGY limit. Re-enter original video to prepare capped clips.' }
+            }
+            Write-Host "Planned: at most $count new ACP prompts. Initial research test: ONE only; larger batches only after owner acceptance. Normal subscription, extra credits OFF."
+            if ((Read-Host 'Type RUN to execute the displayed count, or press Enter for preparation only') -cne 'RUN') { return }
+            try {
+                $auto = Invoke-Ytr -Arguments @('extract-resume',$JobId,'--root',$Root,'--source-root',$SourceRoot,'--agy-auto','--max-chunks',[string]$count)
+                $auto | ConvertTo-Json -Depth 40
+                if (@($auto.acp_attempts | Where-Object { $_.response_state -ne 'COMPLETE' }).Count -gt 0) { $autoFailed = $true }
+            } catch { $autoFailed=$true; Write-Warning "ACP stopped; no retry. $($_.Exception.Message)" }
+        }
+    }
+    $exportArgs = @('extract-export',$JobId,'--root',$Root)
+    $baseResult = Invoke-Ytr -Arguments $exportArgs
+    Write-Host "Base export: $($baseResult.output_path)"
+    $result = $baseResult
+    if ($autoFailed) { Write-Warning "ACP not complete. Base output retained: $($baseResult.output_path)"; return }
+    if (-not $NoOCR -and -not $PaddleRoot -and -not $LocalVisualRoot -and -not $ExportOnly) {
+        $ocr = (Read-Host 'Optional local supplement: N=none (default), R=reuse existing OCR, P=run/resume PaddleOCR').Trim().ToUpperInvariant()
+        if ($ocr -eq 'P') {
+            $PaddleRoot = (Read-Host "Prepared Paddle root [Enter: $DefaultPaddle]").Trim().Trim('"')
+            if (-not $PaddleRoot) { $PaddleRoot=$DefaultPaddle }
+        } elseif ($ocr -eq 'R') {
+            $LocalVisualRoot=(Read-Host 'Existing local OCR output root').Trim().Trim('"')
+            $LocalVisualJob=(Read-Host 'Existing local OCR job ID').Trim()
+            if (-not $LocalVisualRoot -or -not $LocalVisualJob) { throw 'Existing OCR root and job ID required. Base export retained.' }
+        }
+    }
+    try {
+        if ($PaddleRoot) {
+            $PaddleRoot=[IO.Path]::GetFullPath($PaddleRoot)
+            Write-Host 'Running/reusing existing local PaddleOCR checkpoint; no AGY calls.'
+            $result=Invoke-Ytr -Arguments ($exportArgs + @('--source-root',$SourceRoot,'--paddle-root',$PaddleRoot))
+        } elseif ($LocalVisualRoot) {
+            $result=Invoke-Ytr -Arguments ($exportArgs + @('--local-visual-root',$LocalVisualRoot,'--local-visual-job',$LocalVisualJob))
+        }
+    } catch { Write-Warning "Optional supplement failed. Base output is preserved. $($_.Exception.Message)" }
+    $result | ConvertTo-Json -Depth 40
+    Write-Host "Output: $($result.output_path)"
+    Write-Host 'Review report.md and quality.json. Missing/invalid/recovered material remains review-required.'
+} finally { Pop-Location }
+```
+<!-- END YTR_PERSONAL_V3_PS1 -->
