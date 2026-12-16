@@ -62,8 +62,12 @@ def run(root, source_root, *, local_media=None, video=None, ocr=False, language=
 # A user's saved response is an operator-supplied observation, not a legacy
 # capture, approval, provider receipt or settlement.
 MANUAL_SCHEMA = "av_manual_product_v1"
-MANUAL_MEDIA_LIMIT = 50 * 1024**2
-MANUAL_MEDIA_POLICY = "AGY_50MIB_CAPPED_CRF_V1"
+# Actual ACP 1.5.31 rejected the 39 MiB clip: "media exceeds 20MB limit".
+# Conservatively fit BOTH decoded media and encoded wire within decimal 20 MB;
+# the observed error alone does not establish how the server measures media.
+MANUAL_MEDIA_LIMIT = 14_800_000
+ACP_REQUEST_LIMIT = 20_000_000
+MANUAL_MEDIA_POLICY = "AGY_ACP_20MB_WIRE_CAPPED_CRF_V1"
 
 
 def manual_base(key):
@@ -110,6 +114,8 @@ def manual_prepare(root,source_root,doc):
          b.digest(m.v7_prompt_bytes()["common"])}
     # New preparation identity; old jobs and captured answers stay readable.
     old_key=b.digest(b.json_bytes(job))
+    prior_key=b.digest(b.json_bytes({**job,"media_policy":"AGY_50MIB_CAPPED_CRF_V1",
+                                    "media_limit_bytes":50*1024**2}))
     job["media_policy"]=MANUAL_MEDIA_POLICY
     job["media_limit_bytes"]=MANUAL_MEDIA_LIMIT
     key=b.digest(b.json_bytes(job))
@@ -119,9 +125,11 @@ def manual_prepare(root,source_root,doc):
         return manual_status(root,key)
     source=b.safe_path(source_root,doc["visual"]["path"])
     old_chunks={}
-    if manual_exists(root,old_key) and b.safe_path(root,manual_base(old_key)/"chunks.json").exists():
-        _,_,_,previous=manual_load(root,old_key)
-        old_chunks={row["index"]:row for row in previous}
+    for prior in (prior_key,old_key):
+        if manual_exists(root,prior) and b.safe_path(root,manual_base(prior)/"chunks.json").exists():
+            _,_,_,previous=manual_load(root,prior)
+            for row in previous:
+                old_chunks.setdefault(row["index"],row)
     chunks=[]
     for window in windows:
         i=window["index"]
@@ -150,14 +158,14 @@ def manual_prepare(root,source_root,doc):
             try:
                 # Already-known oversized clips go straight to a bounded
                 # encode. Otherwise retain the original CRF15 quality if it fits.
-                targets=[48,44,40]
+                targets=[14_000_000,13_000_000,12_000_000]
                 if not previous and not (len(windows)==1 and source.stat().st_size>MANUAL_MEDIA_LIMIT):
                     targets.insert(0,None)
                 for target in targets:
                     rate=[]
                     if target is not None:
                         audio_bps=192000 if doc["audio_status"]=="EMBEDDED_AUDIO" else 0
-                        video_bps=max(64000,target*1024**2*8000//length-audio_bps)
+                        video_bps=max(64000,target*8000//length-audio_bps)
                         rate=["-maxrate",str(video_bps),"-bufsize",str(2*video_bps)]
                     subprocess.run(common+rate+["-movflags","+faststart",str(temp)],
                                    check=True,capture_output=True,timeout=1800)
@@ -176,11 +184,14 @@ def manual_prepare(root,source_root,doc):
         actual=meta["duration_ms"]
         s.need(abs(actual-length)<=1000,"AV_MANUAL_CHUNK_DURATION")
         prompt=m.manual_prompt(actual)
+        wire_upper=acp_request_upper_bytes(dest,prompt,asset["size_bytes"])
+        s.need(wire_upper<=ACP_REQUEST_LIMIT,"AV_ACP_REQUEST_LIMIT_REPREPARE")
         prompt_path=base/"prompts"/("%04d.txt"%i)
         b.write_once(root,prompt_path,prompt)
         chunks.append({**window,"duration_ms":actual,"boundary_delta_ms":actual-length,
                        "media":relative.as_posix(),"media_sha256":asset["sha256"],
                        "media_size_bytes":asset["size_bytes"],
+                       "acp_request_upper_bytes":wire_upper,
                        "prompt":prompt_path.as_posix(),"prompt_sha256":b.digest(prompt),
                        "response":(base/"incoming"/("%04d.json"%i)).as_posix()})
     s.recheck(source_root,doc)
@@ -239,6 +250,20 @@ ACP_MIN_VERSION = (1,5,27)
 ACP_TURN_TIMEOUT = 1800
 
 
+def _acp_media_wire(sid,rid,media,prompt,blob):
+    obj={"jsonrpc":"2.0","id":rid,"method":"session/prompt","params":{
+        "sessionId":sid,"prompt":[
+            {"type":"resource","resource":{"uri":media.as_uri(),"mimeType":"video/mp4","blob":blob}},
+            {"type":"text","text":prompt.decode("utf-8","strict")}]}}
+    return json.dumps(obj,ensure_ascii=True,separators=(",",":"),allow_nan=False).encode("ascii")+b"\n"
+
+
+def acp_request_upper_bytes(media,prompt,media_bytes):
+    """Exact Base64 length plus worst-case allowed session-ID JSON overhead."""
+    overhead=len(_acp_media_wire("\U00010000"*256,4,media,prompt,""))
+    return overhead+4*((media_bytes+2)//3)
+
+
 def acp_media_frame(sid,rid,media,prompt):
     """One standard ACP embedded resource; no path-only media substitution."""
     import base64
@@ -248,12 +273,8 @@ def acp_media_frame(sid,rid,media,prompt):
     s.need(isinstance(sid,str) and 0<len(sid)<=256 and type(rid) is int
            and 2<=rid<=4 and isinstance(prompt,bytes) and 0<len(prompt)<=m.LIMIT,
            "AV_ACP_PROMPT_SCOPE")
-    obj={"jsonrpc":"2.0","id":rid,"method":"session/prompt","params":{
-        "sessionId":sid,"prompt":[
-            {"type":"resource","resource":{"uri":media.as_uri(),"mimeType":"video/mp4",
-                                           "blob":base64.b64encode(raw).decode("ascii")}},
-            {"type":"text","text":prompt.decode("utf-8","strict")}]}}
-    frame=json.dumps(obj,ensure_ascii=True,separators=(",",":"),allow_nan=False).encode("ascii")+b"\n"
+    frame=_acp_media_wire(sid,rid,media,prompt,base64.b64encode(raw).decode("ascii"))
+    s.need(len(frame)<=ACP_REQUEST_LIMIT,"AV_ACP_REQUEST_LIMIT_REPREPARE")
     return frame,b.digest(raw)
 
 
@@ -461,8 +482,13 @@ def manual_auto(root,key,*,chunk_index=None,max_chunks=1):
         return result
     # Validate all selected media first; old oversized jobs must be re-prepared.
     for chunk in selected:
-        s.need(b.safe_path(root,chunk["media"]).stat().st_size<=MANUAL_MEDIA_LIMIT,
-               "AV_ACP_MEDIA_LIMIT_REPREPARE")
+        from . import av_speech as m
+        media=b.safe_path(root,chunk["media"])
+        size=media.stat().st_size
+        prompt=b.read_bytes(b.safe_path(root,chunk["prompt"]),limit=m.LIMIT)
+        s.need(size<=MANUAL_MEDIA_LIMIT,"AV_ACP_MEDIA_LIMIT_REPREPARE")
+        s.need(acp_request_upper_bytes(media,prompt,size)<=ACP_REQUEST_LIMIT,
+               "AV_ACP_REQUEST_LIMIT_REPREPARE")
         s.need(not b.safe_path(root,base/"acp"/("%04d"%chunk["index"])).exists(),
                "AV_ACP_ATTEMPT_EXISTS_NO_REPLAY")
     executable=shutil.which("agy")
