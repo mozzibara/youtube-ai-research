@@ -1,3 +1,43 @@
+# FINAL_SCOPE_V9 — local automatic AGY ACP product
+
+Owner direction 2026-12-16 KST: final program invokes agy and passes MP4 and
+prompt, submits and collects without user copy/paste. Owner subsequently
+selected existing ACP reuse with MP4 Embedded Resource. This supersedes V8
+manual-only execution restriction. Preserve V8 source acquisition, capped
+50 MiB preparation, prompt bytes, response recovery, optional local OCR,
+export and existing jobs. Manual import is recovery, not the final workflow.
+
+Primary transport: installed native agy acp, version >=1.5.27; ACP protocol 1
+initialize and new session; reuse existing metadata-only helper and advertised
+Carbon/High config selection. Official 1.5.27 release documents video/*
+embedded resources; no actual local support claim before a successful turn.
+Send one session/prompt with exact clip bytes as Base64 video/mp4 embedded
+resource and exact V7 prompt. Collect agent_message_chunk (not reasoning),
+match session/request and end_turn, preserve raw returned wire and response.
+Do not use path-only prompting, undocumented flags, GUI/clipboard automation,
+permission bypass, broad file allow rules, API fallback, extra paid credits
+or Gold. No new ACP framework/dependency; existing no-prompt probe and
+legacy production/paired fences remain unchanged.
+
+Explicit user execution only; initial actual ACP candidate test is at most
+one selected unattempted missing chunk within the remaining research budget.
+No new actual submission is authorized by offline implementation. Subsequent
+accepted personal use may process explicitly bounded pending chunks
+sequentially; no silent budget increase, no automatic retry or fallback.
+Keep minimal per-chunk attempt and raw capture for avoiding duplicate
+submission; uncertain/interrupted attempts remain review-required. Provider
+usage/effective model/received bytes unknown unless actually established.
+Normal subscription and ordinary permissions. No approval bypass. No new
+security or independent regression acceptance project. Reuse existing 29
+mutable paths and five commands; no new Python modules. Main merge/release
+requires separate owner acceptance. Retain V8/V7 text unchanged below.
+
+Official release: https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.27
+ACP protocol: https://agentclientprotocol.com/
+Previous immutable V8 pin 0acf9c276a31833b5a99b55999cf2aff261f80cc; transition base 82fc39db221cb2a09b51cb8eac11bc7c57f69284.
+
+---
+
 # FINAL_SCOPE_V8 — personal local manual AGY product
 
 Owner direction 2026-12-15 (KST): finish simply; depend on AGY for extraction,
