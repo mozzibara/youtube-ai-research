@@ -753,3 +753,19 @@ try {
 } finally { Pop-Location }
 ```
 <!-- END YTR_PERSONAL_V4_PS1 -->
+
+### V9 partial-response export projection
+
+The measured ACP transfer/capture works on the reported Windows 1.5.31
+trial; the returned response was PARTIAL, not complete. Preserve raw responses
+and existing attempts. With the updated product code checked out, run
+`python -m ytresearch extract-export JOB_ID --root OUTPUT_ROOT` to rebuild
+from existing responses without AGY. The revised export identity creates
+a new directory rather than replacing a previous export. Partial response
+visual gaps are explicit VISUAL_MISSING intervals; dates and adjacent
+currency labels are separate review-only candidates in structure.json and
+charts/date-labels.csv (when present), not numeric calibrated chart_series.
+The existing optional same-source local OCR flags can add reviewable
+samples inside gaps; they do not certify the whole interval or modify the
+raw AGY result. No new model prompt is authorized by this correction.
+The older v4 launcher remains pinned to the historical executable baseline.

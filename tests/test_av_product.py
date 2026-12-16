@@ -161,5 +161,72 @@ class AVTests(unittest.TestCase):
         self.assertEqual(list(self.out.iterdir()),[])
 
 
+    def test_manual_partial_projection_preserves_response_and_missing_intervals(self):
+        media=self.out/"clip.mp4"
+        media.write_bytes(b"offline export fixture")
+        base=Path("av-manual")/"fixture"
+        def chunk(index,start,end):
+            return {"index":index,"start_ms":start,"end_ms":end,"duration_ms":end-start,
+                    "boundary_delta_ms":0,"media":"clip.mp4","media_sha256":b.sha(media)}
+        def visual(start,end,text,labels):
+            return {"start_ms":start,"end_ms":end,"precision_ms":100,"text":text,
+                    "expected":{"chart_labels":labels,"chart_series":[]}}
+        obj={"status":"PARTIAL","speech_events":[],"limitations":["fixture gap"],
+             "visual_events":[visual(100,400,"Oct 21, 2026\n$221.97",["Oct 21, 2026","$221.97"]),
+                              visual(600,900,"Dec 6, 2026\n$23.00",["Dec 6, 2026"])]}
+        raw=b.json_bytes(obj)
+        results=[(chunk(1,0,1000),"PARTIAL",raw,obj,None,None),
+                 (chunk(2,1000,2000),"MISSING",None,None,None,None)]
+        old_identity={"job_id":"fixture","responses":[
+            {"index":1,"state":"PARTIAL","response_sha256":b.digest(raw),"error":None},
+            {"index":2,"state":"MISSING","response_sha256":None,"error":None}]}
+        old=self.out/base/"exports"/b.digest(b.json_bytes(old_identity))[:20]
+        old.mkdir(parents=True)
+        (old/"report.md").write_bytes(b"old export preserved")
+        with patch("shutil.which",return_value=None):
+            result=f.build_manual(self.out,base,"fixture",{"source":{"duration_ms":2000}},results)
+            self.assertEqual(f.build_manual(self.out,base,"fixture",{"source":{"duration_ms":2000}},results),result)
+        target=Path(result["output_path"])
+        self.assertNotEqual(target,old)
+        self.assertEqual((old/"report.md").read_bytes(),b"old export preserved")
+        self.assertEqual((target/"responses/0001.json").read_bytes(),raw)
+        timeline=json.loads((target/"timeline.json").read_bytes())["events"]
+        missing=[r for r in timeline if r["type"]=="VISUAL_MISSING"]
+        self.assertEqual([(r["start_ms"],r["end_ms"]) for r in missing],
+                         [(0,100),(400,600),(900,1000),(1000,2000)])
+        self.assertEqual(result["quality"]["visual_gap_count"],3)
+        self.assertEqual(result["quality"]["visual_gap_ms"],400)
+        self.assertEqual(result["quality"]["chart_label_candidate_count"],1)
+        pair=json.loads((target/"structure.json").read_bytes())["chart_label_candidates"][0]
+        self.assertEqual(pair["date_iso"],"2026-10-21")
+        self.assertEqual(pair["value_label"],"$221.97")
+        self.assertFalse(pair["independently_verified"])
+        self.assertEqual(pair["response_sha256"],b.digest(raw))
+        self.assertIn(b"2026-10-21",(target/"charts/date-labels.csv").read_bytes())
+        self.assertEqual(json.loads((target/"chart_series.json").read_bytes()),[])
+        self.assertEqual(result["quality"]["status"],"MANUAL_EXPORT_PARTIAL_OR_REVIEW_REQUIRED")
+        self.assertEqual(result["model_requests"],0)
+
+    def test_manual_gap_ocr_observations_are_not_interval_restoration(self):
+        gaps=[{"start_ms":100,"end_ms":200,"chunk":1},
+              {"start_ms":300,"end_ms":400,"chunk":1}]
+        def obs(time,text):
+            return {"time_ms":time,"raw_content":text,"frame_id":str(time),
+                    "frame_sha256":"0"*64}
+        rows=f.local_gap_lines(gaps,[obs(99,"outside"),obs(100,"same"),
+             obs(150,"same"),obs(199,"different"),obs(200,"outside"),
+             obs(300,"same"),obs(399," "),obs(400,"outside")])
+        self.assertEqual([r["time_ms"] for r in rows],[100,199,300])
+        self.assertTrue(all(r["review_required"] and r["basis"]=="PARTIAL_VISUAL_GAP" for r in rows))
+        self.assertEqual([(r["gap_start_ms"],r["gap_end_ms"]) for r in rows],
+                         [(100,200),(100,200),(300,400)])
+        for text,labels in [
+            ("Feb 30, 2026\n$1.00",["Feb 30, 2026","$1.00"]),
+            ("Oct 21, 2026\n$1.00\nDec 8, 2026\n$2.00",
+             ["Oct 21, 2026","$1.00","Dec 8, 2026","$2.00"]),
+            ("Oct 21, 2026\nother\n$1.00",["Oct 21, 2026","$1.00"])]:
+            self.assertIsNone(f.manual_chart_label_pair({"text":text,"expected":{"chart_labels":labels}}))
+
+
 if __name__=="__main__":
     unittest.main()

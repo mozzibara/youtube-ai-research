@@ -248,6 +248,65 @@ def local_added_lines(visual,observations):
     return out
 
 
+def manual_visual_gaps(events, duration):
+    """Unrepresented intervals in a returned partial response, not proof of blank video."""
+    end=0
+    for event in events:
+        if end<event["start_ms"]:
+            yield end,event["start_ms"]
+        end=event["end_ms"]
+    if end<duration:
+        yield end,duration
+
+
+def local_gap_lines(gaps, observations):
+    """Review-only OCR samples inside returned-response gaps; never fill an interval."""
+    out=[];position=0;seen=set()
+    gaps=sorted(gaps,key=lambda row:row["start_ms"])
+    for row in sorted(observations,key=lambda row:row["time_ms"]):
+        time=row["time_ms"]
+        while position<len(gaps) and time>=gaps[position]["end_ms"]:
+            position+=1
+        if position==len(gaps):break
+        gap=gaps[position]
+        text=row["raw_content"]
+        if time<gap["start_ms"] or not text.strip() or (position,text) in seen:
+            continue
+        seen.add((position,text))
+        out.append({"time_ms":time,"frame_id":row["frame_id"],
+                    "frame_sha256":row["frame_sha256"],"text":text,
+                    "gap_start_ms":gap["start_ms"],"gap_end_ms":gap["end_ms"],
+                    "chunk":gap["chunk"],"basis":"PARTIAL_VISUAL_GAP",
+                    "review_required":True})
+    return out
+
+
+def manual_chart_label_pair(event):
+    """Preserve one explicit adjacent full-date/currency label pair, not a calibrated point."""
+    import re
+    from datetime import date
+    labels=event["expected"].get("chart_labels",[])
+    lines=event["text"].splitlines()
+    months=("Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec")
+    pairs=[]
+    for left,right in zip(lines,lines[1:]):
+        match=re.fullmatch(r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ([0-9]{1,2}), ([0-9]{4})",left)
+        if not match or not re.fullmatch(r"\$[0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?",right):
+            continue
+        if labels.count(left)!=1 or labels.count(right)!=1:
+            continue
+        if lines.count(left)!=1 or lines.count(right)!=1:
+            continue
+        try:
+            iso=date(int(match[3]),months.index(match[1])+1,int(match[2])).isoformat()
+        except ValueError:
+            continue
+        pairs.append({"date_iso":iso,"date_label":left,"value_label":right,
+                      "basis":"ADJACENT_TEXT_AND_CHART_LABELS",
+                      "independently_verified":False,"review_required":True})
+    return pairs[0] if len(pairs)==1 else None
+
+
 def manual_local_supplement(local_root,local_job,doc):
     """Reuse an explicitly selected completed local OCR job for the same video."""
     from . import av_checkpoint as checkpoint
@@ -273,7 +332,7 @@ def build_manual(root,base,key,job,results,*,supplement=None):
                "response_sha256":b.digest(raw) if raw is not None else None,
                "error":error,**({"format_recovery":recovery} if recovery else {})}
               for c,state,raw,obj,error,recovery in results]
-    export_identity={"job_id":key,"responses":identity}
+    export_identity={"job_id":key,"responses":identity,"projection":"partial_gaps_chart_labels_v2"}
     if supplement is not None:
         export_identity["local_supplement"]={"version":"added_lines_v1",
             "job_id":supplement["job_id"],"manifest_sha256":supplement["manifest_sha256"]}
@@ -288,6 +347,7 @@ def build_manual(root,base,key,job,results,*,supplement=None):
                 "quality":manifest["quality"],"model_requests":0,
                 "provider_usage":"UNKNOWN","release":"HOLD"}
     timeline=[];speech=[];visual=[];limitations=[];images=[];files={}
+    visual_gaps=[];chart_label_candidates=[]
     ffmpeg=shutil.which("ffmpeg")
     for chunk,state,raw,obj,error,recovery in results:
         i=chunk["index"];offset=chunk["start_ms"];duration=chunk["duration_ms"]
@@ -316,6 +376,13 @@ def build_manual(root,base,key,job,results,*,supplement=None):
                              "state":state,"response_sha256":digest})
             continue
         limitations.extend({"chunk":i,"note":note} for note in obj["limitations"])
+        if state=="PARTIAL":
+            for start,end in manual_visual_gaps(obj["visual_events"],duration):
+                gap={"type":"VISUAL_MISSING","time_ms":offset+start,
+                     "start_ms":offset+start,"end_ms":offset+end,"chunk":i,
+                     "state":"MISSING","reason":"NO_VISUAL_EVENT_IN_PARTIAL_RESPONSE",
+                     "response_sha256":digest}
+                visual_gaps.append(gap);timeline.append(gap)
         end=0
         for event in obj["speech_events"]:
             row={**event,"type":"SPEECH","time_ms":offset+event["start_ms"],
@@ -355,15 +422,29 @@ def build_manual(root,base,key,job,results,*,supplement=None):
                 limitations.append({"chunk":i,"visual_event":j,"note":"LOCAL_FRAME_UNAVAILABLE"})
             visual.append(row);timeline.append(row)
             units=event["expected"]
+            candidate=manual_chart_label_pair(event)
+            if candidate is not None:
+                chart_label_candidates.append({**candidate,"start_ms":row["start_ms"],
+                    "end_ms":row["end_ms"],"chunk":i,"visual_event":j,
+                    "response_sha256":digest})
             if units.get("table"):
                 files["tables/t%04d-%04d.csv"%(i,j)]=table_csv(units["table"])
             if units.get("chart_series"):
                 files["charts/c%04d-%04d.csv"%(i,j)]=table_csv(
                     [["plot_index","observed_x","observed_y","independently_verified"]]+
                     [[*point,False] for point in units["chart_series"]])
-    local_candidates=[]
+    if chart_label_candidates:
+        files["charts/date-labels.csv"]=table_csv(
+            [["chunk","visual_event","start_ms","end_ms","date_iso","date_label","value_label",
+              "response_sha256","independently_verified"]]+
+            [[r[k] for k in ("chunk","visual_event","start_ms","end_ms","date_iso",
+               "date_label","value_label","response_sha256","independently_verified")]
+             for r in chart_label_candidates])
+    local_candidates=[];gap_candidates=[]
     if supplement is not None:
-        local_candidates=local_added_lines(visual,supplement["observations"])
+        gap_candidates=local_gap_lines(visual_gaps,supplement["observations"])
+        local_candidates=sorted(local_added_lines(visual,supplement["observations"])+gap_candidates,
+                                key=lambda row:row["time_ms"])
         for row in local_candidates:
             frame=supplement["frames"][row["frame_id"]]
             s.need(frame["sha256"]==row["frame_sha256"],"AV_MANUAL_SUPPLEMENT_FRAME_MISMATCH")
@@ -387,8 +468,13 @@ def build_manual(root,base,key,job,results,*,supplement=None):
              "chunks":identity,"limitations":limitations,"speech_events":len(speech),
              "visual_events":len(visual),"frame_images":len(images),
              "accuracy_verified":False,"actual_client_support_verified":False,
-             "provider_usage":"UNKNOWN","program_model_requests":0}
-    if supplement is not None:quality["local_text_candidate_count"]=len(local_candidates)
+             "provider_usage":"UNKNOWN","program_model_requests":0,
+             "visual_gap_count":len(visual_gaps),
+             "visual_gap_ms":sum(r["end_ms"]-r["start_ms"] for r in visual_gaps),
+             "chart_label_candidate_count":len(chart_label_candidates)}
+    if supplement is not None:
+        quality["local_text_candidate_count"]=len(local_candidates)
+        quality["local_gap_text_candidate_count"]=len(gap_candidates)
     report=["# AGY manual video extraction — REVIEW REQUIRED",
             "Operator-supplied results, not independently verified accuracy. Times are milliseconds.",
             "Chart values are reported observations, not calibrated source data."]
@@ -401,11 +487,17 @@ def build_manual(root,base,key,job,results,*,supplement=None):
             if event["image"]:report.append("![Local frame at requested time]("+event["image"]+")")
         elif event["type"]=="LOCAL_SCREEN_TEXT_CANDIDATE":
             report.append("Local OCR addition candidate; observation time only, not an AGY claim.")
+            if event.get("basis")=="PARTIAL_VISUAL_GAP":
+                report.append("Observed inside an unrepresented partial-response interval; not a restored interval.")
             report.append("![Local observed frame]("+event["image"]+")")
+    if chart_label_candidates:
+        report.extend(["## Date/value label candidates (review required, not calibrated chart points)",
+                       literal(b.json_bytes(chart_label_candidates).decode("utf-8"))])
     if limitations:report.extend(["## Limitations",literal(b.json_bytes(limitations).decode("utf-8"))])
     files.update({"source.json":b.json_bytes(job["source"]),
                   "timeline.json":b.json_bytes({"schema":"av_manual_timeline_v1","events":timeline}),
-                  "structure.json":b.json_bytes({"events":visual}),
+                  "structure.json":b.json_bytes({"events":visual,
+                      "chart_label_candidates":chart_label_candidates}),
                   "visual-index.json":b.json_bytes({"frames":images}),
                   "quality.json":b.json_bytes(quality),
                   "report.md":("\n\n".join(report)+"\n").encode("utf-8"),
