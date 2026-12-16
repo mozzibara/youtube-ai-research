@@ -150,16 +150,16 @@ no promise of perfect extraction. No new OCR engine, model download or AGY call.
 
 ### Single PowerShell launcher
 
-Save the exact script below as `ytr-personal.ps1` outside the repository.
-The downloadable conversation artifact is identical (ASCII, LF, 10792 bytes,
-SHA-256 `79937f86cab703511365165f6b8733b6fcd3443f4078eba3cbbb2016884211d4`). Existing repository and .venv, FFmpeg, and for URL
+Save the exact script below as `ytr-personal-v2.ps1` outside the repository.
+The downloadable conversation artifact is identical (ASCII, LF, 11184 bytes,
+SHA-256 `b3e156dd9bd10865ae90616342e1e3939624f55cdfadc73b8dc9257e08a132a6`). Existing repository and .venv, FFmpeg, and for URL
 input yt-dlp are prerequisites; no dependency installation. The launcher pins
-c11d677ddeca8af6a52d0fe9d691c22ae85034fb (the product-code commit); if needed it fetches the branch and
+59040e2212249b9989ab0e4b9281d3f688a57c98 (the product-code commit); if needed it fetches the branch and
 checks out that commit in a clean worktree. Default runtime paths are under
 LOCALAPPDATA. Run with no arguments for the video/job-ID prompt, or:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$HOME\Downloads\ytr-personal.ps1" -Video "D:\Videos\lecture.mp4"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$HOME\Downloads\ytr-personal-v2.ps1" -Video "D:\Videos\lecture.mp4"
 ```
 
 For resume supply -JobId (and the same -Root/-SourceRoot if nondefault).
@@ -173,6 +173,17 @@ Do not repeat an already submitted request. This helper has not been run
 on Windows; the earlier 300s core product and existing-OCR reuse were tested,
 not general-video download/split/new OCR. New actual testing remains a user
 decision. Main/release unchanged.
+
+
+Actual AGY attachment limit observed on Windows: 52428800 bytes (50 MiB).
+New preparations have a distinct job ID and enforce the actual size limit.
+Clips already within the limit are retained when possible; oversized clips
+are encoded from the original at bounded bitrate with no resizing, deliberate
+frame-rate reduction or truncation. Reencoding is lossy. If an older job has
+oversized media, pause it and enter the original URL/MP4 again using the
+same runtime roots. The completed download receipt is reused. Existing jobs
+and responses remain untouched; no automatic response migration or AGY retry.
+The launcher displays the measured file size before copying the prompt.
 
 <!-- BEGIN YTR_PERSONAL_PS1 -->
 ```powershell
@@ -191,7 +202,7 @@ param(
     [switch]$ExportOnly
 )
 $ErrorActionPreference = 'Stop'
-$Pin = 'c11d677ddeca8af6a52d0fe9d691c22ae85034fb'
+$Pin = '59040e2212249b9989ab0e4b9281d3f688a57c98'
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
 $DefaultPaddle = Join-Path $env:LOCALAPPDATA 'YouTube-AI-Research-R01\run-3ebeef987c58'
 function File-Sha([string]$Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
@@ -306,6 +317,9 @@ try {
                 if (-not $choice) { $choice='C' }
                 if ($choice -eq 'G') {
                     if ($chunk.state -ne 'MISSING') { Write-Host 'Existing response retained; use C or F to recover the same answer.'; continue }
+                    $bytes = (Get-Item -LiteralPath $chunk.media_path).Length
+                    if ($bytes -gt 52428800) { Write-Host 'Legacy clip exceeds the observed AGY limit. Pause and enter the original URL or MP4 again to prepare capped clips. Do not resubmit this oversized clip.'; continue }
+                    Write-Host ("Attachment size: {0:N2} MiB / 50 MiB" -f ($bytes / 1MB))
                     Set-Clipboard -Value ([IO.File]::ReadAllText($chunk.prompt_path,$Utf8))
                     Write-Host 'Prompt copied. Return here with the actual answer on the clipboard.'
                     continue
