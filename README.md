@@ -147,3 +147,214 @@ An existing completed same-source local bundle can instead be reused with
 --local-visual-root and --local-visual-job. These alternatives are explicit
 and mutually exclusive. Keep original AGY output and local candidates separate;
 no promise of perfect extraction. No new OCR engine, model download or AGY call.
+
+### Single PowerShell launcher
+
+Save the exact script below as `ytr-personal.ps1` outside the repository.
+The downloadable conversation artifact is identical (ASCII, LF, 10792 bytes,
+SHA-256 `79937f86cab703511365165f6b8733b6fcd3443f4078eba3cbbb2016884211d4`). Existing repository and .venv, FFmpeg, and for URL
+input yt-dlp are prerequisites; no dependency installation. The launcher pins
+c11d677ddeca8af6a52d0fe9d691c22ae85034fb (the product-code commit); if needed it fetches the branch and
+checks out that commit in a clean worktree. Default runtime paths are under
+LOCALAPPDATA. Run with no arguments for the video/job-ID prompt, or:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$HOME\Downloads\ytr-personal.ps1" -Video "D:\Videos\lecture.mp4"
+```
+
+For resume supply -JobId (and the same -Root/-SourceRoot if nondefault).
+G copies the prompt, C captures the existing complete JSON from clipboard,
+F imports a saved answer, S skips, P pauses, E exports current results.
+Choose N (none), R (existing OCR root/job), or P (existing prepared local
+Paddle environment). -NoOCR skips the OCR menu. -ExportOnly -JobId imports
+nothing and makes no requests. Explicit -PaddleRoot or both
+-LocalVisualRoot and -LocalVisualJob select a supplement with -ExportOnly.
+Do not repeat an already submitted request. This helper has not been run
+on Windows; the earlier 300s core product and existing-OCR reuse were tested,
+not general-video download/split/new OCR. New actual testing remains a user
+decision. Main/release unchanged.
+
+<!-- BEGIN YTR_PERSONAL_PS1 -->
+```powershell
+# V8 personal local video extraction. Windows PowerShell 5.1 / PowerShell 7.
+[CmdletBinding()]
+param(
+    [string]$Video,
+    [string]$JobId,
+    [string]$Repo = 'C:\kmj-ai-agent\YouTube-AI-Research-Public',
+    [string]$Root = (Join-Path $env:LOCALAPPDATA 'YTR-Local'),
+    [string]$SourceRoot = (Join-Path $env:LOCALAPPDATA 'YTR-Source'),
+    [string]$PaddleRoot,
+    [string]$LocalVisualRoot,
+    [string]$LocalVisualJob,
+    [switch]$NoOCR,
+    [switch]$ExportOnly
+)
+$ErrorActionPreference = 'Stop'
+$Pin = 'c11d677ddeca8af6a52d0fe9d691c22ae85034fb'
+$Utf8 = New-Object System.Text.UTF8Encoding($false)
+$DefaultPaddle = Join-Path $env:LOCALAPPDATA 'YouTube-AI-Research-R01\run-3ebeef987c58'
+function File-Sha([string]$Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
+function Invoke-Ytr([string[]]$Arguments) {
+    $lines = @(& $Python -B -m ytresearch @Arguments)
+    $code = $LASTEXITCODE
+    try { $r = ConvertFrom-Json -InputObject ($lines -join "`n") -ErrorAction Stop }
+    catch { throw "YTR did not return JSON (exit $code): $($lines -join ' ')" }
+    if ($code -ne 0) { throw "YTR failed (exit $code): $($r.status) $($r.failure_code)" }
+    return $r
+}
+function Save-Response($Chunk, [string]$Choice) {
+    if ($Choice -eq 'C') {
+        $answer = [string](Get-Clipboard -Raw)
+        $raw = $Utf8.GetBytes($answer)
+    } else {
+        $file = (Read-Host 'Existing answer JSON file').Trim().Trim('"')
+        $raw = [IO.File]::ReadAllBytes($file)
+        $answer = $Utf8.GetString($raw)
+    }
+    $prompt = [IO.File]::ReadAllText($Chunk.prompt_path,$Utf8)
+    if ([string]::IsNullOrWhiteSpace($answer) -or $answer.Trim() -eq $prompt.Trim() -or
+        $answer.TrimStart().StartsWith('# AGY V7') -or -not $answer.TrimStart([char[]]@([char]0xFEFF,' ',"`r","`n","`t")).StartsWith('{')) {
+        Write-Host 'Not an answer JSON (possibly the prompt). Existing files unchanged. Copy the existing answer; do not submit again.'
+        return $false
+    }
+    $dest = [string]$Chunk.response_path
+    if (Test-Path -LiteralPath $dest -PathType Leaf) {
+        $backup = "$dest.previous-$([Guid]::NewGuid().ToString('N'))"
+        Copy-Item -LiteralPath $dest -Destination $backup
+    }
+    [IO.File]::WriteAllBytes($dest,$raw)
+    return $true
+}
+if ($Video -and $JobId) { throw 'Use -Video or -JobId, not both.' }
+if ([bool]$LocalVisualRoot -ne [bool]$LocalVisualJob) { throw 'Provide both local OCR root and job ID.' }
+if (($PaddleRoot -and $LocalVisualRoot) -or ($NoOCR -and ($PaddleRoot -or $LocalVisualRoot))) { throw 'Choose only one OCR mode.' }
+if ($ExportOnly -and -not $JobId) { throw '-ExportOnly requires -JobId.' }
+$Repo = [IO.Path]::GetFullPath($Repo)
+$Root = [IO.Path]::GetFullPath($Root)
+$SourceRoot = [IO.Path]::GetFullPath($SourceRoot)
+$Python = Join-Path $Repo '.venv\Scripts\python.exe'
+if (-not (Test-Path -LiteralPath $Python -PathType Leaf)) { throw 'Existing YTR Python environment not found. Set -Repo.' }
+Push-Location -LiteralPath $Repo
+try {
+    $head = (& git rev-parse HEAD).Trim()
+    if ($LASTEXITCODE -ne 0) { throw 'Not a Git checkout.' }
+    if ($head -ne $Pin) {
+        if (@(& git status --porcelain).Count -ne 0) { throw 'Repository has local changes; preserve them before updating.' }
+        & git fetch origin feature/wp1-research-batch
+        if ($LASTEXITCODE -ne 0) { throw 'Git fetch failed.' }
+        & git checkout --detach $Pin
+        if ($LASTEXITCODE -ne 0) { throw 'Git checkout failed.' }
+    }
+    New-Item -ItemType Directory -Force -Path $Root,$SourceRoot | Out-Null
+    if (-not $JobId -and -not $Video) {
+        $Video = (Read-Host 'YouTube URL, local MP4 path, or existing 64-character job ID').Trim().Trim('"')
+        if ($Video -match '^[0-9a-f]{64}$') { $JobId=$Video; $Video=$null }
+    }
+    if (-not $JobId) {
+        if ([string]::IsNullOrWhiteSpace($Video)) { throw 'No video selected.' }
+        $Video = $Video.Trim().Trim('"')
+        $common = @('extract-video','--agy-manual','--root',$Root,'--source-root',$SourceRoot)
+        if ($Video -match '^https?://') {
+            $state = Invoke-Ytr -Arguments ($common + @($Video))
+            if ($state.status -eq 'ACQUISITION_PLANNED_NO_NETWORK') {
+                $receipt = Join-Path $SourceRoot ("av-acq\{0}\receipt.json" -f $state.acquisition_key)
+                $download = @('--acquisition-key',[string]$state.acquisition_key)
+                if (-not (Test-Path -LiteralPath $receipt -PathType Leaf)) {
+                    if ((Read-Host 'Download the selected YouTube video? Type YES') -cne 'YES') { return }
+                    $download += '--confirm-download'
+                }
+                $state = Invoke-Ytr -Arguments ($common + @($Video) + $download)
+            }
+        } else {
+            $file = Get-Item -LiteralPath $Video
+            if ($file.PSIsContainer -or $file.Extension -ine '.mp4') { throw 'Select an existing MP4 file.' }
+            $hash = File-Sha $file.FullName
+            $name = "$hash.mp4"
+            $staged = Join-Path $SourceRoot $name
+            if (-not (Test-Path -LiteralPath $staged -PathType Leaf)) {
+                $temp = "$staged.part-$([Guid]::NewGuid().ToString('N'))"
+                try { [IO.File]::Copy($file.FullName,$temp); if ((File-Sha $temp) -ne $hash) { throw 'Source copy changed.' }; [IO.File]::Move($temp,$staged) }
+                finally { if (Test-Path -LiteralPath $temp -PathType Leaf) { Remove-Item -LiteralPath $temp } }
+            }
+            if ((File-Sha $staged) -ne $hash) { throw 'Existing source copy changed.' }
+            $state = Invoke-Ytr -Arguments ($common + @('--local-media',$name))
+        }
+        $JobId = [string]$state.job_id
+    } else {
+        if ($JobId -notmatch '^[0-9a-f]{64}$') { throw 'Invalid job ID.' }
+        $state = Invoke-Ytr -Arguments @('extract-status',$JobId,'--root',$Root)
+    }
+    if ($state.status -eq 'MANUAL_PAUSED' -and -not $ExportOnly) {
+        $state = Invoke-Ytr -Arguments @('extract-resume',$JobId,'--root',$Root,'--source-root',$SourceRoot)
+    }
+    if ($JobId -notmatch '^[0-9a-f]{64}$' -or -not $state.chunks) { throw 'Manual preparation incomplete. Re-run the same input to continue.' }
+    Write-Host "Job: $JobId | $(@($state.chunks).Count) chunks | $($state.duration_ms) ms"
+    Write-Host 'Keep this job ID to resume. No automatic AGY launch, submission or retry.'
+    if (-not $ExportOnly) {
+        foreach ($chunk in @($state.chunks)) {
+            if ($chunk.state -in @('COMPLETE','PARTIAL','REFUSED')) { Write-Host "Chunk $($chunk.index): existing $($chunk.state) response retained."; continue }
+            Write-Host "`nChunk $($chunk.index): $($chunk.state) | $($chunk.start_ms)-$($chunk.end_ms) ms"
+            Write-Host "Media:  $($chunk.media_path)"
+            Write-Host "Prompt: $($chunk.prompt_path)"
+            if ($chunk.state -eq 'MISSING') {
+                Write-Host 'For an authorized new manual request, choose G to copy the prompt, attach only this clip in AGY, then copy the full JSON answer.'
+                Write-Host 'If already submitted, recover that answer; do not repeat a request. Use normal subscription and no extra paid credits.'
+            } else { Write-Host 'Invalid existing response. Import a better copy of the SAME answer, not a new submission.' }
+            while ($true) {
+                $choice = (Read-Host 'G=copy prompt for a new request, C=capture existing answer (default), F=file, S=skip, P=pause, E=export now').Trim().ToUpperInvariant()
+                if (-not $choice) { $choice='C' }
+                if ($choice -eq 'G') {
+                    if ($chunk.state -ne 'MISSING') { Write-Host 'Existing response retained; use C or F to recover the same answer.'; continue }
+                    Set-Clipboard -Value ([IO.File]::ReadAllText($chunk.prompt_path,$Utf8))
+                    Write-Host 'Prompt copied. Return here with the actual answer on the clipboard.'
+                    continue
+                }
+                if ($choice -eq 'P') {
+                    $null = Invoke-Ytr -Arguments @('extract-pause',$JobId,'--root',$Root)
+                    Write-Host "Paused. Resume: -JobId $JobId -Root `"$Root`" -SourceRoot `"$SourceRoot`""
+                    return
+                }
+                if ($choice -in @('S','E')) { break }
+                if ($choice -notin @('C','F')) { continue }
+                if (Save-Response -Chunk $chunk -Choice $choice) {
+                    $now = Invoke-Ytr -Arguments @('extract-status',$JobId,'--root',$Root)
+                    $saved = @($now.chunks | Where-Object { $_.index -eq $chunk.index })[0]
+                    Write-Host "Saved: $($saved.state) $($saved.error)"
+                    if ($saved.state -eq 'INVALID') { Write-Host 'Original saved. Import again from the same existing answer later; no automatic retry.' }
+                    break
+                }
+            }
+            if ($choice -eq 'E') { break }
+        }
+    }
+    $exportArgs = @('extract-export',$JobId,'--root',$Root)
+    $baseResult = Invoke-Ytr -Arguments $exportArgs
+    Write-Host "Base export: $($baseResult.output_path)"
+    $result = $baseResult
+    if (-not $NoOCR -and -not $PaddleRoot -and -not $LocalVisualRoot -and -not $ExportOnly) {
+        $ocr = (Read-Host 'Optional local supplement: N=none (default), R=reuse existing OCR, P=run/resume PaddleOCR').Trim().ToUpperInvariant()
+        if ($ocr -eq 'P') {
+            $PaddleRoot = (Read-Host "Prepared Paddle root [Enter: $DefaultPaddle]").Trim().Trim('"')
+            if (-not $PaddleRoot) { $PaddleRoot=$DefaultPaddle }
+        } elseif ($ocr -eq 'R') {
+            $LocalVisualRoot=(Read-Host 'Existing local OCR output root').Trim().Trim('"')
+            $LocalVisualJob=(Read-Host 'Existing local OCR job ID').Trim()
+            if (-not $LocalVisualRoot -or -not $LocalVisualJob) { throw 'Existing OCR root and job ID required. Base export retained.' }
+        }
+    }
+    try {
+        if ($PaddleRoot) {
+            $PaddleRoot=[IO.Path]::GetFullPath($PaddleRoot)
+            Write-Host 'Running/reusing existing local PaddleOCR checkpoint; no AGY calls.'
+            $result=Invoke-Ytr -Arguments ($exportArgs + @('--source-root',$SourceRoot,'--paddle-root',$PaddleRoot))
+        } elseif ($LocalVisualRoot) {
+            $result=Invoke-Ytr -Arguments ($exportArgs + @('--local-visual-root',$LocalVisualRoot,'--local-visual-job',$LocalVisualJob))
+        }
+    } catch { Write-Warning "Optional supplement failed. Base output is preserved. $($_.Exception.Message)" }
+    $result | ConvertTo-Json -Depth 40
+    Write-Host "Output: $($result.output_path)"
+    Write-Host 'Review report.md and quality.json. Missing/invalid/recovered material remains review-required.'
+} finally { Pop-Location }
+```
+<!-- END YTR_PERSONAL_PS1 -->
