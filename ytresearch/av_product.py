@@ -62,6 +62,8 @@ def run(root, source_root, *, local_media=None, video=None, ocr=False, language=
 # A user's saved response is an operator-supplied observation, not a legacy
 # capture, approval, provider receipt or settlement.
 MANUAL_SCHEMA = "av_manual_product_v1"
+MANUAL_MEDIA_LIMIT = 50 * 1024**2
+MANUAL_MEDIA_POLICY = "AGY_50MIB_CAPPED_CRF_V1"
 
 
 def manual_base(key):
@@ -106,37 +108,66 @@ def manual_prepare(root,source_root,doc):
     job={"schema":MANUAL_SCHEMA,"source":doc,"windows":windows,
          "prompt_version":"V7_JOINT_AV_DURATION_ONLY","common_prompt_sha256":
          b.digest(m.v7_prompt_bytes()["common"])}
+    # New preparation identity; old jobs and captured answers stay readable.
+    old_key=b.digest(b.json_bytes(job))
+    job["media_policy"]=MANUAL_MEDIA_POLICY
+    job["media_limit_bytes"]=MANUAL_MEDIA_LIMIT
     key=b.digest(b.json_bytes(job))
     base=manual_base(key)
     b.write_once(root,base/"job.json",b.json_bytes(job))
     if b.safe_path(root,base/"chunks.json").exists():
         return manual_status(root,key)
     source=b.safe_path(source_root,doc["visual"]["path"])
+    old_chunks={}
+    if manual_exists(root,old_key) and b.safe_path(root,manual_base(old_key)/"chunks.json").exists():
+        _,_,_,previous=manual_load(root,old_key)
+        old_chunks={row["index"]:row for row in previous}
     chunks=[]
     for window in windows:
         i=window["index"]
         length=window["end_ms"]-window["start_ms"]
         relative=base/"media"/("%04d.mp4"%i)
         dest=b.safe_path(root,relative)
-        if len(windows)==1:
+        # Reuse a compatible previous clip only when its actual bytes fit.
+        # Do not migrate responses to a different encoded input.
+        previous=old_chunks.get(i)
+        if not dest.exists() and previous:
+            old_path=b.safe_path(root,previous["media"])
+            if old_path.is_file() and old_path.stat().st_size<=MANUAL_MEDIA_LIMIT:
+                b.copy_media(root,relative,old_path,previous["media_sha256"])
+        if not dest.exists() and len(windows)==1 and source.stat().st_size<=MANUAL_MEDIA_LIMIT:
             b.copy_media(root,relative,source,doc["visual"]["sha256"])
-        elif not dest.exists():
+        if not dest.exists():
             exe=shutil.which("ffmpeg")
             s.need(exe is not None,"FFMPEG_REQUIRED")
             dest.parent.mkdir(parents=True,exist_ok=True)
             temp=dest.with_suffix(".part.mp4")
-            try:
-                subprocess.run([exe,"-hide_banner","-loglevel","error","-nostdin","-y",
+            common=[exe,"-hide_banner","-loglevel","error","-nostdin","-y",
                     "-ss",str(window["start_ms"]/1000),"-i",str(source),
                     "-t",str(length/1000),"-map","0:v:0","-map","0:a:0?",
                     "-c:v","libx264","-preset","fast","-crf","15",
-                    "-fps_mode","passthrough","-c:a","aac","-b:a","192k",
-                    "-movflags","+faststart",str(temp)],check=True,capture_output=True,
-                    timeout=1800)
-                temp.replace(dest)
+                    "-fps_mode","passthrough","-c:a","aac","-b:a","192k"]
+            try:
+                # Already-known oversized clips go straight to a bounded
+                # encode. Otherwise retain the original CRF15 quality if it fits.
+                targets=[48,44,40]
+                if not previous and not (len(windows)==1 and source.stat().st_size>MANUAL_MEDIA_LIMIT):
+                    targets.insert(0,None)
+                for target in targets:
+                    rate=[]
+                    if target is not None:
+                        audio_bps=192000 if doc["audio_status"]=="EMBEDDED_AUDIO" else 0
+                        video_bps=max(64000,target*1024**2*8000//length-audio_bps)
+                        rate=["-maxrate",str(video_bps),"-bufsize",str(2*video_bps)]
+                    subprocess.run(common+rate+["-movflags","+faststart",str(temp)],
+                                   check=True,capture_output=True,timeout=1800)
+                    if 0<temp.stat().st_size<=MANUAL_MEDIA_LIMIT:
+                        temp.replace(dest)
+                        break
+                s.need(dest.exists(),"AV_MANUAL_MEDIA_LIMIT_UNSATISFIED")
             finally:
                 if temp.exists():temp.unlink()
-        asset=s.inspect(root,relative)
+        asset=s.inspect(root,relative,max_bytes=MANUAL_MEDIA_LIMIT)
         meta=asset["metadata"]
         s.need(meta["width"]==doc["visual"]["metadata"]["width"] and
                meta["height"]==doc["visual"]["metadata"]["height"] and
@@ -149,6 +180,7 @@ def manual_prepare(root,source_root,doc):
         b.write_once(root,prompt_path,prompt)
         chunks.append({**window,"duration_ms":actual,"boundary_delta_ms":actual-length,
                        "media":relative.as_posix(),"media_sha256":asset["sha256"],
+                       "media_size_bytes":asset["size_bytes"],
                        "prompt":prompt_path.as_posix(),"prompt_sha256":b.digest(prompt),
                        "response":(base/"incoming"/("%04d.json"%i)).as_posix()})
     s.recheck(source_root,doc)
