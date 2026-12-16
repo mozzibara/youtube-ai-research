@@ -108,6 +108,7 @@ def add_parsers(sub):
             cmd.add_argument("--source-root",required=True)
             cmd.add_argument("--paddle-root")
         if name=="extract-export":
+            cmd.add_argument("--paddle-root",help="Explicit manual-product local OCR supplement; uses original source root")
             cmd.add_argument("--local-visual-root",help="Optional completed local OCR bundle root for same-video additions")
             cmd.add_argument("--local-visual-job",help="Optional completed local OCR job ID")
             cmd.add_argument("--paired-phase",choices=("prepare","review-a","compare","history","readiness","production-compare",
@@ -143,7 +144,8 @@ def dispatch(args):
                                 args.paired_contract_sha256)),"AV_MANUAL_EXPORT_SCOPE")
                 result=manual.manual_export(args.root,args.job_id,
                     local_visual_root=getattr(args,"local_visual_root",None),
-                    local_visual_job=getattr(args,"local_visual_job",None))
+                    local_visual_job=getattr(args,"local_visual_job",None),
+                    source_root=args.source_root,paddle_root=getattr(args,"paddle_root",None))
         elif args.command=="extract-status":
             result=c.progress(args.root,args.job_id)
         elif args.command=="extract-pause":
@@ -152,7 +154,8 @@ def dispatch(args):
             result=c.execute(args.root,args.source_root,args.job_id,resume=True,paddle_root=args.paddle_root)
         else:
             s.need(not any((getattr(args,"local_visual_root",None),
-                            getattr(args,"local_visual_job",None))),"AV_MANUAL_SUPPLEMENT_SCOPE")
+                            getattr(args,"local_visual_job",None),
+                            getattr(args,"paddle_root",None))),"AV_MANUAL_SUPPLEMENT_SCOPE")
             if args.paired_phase=="personal-v7-prepare":
                 s.need(args.paired_production_root and args.paired_evidence_root and
                        args.source_root and args.paired_contract_sha256,

@@ -125,3 +125,25 @@ reviewable text changes missed within AGY screen intervals to a new export:
 No new OCR or AGY request is performed. The additional observations are kept
 separate in supplemental-text.json and supplemental-images, with observation
 timestamps and review-required flags. No replacement of the original AGY text.
+
+### General personal-use workflow (V8)
+
+Use the single PowerShell helper documented below. No automatic AGY launch or
+submission. For a fresh video use local MP4 or existing explicit YouTube
+acquisition, then manually capture each prepared clip's response. A completed
+or already captured chunk is not automatically submitted again. Existing
+output remains available even if optional local OCR fails.
+
+To create or resume the existing local OCR path for a new manual job, after
+capturing AGY responses:
+
+```powershell
+python -m ytresearch extract-export JOB_ID --root OUTPUT_ROOT --source-root SOURCE_ROOT --paddle-root PREPARED_PADDLE_ROOT
+```
+
+This uses the existing TEXT_DET_MAX640_V1 local engine, requested 800ms
+sampling and 3000 retained-frame limit, adapting sampling for long video.
+An existing completed same-source local bundle can instead be reused with
+--local-visual-root and --local-visual-job. These alternatives are explicit
+and mutually exclusive. Keep original AGY output and local candidates separate;
+no promise of perfect extraction. No new OCR engine, model download or AGY call.

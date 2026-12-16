@@ -200,11 +200,31 @@ def manual_pause(root,key,paused=True):
     return manual_status(root,key)
 
 
-def manual_export(root,key,*,local_visual_root=None,local_visual_job=None):
+def manual_export(root,key,*,local_visual_root=None,local_visual_job=None,
+                  source_root=None,paddle_root=None):
     root,base,job,chunks=manual_load(root,key)
     s.need(bool(local_visual_root)==bool(local_visual_job),"AV_MANUAL_SUPPLEMENT_INPUT")
+    s.need(not paddle_root or (source_root and not local_visual_root),
+           "AV_MANUAL_PADDLE_INPUT")
+    results=manual_results(root,chunks)
+    if paddle_root:
+        from . import av_checkpoint as c, av_specialist as sp
+        # Explicit local supplement only. Use the original source and
+        # existing checkpoint path; no AGY call or automatic fallback.
+        s.need(any(obj is not None and obj["visual_events"]
+                   for _,_,_,obj,_,_ in results),"AV_MANUAL_NO_VISUAL_FOR_SUPPLEMENT")
+        local_visual_root=root
+        local_visual_job=c.prepare(root,source_root,job["source"],
+            sample_ms=800,max_frames=3000,paddle_root=paddle_root,
+            paddle_profile=sp.PADDLE_MAX640_PROFILE)
+        progress=c.execute(root,source_root,local_visual_job,resume=True,paddle_root=paddle_root)
+        s.need(progress["status"]=="REVIEW_REQUIRED_COMPLETE","AV_MANUAL_LOCAL_OCR_INCOMPLETE")
     supplement=f.manual_local_supplement(local_visual_root,local_visual_job,job["source"]) if local_visual_root else None
-    return f.build_manual(root,base,key,job,manual_results(root,chunks),supplement=supplement)
+    result=f.build_manual(root,base,key,job,results,supplement=supplement)
+    if supplement is not None:
+        result.update(local_visual_job=local_visual_job,
+                      local_visual_root=str(local_visual_root))
+    return result
 
 
 def main(argv=None):
