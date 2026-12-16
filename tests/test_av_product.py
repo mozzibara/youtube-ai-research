@@ -228,5 +228,64 @@ class AVTests(unittest.TestCase):
             self.assertIsNone(f.manual_chart_label_pair({"text":text,"expected":{"chart_labels":labels}}))
 
 
+    def test_gap_ocr_reuses_sealed_observation_and_only_predicts_missing(self):
+        from ytresearch import av_checkpoint as c, av_specialist as sp
+        from unittest.mock import MagicMock
+        local=self.out/"local"
+        local.mkdir()
+        doc={"visual":{"sha256":"a"*64},"duration_ms":1000}
+        contract=sp.paddle_identity(profile=sp.PADDLE_MAX640_PROFILE)
+        old={"schema":"av_job_v5","structure_schema":"av_structure_paddle_v1",
+             "ocr":False,"source":doc,"policy":{"sample_ms":800},"specialist":contract}
+        key=b.digest(b.json_bytes(old));base=Path("av-jobs")/key
+        c.seal(local,base/"job.json",old)
+        frames=[]
+        for i,t in enumerate((100,300,400,700),1):
+            fid="f%06d"%i;path="frames/"+fid+".png"
+            from io import BytesIO
+            buf=BytesIO();Image.new("RGB",(16,16),(i,0,0)).save(buf,format="PNG")
+            raw=buf.getvalue();b.write_once(local,base/path,raw)
+            frames.append({"id":fid,"path":path,"sha256":b.digest(raw),
+                           "size_bytes":len(raw),"width":16,"height":16,"time_ms":t})
+        index={"schema":"av_visual_index_v2","source_sha256":"a"*64,"duration_ms":1000,
+               "policy":old["policy"],"frames":frames,"unique_pngs":4,
+               "retained_bytes":sum(x["size_bytes"] for x in frames)}
+        c.seal(local,base/"scan.json",index)
+        raw=b.json_bytes({"width":16,"height":16,"model_settings":{
+             "use_doc_preprocessor":False,"use_seal_recognition":False,"use_chart_recognition":False},
+             "parsing_res_list":[],"overall_ocr_res":{"rec_texts":["visible"],
+             "rec_boxes":[[1,1,8,8]],"rec_scores":[0.9]}})
+        frame=frames[1];rec=sp.projection_record(local,base,frame,raw,None)
+        b.write_once(local,base/rec["raw_path"],raw)
+        c.Journal(local,base,key).seal_ocr(frame,rec)
+        old_seal=(local/base/"cp"/(frame["id"]+".json")).read_bytes()
+        obj={"status":"PARTIAL","visual_events":[{"start_ms":0,"end_ms":200},
+              {"start_ms":500,"end_ms":1000}]}
+        chunks=[({"index":1,"start_ms":0,"duration_ms":1000},"PARTIAL",
+                 b.json_bytes(obj),obj,None,None),
+                ({"index":2,"start_ms":1000,"duration_ms":500},"MISSING",None,None,None,None)]
+        worker=MagicMock();worker.__enter__.return_value.predict.return_value=raw
+        args=(self.out,Path("av-manual")/"fixture",local,key,doc,chunks,self.src,"paddle")
+        with patch.object(s,"recheck"),patch.object(sp,"runtime_paddle_identity",return_value=contract), \
+             patch.object(sp,"PaddleWorker",return_value=worker) as factory:
+            supplement,new=f.manual_gap_supplement(*args)
+            self.assertEqual(new,1)
+            self.assertEqual(supplement["gap_evidence"]["selected_count"],2)
+            self.assertEqual(supplement["gap_evidence"]["existing_checkpoint_count"],1)
+            self.assertEqual([x["time_ms"] for x in supplement["observations"]],[300,400])
+            worker.__enter__.return_value.predict.assert_called_once()
+            factory.reset_mock()
+            again,new=f.manual_gap_supplement(*args)
+            self.assertEqual(new,0);factory.assert_not_called()
+            self.assertEqual(again["manifest_sha256"],supplement["manifest_sha256"])
+            self.assertEqual((local/base/"cp"/(frame["id"]+".json")).read_bytes(),old_seal)
+            self.assertFalse((local/base/"cp"/(frames[2]["id"]+".json")).exists())
+            self.assertFalse((local/base/"manifest.json").exists())
+            (local/base/rec["raw_path"]).write_bytes(b"changed")
+            with self.assertRaisesRegex(b.BatchError,"AV_GAP_OCR_CHECKPOINT_CHANGED"):
+                f.manual_gap_supplement(*args)
+            factory.assert_not_called()
+
+
 if __name__=="__main__":
     unittest.main()

@@ -325,6 +325,100 @@ def manual_local_supplement(local_root,local_job,doc):
             "observations":rows,"frames":{f["id"]:f for f in index["frames"]}}
 
 
+def manual_gap_supplement(root,base,local_root,local_job,doc,results,source_root,paddle_root):
+    """Explicit bounded OCR of missing visual intervals using an existing sealed scan.
+
+    Reuse selected historical raw observations, not their contextual layout claims.
+    Never resume the full scan/OCR job or mark it complete.
+    """
+    from contextlib import ExitStack
+    from . import av_checkpoint as c, av_specialist as sp
+    gaps=[]
+    for chunk,state,raw,obj,error,recovery in results:
+        if state=="PARTIAL" and obj is not None:
+            for start,end in manual_visual_gaps(obj["visual_events"],chunk["duration_ms"]):
+                gaps.append({"start_ms":chunk["start_ms"]+start,"end_ms":chunk["start_ms"]+end,
+                             "chunk":chunk["index"],"response_sha256":b.digest(raw)})
+    if not gaps:
+        return None,0
+    local_root,local_base,old=c.load(local_root,local_job)
+    s.need(old["schema"]=="av_job_v5" and old["source"]==doc,
+           "AV_GAP_OCR_SOURCE_MISMATCH")
+    profile=sp.paddle_profile(old["specialist"])
+    s.need(old["specialist"]==sp.runtime_paddle_identity(profile=profile),
+           "AV_PADDLE_NETWORK_POLICY_MISMATCH")
+    s.recheck(source_root,doc)
+    with c.owner(local_root,local_base):
+        scan_raw=b.read_bytes(b.safe_path(local_root,local_base/"scan.json"),limit=MAX_JSON)
+        index=b.parse_json(scan_raw)
+        s.need(index["policy"]==old["policy"],"AV_SCAN_POLICY_CHANGED")
+        v.verify(local_root,local_base,index,doc)
+        frames=[frame for frame in index["frames"]
+                if any(g["start_ms"]<=frame["time_ms"]<g["end_ms"] for g in gaps)]
+        # Explicit personal-use bound; no silent truncation or whole-video fallback.
+        s.need(len(frames)<=60,"AV_GAP_OCR_FRAME_LIMIT")
+        identity={"local_job_id":local_job,"scan_sha256":b.digest(scan_raw),
+                  "gaps":gaps,"engine":old["specialist"]}
+        cache=base/"gap-ocr"/b.digest(b.json_bytes(identity))[:20]
+        observations=[];evidence=[];raw_outputs={};new_predictions=0;total=0
+        with ExitStack() as stack:
+            worker=None
+            for frame in frames:
+                fid=frame["id"]
+                original=local_base/"cp"/(fid+".json")
+                saved=cache/(fid+".json")
+                binding={"frame_id":fid,"frame_sha256":frame["sha256"]}
+                if c.exists(local_root,original):
+                    seal=c.read(local_root,original)
+                    rec=seal["record"]
+                    raw_path="ocr/"+fid+".json"
+                    s.need(seal["job_id"]==local_job and seal["frame_sha256"]==frame["sha256"]
+                           and all(rec[k]==value for k,value in binding.items())
+                           and rec["raw_path"]==raw_path,"AV_GAP_OCR_CHECKPOINT_BINDING")
+                    raw=b.read_bytes(b.safe_path(local_root,local_base/raw_path),limit=sp.PADDLE_RAW_LIMIT)
+                    s.need(b.digest(raw)==rec["raw_sha256"],"AV_GAP_OCR_CHECKPOINT_CHANGED")
+                    origin="EXISTING_OCR_CHECKPOINT"
+                    # Screen lines are frame-local. Do not reuse contextual code/layout
+                    # projections across nonconsecutive observations.
+                    projected=sp.projection_record(local_root,local_base,frame,raw,None)["projection"]
+                    s.need(rec["projection"]["source_frame"]==projected["source_frame"]
+                           and rec["projection"]["screen_lines"]==projected["screen_lines"],
+                           "AV_GAP_OCR_CHECKPOINT_CHANGED")
+                else:
+                    origin="SELECTIVE_OCR_CACHE"
+                    if c.exists(root,saved):
+                        cached=c.read(root,saved)
+                        s.need(all(cached[k]==value for k,value in binding.items()),
+                               "AV_GAP_OCR_CACHE_BINDING")
+                        raw=cached["raw_json"].encode("utf-8")
+                        s.need(b.digest(raw)==cached["raw_sha256"],"AV_GAP_OCR_CACHE_CHANGED")
+                        projected=sp.projection_record(local_root,local_base,frame,raw,None)["projection"]
+                    else:
+                        if worker is None:
+                            worker=stack.enter_context(sp.PaddleWorker(paddle_root,profile=profile))
+                        raw=worker.predict(b.safe_path(local_root,local_base/frame["path"]),frame["sha256"])
+                        projected=sp.projection_record(local_root,local_base,frame,raw,None)["projection"]
+                        c.seal(root,saved,{**binding,"raw_sha256":b.digest(raw),
+                                           "raw_json":raw.decode("utf-8")})
+                        new_predictions+=1
+                total+=len(raw)
+                s.need(total<=MAX_JSON,"AV_GAP_OCR_TOTAL_LIMIT")
+                text="\n".join(line["text"] for line in projected["screen_lines"])
+                observations.append({**binding,"time_ms":frame["time_ms"],"raw_content":text})
+                name="gap-ocr-raw/"+fid+".json"
+                raw_outputs[name]=raw
+                evidence.append({**binding,"time_ms":frame["time_ms"],"origin":origin,
+                                 "raw_sha256":b.digest(raw),"raw_path":name})
+        s.recheck(source_root,doc)
+    selection={**identity,"frames":evidence,"review_required":True,
+               "full_ocr_complete":False,"selected_count":len(frames),
+               "existing_checkpoint_count":sum(r["origin"]=="EXISTING_OCR_CHECKPOINT" for r in evidence)}
+    return {"root":local_root,"base":local_base,"job_id":local_job,
+            "manifest_sha256":b.digest(b.json_bytes(selection)),
+            "observations":observations,"frames":{f["id"]:f for f in frames},
+            "gap_evidence":selection,"raw_outputs":raw_outputs},new_predictions
+
+
 def build_manual(root,base,key,job,results,*,supplement=None):
     import shutil
     import subprocess
@@ -334,7 +428,7 @@ def build_manual(root,base,key,job,results,*,supplement=None):
               for c,state,raw,obj,error,recovery in results]
     export_identity={"job_id":key,"responses":identity,"projection":"partial_gaps_chart_labels_v2"}
     if supplement is not None:
-        export_identity["local_supplement"]={"version":"added_lines_v1",
+        export_identity["local_supplement"]={"version":"gap_ocr_v1" if "gap_evidence" in supplement else "added_lines_v1",
             "job_id":supplement["job_id"],"manifest_sha256":supplement["manifest_sha256"]}
     export_key=b.digest(b.json_bytes(export_identity))
     target=base/"exports"/export_key[:20]
@@ -443,8 +537,12 @@ def build_manual(root,base,key,job,results,*,supplement=None):
     local_candidates=[];gap_candidates=[]
     if supplement is not None:
         gap_candidates=local_gap_lines(visual_gaps,supplement["observations"])
-        local_candidates=sorted(local_added_lines(visual,supplement["observations"])+gap_candidates,
-                                key=lambda row:row["time_ms"])
+        local_candidates=(gap_candidates if "gap_evidence" in supplement else
+            sorted(local_added_lines(visual,supplement["observations"])+gap_candidates,
+                   key=lambda row:row["time_ms"]))
+        if "gap_evidence" in supplement:
+            files["gap-ocr-evidence.json"]=b.json_bytes(supplement["gap_evidence"])
+            files.update(supplement["raw_outputs"])
         for row in local_candidates:
             frame=supplement["frames"][row["frame_id"]]
             s.need(frame["sha256"]==row["frame_sha256"],"AV_MANUAL_SUPPLEMENT_FRAME_MISMATCH")
@@ -475,6 +573,12 @@ def build_manual(root,base,key,job,results,*,supplement=None):
     if supplement is not None:
         quality["local_text_candidate_count"]=len(local_candidates)
         quality["local_gap_text_candidate_count"]=len(gap_candidates)
+        if "gap_evidence" in supplement:
+            selection=supplement["gap_evidence"]
+            quality.update(local_ocr_scope="PARTIAL_VISUAL_GAPS_ONLY",
+                local_ocr_selected_frames=selection["selected_count"],
+                local_ocr_reused_checkpoint_frames=selection["existing_checkpoint_count"],
+                local_ocr_full_video_complete=False)
     report=["# AGY manual video extraction — REVIEW REQUIRED",
             "Operator-supplied results, not independently verified accuracy. Times are milliseconds.",
             "Chart values are reported observations, not calibrated source data."]

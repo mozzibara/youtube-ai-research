@@ -936,3 +936,28 @@ try {
 } finally { Pop-Location }
 ```
 <!-- END YTR_PERSONAL_V5_PS1 -->
+
+### Optional gap-only OCR (preferred after the V9 actual timing blocker)
+
+Full-video local OCR is **not required for personal-product acceptance**.
+Use the normal base Export with no OCR by default. If an existing local
+Paddle scan is available for the exact same source, explicitly request
+only the visual gaps in captured PARTIAL responses, not missing chunks:
+
+```powershell
+python -B -m ytresearch extract-export JOB_ID --root OUTPUT_ROOT `
+  --source-root SOURCE_ROOT --local-visual-root LOCAL_OCR_ROOT `
+  --local-visual-job EXISTING_SCAN_JOB_ID --paddle-root PADDLE_ROOT --gap-ocr
+```
+
+Use the current executable commit that contains gap-only support, not the
+historical v5 pin. This does not start AGY, download, scan or resume full
+OCR. It uses the existing verified scan, reuses valid selected checkpoint
+records and predicts only absent selected frames (up to 60 targets; if
+exceeded, stop rather than silently select or fall back). Keep all previous
+checkpoints unchanged. New per-frame raw cache is separate under the manual
+job. The new Export preserves gaps and review-only observations; the
+gap-ocr-evidence.json digest identifies selected evidence, not a complete
+local OCR manifest. Inspect the actual selected and reused counts and
+local_ocr_new_predictions in the result. A failed optional supplement does
+not invalidate the existing base Export. No new AGY prompt authorized.

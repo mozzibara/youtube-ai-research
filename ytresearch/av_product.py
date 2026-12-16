@@ -523,12 +523,20 @@ def manual_auto(root,key,*,chunk_index=None,max_chunks=1):
 
 
 def manual_export(root,key,*,local_visual_root=None,local_visual_job=None,
-                  source_root=None,paddle_root=None):
+                  source_root=None,paddle_root=None,gap_ocr=False):
     root,base,job,chunks=manual_load(root,key)
     s.need(bool(local_visual_root)==bool(local_visual_job),"AV_MANUAL_SUPPLEMENT_INPUT")
-    s.need(not paddle_root or (source_root and not local_visual_root),
+    s.need((bool(paddle_root and source_root and local_visual_root) if gap_ocr else
+            not paddle_root or (source_root and not local_visual_root)),
            "AV_MANUAL_PADDLE_INPUT")
     results=manual_results(root,chunks)
+    if gap_ocr:
+        supplement,predictions=f.manual_gap_supplement(root,base,local_visual_root,local_visual_job,
+            job["source"],results,source_root,paddle_root)
+        result=f.build_manual(root,base,key,job,results,supplement=supplement)
+        result.update(local_visual_job=local_visual_job,local_visual_root=str(local_visual_root),
+                      local_ocr_new_predictions=predictions)
+        return result
     if paddle_root:
         from . import av_checkpoint as c, av_specialist as sp
         # Explicit local supplement only. Use the original source and
