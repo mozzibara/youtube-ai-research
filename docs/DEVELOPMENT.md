@@ -8073,3 +8073,377 @@ Status: OFFLINE_BASELINE_FROZEN / PRACTICAL_PARTIAL_EXPORT_VERIFIED / OWNER_FINA
 - Selected frames independently recomputed from scan and seven PARTIAL visual gaps: 52 total, 28 historical sealed observations + 5 saved cache observations = 33 observed, 19 explicitly missing. Raw observations preserved; 31 deduplicated review-only point candidates. By gap in chronological order selected/observed/candidate/missing: 14/14/12/0, 3/3/3/0, 6/6/6/0, 5/5/5/0, 9/5/5/4, 4/0/0/4, 11/0/0/11. Timeline 146 events (67 SPEECH, 39 VISUAL, 31 LOCAL_SCREEN_TEXT_CANDIDATE, 9 VISUAL_MISSING); removing new candidates reproduces base timeline of 115 events exactly. Seven internal gaps remain 15800ms, two other missing events are unsubmitted chunks. Four date/currency label candidates retained, not calibrated numeric chart data. Full-video OCR incomplete, no interval restoration or accuracy certification. Chunk 1 PARTIAL; chunks 2/3 MISSING; 615366ms full source, only first 300s returned by actual Native ACP. This is verified partial-result product behavior, not full-video extraction success.
 - Returned execution record: one cached-only export, zero new OCR predictions, zero Worker launches, zero new cache files, zero frame extraction/scan/full OCR resume/AGY/ACP submission invocations by script; provider usage UNKNOWN. Existing code and CI verify the cached-only branch; no independent OS-wide process attestation. Prior PermissionError not root-caused, not a blocker to cached-only path. No additional OCR, AGY, image extraction, download, install or runtime experiment conducted for this freeze. Research attempts 2/2 consumed and separate personal attempt 1/1 consumed; new authorization 0, no replay, refund or implied approval of remaining chunks.
 - Freeze decision: R01-R05 minimal functional implementation and practical partial-output acceptance evidence complete for the agreed personal scope, with above limitations. Whole-video OCR is optional and excluded from mandatory acceptance; no requirement to infer remaining 19 frames, resolve historical Worker PermissionError, add GPU/engine/dependency, improve unsupported modalities speculatively or repeat prior tests. Preserve historical code/tests/records, existing artifacts and policies. R06 remains owner final acceptance/closure decision, not automatically closed by this record. No Main merge, tag or release authorization; RELEASE HOLD. Reopen development only for a concrete reproducible defect in the accepted scope or an explicit new owner requirement. Future personal launcher/use contract and any actual submission require separate owner decision. No executable changes in this documentation-only freeze.
+
+## 2026-12-17 — FINAL_SCOPE_V9 owner final acceptance and R06 development closure
+
+Status: OFFLINE_BASELINE_FROZEN / PRACTICAL_PARTIAL_EXPORT_VERIFIED / OWNER_FINAL_ACCEPTED / R06_CLOSED / DEVELOPMENT_CLOSED / RELEASE_HOLD.
+
+Explicit owner acceptance received 2026-12-17 KST. R01–R05 remain frozen; R06 is closed for the agreed personal minimum-product scope. Executable pin b5697174dfbb3bfe2c8caf6616dc6eb20a11949d, tree f8b1dc7cc48a47ad698185daa7e6026e3b82c60d, policy pin 61f95c63bf8eb955098b8a644da5fcae81fc0c1e and CI #409 run 49942377683 remain unchanged. Previous documentation head c2787673976d797344fe3563c76fa0bbe427d7c0 independently confirmed at branch feature/wp1-research-batch; PR #31 remains unmerged. All previous evidence is retained. No new extraction, Worker, inference, scan, frame extraction, manual CI dispatch, tag, merge or release is authorized. Research 2/2 and separate personal 1/1 consumed; new authority 0. Ordinary automatic PR CI may run on this documentation update; it is not a new acceptance experiment or prerequisite to the owner decision. The final Launcher remains an unexecuted static candidate, with Run locked; no PowerShell parser or Windows execution certification. The previous README v5 launcher is historical, not the frozen executable launcher. Do not execute current prohibited modes; View or existing files suffice. Reopen only for a reproducible mandatory defect or explicit owner-approved new requirement.
+
+### Owner approval (Korean, paragraph spacing normalized)
+
+YouTube-AI-Research의 FINAL_SCOPE_V9 개인용 최소 제품 범위에 대한 최종 인수를 승인합니다.
+
+동결 실행 커밋 `b5697174dfbb3bfe2c8caf6616dc6eb20a11949d` 및 CI #409를 최종 실행 기준선으로 유지합니다.
+
+R01~R05의 기능 구현과 실제 Native ACP 부분 응답 수집 및 캐시 전용 통합 Export 결과를 인수합니다. 전체 영상 추출 성공, 전체 OCR 완료 및 모든 모달리티의 정확도 인증은 이번 인수 범위에 포함하지 않습니다.
+
+미제출 Chunk 2·3, 내부 화면 누락 7개 구간, 미처리 OCR 프레임 19개, 기존 PermissionError 및 수치 차트 복원 미검증 상태는 알려진 한계로 수용합니다.
+
+전체 영상 OCR, 추가 OCR 추론, Worker 원인 조사, 신규 OCR 엔진, GPU 환경 구축 및 불필요한 기능 개발을 종료합니다.
+
+최종 개인용 Launcher 정적 검토 후보와 사용 설명서를 인수 기록에 포함하고, 공식 DEVELOPMENT.md에 R06 최종 종료 결정을 추가 기록하는 것을 승인합니다.
+
+기존 코드, 테스트, 실행 결과 및 역사적 개발 기록은 보존합니다.
+
+이번 승인은 Main 병합, Release, 태그 생성 또는 신규 AGY·ACP·OCR 실행 승인을 포함하지 않습니다. 해당 작업은 별도의 명시적인 사용자 승인 이후에만 수행합니다.
+
+향후 개발은 승인된 제품 범위에서 실제 재현 가능한 필수 결함이 발견되거나 새로운 요구사항이 명시적으로 승인된 경우에만 재개합니다.
+
+### Accepted static candidate archival contract
+
+Scope Lock and public tracked-file allowlist do not permit new launcher/guide paths. Preserve both exact artifact texts below in this allowed append-only document instead of creating new tracked files or changing policy. The guide is the historical pre-approval version, so its pending-acceptance wording and document HEAD refer to the preceding review, not the current R06 state. No edit to either accepted artifact. Extract the text between the named BEGIN and END markers, excluding Markdown fence lines, preserving UTF-8/LF and the final LF. Verify SHA-256 before local use. The launcher is ASCII/LF 11714 bytes, SHA-256 1f047c5500a61204be04ea62ba96990a8ff2ce05617720ab31a70a643cff52a6, Git blob d466dd2c4d1d8417820fe10a355ff20e611bb257. Guide UTF-8/LF 11102 bytes, SHA-256 c7e34e48bd19c7cabea33ee8bc19609b745ef59137b47bcc21037283bc2deb1e, Git blob 50b12fafd5a42cc96b40f68a7aed862bc07c59d8. Both Git blob identities matched the original local files before append.
+
+<!-- BEGIN YTR_PERSONAL_V9_FINAL_PS1 -->
+```powershell
+# FINAL_SCOPE_V9 frozen executable launcher candidate. Windows PowerShell 5.1 / 7.
+# No live authority is granted by this file. Existing results are the default.
+[CmdletBinding()]
+param(
+    [ValidateSet('View','Status','Prepare','Run','Pause','Resume','Export','ReuseOCR','CachedOnly')]
+    [string]$Mode = 'View',
+    [string]$Video,
+    [string]$JobId,
+    [string]$ExportId,
+    [string]$Repo = 'C:\kmj-ai-agent\YouTube-AI-Research-Public',
+    [string]$Root = (Join-Path $env:LOCALAPPDATA 'YTR-Local'),
+    [string]$SourceRoot = (Join-Path $env:LOCALAPPDATA 'YTR-Source'),
+    [string]$LocalVisualRoot,
+    [string]$LocalVisualJob,
+    [ValidateRange(0,10000)][int]$ChunkIndex = 0,
+    [switch]$CheckoutPin
+)
+$ErrorActionPreference = 'Stop'
+$Pin = 'b5697174dfbb3bfe2c8caf6616dc6eb20a11949d'
+$Tree = 'f8b1dc7cc48a47ad698185daa7e6026e3b82c60d'
+# Closed until a separate owner decision. Not a new approval mechanism or ledger.
+# Only a separately reviewed launcher may populate the exact job and chunk below.
+$ApprovedLiveJob = ''
+$ApprovedLiveChunk = 0
+
+function File-Sha([string]$Path) {
+    (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+function Invoke-Ytr([string[]]$Arguments) {
+    $lines = @(& $Python -B -m ytresearch @Arguments)
+    $code = $LASTEXITCODE
+    try { $r = ConvertFrom-Json -InputObject ($lines -join "`n") -ErrorAction Stop }
+    catch { throw "YTR did not return JSON (exit $code): $($lines -join ' ')" }
+    if ($code -ne 0 -or -not $r.status) { throw "YTR failed (exit $code): $($r.status) $($r.failure_code)" }
+    return $r
+}
+function Show-State($State) {
+    Write-Host "Job: $($State.job_id) | $($State.status) | $($State.duration_ms) ms"
+    foreach ($chunk in @($State.chunks)) {
+        Write-Host ("Chunk {0}: {1}; {2}-{3} ms; prior ACP attempt={4}" -f $chunk.index,$chunk.state,$chunk.start_ms,$chunk.end_ms,$chunk.acp_attempt_exists)
+        if ($null -ne $chunk.acp_request_upper_bytes) {
+            Write-Host ("  ACP request upper bound: {0} / 20000000 bytes" -f $chunk.acp_request_upper_bytes)
+        }
+    }
+    Write-Host 'Provider usage/effective model: UNKNOWN. Partial/invalid/missing remains review-required.'
+}
+function Show-Result($Result) {
+    $Result | ConvertTo-Json -Depth 40
+    Write-Host "Output: $($Result.output_path)"
+    Write-Host 'Read report.md and quality.json. OCR observations do not restore missing intervals.'
+}
+
+if ($Video -and $JobId) { throw 'Use -Video or -JobId, not both.' }
+if ($Video -and $Mode -ne 'Prepare') { throw '-Video requires -Mode Prepare.' }
+if ($Mode -eq 'Prepare' -and $JobId) { throw 'Prepare requires a URL or local MP4, not a JobId.' }
+if ($ExportId -and $Mode -ne 'View') { throw '-ExportId is only for View.' }
+if ($Mode -ne 'Run' -and $ChunkIndex -ne 0) { throw '-ChunkIndex is only for Run.' }
+if ($Mode -in @('ReuseOCR','CachedOnly')) {
+    if (-not $LocalVisualRoot -or $LocalVisualJob -cnotmatch '^[0-9a-f]{64}$') {
+        throw 'Provide -LocalVisualRoot and exact -LocalVisualJob.'
+    }
+    $LocalVisualRoot = [IO.Path]::GetFullPath($LocalVisualRoot)
+} elseif ($LocalVisualRoot -or $LocalVisualJob) { throw 'Local OCR arguments require ReuseOCR or CachedOnly.' }
+if ($Mode -eq 'Run') {
+    if (-not $ApprovedLiveJob -or $ApprovedLiveChunk -lt 1 -or
+        $JobId -cne $ApprovedLiveJob -or $ChunkIndex -ne $ApprovedLiveChunk) {
+        throw 'LIVE HOLD: research 2/2 and personal 1/1 consumed. No new execution approved. RUN input cannot grant authority.'
+    }
+}
+$Root = [IO.Path]::GetFullPath($Root)
+$SourceRoot = [IO.Path]::GetFullPath($SourceRoot)
+if ($Mode -ne 'Prepare') {
+    if (-not $JobId) { $JobId = (Read-Host 'Existing 64-character manual job ID').Trim() }
+    if ($JobId -cnotmatch '^[0-9a-f]{64}$') { throw 'Invalid manual job ID.' }
+    $JobPath = Join-Path (Join-Path $Root 'av-manual') $JobId
+    if (-not (Test-Path -LiteralPath (Join-Path $JobPath 'job.json') -PathType Leaf)) {
+        throw 'Existing manual job not found. Legacy local jobs are not accepted as the primary job.'
+    }
+}
+
+# View never runs Git, Python, AGY, OCR, FFmpeg, or a new export.
+if ($Mode -eq 'View') {
+    $Exports = Join-Path $JobPath 'exports'
+    if (-not (Test-Path -LiteralPath $Exports -PathType Container)) { throw 'No existing exports.' }
+    if (-not $ExportId) {
+        Get-ChildItem -LiteralPath $Exports -Directory | Where-Object {
+            $_.Name -cmatch '^[0-9a-f]{20}$' -and (Test-Path -LiteralPath (Join-Path $_.FullName 'manifest.json') -PathType Leaf)
+        } | Select-Object Name,FullName | Format-Table -AutoSize | Out-Host
+        $ExportId = (Read-Host 'Existing 20-character export ID (Enter to exit)').Trim()
+        if (-not $ExportId) { return }
+    }
+    if ($ExportId -cnotmatch '^[0-9a-f]{20}$') { throw 'Invalid export ID.' }
+    $Target = Join-Path $Exports $ExportId
+    $Manifest = Get-Content -LiteralPath (Join-Path $Target 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($Manifest.schema -ne 'av_manual_bundle_v1' -or
+        [string]$Manifest.export_sha256 -cnotmatch ('^' + $ExportId + '[0-9a-f]{44}$')) { throw 'Export identity mismatch.' }
+    Write-Host "Output: $Target"
+    Write-Host "Recorded status: $($Manifest.status) (manifest read only; not a new integrity audit)"
+    Get-Content -LiteralPath (Join-Path $Target 'quality.json') -Raw -Encoding UTF8
+    Write-Host "Report: $(Join-Path $Target 'report.md')"
+    return
+}
+
+$Repo = [IO.Path]::GetFullPath($Repo)
+$Python = Join-Path $Repo '.venv\Scripts\python.exe'
+if (-not (Test-Path -LiteralPath $Python -PathType Leaf)) { throw 'Existing Python environment not found. Set -Repo.' }
+Push-Location -LiteralPath $Repo
+try {
+    $head = (& git rev-parse HEAD)
+    if ($LASTEXITCODE -ne 0) { throw 'Not a Git checkout.' }
+    $dirty = @(& git status --porcelain)
+    if ($LASTEXITCODE -ne 0 -or $dirty.Count -ne 0) { throw 'Repository must be clean; preserve local changes. No reset or stash is performed.' }
+    if ([string]$head -cne $Pin) {
+        if (-not $CheckoutPin) { throw "Expected executable $Pin. Select -CheckoutPin to detach at the existing local pin; no automatic fetch." }
+        & git checkout --detach $Pin
+        if ($LASTEXITCODE -ne 0) { throw 'Local pin checkout failed. Obtain the exact commit separately; no automatic fetch.' }
+    }
+    $head = (& git rev-parse HEAD)
+    if ($LASTEXITCODE -ne 0 -or [string]$head -cne $Pin) { throw 'Executable pin mismatch.' }
+    $treeNow = (& git rev-parse 'HEAD^{tree}')
+    if ($LASTEXITCODE -ne 0 -or [string]$treeNow -cne $Tree) { throw 'Executable tree mismatch.' }
+    $dirty = @(& git status --porcelain)
+    if ($LASTEXITCODE -ne 0 -or $dirty.Count -ne 0) { throw 'Checkout is not clean.' }
+
+    if ($Mode -eq 'Prepare') {
+        if (-not $Video) { $Video = (Read-Host 'YouTube URL or local MP4 path').Trim().Trim('"') }
+        if ([string]::IsNullOrWhiteSpace($Video)) { throw 'No video selected.' }
+        $Video = $Video.Trim().Trim('"')
+        New-Item -ItemType Directory -Force -Path $Root,$SourceRoot | Out-Null
+        $common = @('extract-video','--agy-manual','--root',$Root,'--source-root',$SourceRoot)
+        if ($Video -match '^https?://') {
+            $state = Invoke-Ytr -Arguments ($common + @($Video))
+            if ($state.status -eq 'ACQUISITION_PLANNED_NO_NETWORK') {
+                $receipt = Join-Path $SourceRoot ("av-acq\{0}\receipt.json" -f $state.acquisition_key)
+                $download = @('--acquisition-key',[string]$state.acquisition_key)
+                if (-not (Test-Path -LiteralPath $receipt -PathType Leaf)) {
+                    if ((Read-Host 'Download the selected video? Type YES') -cne 'YES') { return }
+                    $download += '--confirm-download'
+                }
+                $state = Invoke-Ytr -Arguments ($common + @($Video) + $download)
+            }
+        } else {
+            $file = Get-Item -LiteralPath $Video
+            if ($file.PSIsContainer -or $file.Extension -ine '.mp4') { throw 'Select an existing MP4 file.' }
+            $hash = File-Sha $file.FullName
+            $name = "$hash.mp4"
+            $staged = Join-Path $SourceRoot $name
+            if (-not (Test-Path -LiteralPath $staged -PathType Leaf)) {
+                $temp = "$staged.part-$([Guid]::NewGuid().ToString('N'))"
+                try {
+                    [IO.File]::Copy($file.FullName,$temp)
+                    if ((File-Sha $temp) -cne $hash) { throw 'Source copy changed.' }
+                    [IO.File]::Move($temp,$staged)
+                } finally {
+                    if (Test-Path -LiteralPath $temp -PathType Leaf) { Remove-Item -LiteralPath $temp }
+                }
+            }
+            if ((File-Sha $staged) -cne $hash) { throw 'Existing source copy changed.' }
+            $state = Invoke-Ytr -Arguments ($common + @('--local-media',$name))
+        }
+        if ([string]$state.job_id -cnotmatch '^[0-9a-f]{64}$' -or -not $state.chunks) { throw 'Manual preparation incomplete.' }
+        Show-State $state
+        $state | ConvertTo-Json -Depth 40
+        return
+    }
+
+    $statusArgs = @('extract-status',$JobId,'--root',$Root)
+    $exportArgs = @('extract-export',$JobId,'--root',$Root)
+    switch ($Mode) {
+        'Status' { Show-State (Invoke-Ytr -Arguments $statusArgs) }
+        'Pause' { Show-State (Invoke-Ytr -Arguments @('extract-pause',$JobId,'--root',$Root)) }
+        'Resume' { Show-State (Invoke-Ytr -Arguments @('extract-resume',$JobId,'--root',$Root,'--source-root',$SourceRoot)) }
+        'Export' { Show-Result (Invoke-Ytr -Arguments $exportArgs) }
+        'ReuseOCR' {
+            Show-Result (Invoke-Ytr -Arguments ($exportArgs + @('--local-visual-root',$LocalVisualRoot,'--local-visual-job',$LocalVisualJob)))
+        }
+        'CachedOnly' {
+            # Do not rebuild base. Do not set --paddle-root. Do not fall back.
+            $result = Invoke-Ytr -Arguments ($exportArgs + @('--source-root',$SourceRoot,'--local-visual-root',$LocalVisualRoot,'--local-visual-job',$LocalVisualJob,'--gap-ocr','--gap-ocr-cached-only'))
+            if ($null -eq $result.local_ocr_new_predictions -or $result.local_ocr_new_predictions -ne 0 -or -not $result.quality.local_ocr_cached_only) { throw 'Unexpected cached-only result; inspect, do not retry.' }
+            Show-Result $result
+        }
+        'Run' {
+            # This path is unreachable in this HOLD candidate. One exact future-approved chunk only.
+            $state = Invoke-Ytr -Arguments $statusArgs
+            $selected = @($state.chunks | Where-Object { $_.index -eq $ChunkIndex })
+            if ($selected.Count -ne 1 -or $selected[0].state -ne 'MISSING' -or $selected[0].acp_attempt_exists) {
+                throw 'Not an unattempted missing chunk. No replay.'
+            }
+            $chunk = $selected[0]
+            if ((Get-Item -LiteralPath $chunk.media_path).Length -gt 14800000 -or
+                ($null -ne $chunk.acp_request_upper_bytes -and $chunk.acp_request_upper_bytes -gt 20000000)) { throw 'ACP media/wire cap exceeded.' }
+            Show-State $state
+            Write-Host "Approved selected chunk: $ChunkIndex. At most one prompt. Normal subscription, extra credits OFF."
+            if ((Read-Host 'Confirm this separately approved execution: type RUN') -cne 'RUN') { return }
+            $result = Invoke-Ytr -Arguments @('extract-resume',$JobId,'--root',$Root,'--source-root',$SourceRoot,'--agy-auto','--chunk-index',[string]$ChunkIndex,'--max-chunks','1')
+            Show-State $result
+            $result | ConvertTo-Json -Depth 40
+            Write-Host 'No retry or implicit Export. Review captured state; use Export separately when authorized.'
+        }
+    }
+} finally { Pop-Location }
+```
+<!-- END YTR_PERSONAL_V9_FINAL_PS1 -->
+
+<!-- BEGIN YTR_PERSONAL_V9_FINAL_GUIDE_MD -->
+````markdown
+# YouTube-AI-Research — FINAL_SCOPE_V9 개인용 Launcher 사용 설명서
+
+2026-12-17 KST · 최종 인수 승인 후보 · RELEASE HOLD
+
+## 1. 기준선과 사용 조건
+
+- 실행 커밋: `b5697174dfbb3bfe2c8caf6616dc6eb20a11949d`
+- 실행 Tree: `f8b1dc7cc48a47ad698185daa7e6026e3b82c60d`
+- 문서 HEAD: `c2787673976d797344fe3563c76fa0bbe427d7c0`
+- 정책 Pin: `61f95c63bf8eb955098b8a644da5fcae81fc0c1e`
+- Launcher: `ytr-personal-v9-final.ps1`
+- SHA-256: `1f047c5500a61204be04ea62ba96990a8ff2ce05617720ab31a70a643cff52a6`
+- ASCII/LF, 11,714 bytes. 기존 README v5 구조 재사용 및 CLI 소스 대조. 신규 Python 모듈/의존성 없음.
+- 이번 검토에서는 스크립트나 제품을 실행하지 않았다. PowerShell 인터프리터가 없어 파서 검증도 하지 않았다. 새 Launcher는 Windows 실기동을 검증한 배포본이 아닌 정적 검토 후보이다.
+
+현재 연구 2/2회 및 개인용 1/1회 실행 예산이 소진되었다. 신규 AGY/ACP 제출, OCR 추론, Worker 실행, 영상 재스캔 및 프레임 재추출은 승인되지 않았다. 이번 인수에서 추가 실행은 요구하지 않는다. 이미 확보된 산출물만 읽는 View가 기본이다. 신규 준비/일반 Export/완료 OCR 재사용 Export는 별도 허용된 실제 사용 단계에만 실시한다. R06 승인만으로 신규 실제 실행이 허용되지 않는다.
+
+기본 경로는 기존 README v5를 계승했다. 실제 PC의 기존 저장 경로가 다르면 인자로 지정한다. Python 3.12/3.13 기존 `.venv`, Git, 기존 영상 준비용 FFmpeg/FFprobe 및 URL 다운로드용 yt-dlp가 필요할 수 있다. 신규 실제 ACP 사용 시 기존 설치된 native AGY >=1.5.27이 필요하다(실제 확인 버전 1.5.31). 새 설치, 패키지 다운로드, 자동 Git fetch는 Launcher가 수행하지 않는다. View는 Git/Python도 호출하지 않는다.
+
+## 2. 기존 최종 산출물 읽기 (현재 권장, 재생성 불필요)
+
+Launcher를 Downloads 폴더에 저장한 경우 PowerShell에서 다음 변수를 설정할 수 있다. 이 문서의 명령은 사용자 PC용이며 이번 검토에서 실행되지 않았다.
+
+```powershell
+$Launcher = "$HOME\Downloads\ytr-personal-v9-final.ps1"
+$Job = '513a9abcca1a04eadc94c679550fe5eed93c36c38859915ffd7f6951c311a201'
+$Root = Join-Path $env:LOCALAPPDATA 'YTR-Local'
+$Final = '6940b896de1efc8fd4e3'
+& $Launcher -Mode View -JobId $Job -Root $Root -ExportId $Final
+```
+
+View는 기존 manifest의 식별자와 저장된 상태를 읽고 quality.json 및 report.md 경로를 표시한다. 전체 산출물 해시의 신규 독립 검증은 수행하지 않는다. 실행 정책이 차단하는 환경에서는 조직/시스템 정책을 준수한다. 별도의 실행 정책 우회 설정을 요구하지 않는다.
+
+스크립트 없이도 다음 경로의 report.md를 바로 열 수 있다.
+
+```text
+%LOCALAPPDATA%\YTR-Local\av-manual\513a9abcca1a04eadc94c679550fe5eed93c36c38859915ffd7f6951c311a201\exports\6940b896de1efc8fd4e3
+```
+
+기본 Export는 `a4c4ceed3f9469dee381`, 최종 cached-only Export는 `6940b896de1efc8fd4e3`이다. 기존 결과는 삭제하지 않는다.
+
+| 파일 | 확인할 내용 |
+|---|---|
+| report.md | 시간순 텍스트, 화면 관측, 제한사항 |
+| transcript.txt | 음성 추출 결과 |
+| timeline.json | 시간 이벤트 및 누락 |
+| structure.json | 구조화 시각 이벤트 |
+| quality.json | 처리 상태와 누락, OCR 보완 수치 |
+| manifest.json | 결과 식별자 및 산출물 메타데이터 |
+| gap-ocr-evidence.json | 선택/관측/미처리 OCR 기록 |
+| supplemental-text.json | 중복 제거된 OCR 검토 후보 |
+| responses/, images/, gap-ocr-raw/, supplemental-images/ | 원본 응답 및 이미지 증거 |
+| charts/date-labels.csv | 날짜/금액 라벨 후보(보정된 수치 차트 아님) |
+
+## 3. Launcher 모드
+
+| 모드 | 동작 | 제한 |
+|---|---|---|
+| View (기본) | 기존 Export 조회 | Git/Python/FFmpeg/AGY/OCR 미실행 |
+| Status | 기존 manual Job 상태 조회 | 새 제출/추론 없음 |
+| Prepare | URL 또는 MP4 준비 | 별도 허용된 신규 사용 단계, 다운로드는 YES 확인, 영상 분할 가능 |
+| Run | 특정 미제출 Chunk의 Native ACP | 현재 무조건 차단; 별도 실제 승인 및 정확한 Job/Chunk가 반영된 검토본 필요 |
+| Pause | 기존 manual Job pause marker | 실행 중 강제 종료 기능이 아님 |
+| Resume | manual Job pause marker 해제 | `--agy-auto` 없음, 신규 제출 없음 |
+| Export | 기본 결과 Export | 새 Export 시 FFmpeg 이미지 추출 가능, 현재 재실행 금지 |
+| ReuseOCR | 완료된 기존 OCR 번들 재사용 | OCR Worker 미실행, 일반 Export 경로의 이미지 추출 가능; 미완료 scan을 완료 번들로 간주하지 않음 |
+| CachedOnly | 기존 base Export 및 기존 scan/관측 재사용 | 기존 base 필수, 새 추론/Worker/FFmpeg/AGY 없음, 실패 시 fallback 없음 |
+
+CLI 호출 모드는 깨끗한 Git checkout과 실행 Pin 및 Tree를 확인한다. 문서 HEAD에서 실행 Pin으로 옮겨야 할 경우 명시적으로 `-CheckoutPin`을 선택한다. 로컬에 커밋이 없으면 중단하고 자동 fetch하지 않는다. `-CheckoutPin`은 로컬 HEAD를 detached 상태로 바꾸므로 실제 필요할 때만 사용한다. View에는 필요 없다.
+
+```powershell
+& $Launcher -Mode Status -JobId $Job -Root $Root
+```
+
+## 4. 캐시 전용 부분 OCR 통합 (기존 결과 재사용만 필요한 경우)
+
+아래는 기존 base와 기존 scan이 동일한 소스에 대해 실제 존재하는 경우의 계약 예시이다. 현재 Job의 통합 결과는 이미 검증되었으므로 다시 실행할 필요가 없다. `$LocalVisualRoot`는 실제 `av-jobs/<local-job>`가 있는 루트로 지정한다. 기존 스캔 루트가 `$Root`인 경우 아래 예시와 같다. `$SourceRoot`도 실제 기존 소스 루트로 맞춘다.
+
+```powershell
+$LocalJob = 'd806bf58ff3e4b6567daf793eaa267032722567467b833f266f59142732c4bad'
+$LocalVisualRoot = $Root  # 기존 scan의 실제 위치가 다른 경우 수정
+$SourceRoot = Join-Path $env:LOCALAPPDATA 'YTR-Source'
+& $Launcher -Mode CachedOnly -JobId $Job -Root $Root `
+    -SourceRoot $SourceRoot -LocalVisualRoot $LocalVisualRoot -LocalVisualJob $LocalJob
+```
+
+실제 CLI:
+
+```text
+python -B -m ytresearch extract-export JOB_ID --root OUTPUT_ROOT --source-root SOURCE_ROOT --local-visual-root OCR_ROOT --local-visual-job OCR_JOB_ID --gap-ocr --gap-ocr-cached-only
+```
+
+`--paddle-root`를 지정하지 않으며, 기본 Export를 선행 재생성하지 않는다. 기존 기본 Manifest/이미지가 없거나 불일치하면 중단한다. 실제 관측 33개, 후보 31개, 미처리 19개는 검증된 특정 영상의 수치일 뿐 다른 Job에 적용하지 않는다.
+
+## 5. 향후 별도 승인 후 개인용 신규 영상 사용 절차
+
+현재 실행 승인량 0이므로 아래 명령은 향후 승인된 사용 절차를 설명할 뿐이다. 신규 영상 준비에는 다운로드 및 영상 분할이 필요할 수 있고, 일반 Export에는 FFmpeg 이미지 추출이 필요할 수 있다. 기존 실험 영상 재실행, OCR 추가 추론, 미제출 Chunk 자동 재생은 허용되지 않는다.
+
+```powershell
+# 향후 승인된 영상 준비; 아래는 실제 URL/파일로 대체할 예시
+& $Launcher -Mode Prepare -Video 'https://youtu.be/VIDEO_ID'
+# 또는
+& $Launcher -Mode Prepare -Video 'C:\Videos\lecture.mp4'
+```
+
+실행 전 해당 영상의 접근 및 외부 전송 권한, 허용된 소스와 Job, 정확한 Chunk, 실행 상한을 별도로 확정한다. `Run` 경로는 기본 후보에서 잠겨 있고 명령행 입력으로 해제되지 않는다. 별도의 사용자 실제 실행 승인 뒤 해당 Job/Chunk에 한정하여 검토된 Launcher의 `$ApprovedLiveJob` / `$ApprovedLiveChunk` 값을 반영하는 방식이다. 이는 새 예산 원장이나 보안 경계가 아니며, 현재 값은 비어 있고 변경하지 않는다. 한 번 승인된 Chunk의 재실행은 기존 ACP attempt/response 검사가 차단한다. RUN은 이미 승인된 실행의 마지막 확인일 뿐이다.
+
+미래의 검토된 실행용 Launcher에서는 `-Mode Run -JobId <승인된 Job> -ChunkIndex <승인된 번호>`를 사용한다. 실제 호출은 기존 `extract-resume --agy-auto --chunk-index N --max-chunks 1` 계약을 사용하고, 기존 attempt가 있거나 response가 있는 Chunk는 재제출하지 않는다. MP4는 14,800,000 bytes, 전체 ACP request는 20,000,000 bytes 상한을 적용한다. 공급자 내부 모델/요청 수/사용량은 UNKNOWN이다. 오류/부분 응답 시 자동 재시도 및 fallback 없음. 실행 후 새 Export는 자동 수행하지 않는다.
+
+별도 허용된 일반 Export는 다음과 같다.
+
+```powershell
+& $Launcher -Mode Export -JobId $Job
+```
+
+완료된 같은 영상의 기존 OCR bundle을 선택적으로 재사용하려면 `-Mode ReuseOCR -LocalVisualRoot ... -LocalVisualJob ...`을 사용한다. 저장 scan이 미완료이고 기존 base Export와 선택된 저장 관측이 있다면 CachedOnly를 사용한다. 저장 OCR이 없는 신규 영상은 기본 Export만으로 끝낸다. 신규 OCR 실행 경로는 이 Launcher에 제공하지 않는다.
+
+## 6. 결과 해석 및 종료 조건
+
+현재 영상 615,366ms 중 300,000ms만 PARTIAL 응답이며 나머지 315,366ms는 미제출이다. 내부 화면 누락 15,800ms는 보존되어 있고 33개 OCR 관측/31개 후보는 누락 전체 복원이 아니다. 4개 날짜/금액 라벨 후보는 수치 차트 복원이 아니다. 전체 영상 OCR 및 잔여 19개 프레임 추가 추론은 개발 제외. 기존 PermissionError 원인은 UNKNOWN이며 자동 재시도, Worker 변경이나 추가 진단 대상이 아니다.
+
+R01~R05 동결, R06 사용자 최종 인수 대기. 신규 Launcher는 정적 후보이며 제품 CI #409를 새 스크립트의 실행 테스트로 간주하지 않는다. 이번 검토에서 GitHub 변경, Main 병합, 태그 또는 Release는 수행하지 않았다. 사용자 최종 인수 후 공식 문서에 append-only 기록할 수 있으며 Main/Release/신규 AGY 실행은 별도 승인 사항이다. 재개는 실제 재현 가능한 필수 결함 또는 명시적인 신규 요구사항이 있을 때만 한다.
+
+## 7. 공식 근거
+
+- https://github.com/mozzibara/youtube-ai-research/blob/c2787673976d797344fe3563c76fa0bbe427d7c0/docs/DEVELOPMENT.md
+- https://github.com/mozzibara/youtube-ai-research/blob/c2787673976d797344fe3563c76fa0bbe427d7c0/docs/FINAL_SCOPE.md
+- https://github.com/mozzibara/youtube-ai-research/blob/b5697174dfbb3bfe2c8caf6616dc6eb20a11949d/ytresearch/av_cli.py
+- https://github.com/mozzibara/youtube-ai-research/blob/b5697174dfbb3bfe2c8caf6616dc6eb20a11949d/ytresearch/av_product.py
+- https://github.com/mozzibara/youtube-ai-research/blob/b5697174dfbb3bfe2c8caf6616dc6eb20a11949d/ytresearch/av_bundle.py
+- https://github.com/mozzibara/youtube-ai-research/actions/runs/49942377683
+- https://github.com/mozzibara/youtube-ai-research/pull/31
+````
+<!-- END YTR_PERSONAL_V9_FINAL_GUIDE_MD -->
