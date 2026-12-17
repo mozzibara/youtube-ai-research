@@ -8477,3 +8477,106 @@ when v3 absent; existing PARTIAL-only OCR selection remains unchanged.
 Tests extend existing fixture and legacy cache path. No new module,
 dependency, command, AGY/OCR invocation, source rescan, or Release change.
 Branch candidate pending CI and owner acceptance; Main merge separate.
+
+
+## 2026-12-17 — PHASE 03–04 CI #415 and artifact-only v3 candidate freeze
+
+Owner approved recording and freezing the corrected candidate after CI and
+actual returned-artifact projection review. Freeze applies to executable
+candidate dc932bdad65244485604317d5becd1e59804fe33 on
+fix/full-extraction-phase03-04 (Draft PR #32); this append-only documentation
+commit is not a new executable validation target or Main merge. No further
+code changes unless a concrete required defect or separately approved scope
+change is established.
+
+### Independent CI acceptance
+
+- CI #415, run 49989153712, attempt 1, completed SUCCESS; all three jobs pass.
+- PR head dc932bdad65244485604317d5becd1e59804fe33; actual CI merge checkout
+  1984113677ba2e376d4c9531434ee09b9d873a8b; compare shows zero file differences.
+- Windows job 154088385694: 956/956 PASS, 916.420s, no skips or failures.
+  WP5 acceptance SHA-256
+  617cb38baa9fbfdf44760105bd941d865e8a6677d5b46eff9f518ebce051f751.
+- Ubuntu job 154088385716: 946 PASS, 10 expected skips, 173.860s, no failures.
+  WP5 acceptance SHA-256
+  2b25a6cabbb9ab5f667869b66efa298fb9c45d54bb613f8e91bbb9839b285a76.
+- Public audit job 154088326630: 202 tracked files, zero violations.
+  PR #31-specific Scope Lock job step skipped as designed; compare against
+  Main confirms only av_bundle.py, test_av_product.py and DEVELOPMENT.md
+  changed in the candidate. No new tracked paths or execution paths.
+- Both OS logs confirm the new COMPLETE-gap/planned-window test and the
+  existing partial projection and cached-only image reuse tests pass.
+  Acceptance context matches head, checkout, run and attempt; model_requests
+  0, LIVE_EXECUTION_AUTHORIZED false, RELEASE_READY false.
+- https://github.com/mozzibara/youtube-ai-research/actions/runs/49989153712
+- https://github.com/mozzibara/youtube-ai-research/pull/32
+
+### Returned-artifact v3 projection acceptance
+
+Private user-returned archives and source material remain private; only
+digest and aggregate verification metadata are recorded here. Independently
+reopened both ZIPs and audit JSON in this documentation review; verified CRC,
+unique normalized archive paths and exact manifest entries, byte sizes and
+SHA-256 for all 79 artifacts in each archive. No artifact rewrite or new
+extraction performed.
+
+- Input v2 export 8052583b48448037db96; ZIP SHA-256
+  349e3e4db448a2b528037b8a1aab67dbad90097fc635b96fed638f75736772a0;
+  manifest SHA-256
+  b195a3d05b419168b198260c03c8d6cdf0fbbfffca69485ca0ae2681f4d7c2bb.
+- Output v3 export 192ad528c9b02218813c; full export SHA-256
+  192ad528c9b02218813cf826ca9f2d309c57b99017d003cf608538a0cf321e5f;
+  ZIP 23011085 bytes, SHA-256
+  48a8fcf24824d888f3da7e9bfed264dc1cb63a07f1e21534de0eba0e693bc379;
+  manifest SHA-256
+  eda78bfe61a072fe0f10b9063ed8854732e813cf74d19e7a4661c709268e0b84.
+- Independent audit JSON SHA-256
+  97bc48a2b49ecb015186894fa0c8f070881d7dd6803f22b1a161f3c5c0de6b2c;
+  offline projection script SHA-256
+  30fd3a05d6bda2663a90d51ccd6817b48d91c41bf8472ccbc896a972a907727b.
+  Projection all_response_gaps_planned_windows_v3, av_bundle blob
+  92a335f4a19c6ff3350264dad4cc8790d4b6c2b0.
+- Both archives contain 79 registered artifacts plus manifest. All 62 raw
+  response/image artifacts identical (two responses and 60 PNGs); 75/79
+  registered artifacts byte-identical. Only timeline.json, quality.json,
+  report.md and transcript.txt plus manifest changed. No extra artifacts.
+- Response SHA-256 chunk 1 (PARTIAL)
+  7b5e4ccb06fd6c103f95f07f0dfcf1955391934aab3cbd7752b430e82ddfa3e1;
+  chunk 2 (COMPLETE)
+  d3f53eab5f85308c70b1cd68794bfd5da870b67af05640c0e051a421bf940c0d.
+- 449015ms planned duration, both responses valid; 132 speech events
+  (76 SPEECH, 37 NONVERBAL, 18 SILENCE, one MISSING), 60 visual events,
+  199 timeline events. Speech partition contiguous, zero boundary overlap.
+  One projected speech event ends at 300000ms instead of 300033ms; observed
+  end and original text retained. Last 33ms remains explicitly MISSING.
+- Seven chunk-local visual gaps total 178015ms: four PARTIAL gaps totaling
+  65000ms, two COMPLETE UNOBSERVED gaps totaling 112982ms, and a 33ms short
+  clip tail. Visual event time coverage 271000ms. These are observations of
+  response representation, not a measured source-content omission rate.
+- Result ARTIFACT_ONLY_V3_PROJECTION_VERIFIED; quality remains
+  MANUAL_EXPORT_PARTIAL_OR_REVIEW_REQUIRED, accuracy_verified false,
+  actual_client_support_verified false, provider_usage UNKNOWN.
+- This is artifact-only reproduction of projection rules, NOT a native
+  build_manual/extract-export CLI acceptance. Original MP4, prepared chunk
+  files and ACP wire/capture evidence were not supplied in this export.
+  No independent source accuracy, exact frame PTS or submission count
+  certification. The audit reports zero new AGY/OCR/external projection
+  processes, rescans or frame extraction; this review performed none.
+
+### Freeze and remaining acceptance boundary
+
+PHASE03_04_OFFLINE_REGRESSION_ACCEPTED;
+ARTIFACT_ONLY_V3_PROJECTION_VERIFIED;
+PHASE03_04_CORRECTION_CANDIDATE_FROZEN.
+Main stays 499cb4ab3a1f933075f4f6fc19d1e8b71c77c096. Original executable
+b5697174dfbb3bfe2c8caf6616dc6eb20a11949d remains immutable. v0.1.0 tag
+f27b91b5dbb1245997ed4408bd5fcfb5f0b2750a and published prerelease ID
+485761131 verified unchanged (two original assets with original digests).
+No Main merge, release, tag or operational launcher pin change authorized
+by this record. Do not repeat CI #415 or extraction without a concrete need.
+Any automatic CI on the document-only append is separate from the frozen
+code evidence. Remaining review: representative-image alignment/source
+fidelity and minimal native local export acceptance if required; owner
+acceptance before Main merge or revised operational pin. No new AGY/OCR
+approval, no video acquisition/rescan/frame extraction, no claim of full
+source content fidelity.
