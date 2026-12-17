@@ -8447,3 +8447,33 @@ R01~R05 동결, R06 사용자 최종 인수 대기. 신규 Launcher는 정적 �
 - https://github.com/mozzibara/youtube-ai-research/pull/31
 ````
 <!-- END YTR_PERSONAL_V9_FINAL_GUIDE_MD -->
+
+## 2026-12-17 — YTR-FULL-EXTRACTION-V1 PHASE 03–04 minimal projection correction
+
+Owner explicitly approved correction of the observed COMPLETE visual-gap reporting
+and planned chunk boundary defects. Preserve v0.1.0 Release, frozen executable
+b5697174dfbb3bfe2c8caf6616dc6eb20a11949d and old artifacts; new candidate only.
+CI #414 run 49979862402 SUCCESS, Windows 955/955 (747.473s), Ubuntu 945 PASS
+plus 10 expected skips (229.818s), public audit 202/0. Main 499cb4ab;
+previous document-only changes and personal operation launcher retained.
+Actual private integrated ZIP SHA-256
+349e3e4db448a2b528037b8a1aab67dbad90097fc635b96fed638f75736772a0,
+manifest b195a3d05b419168b198260c03c8d6cdf0fbbfffca69485ca0ae2681f4d7c2bb,
+two valid responses (PARTIAL, COMPLETE), 79 manifest artifacts, 60 images.
+No new live invocation or claim of provider usage. Original source MP4/ACP
+capture files not returned; no independent source accuracy claim.
+Prior projection reported four visual gaps/65033ms, although COMPLETE also
+had 112982ms unrepresented within its actual clip. Planned 300000ms boundary
+has 33ms overlap; final clip is 33ms shorter than the planned source end.
+New projection counts all valid-response unrepresented intervals and explicit
+short clip tails within planned windows (expected 7 chunk-local gaps,
+178015ms on returned timing data; not proof of missing content). Speech
+and visual events clipped only at planned end, original absolute observed
+end recorded; wholly out-of-window events retained in review limitations
+and unchanged raw responses. No inferred words, time correction or
+source-accuracy claim. Separate v3 export identity prevents reusing stale
+v2 results. Existing cached-only base reuse supports v3 or legacy v2
+when v3 absent; existing PARTIAL-only OCR selection remains unchanged.
+Tests extend existing fixture and legacy cache path. No new module,
+dependency, command, AGY/OCR invocation, source rescan, or Release change.
+Branch candidate pending CI and owner acceptance; Main merge separate.
