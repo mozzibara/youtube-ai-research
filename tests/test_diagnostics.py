@@ -184,6 +184,7 @@ class RawDiagnosticsTests(unittest.TestCase):
     def test_cli_failure_is_archived_before_raising(self):
         response = json.dumps({"status": "SUCCESS", "response": "not-json"})
         with patch("ytresearch.agent.shutil.which", return_value="agy.exe"), \
+             patch("ytresearch.research_batch.require_live_model_verification"), \
              patch.object(Agy, "_invoke", return_value=subprocess.CompletedProcess(
                  args=[], returncode=0, stdout=response, stderr=""
              )), contextlib.redirect_stderr(io.StringIO()):
@@ -204,6 +205,7 @@ class RawDiagnosticsTests(unittest.TestCase):
         # The pipeline might still reject references after the adapter parsed.
         response = json.dumps({"status": "SUCCESS", "structured_output": {"claims": []}})
         with patch("ytresearch.agent.shutil.which", return_value="agy.exe"), \
+             patch("ytresearch.research_batch.require_live_model_verification"), \
              patch.object(Agy, "_invoke", return_value=subprocess.CompletedProcess(
                  args=[], returncode=0, stdout=response, stderr=""
              )), contextlib.redirect_stderr(io.StringIO()):

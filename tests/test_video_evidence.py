@@ -126,6 +126,14 @@ class VideoEvidenceTests(unittest.TestCase):
             "00:00 전반부 모델 기능 설명 [s000001]\n",
         )
 
+    def test_direct_provider_gate_blocks_before_client_interaction(self):
+        from ytresearch import research_batch as b
+        fake = FakeGemini()
+        with self.assertRaisesRegex(b.BatchError, "WP5_DIRECT_PROVIDER_LIVE_NOT_AUTHORIZED"):
+            video_one(self.root, VID, provider="gemini-url", client=fake)
+        self.assertEqual(fake.calls, [])
+        self.assertFalse((self.root / "research" / VID / "video_evidence" / "full_gemini.md").exists())
+
     def test_probe_video_access_observes_real_targeted_web_step_not_model_claim(self):
         probe_file = (self.root / ".agents" / "agents" /
                       "yt-research-source-probe.md")
@@ -195,7 +203,8 @@ class VideoEvidenceTests(unittest.TestCase):
             meta,
         )
 
-    def test_direct_gemini_passes_true_video_uri_input_not_text_url(self):
+    @patch("ytresearch.video_evidence.require_video_uri_live_verification", return_value=None)
+    def test_direct_gemini_passes_true_video_uri_input_not_text_url(self, _fixture_gate):
         fake = FakeGemini()
         meta = video_one(self.root, VID, provider="gemini-url", client=fake)
         self.assertEqual(meta["access_status"],
@@ -209,7 +218,8 @@ class VideoEvidenceTests(unittest.TestCase):
         })
         self.assertEqual(meta["mode"], "full")
 
-    def test_agy_and_gemini_full_results_have_separate_immutable_checkpoints(self):
+    @patch("ytresearch.video_evidence.require_video_uri_live_verification", return_value=None)
+    def test_agy_and_gemini_full_results_have_separate_immutable_checkpoints(self, _fixture_gate):
         agy = video_one(self.root, VID, runner=FakeAgyRunner(self.root))
         gemini = video_one(
             self.root, VID, provider="gemini-url", client=FakeGemini()
@@ -242,7 +252,8 @@ class VideoEvidenceTests(unittest.TestCase):
         self.assertTrue((folder / "full_gemini.md").is_file())
         self.assertTrue((folder / "full.md").is_file())
 
-    def test_video_only_never_forges_source_segment_ids(self):
+    @patch("ytresearch.video_evidence.require_video_uri_live_verification", return_value=None)
+    def test_video_only_never_forges_source_segment_ids(self, _fixture_gate):
         fake = FakeGemini("00:01 자막 s000001과 동일하다고 주장")
         with self.assertRaisesRegex(RuntimeError, "VIDEO_UNGROUNDED_SEGMENT_IDS"):
             video_one(self.root, VID, provider="gemini-url", client=fake)
@@ -304,7 +315,8 @@ class VideoEvidenceTests(unittest.TestCase):
         self.assertTrue((self.root / "research" / VID / "video_evidence" / "full.md").is_file())
         self.assertTrue((self.root / "research" / VID / "video_evidence" / "full.json").is_file())
 
-    def test_no_timestamp_is_an_error_not_accepted_as_full_timeline(self):
+    @patch("ytresearch.video_evidence.require_video_uri_live_verification", return_value=None)
+    def test_no_timestamp_is_an_error_not_accepted_as_full_timeline(self, _fixture_gate):
         fake = FakeGemini("세부 기술 내용은 언급되었지만 시간이 없습니다")
         with self.assertRaisesRegex(RuntimeError, "VIDEO_TIMESTAMPS_NOT_PRESENT"):
             video_one(self.root, VID, provider="gemini-url", client=fake)

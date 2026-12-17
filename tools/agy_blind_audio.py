@@ -288,6 +288,9 @@ def run_trial(private_root: Path, session: str, case_id: str, submit: bool,
                 "previous_attempt_present": answer.exists() or log.exists()}
     if answer.exists() or log.exists():
         raise FileExistsError("Trial already attempted; original evidence must not be overwritten")
+    # This legacy direct headless path cannot observe the effective model
+    # before the prompt is sent. Preserve all existing attempts.
+    raise RuntimeError("WP5_LIVE_MODEL_KNOWN_FALLBACK_RISK")
     if os.name != "nt":
         raise RuntimeError("Real AGY trials require Windows")
     agy = shutil.which("agy") or shutil.which("agy.cmd")

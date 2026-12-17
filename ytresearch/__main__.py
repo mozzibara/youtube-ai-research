@@ -45,9 +45,17 @@ def check_prerequisites(root: Path, video_id: str, command: str) -> None:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="YouTube 타임라인 연구: 77개 활성 영상 + 이전 레지스트리 보존")
+    # Product commands use their own explicit private roots and never enter
+    # the legacy research registry or provider pipeline.
+    from . import av_cli
+    if len(sys.argv)>1 and sys.argv[1] in av_cli.COMMANDS:
+        return av_cli.main(sys.argv[1:])
+    parser = argparse.ArgumentParser(description="YouTube 타임라인 연구: 77개 활성 영상 + 이전 레지스트리 보존",
+        epilog="Product CLI: extract-video, extract-status, extract-pause, extract-resume, extract-export. Use COMMAND --help.")
     parser.add_argument("--root", default=".", help="프로젝트 폴더 (기본값: 현재 디렉터리)")
     command = parser.add_subparsers(dest="command", required=True)
+    from . import wp5_cli
+    wp5_cli.add_parser(command)
     command.add_parser("init")
     command.add_parser("validate-registry")
     command.add_parser("validate-active", help="현재 접근 가능한 77개 소스 목록 검증")
@@ -286,6 +294,8 @@ def main():
     manual.add_argument("--stage", choices=("flash","argon"))
     manual.add_argument("--file", type=Path)
     args = parser.parse_args()
+    if args.command == "transcribe":
+        return wp5_cli.dispatch(args)
     # Public releases may analyze synthetic fixtures but must never Git-publish
     # private corpora. Reject before reading --root, configuration or registry.
     if args.command == "publish-batch":

@@ -403,6 +403,7 @@ class AgyCommandTests(unittest.TestCase):
             "usage": {"output_tokens": 5},
         })
         with patch("ytresearch.agent.shutil.which", return_value="agy.exe"), \
+             patch("ytresearch.research_batch.require_live_model_verification"), \
              patch.object(Agy, "_invoke", return_value=subprocess.CompletedProcess(
                  args=[], returncode=0, stdout=response, stderr=""
              )) as runner:
@@ -417,6 +418,21 @@ class AgyCommandTests(unittest.TestCase):
         self.assertIn("--disable-slash-commands", command)
         self.assertEqual(command[command.index("--output-format") + 1], "stream-json")
         self.assertEqual(command[command.index("--agent") + 1], "yt-research-no-tools")
+
+    def test_legacy_live_adapter_blocks_before_schema_or_retry(self):
+        from ytresearch import research_batch as b
+        with patch("ytresearch.agent.shutil.which", return_value="agy.exe"), \
+             patch.object(Agy, "_invoke") as invoke:
+            with self.assertRaisesRegex(b.BatchError, "WP5_LIVE_MODEL_KNOWN_FALLBACK_RISK"):
+                Agy(self.root).run("extractor", "synthetic prompt", {})
+            invoke.assert_not_called()
+        self.assertFalse((self.root / "data").exists())
+        with patch("ytresearch.agent.shutil.which", return_value="agy.exe"), \
+             patch("ytresearch.agent.subprocess.Popen") as popen:
+            with self.assertRaisesRegex(b.BatchError, "WP5_LIVE_MODEL_EVIDENCE_REQUIRED"):
+                Agy(self.root)._invoke(["agy", "-p", "fixture", "--model", "unknown",
+                                       "--effort", "high"], "extractor", 1, 1)
+            popen.assert_not_called()
 
     def test_missing_agent_definition_blocks_execution(self):
         (self.root / ".agents" / "agents" / "yt-research-no-tools.md").unlink()
@@ -487,9 +503,12 @@ class AgyMultiDocumentTests(unittest.TestCase):
             ]
             with patch("ytresearch.agent.shutil.which", return_value="agy.exe"), \
                  patch("ytresearch.agent.subprocess.Popen", return_value=fake), \
+                 patch("ytresearch.research_batch.require_live_model_verification"), \
                  contextlib.redirect_stderr(io.StringIO()) as output:
                 runner = Agy(root)
-                result = runner._invoke(["agy", "-p", "test"], "extractor", 1, 2)
+                result = runner._invoke(["agy", "-p", "test", "--model", "fixture",
+                                         "--effort", "medium", "--sandbox",
+                                         "--dangerously-skip-permissions"], "extractor", 1, 2)
             self.assertEqual(result.returncode, 0)
             self.assertIn("모델 처리 중", output.getvalue())
             self.assertIn("시도 1/2", output.getvalue())

@@ -185,12 +185,13 @@ def deduplicate_visual_frames(
 
     kept: List[Dict[str, Any]] = []
     rejected: List[Dict[str, Any]] = []
-    signatures: List[tuple[List[int], float]] = []
+    signatures: List[tuple[bytes, float]] = []
     for frame in sorted(frames, key=lambda x: float(x.get("actual_sec", x.get("requested_sec", 0)))):
         path = Path(str(frame["path"]))
         with Image.open(path) as img:
             thumb = img.convert("L").resize((96, 54))
-            pixels = list(thumb.getdata())
+            # L-mode bytes are the same row-major 8-bit pixel values.
+            pixels = thumb.tobytes()
         ts = float(frame.get("actual_sec", frame.get("requested_sec", 0)))
         duplicate_of = None
         for (previous, prev_ts), retained in zip(signatures, kept):
