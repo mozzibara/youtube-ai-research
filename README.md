@@ -961,3 +961,25 @@ gap-ocr-evidence.json digest identifies selected evidence, not a complete
 local OCR manifest. Inspect the actual selected and reused counts and
 local_ocr_new_predictions in the result. A failed optional supplement does
 not invalidate the existing base Export. No new AGY prompt authorized.
+
+### Cached-only partial OCR Export (no new inference)
+
+After a stopped optional gap OCR run, use the saved records only:
+
+```powershell
+python -B -m ytresearch extract-export JOB_ID --root OUTPUT_ROOT `
+  --source-root SOURCE_ROOT --local-visual-root LOCAL_OCR_ROOT `
+  --local-visual-job EXISTING_SCAN_JOB_ID --gap-ocr --gap-ocr-cached-only
+```
+
+Use the executable commit containing cached-only support. Do not supply
+`--paddle-root`. An existing exact base export is required; its manifest
+and artifacts are checked, and its images reused without FFmpeg frame
+extraction. Existing selected OCR records and separate gap cache are
+validated and read, absent observations remain explicit in
+`gap-ocr-evidence.json`, and the separate export reports observed/reused/
+missing frame counts. No Worker, scan, new OCR, AGY or automatic fallback.
+The current real job has 28 historical + 5 saved cache records and 19
+missing targets in the returned evidence; actual PC files govern results.
+No restored interval or full OCR completion is claimed. The base export
+remains usable even if optional cached-only export fails.

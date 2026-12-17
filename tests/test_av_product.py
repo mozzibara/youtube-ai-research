@@ -268,6 +268,13 @@ class AVTests(unittest.TestCase):
         args=(self.out,Path("av-manual")/"fixture",local,key,doc,chunks,self.src,"paddle")
         with patch.object(s,"recheck"),patch.object(sp,"runtime_paddle_identity",return_value=contract), \
              patch.object(sp,"PaddleWorker",return_value=worker) as factory:
+            partial,new=f.manual_gap_supplement(*args[:-1],None,cached_only=True)
+            self.assertEqual(new,0);factory.assert_not_called()
+            self.assertEqual(partial["gap_evidence"]["observed_count"],1)
+            self.assertEqual(partial["gap_evidence"]["missing_count"],1)
+            self.assertEqual(partial["gap_evidence"]["missing_frames"][0]["frame_id"],frames[2]["id"])
+            self.assertEqual(partial["gap_evidence"]["existing_checkpoint_count"],1)
+            self.assertFalse((self.out/"av-manual"/"fixture"/"gap-ocr").exists())
             supplement,new=f.manual_gap_supplement(*args)
             self.assertEqual(new,1)
             self.assertEqual(supplement["gap_evidence"]["selected_count"],2)
@@ -278,6 +285,12 @@ class AVTests(unittest.TestCase):
             again,new=f.manual_gap_supplement(*args)
             self.assertEqual(new,0);factory.assert_not_called()
             self.assertEqual(again["manifest_sha256"],supplement["manifest_sha256"])
+            saved,new=f.manual_gap_supplement(*args[:-1],None,cached_only=True)
+            self.assertEqual(new,0);factory.assert_not_called()
+            self.assertEqual(saved["gap_evidence"]["cached_observation_count"],1)
+            self.assertEqual(saved["gap_evidence"]["missing_count"],0)
+            self.assertEqual(saved["gap_evidence"]["observed_count"],2)
+            self.assertNotEqual(saved["manifest_sha256"],partial["manifest_sha256"])
             self.assertEqual((local/base/"cp"/(frame["id"]+".json")).read_bytes(),old_seal)
             self.assertFalse((local/base/"cp"/(frames[2]["id"]+".json")).exists())
             self.assertFalse((local/base/"manifest.json").exists())
@@ -285,6 +298,47 @@ class AVTests(unittest.TestCase):
             with self.assertRaisesRegex(b.BatchError,"AV_GAP_OCR_CHECKPOINT_CHANGED"):
                 f.manual_gap_supplement(*args)
             factory.assert_not_called()
+
+
+    def test_cached_only_export_reuses_base_images_without_ffmpeg(self):
+        from io import BytesIO
+        buf=BytesIO();Image.new("RGB",(8,8),"white").save(buf,format="PNG")
+        png=buf.getvalue()
+        media=self.out/"clip.mp4";media.write_bytes(b"fixture")
+        base=Path("av-manual")/"fixture"
+        chunk={"index":1,"start_ms":0,"end_ms":1000,"duration_ms":1000,
+               "boundary_delta_ms":0,"media":"clip.mp4","media_sha256":b.sha(media)}
+        obj={"status":"PARTIAL","speech_events":[],"limitations":[],
+             "visual_events":[{"start_ms":0,"end_ms":200,"precision_ms":100,
+                               "text":"visible","expected":{}}]}
+        results=[(chunk,"PARTIAL",b.json_bytes(obj),obj,None,None)]
+        job={"source":{"duration_ms":1000}}
+        with patch("shutil.which",return_value="mock-ffmpeg"), \
+             patch("subprocess.run",return_value=subprocess.CompletedProcess([],0,png,b"")):
+            original=f.build_manual(self.out,base,"fixture",job,results)
+        source=Path(original["output_path"])
+        selection={"cached_only":True,"selected_count":1,"observed_count":0,
+                   "existing_checkpoint_count":0,"cached_observation_count":0,
+                   "missing_count":1,"missing_frames":[{"frame_id":"f000001","time_ms":300,
+                   "frame_sha256":"a"*64,"reason":"NO_SAVED_OCR_OBSERVATION"}]}
+        supplement={"job_id":"local","manifest_sha256":b.digest(b.json_bytes(selection)),
+                    "gap_evidence":selection,"observations":[],"frames":{},"raw_outputs":{}}
+        with patch("shutil.which",side_effect=AssertionError("no ffmpeg lookup")), \
+             patch("subprocess.run",side_effect=AssertionError("no frame extraction")):
+            result=f.build_manual(self.out,base,"fixture",job,results,supplement=supplement)
+            self.assertEqual(f.build_manual(self.out,base,"fixture",job,results,supplement=supplement),result)
+            self.assertNotEqual(result["output_path"],original["output_path"])
+            target=Path(result["output_path"])
+            self.assertEqual((target/"images/0001-0001.png").read_bytes(),png)
+            self.assertEqual((source/"images/0001-0001.png").read_bytes(),png)
+            self.assertEqual(result["quality"]["local_ocr_missing_frames"],1)
+            self.assertEqual(result["quality"]["local_ocr_observed_frames"],0)
+            self.assertEqual(result["quality"]["visual_gap_ms"],800)
+            self.assertFalse(result["quality"]["local_ocr_full_video_complete"])
+            self.assertEqual(result["model_requests"],0)
+            (source/"images/0001-0001.png").write_bytes(b"changed")
+            with self.assertRaisesRegex(b.BatchError,"AV_GAP_CACHED_BASE_CHANGED"):
+                f.build_manual(self.out,base,"fixture",job,results,supplement=supplement)
 
 
 if __name__=="__main__":

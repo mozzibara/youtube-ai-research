@@ -325,7 +325,7 @@ def manual_local_supplement(local_root,local_job,doc):
             "observations":rows,"frames":{f["id"]:f for f in index["frames"]}}
 
 
-def manual_gap_supplement(root,base,local_root,local_job,doc,results,source_root,paddle_root):
+def manual_gap_supplement(root,base,local_root,local_job,doc,results,source_root,paddle_root,*,cached_only=False):
     """Explicit bounded OCR of missing visual intervals using an existing sealed scan.
 
     Reuse selected historical raw observations, not their contextual layout claims.
@@ -345,8 +345,9 @@ def manual_gap_supplement(root,base,local_root,local_job,doc,results,source_root
     s.need(old["schema"]=="av_job_v5" and old["source"]==doc,
            "AV_GAP_OCR_SOURCE_MISMATCH")
     profile=sp.paddle_profile(old["specialist"])
-    s.need(old["specialist"]==sp.runtime_paddle_identity(profile=profile),
-           "AV_PADDLE_NETWORK_POLICY_MISMATCH")
+    if not cached_only:
+        s.need(old["specialist"]==sp.runtime_paddle_identity(profile=profile),
+               "AV_PADDLE_NETWORK_POLICY_MISMATCH")
     s.recheck(source_root,doc)
     with c.owner(local_root,local_base):
         scan_raw=b.read_bytes(b.safe_path(local_root,local_base/"scan.json"),limit=MAX_JSON)
@@ -360,7 +361,7 @@ def manual_gap_supplement(root,base,local_root,local_job,doc,results,source_root
         identity={"local_job_id":local_job,"scan_sha256":b.digest(scan_raw),
                   "gaps":gaps,"engine":old["specialist"]}
         cache=base/"gap-ocr"/b.digest(b.json_bytes(identity))[:20]
-        observations=[];evidence=[];raw_outputs={};new_predictions=0;total=0
+        observations=[];evidence=[];raw_outputs={};new_predictions=0;total=0;missing=[]
         with ExitStack() as stack:
             worker=None
             for frame in frames:
@@ -393,6 +394,10 @@ def manual_gap_supplement(root,base,local_root,local_job,doc,results,source_root
                         raw=cached["raw_json"].encode("utf-8")
                         s.need(b.digest(raw)==cached["raw_sha256"],"AV_GAP_OCR_CACHE_CHANGED")
                         projected=sp.projection_record(local_root,local_base,frame,raw,None)["projection"]
+                    elif cached_only:
+                        missing.append({**binding,"time_ms":frame["time_ms"],
+                                        "reason":"NO_SAVED_OCR_OBSERVATION"})
+                        continue
                     else:
                         if worker is None:
                             worker=stack.enter_context(sp.PaddleWorker(paddle_root,profile=profile))
@@ -413,6 +418,10 @@ def manual_gap_supplement(root,base,local_root,local_job,doc,results,source_root
     selection={**identity,"frames":evidence,"review_required":True,
                "full_ocr_complete":False,"selected_count":len(frames),
                "existing_checkpoint_count":sum(r["origin"]=="EXISTING_OCR_CHECKPOINT" for r in evidence)}
+    if cached_only:
+        selection.update(cached_only=True,missing_frames=missing,observed_count=len(evidence),
+                         cached_observation_count=len(evidence)-selection["existing_checkpoint_count"],
+                         missing_count=len(missing))
     return {"root":local_root,"base":local_base,"job_id":local_job,
             "manifest_sha256":b.digest(b.json_bytes(selection)),
             "observations":observations,"frames":{f["id"]:f for f in frames},
@@ -427,8 +436,29 @@ def build_manual(root,base,key,job,results,*,supplement=None):
                "error":error,**({"format_recovery":recovery} if recovery else {})}
               for c,state,raw,obj,error,recovery in results]
     export_identity={"job_id":key,"responses":identity,"projection":"partial_gaps_chart_labels_v2"}
+    cached_only=bool(supplement and supplement.get("gap_evidence",{}).get("cached_only"))
+    prior_images={};prior_target=None;prior_manifest=None
+    if cached_only:
+        # No decoding/FFmpeg fallback: reuse the exact previously exported base images.
+        prior_key=b.digest(b.json_bytes(export_identity))
+        prior_target=base/"exports"/prior_key[:20]
+        prior_raw=b.read_bytes(b.safe_path(root,prior_target/"manifest.json"),limit=MAX_JSON)
+        prior_manifest=b.parse_json(prior_raw)
+        s.need(prior_manifest["schema"]=="av_manual_bundle_v1" and
+               prior_manifest["export_sha256"]==prior_key and
+               prior_manifest["quality"]["chunks"]==identity,"AV_GAP_CACHED_BASE_MISMATCH")
+        for name,meta in prior_manifest["artifacts"].items():
+            path=b.safe_path(root,prior_target/name)
+            s.need(path.is_file() and path.stat().st_size==meta["size_bytes"] and
+                   b.sha(path)==meta["sha256"],"AV_GAP_CACHED_BASE_CHANGED")
+        index=b.parse_json(b.read_bytes(b.safe_path(root,prior_target/"visual-index.json"),limit=MAX_JSON))
+        prior_images={row["path"]:row for row in index["frames"]}
+        s.need(len(prior_images)==len(index["frames"])==prior_manifest["quality"]["frame_images"],
+               "AV_GAP_CACHED_BASE_MISMATCH")
+        export_identity["base_manifest_sha256"]=b.digest(prior_raw)
     if supplement is not None:
-        export_identity["local_supplement"]={"version":"gap_ocr_v1" if "gap_evidence" in supplement else "added_lines_v1",
+        export_identity["local_supplement"]={"version":("gap_ocr_cached_only_v1" if cached_only else
+            "gap_ocr_v1" if "gap_evidence" in supplement else "added_lines_v1"),
             "job_id":supplement["job_id"],"manifest_sha256":supplement["manifest_sha256"]}
     export_key=b.digest(b.json_bytes(export_identity))
     target=base/"exports"/export_key[:20]
@@ -442,7 +472,7 @@ def build_manual(root,base,key,job,results,*,supplement=None):
                 "provider_usage":"UNKNOWN","release":"HOLD"}
     timeline=[];speech=[];visual=[];limitations=[];images=[];files={}
     visual_gaps=[];chart_label_candidates=[]
-    ffmpeg=shutil.which("ffmpeg")
+    ffmpeg=None if cached_only else shutil.which("ffmpeg")
     for chunk,state,raw,obj,error,recovery in results:
         i=chunk["index"];offset=chunk["start_ms"];duration=chunk["duration_ms"]
         media=b.safe_path(root,chunk["media"])
@@ -498,7 +528,16 @@ def build_manual(root,base,key,job,results,*,supplement=None):
                  "start_ms":offset+event["start_ms"],"end_ms":offset+event["end_ms"],
                  "chunk":i,"response_sha256":digest,"image":None}
             name="images/%04d-%04d.png"%(i,j)
-            if ffmpeg:
+            if cached_only and name in prior_images:
+                image=prior_images.pop(name)
+                meta=prior_manifest["artifacts"][name]
+                raw_image=b.read_bytes(b.safe_path(root,prior_target/name),limit=MAX_JSON)
+                s.need(image["requested_time_ms"]==row["start_ms"] and
+                       image["actual_frame_time_verified"] is False and
+                       image["sha256"]==meta["sha256"]==b.digest(raw_image),
+                       "AV_GAP_CACHED_BASE_IMAGE_MISMATCH")
+                files[name]=raw_image;row["image"]=name;images.append(image)
+            elif ffmpeg:
                 try:
                     cp=subprocess.run([ffmpeg,"-hide_banner","-loglevel","error","-nostdin",
                         "-ss",str(event["start_ms"]/1000),"-i",str(media),
@@ -527,6 +566,7 @@ def build_manual(root,base,key,job,results,*,supplement=None):
                 files["charts/c%04d-%04d.csv"%(i,j)]=table_csv(
                     [["plot_index","observed_x","observed_y","independently_verified"]]+
                     [[*point,False] for point in units["chart_series"]])
+    s.need(not prior_images,"AV_GAP_CACHED_BASE_IMAGE_MISMATCH")
     if chart_label_candidates:
         files["charts/date-labels.csv"]=table_csv(
             [["chunk","visual_event","start_ms","end_ms","date_iso","date_label","value_label",
@@ -543,6 +583,9 @@ def build_manual(root,base,key,job,results,*,supplement=None):
         if "gap_evidence" in supplement:
             files["gap-ocr-evidence.json"]=b.json_bytes(supplement["gap_evidence"])
             files.update(supplement["raw_outputs"])
+            if cached_only and supplement["gap_evidence"]["missing_count"]:
+                limitations.append({"note":"LOCAL_OCR_OBSERVATIONS_MISSING",
+                                    "count":supplement["gap_evidence"]["missing_count"]})
         for row in local_candidates:
             frame=supplement["frames"][row["frame_id"]]
             s.need(frame["sha256"]==row["frame_sha256"],"AV_MANUAL_SUPPLEMENT_FRAME_MISMATCH")
@@ -579,6 +622,11 @@ def build_manual(root,base,key,job,results,*,supplement=None):
                 local_ocr_selected_frames=selection["selected_count"],
                 local_ocr_reused_checkpoint_frames=selection["existing_checkpoint_count"],
                 local_ocr_full_video_complete=False)
+            if cached_only:
+                quality.update(local_ocr_cached_only=True,
+                    local_ocr_observed_frames=selection["observed_count"],
+                    local_ocr_reused_cache_frames=selection["cached_observation_count"],
+                    local_ocr_missing_frames=selection["missing_count"])
     report=["# AGY manual video extraction — REVIEW REQUIRED",
             "Operator-supplied results, not independently verified accuracy. Times are milliseconds.",
             "Chart values are reported observations, not calibrated source data."]
@@ -597,6 +645,11 @@ def build_manual(root,base,key,job,results,*,supplement=None):
     if chart_label_candidates:
         report.extend(["## Date/value label candidates (review required, not calibrated chart points)",
                        literal(b.json_bytes(chart_label_candidates).decode("utf-8"))])
+    if cached_only:
+        report.extend(["## Saved OCR observations only (no new inference)",
+            literal(b.json_bytes({k:selection[k] for k in ("selected_count","observed_count",
+                "existing_checkpoint_count","cached_observation_count","missing_count","missing_frames")}).decode("utf-8")),
+            "Missing observations remain missing; no interval restoration is verified."])
     if limitations:report.extend(["## Limitations",literal(b.json_bytes(limitations).decode("utf-8"))])
     files.update({"source.json":b.json_bytes(job["source"]),
                   "timeline.json":b.json_bytes({"schema":"av_manual_timeline_v1","events":timeline}),
