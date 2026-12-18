@@ -39,7 +39,7 @@ class AcquisitionAndLongVideo(unittest.TestCase):
                        capture_output=True,check=True,timeout=60)
 
     def plan(self):
-        return a.plan(self.src,VID,max_bytes=4*1024**2,max_height=2160,min_height=100)
+        return a.plan(self.src,VID,max_bytes=4*1024**2,max_height=1080,min_height=100)
 
     def test_persisted_plan_and_consent(self):
         with patch("subprocess.Popen",side_effect=AssertionError("no process")):
@@ -50,10 +50,29 @@ class AcquisitionAndLongVideo(unittest.TestCase):
                 a.acquire(self.src,x["acquisition_key"])
         self.assertFalse((self.src/a.BASE/x["acquisition_key"]/"intent.json").exists())
 
+    def test_legacy_plan_cannot_download_but_sealed_receipt_reuses(self):
+        body=dict(self.plan()["plan"],max_height=2160)
+        raw=b.json_bytes(body)
+        key=b.digest(raw)
+        b.write_once(self.src,a.BASE/key/"plan.json",raw)
+        with patch("subprocess.Popen",side_effect=AssertionError("external")):
+            with self.assertRaisesRegex(b.BatchError,"AV_NEW_DOWNLOAD_HEIGHT_LIMIT"):
+                a.plan(self.src,VID,max_height=2160)
+            with self.assertRaisesRegex(b.BatchError,"AV_NEW_DOWNLOAD_HEIGHT_LIMIT"):
+                a.acquire(self.src,key,confirmed=True)
+        self.assertFalse((self.src/a.BASE/key/"intent.json").exists())
+        self.assertEqual(a.load(self.src,key)[2],body)
+        self.assertIsNone(a.existing_default_receipt_key(self.src,VID,max_bytes=body["max_bytes"],min_height=100))
+        b.write_once(self.src,a.BASE/key/"receipt.json",b"fixture")
+        self.assertEqual(a.existing_default_receipt_key(self.src,VID,max_bytes=body["max_bytes"],min_height=100),key)
+        with patch.object(a,"verify",return_value={"fixture":True}) as verify, patch("subprocess.Popen",side_effect=AssertionError("external")):
+            self.assertFalse(a.acquire(self.src,key)["new_network_download_performed"])
+            verify.assert_called_once_with(self.src,key)
+
     def test_native_mux_command_flags(self):
         _,_,obj=a.load(self.src,self.plan()["acquisition_key"])
         cmd=a.command(obj,"ffmpeg")
-        self.assertIn("bv[ext=mp4][height<=2160][height>=100]+ba[ext=m4a]/b[ext=mp4][height<=2160][height>=100]",cmd)
+        self.assertIn("bv[ext=mp4][height<=1080][height>=100]+ba[ext=m4a]/b[ext=mp4][height<=1080][height>=100]",cmd)
         for flag in ("--merge-output-format","--abort-on-unavailable-fragments","--ignore-config","--no-plugin-dirs","--no-exec"):
             self.assertIn(flag,cmd)
         for flag in ("--retries","--fragment-retries","--extractor-retries","--file-access-retries"):
