@@ -591,7 +591,7 @@ def main(argv=None):
     plan.add_argument("video")
     plan.add_argument("--root")
     plan.add_argument("--max-bytes",type=int,default=s.MAX_BYTES)
-    plan.add_argument("--max-height",type=int,default=2160)
+    plan.add_argument("--max-height",type=int,default=s.NEW_YOUTUBE_MAX_HEIGHT)
     plan.add_argument("--min-height",type=int,default=1)
     plan.add_argument("--timeout-seconds",type=int,default=3600)
     acquire = sub.add_parser("acquire")
@@ -621,6 +621,7 @@ def main(argv=None):
         if command == "acquisition-plan":
             root = args.pop("root")
             if root is None:
+                s.integer(args["max_height"],1,s.NEW_YOUTUBE_MAX_HEIGHT,"AV_NEW_DOWNLOAD_HEIGHT_LIMIT")
                 minimum = args.pop("min_height")
                 s.need(minimum==1,"AV_PERSISTED_PLAN_REQUIRED_FOR_MIN_HEIGHT")
                 result = s.acquisition_plan(**args)

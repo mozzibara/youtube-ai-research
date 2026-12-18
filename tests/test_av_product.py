@@ -44,7 +44,7 @@ class AVTests(unittest.TestCase):
         with patch("subprocess.Popen",side_effect=AssertionError("external")):
             result = s.acquisition_plan("https://youtu.be/"+"Tst00000001")
         self.assertFalse(result["network_download_performed"])
-        self.assertEqual(result["max_height"],2160)
+        self.assertEqual(result["max_height"],1080)
         with self.assertRaises(b.BatchError):
             s.acquisition_plan("https://example.org/fixture")
 

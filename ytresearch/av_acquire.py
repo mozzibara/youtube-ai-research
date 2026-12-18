@@ -18,9 +18,10 @@ SCHEMA = "av_acquisition_v2"
 BASE = Path("av-acq")
 
 
-def plan(root, video, *, max_bytes=s.MAX_BYTES, max_height=2160,
+def plan(root, video, *, max_bytes=s.MAX_BYTES, max_height=s.NEW_YOUTUBE_MAX_HEIGHT,
          min_height=1, timeout_seconds=3600):
     root = b.safe_root(root)
+    s.integer(max_height, 1, s.NEW_YOUTUBE_MAX_HEIGHT, "AV_NEW_DOWNLOAD_HEIGHT_LIMIT")
     proposal = s.acquisition_plan(video, max_bytes=max_bytes, max_height=max_height,
                                   timeout_seconds=timeout_seconds)
     s.integer(min_height, 1, max_height, "AV_MIN_HEIGHT")
@@ -33,6 +34,24 @@ def plan(root, video, *, max_bytes=s.MAX_BYTES, max_height=2160,
     return {"status":"ACQUISITION_PLANNED_NO_NETWORK","acquisition_key":key,
             "plan":body,"network_download_performed":False,"model_requests":0,
             "live_execution_authorized":False}
+
+
+def existing_default_receipt_key(root, video, *, max_bytes=s.MAX_BYTES, min_height=1):
+    """Prefer a sealed 1080p default receipt, otherwise the exact legacy 2160p receipt.
+
+    Only look up deterministic default-plan identities; never create a plan,
+    scan unrelated jobs, or authorize a download. The caller still verifies it.
+    """
+    root = b.safe_root(root)
+    for height in (s.NEW_YOUTUBE_MAX_HEIGHT, 2160):
+        proposal = s.acquisition_plan(video, max_bytes=max_bytes, max_height=height)
+        body = {"schema":SCHEMA,"video_id":proposal["video_id"],
+                "max_bytes":max_bytes,"max_height":height,"min_height":min_height,
+                "timeout_seconds":3600,"format_policy":"MP4_M4A_NATIVE_MUX_V1"}
+        key = b.digest(b.json_bytes(body))
+        if b.safe_path(root,BASE/key/"receipt.json").exists():
+            return key
+    return None
 
 
 def load(root, key):
@@ -126,6 +145,8 @@ def acquire(root,key,*,confirmed=False):
         return {"status":"ACQUISITION_REUSED","receipt":result,
                 "new_network_download_performed":False,"model_requests":0}
     s.need(confirmed is True,"AV_EXPLICIT_DOWNLOAD_CONSENT_REQUIRED")
+    # Legacy sealed receipts remain valid; unsealed >1080p plans cannot download.
+    s.need(obj["max_height"]<=s.NEW_YOUTUBE_MAX_HEIGHT,"AV_NEW_DOWNLOAD_HEIGHT_LIMIT")
     s.need(importlib.util.find_spec("yt_dlp") is not None,"AV_YTDLP_NOT_INSTALLED")
     ffmpeg = shutil.which("ffmpeg")
     s.need(ffmpeg is not None,"AV_FFMPEG_REQUIRED")
