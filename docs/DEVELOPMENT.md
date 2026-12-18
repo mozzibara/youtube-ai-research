@@ -8941,3 +8941,57 @@ submission contract or release gates. No real download, encoding, OCR,
 AGY or product Export authorized by this change. Existing CI #419
 launcher and Main executable remain frozen until candidate regression
 acceptance and a separately recorded launcher pin update.
+
+## 2026-12-18 — CI #424 independent acceptance and 1080p maintenance integration
+
+- CI #424 (run 50239880361, pull_request, attempt 1) completed SUCCESS:
+  Windows job 154949756587 961/961 passed in 826.448s; Ubuntu job
+  154949756659 951 passed and 10 expected Windows-only skips in 227.566s;
+  zero failures/errors. Public audit job 154949661217: 202 files, 0
+  violations. Compilation, isolated suite and WP4/WP5/Phase 5D/5E/5F
+  preflights passed. Three additional regression cases relative to #421.
+- Raw WP5_OFFLINE_ACCEPTANCE JSON independently hashed from each job log:
+  Windows dfcee9558f33f1d91c06ddaf30011b6ae745331952b19f32f1336a1acde28dc0
+  Ubuntu 02e1ecd1bf2d6c320b6894dae3a6e36734192eae104a03dc885a96fc47d2392e
+  Exact hashes match; context run/head/checkout/attempt matches. Windows
+  nine native checks true, eleven evidence groups; Linux journal process
+  kill true, both required_platform_evidence_complete true. Synthetic
+  structural acceptance only; actual provider usage UNKNOWN, model_requests
+  0, LIVE_EXECUTION_AUTHORIZED false, RELEASE_READY false, HOLD.
+- Offline regressions for default 1080p planning, explicit lower height,
+  rejecting above-cap new downloads, sealed legacy receipt reuse, format
+  filters, consent/identity and no replay all passed on both platforms.
+  Existing two-pass fallback and real short synthetic UHD fixture passed.
+  No new regression defect found, no additional product change required.
+- Tested PR head 4f6d86fa7afbc246ad55e9fad53fa9023417167b;
+  CI merge checkout 5918adfc69da3beae12f7e165c6be018b5e65290;
+  exact Git tree bd3d8d0d7543a0f6c3da8a155d38728611efdb2a for both.
+  Owner approved PR #34 merge; actual merge e2a6a51b03b058358716a5225161ec21e3bd6cbb
+  (2026-12-18 07:51:23 UTC), independently verified same tree and zero
+  file differences from tested head. Main integration CI is separate.
+  https://github.com/mozzibara/youtube-ai-research/actions/runs/50239880361
+  https://github.com/mozzibara/youtube-ai-research/pull/34
+- Current launcher README archive YTR_LEAN_FINAL_CI424_PS1:
+  ytr-personal-final-ci424.ps1, 17920 ASCII/LF bytes, SHA-256
+  569e62a39a1bbf19d296d0a48124666ed9586546bff27a8ea4a47761898a274d.
+  Exact old archive verified; only Pin and Tree lines changed. Pin
+  4f6d86fa7afbc246ad55e9fad53fa9023417167b, tree bd3d8d0d7543a0f6c3da8a155d38728611efdb2a.
+  Prior CI #419 launcher and all historical archives remain preserved.
+  Static verification only, no new Windows launcher execution. Source
+  download ceiling applies only to new acquisitions; exact sealed legacy
+  receipt reuse and existing data are preserved. No old assets migrated.
+- Prior UHD diagnostic and quality failure remain separate. Actual 1080p
+  download and screen readability improvement are NOT verified; no
+  claim of complete source fidelity. No further changes to FPS, audio,
+  chunk duration, transport caps, model submissions or OCR in this scope.
+  No real download, encoding, AGY/ACP, OCR, product Export or release
+  modification authorized or performed here.
+
+Decision: CI424_OFFLINE_ACCEPTED; PR34_MAIN_MERGED;
+NEW_YOUTUBE_ACQUISITION_1080P; LAUNCHER_REPINNED_STATIC;
+NO_NEW_REGRESSION_DEFECT. This administrative record and README archive
+do not become the executable pin. Existing v0.1.0 Release and prior
+local evidence retained; legacy release HOLD unchanged. Automatic CI
+for the merged Main and documentation snapshot is independently tracked;
+no recursive documentation/CI freeze cycle required. Integration CI
+conclusion not yet independently accepted in this record.
