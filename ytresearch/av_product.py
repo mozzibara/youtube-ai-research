@@ -98,6 +98,19 @@ def manual_load(root,key):
     return root,base,job,chunks
 
 
+def _manual_target_encode(common,temp,video_bps):
+    """One bounded two-pass average-rate fallback, with private temporary stats."""
+    import os
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="rate-",dir=temp.parent) as stats:
+        rate=["-b:v",str(video_bps),"-passlogfile",str(Path(stats)/"video")]
+        subprocess.run(common+rate+["-pass","1","-an","-f","null",os.devnull],
+                       check=True,capture_output=True,timeout=1800)
+        subprocess.run(common+rate+["-pass","2","-movflags","+faststart",str(temp)],
+                       check=True,capture_output=True,timeout=1800)
+
+
 def manual_prepare(root,source_root,doc):
     """Prepare native-size clips and prompts. No OCR, network or AGY call."""
     import shutil
@@ -153,7 +166,7 @@ def manual_prepare(root,source_root,doc):
             common=[exe,"-hide_banner","-loglevel","error","-nostdin","-y",
                     "-ss",str(window["start_ms"]/1000),"-i",str(source),
                     "-t",str(length/1000),"-map","0:v:0","-map","0:a:0?",
-                    "-c:v","libx264","-preset","fast","-crf","15",
+                    "-c:v","libx264","-preset","fast",
                     "-fps_mode","passthrough","-c:a","aac","-b:a","192k"]
             try:
                 # Already-known oversized clips go straight to a bounded
@@ -161,17 +174,27 @@ def manual_prepare(root,source_root,doc):
                 targets=[14_000_000,13_000_000,12_000_000]
                 if not previous and not (len(windows)==1 and source.stat().st_size>MANUAL_MEDIA_LIMIT):
                     targets.insert(0,None)
+                audio_bps=192000 if doc["audio_status"]=="EMBEDDED_AUDIO" else 0
                 for target in targets:
                     rate=[]
                     if target is not None:
-                        audio_bps=192000 if doc["audio_status"]=="EMBEDDED_AUDIO" else 0
                         video_bps=max(64000,target*8000//length-audio_bps)
                         rate=["-maxrate",str(video_bps),"-bufsize",str(2*video_bps)]
-                    subprocess.run(common+rate+["-movflags","+faststart",str(temp)],
+                    subprocess.run(common+["-crf","15"]+rate+["-movflags","+faststart",str(temp)],
                                    check=True,capture_output=True,timeout=1800)
                     if 0<temp.stat().st_size<=MANUAL_MEDIA_LIMIT:
                         temp.replace(dest)
                         break
+                if not dest.exists():
+                    # CRF/VBV caps do not guarantee final size, especially at 4K.
+                    # Keep the original windows, dimensions and audio rate; reserve
+                    # 1.8 MB of media-cap headroom for average-rate overshoot/muxing.
+                    # Never reuse a failed CRF file as the fallback output.
+                    if temp.exists():temp.unlink()
+                    video_bps=max(64000,13_000_000*8000//length-audio_bps)
+                    _manual_target_encode(common,temp,video_bps)
+                    if temp.is_file() and 0<temp.stat().st_size<=MANUAL_MEDIA_LIMIT:
+                        temp.replace(dest)
                 s.need(dest.exists(),"AV_MANUAL_MEDIA_LIMIT_UNSATISFIED")
             finally:
                 if temp.exists():temp.unlink()
