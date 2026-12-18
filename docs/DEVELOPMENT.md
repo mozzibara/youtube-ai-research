@@ -8995,3 +8995,58 @@ local evidence retained; legacy release HOLD unchanged. Automatic CI
 for the merged Main and documentation snapshot is independently tracked;
 no recursive documentation/CI freeze cycle required. Integration CI
 conclusion not yet independently accepted in this record.
+
+## 2026-12-18 — CI #426 final Main acceptance and 1080p maintenance freeze
+
+- Independent GitHub Actions verification: push CI #426, run
+  50251837964, attempt 1, SUCCESS for all three jobs. Exact tested
+  Main head and checkout 2c618fed07d1bec28149a25369e2441a654fea10.
+  Windows job 154989170616: 961/961 passed, 618.194s, no skip/error.
+  Ubuntu job 154989170661: 951 passed, ten expected Windows-only
+  skips, 135.013s, no failure/error. Audit job 154988956857:
+  PUBLIC_SNAPSHOT_PASS files=202 violations=0. Compilation, required
+  FFmpeg encoders, WP4/WP5 and Phase 5D/5E/5F preflights passed.
+  https://github.com/mozzibara/youtube-ai-research/actions/runs/50251837964
+- Original WP5_OFFLINE_ACCEPTANCE log JSON independently SHA-256
+  recomputed and matched both logged digests:
+  Windows c89c9f624fa12680312e5cdb68df79a3393ea3acd32c70168954eef452b147d1
+  Ubuntu bd65f5b76c23a0ecbfcd40a92c7597d2a4f5a51badf35c279a8abb968391d615
+  Run/head/checkout/attempt match. Both required_platform_evidence_complete
+  true; Windows all nine checks true and eleven evidence groups present
+  (six native fault cases, four journal crash cases, two owned-job
+  cases); Linux journal_process_kill true. Structural synthetic
+  acceptance only. Model requests 0, provider usage UNKNOWN,
+  LIVE_EXECUTION_AUTHORIZED false, RELEASE_READY false, release HOLD.
+- Both platforms passed new acquisition height-limit, lower-cap,
+  native mux format, legacy sealed receipt reuse and no-replay tests,
+  plus existing media size fallback and short synthetic UHD fixture.
+  No new regression defects. CI #425 was cancelled, not a failed
+  regression; #426 validates the later integrated Main snapshot.
+  Cancellation cause not independently established.
+- Exact executable pin remains 4f6d86fa7afbc246ad55e9fad53fa9023417167b
+  (CI #424 accepted head), tree bd3d8d0d7543a0f6c3da8a155d38728611efdb2a.
+  GitHub compare from pin to #426 tested Main shows only README +380
+  and docs/DEVELOPMENT.md +54, no deletions or other changed files.
+  PR #34 merge e2a6a51b03b058358716a5225161ec21e3bd6cbb retained.
+  Current README blob 16d96771692c87179688f7a650bf282193e3c0d6;
+  previously independently verified 17920-byte ASCII/LF archive
+  YTR_LEAN_FINAL_CI424_PS1, ytr-personal-final-ci424.ps1, SHA-256
+  569e62a39a1bbf19d296d0a48124666ed9586546bff27a8ea4a47761898a274d.
+  Pin/tree lines and length rechecked; no archive changes or repin.
+- New YouTube acquisition ceiling 1080p accepted offline. Existing
+  sealed legacy 2160p acquisition reuse, all local historical assets,
+  prior launcher archives and v0.1.0 Release remain preserved.
+  No new actual download, user video encoding, AGY/ACP, OCR, product
+  Export, release change or manual CI rerun. Actual new 1080p source
+  acquisition, updated Windows launcher execution and screen readability
+  improvement remain unverified. Prior UHD visual quality failure
+  remains open; do not equate size/height compliance with fidelity.
+
+Decision: CI426_FINAL_MAIN_OFFLINE_ACCEPTED;
+FINAL_1080P_MAINTENANCE_BASELINE_FROZEN; PR34_MAIN_MERGED;
+LAUNCHER_PIN_UNCHANGED; NO_ADDITIONAL_REGRESSION_FIX_REQUIRED.
+The tested integration snapshot and executable pin above are frozen
+independently of this append-only administrative record. Any automatic
+CI triggered by this record is separate; no recursive freeze-record
+cycle or redundant development is required absent a concrete failure.
+No new live execution authority; legacy release HOLD unchanged.
