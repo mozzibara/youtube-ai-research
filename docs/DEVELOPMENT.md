@@ -8712,3 +8712,64 @@ local command smoke on a four-frame generated UHD fixture succeeded;
 not the long real video and not source-fidelity evidence. Full CI and
 actual local preparation acceptance remain separate. No main merge or
 launcher repin until separate owner acceptance; no release changes.
+
+## 2026-12-18 — CI #419 and actual UHD preparation acceptance; maintenance freeze
+
+Owner approved recording acceptance, PR #33 merge and final launcher
+repin only. Preserve v0.1.0 Release, existing original and three prepared
+clips. No new Python changes, AGY/ACP/OCR, acquisition, encoding or export.
+
+- CI #419 run 50203540461 attempt 1 SUCCESS (3/3 jobs).
+  Head 2d0730900def4db6096bd6de947b55597ee5ce16; checkout
+  6362ede7718b6bb9afb4103aa37884223ee0c331, zero file differences.
+  Windows job 154830668960: 958/958 pass, 758.389s, 0 skips.
+  Ubuntu job 154830668904: 948 pass, 10 expected skips, 129.169s.
+  Public audit job 154830409913: 202 files, 0 violations.
+  Both new tests (two-pass failure/success/reuse and real short UHD)
+  and existing v3 projection/partial/cache tests passed both platforms.
+- Acceptance SHA-256 independently recomputed from raw logged JSON:
+  Windows 389cb5e72f117e240a87b5130f0b664d27a4cd35049a778ee9326c3e78720199;
+  Ubuntu a1ea963f829278911648269e756b08d6927c95f47a3d55f8463419d531815c82.
+  Context matched; required_platform_evidence_complete true,
+  model_requests 0, LIVE_EXECUTION_AUTHORIZED false, RELEASE_READY false,
+  provider usage UNKNOWN. PR31-only scope step skipped by existing
+  condition; actual diff limited to three approved paths.
+  https://github.com/mozzibara/youtube-ai-research/actions/runs/50203540461
+- Actual preparation returned ACTUAL_PREPARATION_ACCEPTED. Returned JSON
+  10425 bytes SHA-256
+  8b6b504ea61d620906a6c38f22c2418209b38a33098a98abad34773a94a04ddd.
+  One authorized preparation, 12 FFmpeg calls (6/4/2), approximately
+  2526 seconds elapsed. Original acquisition five file hashes and job.json
+  unchanged before/after. All three media/prompt hashes internally match
+  returned registered-file evidence. Local file bytes verified by owner
+  script; independent review covers the report digest and consistency,
+  not independent possession of source or prepared MP4s.
+- Chunk 1 CRF/VBV candidates (including initial CRF) produced 385237800,
+  16827814, 16458439, 15646021 bytes; all exceed 14800000. Two-pass at
+  154666 video bps produced 13307316 bytes, 2338705 fewer bytes than
+  the smallest CRF candidate. Chunk 2 used existing CRF/VBV, 14740219
+  bytes; Chunk 3 used existing CRF/VBV, 11805148 bytes.
+  Wire upper bounds 17759933 / 19670473 / 15757040 bytes respectively.
+  Planned windows unchanged; actual durations 300033 / 299999 / 68802ms.
+  All three H.264/AAC at 3840x2160; configured audio 192k, not measured
+  constant audio bitrate. All MISSING with no ACP attempt. No AGY,
+  OCR, download or export. No additional real preparation required.
+- MEDIA_LIMIT_DEFECT_RESOLVED, ACTUAL_PREPARATION_ACCEPTED,
+  NO_ADDITIONAL_PYTHON_FIX_REQUIRED. Full source fidelity and screen
+  readability NOT VERIFIED. Runtime optimization excluded.
+- Executable pinned to 2d0730900def4db6096bd6de947b55597ee5ce16, tree
+  ddc2b6faa55b43bac30e3a1b83fabd1adac1477e; product blob
+  3e5537a13440f1943e71e759812575fb28993535. README adds a new launcher
+  archive (YTR_LEAN_FINAL_CI419_PS1) without replacing earlier archives.
+  Exactly two substitutions (Pin and Tree) from previous final launcher;
+  17920 ASCII/LF bytes, SHA-256
+  1626d98fcf98bad57cf638e0d92fcb413c0d01ae0ff0e288ebd3ed34f237d6a8.
+  Static reuse review: original URL with same roots reuses acquisition
+  receipt and existing chunks.json, not a newly staged local MP4 job.
+  This is not a new end-to-end live launcher certificate.
+- Owner approved Main merge in this request. Existing v0.1.0 prerelease
+  ID 485761131, tag f27b91b5dbb1245997ed4408bd5fcfb5f0b2750a and assets
+  preserved. Only README and DEVELOPMENT changed after accepted candidate;
+  no additional product development. Actual merge and automatic final CI
+  results must be checked externally. Maintenance functional scope closed;
+  no new submission authority and no repeat encoding.
