@@ -11,6 +11,7 @@ from .wp6_workspace import video_id
 MAX_BYTES = 8 * 1024**3
 MAX_MS = 24 * 3600 * 1000
 MAX_PIXELS = 4096 * 2160
+NEW_YOUTUBE_MAX_HEIGHT = 1080
 SCHEMA = "av_source_v1"
 
 
@@ -129,7 +130,7 @@ def recheck(root, doc):
     return actual
 
 
-def acquisition_plan(video, *, max_bytes=MAX_BYTES, max_height=2160, timeout_seconds=3600):
+def acquisition_plan(video, *, max_bytes=MAX_BYTES, max_height=NEW_YOUTUBE_MAX_HEIGHT, timeout_seconds=3600):
     """Offline proposal only. No executable downloader or implicit consent."""
     vid = video_id(video)
     integer(max_bytes, 1, MAX_BYTES, "AV_SOURCE_BUDGET")
