@@ -207,6 +207,63 @@ class AVTests(unittest.TestCase):
         self.assertEqual(result["quality"]["status"],"MANUAL_EXPORT_PARTIAL_OR_REVIEW_REQUIRED")
         self.assertEqual(result["model_requests"],0)
 
+
+    def test_manual_complete_gaps_and_planned_boundary_projection(self):
+        media=self.out/"clip.mp4";media.write_bytes(b"offline fixture")
+        base=Path("av-manual")/"fixture"
+        def chunk(index,start,end,duration):
+            return {"index":index,"start_ms":start,"end_ms":end,"duration_ms":duration,
+                    "boundary_delta_ms":duration-(end-start),"media":"clip.mp4","media_sha256":b.sha(media)}
+        def speech(start,end,text):
+            return {"start_ms":start,"end_ms":end,"state":"SPEECH","text":text,"precision_ms":100}
+        def visual(start,end,text):
+            return {"start_ms":start,"end_ms":end,"precision_ms":100,"text":text,"expected":{}}
+        a={"status":"PARTIAL","speech_events":[speech(0,1033,"first original")],
+           "visual_events":[visual(100,200,"a"),visual(900,1033,"b")],"limitations":[]}
+        z={"status":"COMPLETE","speech_events":[speech(0,967,"second original")],
+           "visual_events":[visual(200,400,"c")],"limitations":[]}
+        raw_a,raw_z=b.json_bytes(a),b.json_bytes(z)
+        results=[(chunk(1,0,1000,1033),"PARTIAL",raw_a,a,None,None),
+                 (chunk(2,1000,2000,967),"COMPLETE",raw_z,z,None,None)]
+        identity={"job_id":"fixture","responses":[
+            {"index":1,"state":"PARTIAL","response_sha256":b.digest(raw_a),"error":None},
+            {"index":2,"state":"COMPLETE","response_sha256":b.digest(raw_z),"error":None}],
+            "projection":"partial_gaps_chart_labels_v2"}
+        old=self.out/base/"exports"/b.digest(b.json_bytes(identity))[:20]
+        old.mkdir(parents=True);(old/"report.md").write_bytes(b"old")
+        with patch("shutil.which",return_value=None), \
+             patch("subprocess.run",side_effect=AssertionError("no external process")):
+            result=f.build_manual(self.out,base,"fixture",{"source":{"duration_ms":2000}},results)
+            self.assertEqual(result,f.build_manual(self.out,base,"fixture",{"source":{"duration_ms":2000}},results))
+        target=Path(result["output_path"])
+        self.assertNotEqual(target,old)
+        self.assertEqual((old/"report.md").read_bytes(),b"old")
+        self.assertEqual((target/"responses/0001.json").read_bytes(),raw_a)
+        self.assertEqual((target/"responses/0002.json").read_bytes(),raw_z)
+        events=json.loads((target/"timeline.json").read_bytes())["events"]
+        speech_rows=[r for r in events if r["type"]=="SPEECH"]
+        self.assertEqual([(r["start_ms"],r["end_ms"]) for r in speech_rows],
+                         [(0,1000),(1000,1967),(1967,2000)])
+        self.assertEqual(speech_rows[0]["text"],"first original")
+        self.assertEqual(speech_rows[0]["observed_end_ms"],1033)
+        self.assertEqual(speech_rows[-1]["reason"],"CLIP_SHORTER_THAN_PLANNED")
+        vis=[r for r in events if r["type"]=="VISUAL"]
+        self.assertEqual(vis[1]["end_ms"],1000)
+        self.assertEqual(vis[1]["observed_end_ms"],1033)
+        gaps=[r for r in events if r["type"]=="VISUAL_MISSING"]
+        self.assertEqual([(r["start_ms"],r["end_ms"]) for r in gaps],
+                         [(0,100),(200,900),(1000,1200),(1400,1967),(1967,2000)])
+        self.assertEqual([r["state"] for r in gaps],["MISSING","MISSING","UNOBSERVED","UNOBSERVED","MISSING"])
+        self.assertEqual(result["quality"]["visual_gap_count"],5)
+        self.assertEqual(result["quality"]["visual_gap_ms"],1600)
+        self.assertFalse(result["quality"]["accuracy_verified"])
+        self.assertEqual(result["model_requests"],0)
+        self.assertTrue(all(0<=r["start_ms"]<r["end_ms"]<=2000 for r in events))
+        limitations=[]
+        self.assertIsNone(f.manual_project_event(speech(1000,1033,"outside"),
+            "SPEECH",results[0][0],b.digest(raw_a),limitations))
+        self.assertEqual(limitations[0]["event"]["text"],"outside")
+
     def test_manual_gap_ocr_observations_are_not_interval_restoration(self):
         gaps=[{"start_ms":100,"end_ms":200,"chunk":1},
               {"start_ms":300,"end_ms":400,"chunk":1}]
@@ -339,6 +396,20 @@ class AVTests(unittest.TestCase):
             (source/"images/0001-0001.png").write_bytes(b"changed")
             with self.assertRaisesRegex(b.BatchError,"AV_GAP_CACHED_BASE_CHANGED"):
                 f.build_manual(self.out,base,"fixture",job,results,supplement=supplement)
+            (source/"images/0001-0001.png").write_bytes(png)
+            legacy_identity={"job_id":"fixture","responses":[{"index":1,"state":"PARTIAL",
+                "response_sha256":b.digest(results[0][2]),"error":None}],
+                "projection":"partial_gaps_chart_labels_v2"}
+            legacy_key=b.digest(b.json_bytes(legacy_identity))
+            legacy=source.parent/legacy_key[:20]
+            source.rename(legacy)
+            manifest=json.loads((legacy/"manifest.json").read_bytes())
+            manifest["export_sha256"]=legacy_key
+            (legacy/"manifest.json").write_bytes(b.json_bytes(manifest))
+            reused=f.build_manual(self.out,base,"fixture",job,results,supplement=supplement)
+            self.assertEqual((Path(reused["output_path"])/"images/0001-0001.png").read_bytes(),png)
+            self.assertEqual((legacy/"images/0001-0001.png").read_bytes(),png)
+            self.assertNotEqual(reused["output_path"],result["output_path"])
 
 
 if __name__=="__main__":

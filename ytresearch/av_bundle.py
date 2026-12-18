@@ -249,14 +249,32 @@ def local_added_lines(visual,observations):
 
 
 def manual_visual_gaps(events, duration):
-    """Unrepresented intervals in a returned partial response, not proof of blank video."""
+    """Unrepresented intervals within a bounded window, not proof of missing content."""
     end=0
     for event in events:
-        if end<event["start_ms"]:
-            yield end,event["start_ms"]
-        end=event["end_ms"]
+        start=min(event["start_ms"],duration)
+        if end<start:
+            yield end,start
+        end=max(end,min(event["end_ms"],duration))
     if end<duration:
         yield end,duration
+
+
+def manual_project_event(event,kind,chunk,digest,limitations):
+    """Project onto the planned half-open window; raw response remains authoritative."""
+    offset=chunk["start_ms"];limit=chunk["end_ms"]
+    start=offset+event["start_ms"];end=offset+event["end_ms"]
+    if start>=limit:
+        limitations.append({"chunk":chunk["index"],"note":"EVENT_OUTSIDE_PLANNED_WINDOW",
+                            "type":kind,"observed_start_ms":start,"observed_end_ms":end,
+                            "event":event,"response_sha256":digest})
+        return None
+    row={**event,"type":kind,"time_ms":start,"start_ms":start,"end_ms":min(end,limit),
+         "chunk":chunk["index"],"response_sha256":digest}
+    if end>limit:
+        row.update(observed_start_ms=start,observed_end_ms=end,
+                   boundary_adjustment="CLIPPED_TO_PLANNED_END")
+    return row
 
 
 def local_gap_lines(gaps, observations):
@@ -435,13 +453,18 @@ def build_manual(root,base,key,job,results,*,supplement=None):
                "response_sha256":b.digest(raw) if raw is not None else None,
                "error":error,**({"format_recovery":recovery} if recovery else {})}
               for c,state,raw,obj,error,recovery in results]
-    export_identity={"job_id":key,"responses":identity,"projection":"partial_gaps_chart_labels_v2"}
+    export_identity={"job_id":key,"responses":identity,"projection":"all_response_gaps_planned_windows_v3"}
     cached_only=bool(supplement and supplement.get("gap_evidence",{}).get("cached_only"))
     prior_images={};prior_target=None;prior_manifest=None
     if cached_only:
         # No decoding/FFmpeg fallback: reuse the exact previously exported base images.
         prior_key=b.digest(b.json_bytes(export_identity))
         prior_target=base/"exports"/prior_key[:20]
+        # Existing v2 base artifacts remain valid input for saved-OCR reuse.
+        # Prefer v3 when it exists; never bypass a damaged v3 manifest.
+        if not b.safe_path(root,prior_target).exists():
+            prior_key=b.digest(b.json_bytes({**export_identity,"projection":"partial_gaps_chart_labels_v2"}))
+            prior_target=base/"exports"/prior_key[:20]
         prior_raw=b.read_bytes(b.safe_path(root,prior_target/"manifest.json"),limit=MAX_JSON)
         prior_manifest=b.parse_json(prior_raw)
         s.need(prior_manifest["schema"]=="av_manual_bundle_v1" and
@@ -500,34 +523,44 @@ def build_manual(root,base,key,job,results,*,supplement=None):
                              "state":state,"response_sha256":digest})
             continue
         limitations.extend({"chunk":i,"note":note} for note in obj["limitations"])
-        if state=="PARTIAL":
-            for start,end in manual_visual_gaps(obj["visual_events"],duration):
-                gap={"type":"VISUAL_MISSING","time_ms":offset+start,
-                     "start_ms":offset+start,"end_ms":offset+end,"chunk":i,
-                     "state":"MISSING","reason":"NO_VISUAL_EVENT_IN_PARTIAL_RESPONSE",
-                     "response_sha256":digest}
-                visual_gaps.append(gap);timeline.append(gap)
+        planned=chunk["end_ms"]-offset
+        observed=min(duration,planned)
+        for start,end in manual_visual_gaps(obj["visual_events"],observed):
+            gap={"type":"VISUAL_MISSING","time_ms":offset+start,
+                 "start_ms":offset+start,"end_ms":offset+end,"chunk":i,
+                 "state":"MISSING" if state=="PARTIAL" else "UNOBSERVED",
+                 "reason":"NO_VISUAL_EVENT_IN_"+state+"_RESPONSE",
+                 "response_sha256":digest,"review_required":True}
+            visual_gaps.append(gap);timeline.append(gap)
+        if observed<planned:
+            gap={"type":"VISUAL_MISSING","time_ms":offset+observed,
+                 "start_ms":offset+observed,"end_ms":chunk["end_ms"],"chunk":i,
+                 "state":"MISSING","reason":"CLIP_SHORTER_THAN_PLANNED",
+                 "response_sha256":digest,"review_required":True}
+            visual_gaps.append(gap);timeline.append(gap)
         end=0
         for event in obj["speech_events"]:
-            row={**event,"type":"SPEECH","time_ms":offset+event["start_ms"],
-                 "start_ms":offset+event["start_ms"],"end_ms":offset+event["end_ms"],
-                 "chunk":i,"response_sha256":digest}
-            speech.append(row);timeline.append(row);end=event["end_ms"]
-        if end<duration:
+            row=manual_project_event(event,"SPEECH",chunk,digest,limitations)
+            if row is not None:
+                speech.append(row);timeline.append(row);end=row["end_ms"]-offset
+        if end<observed:
             row={"type":"SPEECH","time_ms":offset+end,"start_ms":offset+end,
-                 "end_ms":offset+duration,"state":"MISSING","text":"",
+                 "end_ms":offset+observed,"state":"MISSING","text":"",
                  "precision_ms":None,"chunk":i,"response_sha256":digest}
             speech.append(row);timeline.append(row)
-        if offset+duration<chunk["end_ms"]:
-            row={"type":"SPEECH","time_ms":offset+duration,"start_ms":offset+duration,
+        if observed<planned:
+            row={"type":"SPEECH","time_ms":offset+observed,"start_ms":offset+observed,
                  "end_ms":chunk["end_ms"],"state":"MISSING","text":"",
-                 "precision_ms":None,"chunk":i,"response_sha256":digest}
+                 "precision_ms":None,"chunk":i,"response_sha256":digest,
+                 "reason":"CLIP_SHORTER_THAN_PLANNED"}
             speech.append(row);timeline.append(row)
         for j,event in enumerate(obj["visual_events"],1):
-            row={**event,"type":"VISUAL","time_ms":offset+event["start_ms"],
-                 "start_ms":offset+event["start_ms"],"end_ms":offset+event["end_ms"],
-                 "chunk":i,"response_sha256":digest,"image":None}
             name="images/%04d-%04d.png"%(i,j)
+            row=manual_project_event(event,"VISUAL",chunk,digest,limitations)
+            if row is None:
+                prior_images.pop(name,None)  # raw response and old evidence stay preserved
+                continue
+            row["image"]=None
             if cached_only and name in prior_images:
                 image=prior_images.pop(name)
                 meta=prior_manifest["artifacts"][name]
@@ -576,7 +609,9 @@ def build_manual(root,base,key,job,results,*,supplement=None):
              for r in chart_label_candidates])
     local_candidates=[];gap_candidates=[]
     if supplement is not None:
-        gap_candidates=local_gap_lines(visual_gaps,supplement["observations"])
+        # Do not expand the existing PARTIAL-only OCR selection or attribution.
+        gap_candidates=local_gap_lines([g for g in visual_gaps
+            if g["reason"]=="NO_VISUAL_EVENT_IN_PARTIAL_RESPONSE"],supplement["observations"])
         local_candidates=(gap_candidates if "gap_evidence" in supplement else
             sorted(local_added_lines(visual,supplement["observations"])+gap_candidates,
                    key=lambda row:row["time_ms"]))
@@ -610,6 +645,7 @@ def build_manual(root,base,key,job,results,*,supplement=None):
              "visual_events":len(visual),"frame_images":len(images),
              "accuracy_verified":False,"actual_client_support_verified":False,
              "provider_usage":"UNKNOWN","program_model_requests":0,
+             "visual_gap_scope":"RETURNED_RESPONSE_UNOBSERVED_AND_CLIP_TAIL",
              "visual_gap_count":len(visual_gaps),
              "visual_gap_ms":sum(r["end_ms"]-r["start_ms"] for r in visual_gaps),
              "chart_label_candidate_count":len(chart_label_candidates)}
@@ -629,10 +665,19 @@ def build_manual(root,base,key,job,results,*,supplement=None):
                     local_ocr_missing_frames=selection["missing_count"])
     report=["# AGY manual video extraction — REVIEW REQUIRED",
             "Operator-supplied results, not independently verified accuracy. Times are milliseconds.",
-            "Chart values are reported observations, not calibrated source data."]
+            "Chart values are reported observations, not calibrated source data.",
+            "Visual gaps are unobserved intervals, not proof of missing source content. "
+            "Gap totals count returned-response intervals and short clip tails, not wholly missing chunks. "
+            "Projected event times are bounded by planned chunk windows; raw responses remain unchanged."]
     for event in timeline:
         report.append("## %d–%d ms | %s"%(event["start_ms"],event["end_ms"],event["type"]))
         report.append(literal(event.get("text") or "["+event.get("state",event["type"])+"]"))
+        if event.get("boundary_adjustment"):
+            report.append("Observed end %d ms; projected end clipped to planned window. "
+                          "Original text and response retained."%event["observed_end_ms"])
+        if event["type"]=="VISUAL_MISSING" and event.get("reason"):
+            report.append("Review required: "+event["reason"]+
+                          ". No source-content omission is established by this gap alone.")
         if event["type"]=="VISUAL":
             for kind,values in event["expected"].items():
                 if values:report.extend([kind+":",literal(b.json_bytes(values).decode("utf-8"))])
