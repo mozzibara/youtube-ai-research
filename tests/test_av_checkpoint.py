@@ -127,6 +127,7 @@ class CheckpointTests(unittest.TestCase):
                                   "--source-root",str(self.src))
         self.assertEqual(code,0)
         self.assertFalse(result["network_download_performed"])
+        self.assertEqual(result["plan"]["max_height"],1080)
         self.assertEqual(result["model_requests"],0)
 
     def test_code_overlap_is_only_candidate(self):
