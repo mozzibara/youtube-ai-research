@@ -8845,3 +8845,73 @@ identified. No new AGY/ACP/OCR, video acquisition, encoding, export,
 release modification or live execution authorization. Source fidelity,
 screen readability, provider usage and new launcher end-to-end operation
 remain uncertified. Legacy release gates unchanged.
+
+## 2026-12-18 — actual CI #419 launcher operation and visual quality
+
+Owner returned local Windows console evidence and the actual Export
+archive. This is subsequent operational evidence, not a new executable
+or a repin of the frozen maintenance baseline.
+
+- Owner-side preflight verified all eleven existing acquisition, source,
+  job, chunk and prompt files by exact byte count and SHA-256 against the
+  earlier preparation report. Restored 17920-byte frozen launcher hash
+  1626d98fcf98bad57cf638e0d92fcb413c0d01ae0ff0e288ebd3ed34f237d6a8
+  matched. Missing-script and host execution-policy blockers were resolved
+  without product modifications (process-scoped RemoteSigned).
+- Actual PrepareOnly returned exit 0 at executable
+  2d0730900def4db6096bd6de947b55597ee5ce16; same acquisition/job and three
+  existing windows, all MISSING with no previous attempts. No new download,
+  chunk encoding, ACP, OCR or Export in that preparation run.
+- Separate owner-approved RUN selected chunks 1, 2, 3; three sequential
+  CLI submission attempts out of three allowed, each CHUNK_PARTIAL_CAPTURED.
+  All three had valid captured responses and prior attempt=true. Launcher
+  emitted FULL_VIDEO_PROCESSED and PERSONAL_OPERATION_REVIEW_REQUIRED;
+  no automatic replay or OCR. Provider internal usage UNKNOWN. Capture
+  checks passed according to launcher output; raw ACP wire/receipts not
+  independently supplied. No inferred provider call count or billed usage.
+- Export ad87c7be9d461166bdf6, MANUAL_EXPORT_PARTIAL_OR_REVIEW_REQUIRED,
+  returned ZIP 85856891 bytes, SHA-256
+  bf89676cfc603c932d8b324ad41f1428c96a4d4dc7d99e1aa43fe97fa9f60e86.
+  Independent archive recheck: CRC pass, 117 files including manifest,
+  all 116 declared artifacts match SHA-256 and sizes, quality matches
+  manifest; v3 identity recomputation matches
+  ad87c7be9d461166bdf6f495c3e5d25ffd7b21080a2a08956958881994f6e93d.
+  Three raw responses, 246 speech events, 96 visual events/images,
+  42 visual missing events (384 total timeline events). Raw evidence
+  retained privately; no source URL, transcript or media published here.
+- Speech MISSING 7 events, 16235ms; other reported speech states cover
+  652599ms (97.57% of 668834ms). This is event coverage, not CER/WER,
+  transcription correctness or independently verified alignment.
+- Visual gaps total 434533ms (64.9687% of 668834ms), including clip tails;
+  remaining 234301ms (35.0313%) is returned event range, not recognition
+  accuracy. Chunk 1 112000/300000ms, chunk 2 53499/300000ms, chunk 3
+  68802/68834ms. Code output empty despite visible code-editor content;
+  calendar cell details not recovered. Other absent structured types
+  cannot be graded without relevant source truth.
+- Actual exported PNGs show severe grey blocks and pink/grey distortion
+  in chunks 1 and 2 (e.g. 0001-0002, 0001-0005, 0001-0033, 0001-0037,
+  0002-0003, 0002-0020); chunk 3 sampled images comparatively intact.
+  AGY limitations also report widespread corruption. Frozen av_bundle.py
+  derives representative PNGs from prepared transport clips, not the
+  original acquisition. The original and clips were not included in
+  the Export ZIP. Thus degradation is established in exported evidence,
+  but the exact causal stage (source, encoder, decoder/seek, or other)
+  is not established. Extremely constrained 4K video bitrate is a
+  hypothesis, not a proved root cause. Approximate total stream/container
+  rates: original 3900 kbps, clips 355/393/1373 kbps (audio included).
+- Owner requests a single local read-only diagnostic: verify original
+  and clip hashes, inspect stream metadata and software decode errors,
+  compare corresponding source/clip frames and existing exported PNGs,
+  distinguish input degradation from decode/seek-dependent effects.
+  Diagnostic frame extraction and separate local evidence output only;
+  no new video encoding, acquisition, AGY, OCR, product Export, source
+  mutation or automatic replay. No quality fix or extra submission
+  approved. Do not delete existing attempts or one-shot guard.
+
+Decision: ACTUAL_LAUNCHER_END_TO_END_PASS;
+PRACTICAL_PARTIAL_EXPORT_VERIFIED; EXTRACTION_QUALITY_ACCEPTANCE_FAIL;
+VISUAL_QUALITY_ROOT_CAUSE_PENDING. The prior maintenance executable
+and all historical evidence remain frozen; the newly observed quality
+issue is a bounded diagnostic item, not authorization to change the
+product or to certify source fidelity. RELEASE_READY false, legacy
+release gates unchanged; no new live execution authority.
