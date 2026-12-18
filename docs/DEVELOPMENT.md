@@ -8672,3 +8672,43 @@ source-fidelity guarantee.
   No further work absent a concrete required defect or explicit new scope.
   FULL_SOURCE_FIDELITY_NOT_VERIFIED; provider usage UNKNOWN; legacy release
   gates unchanged. No new live execution authority.
+
+## 2026-12-18 — bounded maintenance: AV_MANUAL_MEDIA_LIMIT_UNSATISFIED
+
+F05 closed on CI #417/#418 SUCCESS (Windows 956/956 each; Ubuntu 946
+pass and 10 expected skips each; public audit 202/0 each; four Acceptance
+SHA-256 recomputations and exact checkout comparisons passed). Frozen Main
+52797c8a93f97f9ec6d210a3d9381688de1b297b, executable dc932bdad65244485604317d5becd1e59804fe33,
+v0.1.0 tag and release retained.
+
+Owner subsequently encountered a new real preparation failure in ordinary
+use. Returned read-only evidence: sealed acquisition receipt; 3840x2160
+AV1 with AAC, 668834ms, 326040434 bytes; three planned windows 0..300000,
+300000..600000, 600000..668834ms; zero prepared clips/prompts, no chunks
+manifest, no attempts or responses. Launcher stopped at
+AV_MANUAL_MEDIA_LIMIT_UNSATISFIED before any AGY call. Actual discarded
+encoder sizes and stderr are not available. Do not publish private URLs
+or raw media. No redownload or actual encoding authorized here.
+
+Owner approved maintenance of this defect only, preserving 300s windows,
+dimensions, AAC 192kbps, media cap 14800000 and wire cap 20000000, planned
+three submissions (no new live authority). Existing successful CRF/VBV
+path and job identity unchanged. If every existing size attempt fails,
+one bounded libx264 two-pass average-rate fallback targets 13000000 bytes
+less audio allocation (154666 bps video for 300s with embedded audio);
+reserve 1800000 bytes for overshoot/muxing. No CRF in fallback. Isolated
+temporary pass logs, first pass no audio, second retains original audio
+settings, same time range/resolution; existing final size, stream,
+duration and wire checks still apply. Oversize remains fail-closed.
+No new format, retry of AGY, OCR or new dependency. Existing prepared
+jobs are reused before encoding and not migrated.
+
+Synthetic regression additions: simulate four oversized CRF attempts,
+two-pass success and oversize rejection, unchanged three windows,
+no submission, temp cleanup and existing-job reuse; generated short
+UHD AV fixture executes actual two-pass helper and checks dimensions,
+AAC, duration, cap, source preservation and stats cleanup. Independent
+local command smoke on a four-frame generated UHD fixture succeeded;
+not the long real video and not source-fidelity evidence. Full CI and
+actual local preparation acceptance remain separate. No main merge or
+launcher repin until separate owner acceptance; no release changes.

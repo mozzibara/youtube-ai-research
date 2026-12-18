@@ -161,6 +161,101 @@ class AVTests(unittest.TestCase):
         self.assertEqual(list(self.out.iterdir()),[])
 
 
+    def test_manual_media_limit_two_pass_fallback_preserves_windows_and_fails_closed(self):
+        # Synthetic metadata and encoder outputs: reproduce a 300s UHD chunk
+        # exceeding every CRF size attempt, without decoding a long video.
+        (self.src/"fixture.mp4").write_bytes(b"synthetic source")
+        meta={"width":3840,"height":2160,"duration_ms":668834,
+              "audio":{"codec":"aac"}}
+        doc={"duration_ms":668834,"audio_status":"EMBEDDED_AUDIO",
+             "visual":{"path":"fixture.mp4","metadata":meta}}
+        for fail in (False,True):
+            with self.subTest(fallback_oversized=fail):
+                root=self.out/("fail" if fail else "fit")
+                root.mkdir()
+                calls=[]
+                def encode(args,**kwargs):
+                    calls.append(list(args))
+                    self.assertEqual(args[args.index("-b:a")+1],"192k")
+                    self.assertNotIn("-vf",args)
+                    self.assertEqual(kwargs["timeout"],1800)
+                    if "-pass" in args:
+                        self.assertNotIn("-crf",args)
+                        self.assertEqual(args[args.index("-b:v")+1],"154666")
+                        self.assertEqual(args[args.index("-t")+1],"300.0")
+                        if args[args.index("-pass")+1]=="1":
+                            self.assertIn("-an",args)
+                            self.assertEqual(args[-1],os.devnull)
+                            Path(args[args.index("-passlogfile")+1]+".log").write_bytes(b"stats")
+                            return subprocess.CompletedProcess(args,0,b"",b"")
+                    else:
+                        self.assertEqual(args[args.index("-crf")+1],"15")
+                    target=Path(args[-1])
+                    oversized=(target.name=="0001.part.mp4" and
+                               ("-pass" not in args or fail))
+                    with target.open("wb") as handle:
+                        handle.truncate(p.MANUAL_MEDIA_LIMIT+1 if oversized else 1000)
+                    return subprocess.CompletedProcess(args,0,b"",b"")
+                def inspect(root,relative,max_bytes):
+                    path=root/relative
+                    length=68834 if path.stem=="0003" else 300000
+                    return {"metadata":{**meta,"duration_ms":length},
+                            "sha256":b.sha(path),"size_bytes":path.stat().st_size}
+                with patch.object(s,"recheck"),patch.object(s,"inspect",side_effect=inspect), \
+                     patch("shutil.which",return_value="mock-ffmpeg"), \
+                     patch("subprocess.run",side_effect=encode), \
+                     patch.object(p,"manual_auto",side_effect=AssertionError("no AGY")):
+                    if fail:
+                        with self.assertRaisesRegex(b.BatchError,"AV_MANUAL_MEDIA_LIMIT_UNSATISFIED"):
+                            p.manual_prepare(root,self.src,doc)
+                        self.assertEqual(len(calls),6)
+                        self.assertFalse(list(root.rglob("chunks.json")))
+                        self.assertFalse(list(root.rglob("*.mp4")))
+                    else:
+                        result=p.manual_prepare(root,self.src,doc)
+                        self.assertEqual(len(calls),8)
+                        rows=result["chunks"]
+                        self.assertEqual([(c["start_ms"],c["end_ms"]) for c in rows],
+                                         [(0,300000),(300000,600000),(600000,668834)])
+                        self.assertTrue(all(c["state"]=="MISSING" and
+                                            not c["acp_attempt_exists"] and
+                                            c["media_size_bytes"]<=p.MANUAL_MEDIA_LIMIT and
+                                            c["acp_request_upper_bytes"]<=p.ACP_REQUEST_LIMIT
+                                            for c in rows))
+                        self.assertEqual(p.manual_prepare(root,self.src,doc),result)
+                        self.assertEqual(len(calls),8)  # existing prepared job reused
+                    self.assertEqual([c[c.index("-pass")+1] for c in calls if "-pass" in c],
+                                     ["1","2"])
+                    self.assertFalse(list(root.rglob("*.part.mp4")))
+                    self.assertFalse(list(root.rglob("rate-*")))
+                    self.assertFalse(list(root.rglob("acp")))
+                self.assertEqual((self.src/"fixture.mp4").read_bytes(),b"synthetic source")
+
+    def test_manual_target_encode_real_short_uhd_fixture(self):
+        # Exercise both actual FFmpeg passes with only four generated frames.
+        path=self.src/"uhd.mp4"
+        ffmpeg=shutil.which("ffmpeg")
+        subprocess.run([ffmpeg,"-hide_banner","-loglevel","error","-f","lavfi",
+                        "-i","testsrc2=size=3840x2160:rate=2:duration=2","-f","lavfi",
+                        "-i","sine=frequency=440:sample_rate=48000:duration=2",
+                        "-c:v","libx264","-preset","ultrafast","-threads","2",
+                        "-c:a","aac","-b:a","192k",str(path)],
+                       check=True,capture_output=True,timeout=120)
+        original=b.sha(path)
+        target=self.out/"target.mp4"
+        common=[ffmpeg,"-hide_banner","-loglevel","error","-nostdin","-y",
+                "-ss","0.0","-i",str(path),"-t","2.0","-map","0:v:0",
+                "-map","0:a:0?","-c:v","libx264","-preset","fast",
+                "-fps_mode","passthrough","-c:a","aac","-b:a","192k"]
+        p._manual_target_encode(common,target,154666)
+        asset=s.inspect(self.out,Path("target.mp4"),max_bytes=p.MANUAL_MEDIA_LIMIT)
+        metadata=asset["metadata"]
+        self.assertEqual((metadata["width"],metadata["height"]),(3840,2160))
+        self.assertEqual(metadata["audio"]["codec"],"aac")
+        self.assertLessEqual(abs(metadata["duration_ms"]-2000),1000)
+        self.assertEqual(b.sha(path),original)
+        self.assertFalse(list(self.out.glob("rate-*")))
+
     def test_manual_partial_projection_preserves_response_and_missing_intervals(self):
         media=self.out/"clip.mp4"
         media.write_bytes(b"offline export fixture")
