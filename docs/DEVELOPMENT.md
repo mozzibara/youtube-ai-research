@@ -8915,3 +8915,29 @@ and all historical evidence remain frozen; the newly observed quality
 issue is a bounded diagnostic item, not authorization to change the
 product or to certify source fidelity. RELEASE_READY false, legacy
 release gates unchanged; no new live execution authority.
+
+## 2026-12-18 — owner-directed new YouTube acquisition ceiling: 1080p
+
+Owner requested that new YouTube downloads start at no more than 1080p,
+rather than downloading UHD and then reducing transmission resolution.
+This is a narrow acquisition-policy change following the observed UHD
+transport quality failure; it is not proof of improved extraction quality.
+The candidate default is 1080p; explicit lower heights remain available.
+New persisted plans above 1080p are rejected, and new downloads from
+unsealed historical plans above the ceiling are blocked before external
+process invocation. Existing yt-dlp native MP4/M4A format filtering,
+post-download resolution validation and explicit download consent remain.
+
+Existing sealed 2160p receipts remain readable and verifiable by original
+key. For default URL runs without an explicit height, prefer the exact
+sealed new default receipt, otherwise the exact historical 2160p default
+receipt for the same video and plan parameters; resolve/verify before
+reuse, with no automatic reacquisition. Explicit height selects its own
+plan identity. No migration, deletion or replacement of existing source,
+job, clips, responses or exports. Cached/local media and historical
+read-only validation retain their previous resolution support.
+No change to FPS, audio, chunk windows, media/wire limits, OCR, AGY
+submission contract or release gates. No real download, encoding, OCR,
+AGY or product Export authorized by this change. Existing CI #419
+launcher and Main executable remain frozen until candidate regression
+acceptance and a separately recorded launcher pin update.
