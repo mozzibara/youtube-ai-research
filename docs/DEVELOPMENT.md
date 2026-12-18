@@ -8773,3 +8773,75 @@ clips. No new Python changes, AGY/ACP/OCR, acquisition, encoding or export.
   no additional product development. Actual merge and automatic final CI
   results must be checked externally. Maintenance functional scope closed;
   no new submission authority and no repeat encoding.
+
+## 2026-12-18 — CI #420/#421 final maintenance acceptance and freeze
+
+Owner requested final independent CI verification and documentation-only
+closure. PR #33 merged at 2026-12-18 12:52:41 KST. Both automatic workflow
+runs are completed/success, all six jobs successful, attempt 1.
+
+| CI / platform | Run ID | Job ID | Tests | Passed | Skipped | Failures / errors | Seconds |
+| --- | --- | --- | ---: | ---: | ---: | --- | ---: |
+| #420 Windows | 50220412079 | 154886414851 | 958 | 958 | 0 | 0 / 0 | 796.057 |
+| #420 Ubuntu | 50220412079 | 154886414833 | 958 | 948 | 10 | 0 / 0 | 143.712 |
+| #421 Windows | 50220438833 | 154886516650 | 958 | 958 | 0 | 0 / 0 | 943.104 |
+| #421 Ubuntu | 50220438833 | 154886516643 | 958 | 948 | 10 | 0 / 0 | 132.513 |
+
+- #420 PR head b2b09ded5a73230481fd27e4afb243349a738b29;
+  checkout e594a2bd24e07e4ea4255f2de2aad7cf1221017f.
+  #421 Main head and checkout 3052035ed9d7e87fd1d1f27441d494cb9217bd7f.
+  All four Acceptance contexts match the corresponding run/attempt/head
+  and checkout. GitHub comparison of CI #419 executable against PR head
+  and Main shows only README.md (+381) and docs/DEVELOPMENT.md (+61),
+  zero deletions, no product/test/workflow changes. PR merge checkout
+  versus Main compare reports no changed files (distinct merge commits).
+- Public audit jobs 154886323061 and 154886409365: 202 files, zero
+  violations each. PR31-only scope step skipped by existing condition;
+  OS-specific FFmpeg setup steps skipped on the opposite OS. Ubuntu's
+  10 unit skips are Windows-native tests, not failures. Full unit suite,
+  compile, encoder verification and WP4/WP5/5D/5E/5F preflights passed
+  on both platforms in both runs. Two-pass fallback and real short UHD
+  fixture tests passed all four suites; cached-only reuse passed.
+- Raw WP5_OFFLINE_ACCEPTANCE JSON from each job log independently
+  hashed, all four SHA-256 values match the logged digest:
+  #420 Windows 98778b0161d9739e649aa4eab7d9bd4b3300cbb3e4c21a5621142ef8e717c09d;
+  #420 Ubuntu 76e76760c27cf1c2d3a354d0db3357d5be099d43e9b6075829f246d6b93b5b65;
+  #421 Windows a73c65066511d0d651e6cdaf633efa24ea18e541b73d9d2283a39b21db55f098;
+  #421 Ubuntu 1a02eae9bb8116d9128fa52a00d026da10ed796550e99f1558b1eb65cb534ca2.
+  Required platform evidence complete true for all four. Both Windows
+  Acceptance records have all nine checks true: anonymous pipe, bounded
+  parent handles, disposable production ledger, job attribute failure,
+  job lifecycle, journal process kill, native faults, native journal,
+  native success; all eleven structural evidence groups present.
+  These are synthetic/offline CI evidence, not actual provider delivery.
+  All four model_requests 0, LIVE_EXECUTION_AUTHORIZED false,
+  RELEASE_READY false, provider usage UNKNOWN, release HOLD.
+- Sources:
+  https://github.com/mozzibara/youtube-ai-research/actions/runs/50220412079
+  https://github.com/mozzibara/youtube-ai-research/actions/runs/50220438833
+- Launcher archive independently re-extracted from Main README:
+  ytr-personal-final-ci419.ps1, 17920 ASCII/LF bytes, SHA-256
+  1626d98fcf98bad57cf638e0d92fcb413c0d01ae0ff0e288ebd3ed34f237d6a8.
+  Only Pin and Tree lines differ from previous final launcher. Execution
+  pin 2d0730900def4db6096bd6de947b55597ee5ce16, tree
+  ddc2b6faa55b43bac30e3a1b83fabd1adac1477e, unchanged. Static archive
+  integrity verified; no new Windows parser or live launcher run.
+- Existing CI #419 actual UHD preparation acceptance retained: three
+  prepared clips, original acquisition and evidence preserved by prior
+  owner-side verification. No fresh local-byte verification this turn.
+  Existing v0.1.0 Release/tag/assets and historical launcher archives
+  remain untouched by this closure.
+
+Final decision: FINAL_MAINTENANCE_BASELINE_FROZEN; PR33_MAIN_MERGED;
+MEDIA_LIMIT_DEFECT_RESOLVED; ACTUAL_PREPARATION_ACCEPTED;
+NO_ADDITIONAL_PRODUCT_DEVELOPMENT_REQUIRED. Frozen executable is the
+CI #419 pin above; tested integration snapshot is Main
+3052035ed9d7e87fd1d1f27441d494cb9217bd7f (CI #421). This append-only
+administrative record is not a new executable or a repin; any automatic
+CI triggered by this documentation commit is separate from the tested
+snapshot and does not require recursive freeze-record commits. No further
+development unless a concrete necessary defect or explicit new scope is
+identified. No new AGY/ACP/OCR, video acquisition, encoding, export,
+release modification or live execution authorization. Source fidelity,
+screen readability, provider usage and new launcher end-to-end operation
+remain uncertified. Legacy release gates unchanged.
