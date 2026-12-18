@@ -38,10 +38,20 @@ def start(args):
             doc=s.resolve(source,video=vid)
         else:
             s.need(not args.confirm_download,"AV_EXACT_ACQUISITION_KEY_REQUIRED")
-            plan=a.plan(source,vid,max_height=args.max_height,min_height=args.min_height,
-                        max_bytes=args.max_bytes)
-            return {**plan,"next_action":"EXPLICIT_ACQUISITION_KEY_AND_DOWNLOAD_CONSENT",
-                    "release":"HOLD"}
+            # Default URL runs may reuse the exact sealed historical acquisition.
+            # An explicit --max-height selects a new policy identity instead.
+            height = args.max_height if args.max_height is not None else s.NEW_YOUTUBE_MAX_HEIGHT
+            s.integer(height,1,s.NEW_YOUTUBE_MAX_HEIGHT,"AV_NEW_DOWNLOAD_HEIGHT_LIMIT")
+            s.integer(args.min_height,1,height,"AV_MIN_HEIGHT")
+            existing = (a.existing_default_receipt_key(source,vid,max_bytes=args.max_bytes,
+                         min_height=args.min_height) if args.max_height is None else None)
+            if existing is not None:
+                doc=a.resolve(source,existing,video=vid)
+            else:
+                plan=a.plan(source,vid,max_height=height,min_height=args.min_height,
+                            max_bytes=args.max_bytes)
+                return {**plan,"next_action":"EXPLICIT_ACQUISITION_KEY_AND_DOWNLOAD_CONSENT",
+                        "release":"HOLD"}
     if getattr(args,"agy_manual",False):
         s.need(not any(refs) and not args.ocr and not args.paddle_root and
                not args.run_local,"AV_MANUAL_ENGINE_SCOPE")
@@ -95,7 +105,8 @@ def add_parsers(sub):
     start.add_argument("--max-frames",type=int,default=3000)
     start.add_argument("--max-evidence-bytes",type=int,default=512*1024**2)
     start.add_argument("--scan-timeout",type=int,default=3600)
-    start.add_argument("--max-height",type=int,default=2160)
+    start.add_argument("--max-height",type=int,default=None,
+                       help="New YouTube acquisition height cap (default 1080, maximum 1080); omitted permits sealed historical reuse")
     start.add_argument("--min-height",type=int,default=1)
     start.add_argument("--max-bytes",type=int,default=s.MAX_BYTES)
     for flag in ("speech-plan","speech-bundle","speech-manifest"):
