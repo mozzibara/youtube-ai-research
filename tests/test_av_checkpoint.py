@@ -130,6 +130,45 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual(result["plan"]["max_height"],1080)
         self.assertEqual(result["model_requests"],0)
 
+    def test_new_url_cap_and_explicit_lower_cap(self):
+        opts=("extract-video","Tst00000002","--root",str(self.out),
+              "--source-root",str(self.src),"--agy-manual")
+        with patch("subprocess.Popen",side_effect=AssertionError("external")):
+            code,result=self.call(*opts,"--max-height","2160")
+            self.assertEqual(code,1)
+            self.assertEqual(result["failure_code"],"AV_NEW_DOWNLOAD_HEIGHT_LIMIT")
+            code,result=self.call(*opts,"--max-height","720")
+            self.assertEqual(code,0)
+            self.assertEqual(result["plan"]["max_height"],720)
+
+    def test_default_url_reuses_legacy_receipt_but_explicit_cap_plans(self):
+        from ytresearch import av_acquire as a,av_product as p
+        vid="Tst00000002"
+        body={"schema":a.SCHEMA,"video_id":vid,"max_bytes":s.MAX_BYTES,
+              "max_height":2160,"min_height":1,"timeout_seconds":3600,
+              "format_policy":"MP4_M4A_NATIVE_MUX_V1"}
+        raw=b.json_bytes(body)
+        key=b.digest(raw)
+        b.write_once(self.src,a.BASE/key/"plan.json",raw)
+        b.write_once(self.src,a.BASE/key/"receipt.json",b"fixture")
+        opts=("extract-video",vid,"--root",str(self.out),
+              "--source-root",str(self.src),"--agy-manual")
+        with patch.object(a,"resolve",return_value=self.doc) as resolve, \
+             patch.object(p,"manual_prepare",return_value={"status":"MANUAL_INPUT_OR_REVIEW_REQUIRED"}) as prepare, \
+             patch("subprocess.Popen",side_effect=AssertionError("external")):
+            code,result=self.call(*opts)
+            self.assertEqual(code,0)
+            resolve.assert_called_once_with(self.src,key,video=vid)
+            prepare.assert_called_once_with(self.out,self.src,self.doc)
+            resolve.reset_mock()
+            prepare.reset_mock()
+            code,result=self.call(*opts,"--max-height","1080")
+            self.assertEqual(code,0)
+            self.assertEqual(result["plan"]["max_height"],1080)
+            self.assertNotEqual(result["acquisition_key"],key)
+            resolve.assert_not_called()
+            prepare.assert_not_called()
+
     def test_code_overlap_is_only_candidate(self):
         self.assertEqual(st.overlap(["a","b","c"],["b","c","d"]),2)
         self.assertEqual(st.overlap(["a","a","a"],["a","a","a"]),0)
