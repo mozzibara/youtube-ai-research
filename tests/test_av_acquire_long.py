@@ -134,7 +134,7 @@ class AcquisitionAndLongVideo(unittest.TestCase):
         key=self.plan()["acquisition_key"]
         base=self.src/a.BASE/key
         def fail(cmd,**kw):
-            kw["stderr"].write(b"fixture downloader error\\n")
+            kw["stderr"].write(b"fixture downloader error\n")
             return subprocess.CompletedProcess(cmd,7)
         with patch.object(a.importlib.util,"find_spec",return_value=True), \
              patch.object(a.subprocess,"run",side_effect=fail) as call:
@@ -143,7 +143,7 @@ class AcquisitionAndLongVideo(unittest.TestCase):
             with self.assertRaisesRegex(b.BatchError,"UNSEALED_NO_REPLAY"):
                 a.acquire(self.src,key,confirmed=True)
             self.assertEqual(call.call_count,1)
-        self.assertEqual((base/"download-stderr.txt").read_bytes(),b"fixture downloader error\\n")
+        self.assertEqual((base/"download-stderr.txt").read_bytes(),b"fixture downloader error\n")
         self.assertEqual(a.download_result(self.src,a.BASE/key)["returncode"],7)
         self.assertFalse((base/"receipt.json").exists())
         self.assertFalse((base/"recovery").exists())
@@ -211,7 +211,7 @@ class AcquisitionAndLongVideo(unittest.TestCase):
         def recover_fixture(cmd,**kw):
             self.assertEqual(kw["cwd"],base/"recovery")
             shutil.copyfile(video,kw["cwd"]/"source.mp4")
-            kw["stdout"].write((VID+"\\n2\\n").encode())
+            kw["stdout"].write((VID+"\n2\n").encode())
             kw["stderr"].write(b"fixture warning")
             return subprocess.CompletedProcess(cmd,0)
         with patch.object(a.importlib.util,"find_spec",return_value=True), \
