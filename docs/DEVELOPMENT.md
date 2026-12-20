@@ -9168,3 +9168,57 @@ The merged Main and administrative documentation snapshot have separate
 automatic CI. This record is not a new executable pin. Final integrated
 Main acceptance is pending; do not recursively repin documentation.
 No new live execution authority; legacy release HOLD remains.
+
+## 2026-12-20 — CI #431 final Main acceptance and recovery maintenance freeze
+
+- Independent GitHub Actions verification: push CI #431, run
+  50637361138, attempt 1, SUCCESS for all three jobs. Exact tested
+  Main head and checkout ebc2717302aa1ec90e0de7ecddf888c33cb95b97.
+  Windows job 156249692674: 967/967 passed, 939.569s, no skips.
+  Ubuntu job 156249692716: 957 passed, ten expected Windows-only
+  skips, 125.373s. No failures/errors. Audit job 156249619109:
+  PUBLIC_SNAPSHOT_PASS files=202 violations=0. Compilation, required
+  FFmpeg encoders, WP4/WP5 and Phase 5D/5E/5F preflights passed.
+  https://github.com/mozzibara/youtube-ai-research/actions/runs/50637361138
+- Original WP5_OFFLINE_ACCEPTANCE log JSON independently SHA-256
+  recomputed and matched both logged digests:
+  Windows f5ad485bffdc94213ea605076d5e7d0ed82b4e4dbbbe04a7c8af799cdf4d5242
+  Ubuntu 42e57da125d2be4a0c2e6cd95cba6fc73d6234d68e44e5af5b41d22b8736995f
+  Run/head/checkout/attempt matched. Both required platform evidence
+  complete; Windows nine checks true and eleven evidence groups,
+  Ubuntu journal_process_kill true. Structural offline evidence only.
+  Model requests 0, provider usage UNKNOWN, LIVE_EXECUTION_AUTHORIZED
+  false, RELEASE_READY false, release HOLD.
+- All six added acquisition tests passed again on both platforms:
+  stderr/exit persistence, modern failure evidence and CLI consent,
+  timeout refusal, legacy one-shot recovery/reuse, failed recovery
+  no replay/original preservation, existing media/receipt refusal.
+  No new regression defect. CI #430 cancelled; cause not established.
+- Exact executable pin aacff41b1383ab7e87249fefcc03006ac9e3d407,
+  tree d717de79df5bbc67c11fff640dbf3eb6c02f27d3 retained. Compare
+  from pin to tested Main: only README +385 and DEVELOPMENT.md +56,
+  no deletions or other changes. PR #35 merge
+  3ae82dc1b7aa366bd9ff80eca5da88a56afe9b15 retained.
+  CI429 launcher 17920 ASCII/LF bytes, SHA-256
+  58ddb0eea7ca47e0acd2612529bc65c591f453e3d4e0b24d3c72cbcd069de3c8.
+  Owner console confirmed exact launcher restored and file hash matched.
+  Owner recovery script stopped at missing independent freeze record,
+  reporting zero recovery CLI attempts. This is expected protection,
+  not a failed downloader attempt. No new actual download verified.
+- This acceptance satisfies the independent record prerequisite for
+  the existing one-shot acquisition-only recovery script, not consent
+  to download or model dispatch. Separate owner RECOVER confirmation,
+  original evidence checks, environment and process checks, exclusive
+  recovery slot and no-replay rules remain required. No new actual
+  downloads, encoding, AGY/ACP, OCR, export or release modification
+  performed by this verification. Actual recovery and visual fidelity
+  remain unverified. New YouTube height ceiling remains 1080p.
+
+Decision: CI431_FINAL_MAIN_OFFLINE_ACCEPTED;
+FINAL_ACQUISITION_RECOVERY_MAINTENANCE_BASELINE_FROZEN;
+PR35_MAIN_MERGED; LAUNCHER_PIN_UNCHANGED;
+NO_ADDITIONAL_REGRESSION_FIX_REQUIRED.
+Tested integration snapshot and executable pin are frozen independently
+of this append-only record. Any automatic documentation CI is separate;
+no recursive freeze-record cycle absent a concrete failure.
+No new live execution authority; legacy release HOLD unchanged.
