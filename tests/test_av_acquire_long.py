@@ -130,6 +130,115 @@ class AcquisitionAndLongVideo(unittest.TestCase):
                 a.acquire(self.src,key,confirmed=True)
             call.assert_not_called()
 
+    def test_failed_downloader_stderr_and_exit_preserved(self):
+        key=self.plan()["acquisition_key"]
+        base=self.src/a.BASE/key
+        def fail(cmd,**kw):
+            kw["stderr"].write(b"fixture downloader error\\n")
+            return subprocess.CompletedProcess(cmd,7)
+        with patch.object(a.importlib.util,"find_spec",return_value=True), \
+             patch.object(a.subprocess,"run",side_effect=fail) as call:
+            with self.assertRaisesRegex(b.BatchError,"AV_DOWNLOAD_FAILED_NO_REPLAY"):
+                a.acquire(self.src,key,confirmed=True)
+            with self.assertRaisesRegex(b.BatchError,"UNSEALED_NO_REPLAY"):
+                a.acquire(self.src,key,confirmed=True)
+            self.assertEqual(call.call_count,1)
+        self.assertEqual((base/"download-stderr.txt").read_bytes(),b"fixture downloader error\\n")
+        self.assertEqual(a.download_result(self.src,a.BASE/key)["returncode"],7)
+        self.assertFalse((base/"receipt.json").exists())
+        self.assertFalse((base/"recovery").exists())
+
+    def test_timeout_preserves_diagnostics_but_blocks_recovery(self):
+        key=self.plan()["acquisition_key"]
+        def timeout(cmd,**kw):
+            kw["stderr"].write(b"fixture timeout")
+            raise subprocess.TimeoutExpired(cmd,1)
+        with patch.object(a.importlib.util,"find_spec",return_value=True), \
+             patch.object(a.subprocess,"run",side_effect=timeout) as call:
+            with self.assertRaises(subprocess.TimeoutExpired):
+                a.acquire(self.src,key,confirmed=True)
+            result=a.download_result(self.src,a.BASE/key)
+            self.assertEqual(result["status"],"TIMEOUT")
+            self.assertIsNone(result["returncode"])
+            with self.assertRaisesRegex(b.BatchError,"PREVIOUS_EXIT_UNVERIFIED"):
+                a.recover(self.src,key,confirmed=True)
+            self.assertEqual(call.call_count,1)
+
+    def legacy_failure(self):
+        key=self.plan()["acquisition_key"]
+        base=self.src/a.BASE/key
+        b.write_once(self.src,a.BASE/key/"intent.json",b.json_bytes({
+            "acquisition_key":key,"action":"ONE_EXPLICIT_DOWNLOAD_AND_NATIVE_MUX"}))
+        b.write_once(self.src,a.BASE/key/"download-id.txt",b"")
+        return key,base
+
+    def test_one_explicit_legacy_recovery_and_reuse(self):
+        key,base=self.legacy_failure()
+        original={p.name:p.read_bytes() for p in base.iterdir()}
+        video=self.root/"recovered-fixture.mp4"
+        self.fixture(video)
+        def recover_fixture(cmd,**kw):
+            self.assertEqual(kw["cwd"],base/"recovery")
+            shutil.copyfile(video,kw["cwd"]/"source.mp4")
+            kw["stdout"].write((VID+"\\n2\\n").encode())
+            kw["stderr"].write(b"fixture warning")
+            return subprocess.CompletedProcess(cmd,0)
+        with patch.object(a.importlib.util,"find_spec",return_value=True), \
+             patch.object(a.subprocess,"run",side_effect=recover_fixture) as call:
+            with self.assertRaisesRegex(b.BatchError,"RECOVERY_CONSENT_REQUIRED"):
+                a.recover(self.src,key)
+            with self.assertRaisesRegex(b.BatchError,"UNSEALED_NO_REPLAY"):
+                a.acquire(self.src,key,confirmed=True)
+            result=a.recover(self.src,key,confirmed=True)
+            self.assertEqual(result["status"],"ACQUISITION_RECEIPT_SEALED")
+            with self.assertRaisesRegex(b.BatchError,"RECOVERY_ALREADY_ATTEMPTED"):
+                a.recover(self.src,key,confirmed=True)
+            self.assertFalse(a.acquire(self.src,key)["new_network_download_performed"])
+            self.assertEqual(call.call_count,1)
+        self.assertEqual({name:(base/name).read_bytes() for name in original},original)
+        self.assertFalse((base/"receipt.json").exists())
+        self.assertEqual(a.resolve(self.src,key,video=VID)["visual"]["path"],
+                         (a.BASE/key/"recovery"/"source.mp4").as_posix())
+        self.assertEqual(a.existing_default_receipt_key(self.src,VID,
+            max_bytes=4*1024**2,min_height=100),key)
+        self.assertEqual(s.recheck(self.src,a.resolve(self.src,key,video=VID)),
+                         a.resolve(self.src,key,video=VID))
+        (base/"download-id.txt").write_bytes(b"changed")
+        with self.assertRaises(b.BatchError):
+            a.verify(self.src,key)
+
+    def test_failed_recovery_never_replays_or_mutates_original(self):
+        key,base=self.legacy_failure()
+        original={p.name:p.read_bytes() for p in base.iterdir()}
+        def fail(cmd,**kw):
+            kw["stderr"].write(b"recovery failed")
+            return subprocess.CompletedProcess(cmd,9)
+        with patch.object(a.importlib.util,"find_spec",return_value=True), \
+             patch.object(a.subprocess,"run",side_effect=fail) as call:
+            with self.assertRaisesRegex(b.BatchError,"DOWNLOAD_FAILED_NO_REPLAY"):
+                a.recover(self.src,key,confirmed=True)
+            with self.assertRaisesRegex(b.BatchError,"RECOVERY_ALREADY_ATTEMPTED"):
+                a.recover(self.src,key,confirmed=True)
+            with self.assertRaisesRegex(b.BatchError,"UNSEALED_NO_REPLAY"):
+                a.acquire(self.src,key,confirmed=True)
+            self.assertEqual(call.call_count,1)
+        self.assertEqual({name:(base/name).read_bytes() for name in original},original)
+        self.assertEqual(a.download_result(self.src,a.BASE/key/"recovery")["returncode"],9)
+        self.assertFalse((base/"recovery"/"receipt.json").exists())
+
+    def test_recovery_rejects_existing_media_and_sealed_receipt(self):
+        key,base=self.legacy_failure()
+        with patch.object(a.subprocess,"run") as call:
+            (base/"source.mp4").write_bytes(b"partial")
+            with self.assertRaisesRegex(b.BatchError,"FAILED_EVIDENCE_SCOPE"):
+                a.recover(self.src,key,confirmed=True)
+            (base/"source.mp4").unlink()
+            (base/"receipt.json").write_bytes(b"sealed")
+            with self.assertRaisesRegex(b.BatchError,"FAILED_EVIDENCE_SCOPE"):
+                a.recover(self.src,key,confirmed=True)
+            call.assert_not_called()
+        self.assertFalse((base/"recovery").exists())
+
     def test_long_plan_bounded(self):
         for duration in (3600000,86400000):
             policy=v.policy_for(duration,1000,3000,v.MAX_DECODED,512*1024**2,3600)
