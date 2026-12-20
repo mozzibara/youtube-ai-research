@@ -9112,3 +9112,59 @@ No new schema for the original acquisition plan or existing receipt, no
 change to acquisition key, 1080p selection, stream-copy mux, model or OCR.
 Regression cases use mocked downloader and existing local test fixtures;
 candidate CI acceptance remains required. No actual download performed.
+
+## 2026-12-20 — CI #429 independent acceptance and acquisition recovery integration
+
+- CI #429 (run 50634160651, pull_request, attempt 1) SUCCESS:
+  Windows job 156239593244: 967/967 passed, 1076.445s;
+  Ubuntu job 156239593250: 957 passed, ten expected Windows-only skips,
+  126.016s. No failures/errors. Public audit job 156239509103:
+  PUBLIC_SNAPSHOT_PASS files=202 violations=0. Compilation, required
+  FFmpeg encoders and WP4/WP5/Phase 5D/5E/5F preflights passed.
+  Six additional regression cases versus CI #426, all passed on both OSes:
+  stderr/exit preservation, modern evidence/CLI consent and tamper check,
+  timeout fail-closed, legacy one-shot recovery/reuse, failed recovery
+  no replay/original preservation, existing media/receipt refusal.
+  Prior 1080p cap, legacy UHD reuse, native mux, consent and two-pass
+  synthetic fixture regressions passed. No new regression defect found.
+- Raw WP5_OFFLINE_ACCEPTANCE JSON independently SHA-256 recomputed:
+  Windows 2ae88d9999c63912893761021eddabd48086b6f2057c02cece92fcfbfd5365a6
+  Ubuntu 48fe5a9e89d2fab22311e0650c80ac3d594a5283861b140951a2975886379dd3
+  Both exact matches, run/head/checkout/attempt match. Windows nine
+  native checks true, eleven evidence groups (six native faults,
+  four journal crashes, two owned-job cases); Linux journal process
+  kill true. Both required_platform_evidence_complete true. Structural
+  synthetic evidence only. model_requests 0, provider usage UNKNOWN,
+  LIVE_EXECUTION_AUTHORIZED false, RELEASE_READY false, HOLD.
+- Tested head aacff41b1383ab7e87249fefcc03006ac9e3d407;
+  CI merge checkout f87e0de26bb5b183afd46dbfdd361cfdc2400550;
+  identical tree d717de79df5bbc67c11fff640dbf3eb6c02f27d3.
+  Owner authorized PR #35 merge; actual Main merge
+  3ae82dc1b7aa366bd9ff80eca5da88a56afe9b15 (2026-12-20 14:25:32 UTC).
+  Independently checked merged tree equals tested tree, zero file
+  differences. No additional product or test change after acceptance.
+  https://github.com/mozzibara/youtube-ai-research/actions/runs/50634160651
+  https://github.com/mozzibara/youtube-ai-research/pull/35
+- New current README archive YTR_LEAN_FINAL_CI429_PS1:
+  ytr-personal-final-ci429.ps1, 17920 ASCII/LF bytes, SHA-256
+  58ddb0eea7ca47e0acd2612529bc65c591f453e3d4e0b24d3c72cbcd069de3c8.
+  Prior CI #424 archive independently checked; only Pin and Tree
+  lines changed. Pin aacff41b1383ab7e87249fefcc03006ac9e3d407, tree
+  d717de79df5bbc67c11fff640dbf3eb6c02f27d3. Historical archives unchanged.
+  README restore instructions now check the actual saved file and avoid
+  interactive standalone else (observed owner restoration error).
+  Static launcher verification only; no new Windows execution.
+- Actual first-download stderr cannot be recovered retrospectively.
+  Owner's yt-dlp/EJS upgrade and metadata probe are recorded above;
+  actual new 1080p acquisition and explicit recovery remain unverified.
+  Preserve private failed evidence and require separate recovery approval.
+  No actual acquisition, AGY/ACP, OCR, user video encoding, product export
+  or release change performed. Existing v0.1.0 Release remains intact.
+
+Decision: CI429_OFFLINE_ACCEPTED; PR35_MAIN_MERGED;
+DOWNLOAD_DIAGNOSTICS_AND_SINGLE_RECOVERY_OFFLINE_ACCEPTED;
+LAUNCHER_REPINNED_STATIC; NO_NEW_REGRESSION_DEFECT.
+The merged Main and administrative documentation snapshot have separate
+automatic CI. This record is not a new executable pin. Final integrated
+Main acceptance is pending; do not recursively repin documentation.
+No new live execution authority; legacy release HOLD remains.
