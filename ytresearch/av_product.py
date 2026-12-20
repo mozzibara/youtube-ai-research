@@ -597,7 +597,10 @@ def main(argv=None):
     acquire = sub.add_parser("acquire")
     acquire.add_argument("--root",required=True)
     acquire.add_argument("--key",required=True)
-    acquire.add_argument("--confirm-download",action="store_true")
+    consent = acquire.add_mutually_exclusive_group()
+    consent.add_argument("--confirm-download",action="store_true")
+    consent.add_argument("--confirm-recovery",action="store_true",
+                         help="One recovery of an exact failed key; confirm previous downloader has stopped")
     local = sub.add_parser("run")
     local.add_argument("--root",required=True)
     local.add_argument("--source-root",required=True)
@@ -628,7 +631,10 @@ def main(argv=None):
             else:
                 result = a.plan(root,**args)
         elif command == "acquire":
-            result = a.acquire(args["root"],args["key"],confirmed=args["confirm_download"])
+            if args["confirm_recovery"]:
+                result = a.recover(args["root"],args["key"],confirmed=True)
+            else:
+                result = a.acquire(args["root"],args["key"],confirmed=args["confirm_download"])
         else:
             result = run(**args)
     except Exception as exc:
