@@ -148,6 +148,37 @@ class AcquisitionAndLongVideo(unittest.TestCase):
         self.assertFalse((base/"receipt.json").exists())
         self.assertFalse((base/"recovery").exists())
 
+    def test_modern_failure_recovery_evidence_and_cli_consent(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        key=self.plan()["acquisition_key"]
+        base=self.src/a.BASE/key
+        def fail(cmd,**kw):
+            kw["stderr"].write(b"fixture")
+            return subprocess.CompletedProcess(cmd,5)
+        with patch.object(a.importlib.util,"find_spec",return_value=True), \
+             patch.object(a.subprocess,"run",side_effect=fail):
+            with self.assertRaisesRegex(b.BatchError,"DOWNLOAD_FAILED_NO_REPLAY"):
+                a.acquire(self.src,key,confirmed=True)
+        before={p.name:p.read_bytes() for p in base.iterdir()}
+        with patch.object(a,"recover",return_value={"status":"fixture"}) as recover, \
+             redirect_stdout(StringIO()):
+            self.assertEqual(p.main(["acquire","--root",str(self.src),
+                                    "--key",key,"--confirm-recovery"]),0)
+            recover.assert_called_once_with(str(self.src),key,confirmed=True)
+        with patch.object(a.importlib.util,"find_spec",return_value=True), \
+             patch.object(a.subprocess,"run",side_effect=fail) as call:
+            (base/"download-stderr.txt").write_bytes(b"tampered")
+            with self.assertRaisesRegex(b.BatchError,"DIAGNOSTICS_CHANGED"):
+                a.recover(self.src,key,confirmed=True)
+            call.assert_not_called()
+            (base/"download-stderr.txt").write_bytes(before["download-stderr.txt"])
+            with self.assertRaisesRegex(b.BatchError,"DOWNLOAD_FAILED_NO_REPLAY"):
+                a.recover(self.src,key,confirmed=True)
+            self.assertEqual(call.call_count,1)
+        self.assertEqual({name:(base/name).read_bytes() for name in before},before)
+        self.assertEqual(a.download_result(self.src,a.BASE/key/"recovery")["returncode"],5)
+
     def test_timeout_preserves_diagnostics_but_blocks_recovery(self):
         key=self.plan()["acquisition_key"]
         def timeout(cmd,**kw):
