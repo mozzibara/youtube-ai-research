@@ -49,7 +49,7 @@ def existing_default_receipt_key(root, video, *, max_bytes=s.MAX_BYTES, min_heig
                 "max_bytes":max_bytes,"max_height":height,"min_height":min_height,
                 "timeout_seconds":3600,"format_policy":"MP4_M4A_NATIVE_MUX_V1"}
         key = b.digest(b.json_bytes(body))
-        if b.safe_path(root,BASE/key/"receipt.json").exists():
+        if receipt_base(root,BASE/key) is not None:
             return key
     return None
 
@@ -130,49 +130,173 @@ def receipt(root, base, obj, key):
             "network_download_performed":True,"model_requests":0}
 
 
+def receipt_base(root, base):
+    # Keep legacy receipt and source paths unchanged. A recovery has its own
+    # directory and may be resolved only when its new receipt is sealed.
+    if b.safe_path(root,base/"receipt.json").exists():
+        return base
+    recovered = base/"recovery"
+    if b.safe_path(root,recovered/"receipt.json").exists():
+        return recovered
+    return None
+
+
+def download_result(root, base):
+    """Verify private diagnostic bytes; old receipts predate these files."""
+    log = b.safe_path(root,base/"download-stderr.txt")
+    result = b.safe_path(root,base/"download-result.json")
+    if not log.exists() and not result.exists():
+        return None
+    obj = b.parse_json(b.read_bytes(result))
+    output = b.safe_path(root,base/"download-id.txt")
+    s.need(isinstance(obj,dict) and set(obj)=={
+        "schema","status","returncode","stderr_sha256","stderr_bytes",
+        "stdout_sha256","stdout_bytes"} and obj["schema"]=="av_download_result_v1"
+        and log.is_file() and output.is_file()
+        and obj["stderr_sha256"]==b.sha(log) and obj["stderr_bytes"]==log.stat().st_size
+        and obj["stdout_sha256"]==b.sha(output) and obj["stdout_bytes"]==output.stat().st_size,
+        "AV_DOWNLOAD_DIAGNOSTICS_CHANGED")
+    return obj
+
+
+def failed_snapshot(root, base, key):
+    # Deliberately narrow: no complete or partial media, no sealed receipt,
+    # no uncertain timeout/spawn failure. Legacy evidence needs explicit owner
+    # confirmation that the previous downloader is no longer running.
+    folder = b.safe_path(root,base)
+    names = {p.name for p in folder.iterdir()} - {"recovery"}
+    legacy = {"plan.json","intent.json","download-id.txt"}
+    modern = legacy | {"download-stderr.txt","download-result.json"}
+    s.need(names in (legacy,modern),"AV_RECOVERY_FAILED_EVIDENCE_SCOPE")
+    files = {name:b.safe_path(root,base/name) for name in sorted(names)}
+    s.need(all(p.is_file() for p in files.values()),"AV_RECOVERY_FAILED_EVIDENCE_SCOPE")
+    expected = b.json_bytes({"acquisition_key":key,"action":"ONE_EXPLICIT_DOWNLOAD_AND_NATIVE_MUX"})
+    s.need(b.digest(b.read_bytes(files["plan.json"]))==key
+           and b.read_bytes(files["intent.json"])==expected
+           and files["download-id.txt"].stat().st_size==0,
+           "AV_RECOVERY_FAILED_EVIDENCE_SCOPE")
+    if names==modern:
+        result = download_result(root,base)
+        s.need(result["status"]=="EXITED" and type(result["returncode"]) is int
+               and result["returncode"]!=0,"AV_RECOVERY_PREVIOUS_EXIT_UNVERIFIED")
+    return {name:{"sha256":b.sha(p),"size_bytes":p.stat().st_size}
+            for name,p in files.items()}
+
+
+def verify_recovery_link(root, base, key):
+    raw = b.read_bytes(b.safe_path(root,base/"recovery"/"recovery.json"))
+    expected = {"schema":"av_acquisition_recovery_v1","acquisition_key":key,
+                "prior_files":failed_snapshot(root,base,key)}
+    s.need(raw==b.json_bytes(expected),"AV_RECOVERY_PRIOR_EVIDENCE_CHANGED")
+
+
 def verify(root,key):
     root,base,obj = load(root,key)
-    raw = b.read_bytes(b.safe_path(root,base/"receipt.json"))
-    actual = receipt(root,base,obj,key)
+    selected = receipt_base(root,base)
+    s.need(selected is not None,"AV_ACQUISITION_RECEIPT_MISSING")
+    if selected!=base:
+        verify_recovery_link(root,base,key)
+    diagnostics = download_result(root,selected)
+    if selected!=base or diagnostics is not None:
+        s.need(diagnostics is not None and diagnostics["status"]=="EXITED"
+               and type(diagnostics["returncode"]) is int and diagnostics["returncode"]==0,
+               "AV_DOWNLOAD_DIAGNOSTICS_CHANGED")
+    raw = b.read_bytes(b.safe_path(root,selected/"receipt.json"))
+    actual = receipt(root,selected,obj,key)
     s.need(raw==b.json_bytes(actual),"AV_ACQUISITION_RECEIPT_CHANGED")
     return actual
 
 
-def acquire(root,key,*,confirmed=False):
-    root,base,obj = load(root,key)
-    if b.safe_path(root,base/"receipt.json").exists():
-        result = verify(root,key)
-        return {"status":"ACQUISITION_REUSED","receipt":result,
-                "new_network_download_performed":False,"model_requests":0}
-    s.need(confirmed is True,"AV_EXPLICIT_DOWNLOAD_CONSENT_REQUIRED")
-    # Legacy sealed receipts remain valid; unsealed >1080p plans cannot download.
+def preflight(root, base, obj):
     s.need(obj["max_height"]<=s.NEW_YOUTUBE_MAX_HEIGHT,"AV_NEW_DOWNLOAD_HEIGHT_LIMIT")
     s.need(importlib.util.find_spec("yt_dlp") is not None,"AV_YTDLP_NOT_INSTALLED")
     ffmpeg = shutil.which("ffmpeg")
     s.need(ffmpeg is not None,"AV_FFMPEG_REQUIRED")
-    cwd = b.safe_path(root,base)
     # Conservative free-space estimate for input streams + mux output.
-    # Not a filesystem quota, and concurrent writers can consume space.
-    s.need(shutil.disk_usage(cwd).free >= 2*obj["max_bytes"],"AV_DISK_HEADROOM")
-    s.need({p.name for p in cwd.iterdir()}=={"plan.json"},"AV_ACQUISITION_UNSEALED_NO_REPLAY")
+    s.need(shutil.disk_usage(b.safe_path(root,base)).free >= 2*obj["max_bytes"],
+           "AV_DISK_HEADROOM")
+    return ffmpeg
+
+
+def download_once(root, base, obj, key, ffmpeg, *, recovery=False):
+    cwd = b.safe_path(root,base)
+    before = {"recovery.json"} if recovery else {"plan.json"}
+    s.need({p.name for p in cwd.iterdir()}==before,"AV_ACQUISITION_UNSEALED_NO_REPLAY")
     intent = b.safe_path(root,base/"intent.json")
     with intent.open("xb") as handle:
         handle.write(b.json_bytes({"acquisition_key":key,"action":"ONE_EXPLICIT_DOWNLOAD_AND_NATIVE_MUX"}))
         handle.flush()
         b.os.fsync(handle.fileno())
-    with b.safe_path(root,base/"download-id.txt").open("xb") as output:
-        proc = subprocess.run(command(obj,ffmpeg),cwd=cwd,stdin=subprocess.DEVNULL,
-                              stdout=output,stderr=subprocess.DEVNULL,
-                              timeout=obj["timeout_seconds"],check=False)
-        output.flush()
-        b.os.fsync(output.fileno())
-    s.need(proc.returncode==0,"AV_DOWNLOAD_FAILED_NO_REPLAY")
-    s.need({p.name for p in cwd.iterdir()}=={"plan.json","intent.json","download-id.txt","source.mp4"},
-           "AV_DOWNLOAD_UNEXPECTED_ARTIFACTS")
+    out_path = b.safe_path(root,base/"download-id.txt")
+    err_path = b.safe_path(root,base/"download-stderr.txt")
+    status,code = "NOT_STARTED",None
+    try:
+        with out_path.open("xb") as output, err_path.open("xb") as errors:
+            try:
+                proc = subprocess.run(command(obj,ffmpeg),cwd=cwd,stdin=subprocess.DEVNULL,
+                                      stdout=output,stderr=errors,
+                                      timeout=obj["timeout_seconds"],check=False)
+                status,code = "EXITED",proc.returncode
+            except subprocess.TimeoutExpired:
+                status = "TIMEOUT"
+                raise
+            except OSError:
+                status = "SPAWN_OR_IO_ERROR"
+                raise
+            except KeyboardInterrupt:
+                status = "INTERRUPTED"
+                raise
+            finally:
+                for handle in (output,errors):
+                    handle.flush()
+                    b.os.fsync(handle.fileno())
+    finally:
+        if out_path.is_file() and err_path.is_file():
+            b.write_once(root,base/"download-result.json",b.json_bytes({
+                "schema":"av_download_result_v1","status":status,"returncode":code,
+                "stderr_sha256":b.sha(err_path),"stderr_bytes":err_path.stat().st_size,
+                "stdout_sha256":b.sha(out_path),"stdout_bytes":out_path.stat().st_size}))
+    s.need(code==0,"AV_DOWNLOAD_FAILED_NO_REPLAY")
+    s.need({p.name for p in cwd.iterdir()}==before | {
+        "intent.json","download-id.txt","download-stderr.txt","download-result.json","source.mp4"},
+        "AV_DOWNLOAD_UNEXPECTED_ARTIFACTS")
     rec = receipt(root,base,obj,key)
+    if recovery:
+        verify_recovery_link(root,base.parent,key)
     b.write_once(root,base/"receipt.json",b.json_bytes(rec))
     return {"status":"ACQUISITION_RECEIPT_SEALED","receipt":verify(root,key),
             "new_network_download_performed":True,"model_requests":0}
+
+
+def acquire(root,key,*,confirmed=False):
+    root,base,obj = load(root,key)
+    if receipt_base(root,base) is not None:
+        result = verify(root,key)
+        return {"status":"ACQUISITION_REUSED","receipt":result,
+                "new_network_download_performed":False,"model_requests":0}
+    s.need(confirmed is True,"AV_EXPLICIT_DOWNLOAD_CONSENT_REQUIRED")
+    ffmpeg = preflight(root,base,obj)
+    return download_once(root,base,obj,key,ffmpeg)
+
+
+def recover(root,key,*,confirmed=False):
+    """One separately approved recovery, never an automatic retry."""
+    root,base,obj = load(root,key)
+    s.need(confirmed is True,"AV_EXPLICIT_RECOVERY_CONSENT_REQUIRED")
+    target = b.safe_path(root,base/"recovery")
+    s.need(not target.exists(),"AV_RECOVERY_ALREADY_ATTEMPTED")
+    prior = failed_snapshot(root,base,key)
+    ffmpeg = preflight(root,base,obj)
+    # Exclusive directory creation consumes the one recovery slot, even if
+    # interrupted before the child starts. No original file is moved/deleted.
+    try:
+        target.mkdir()
+    except FileExistsError:
+        raise b.BatchError("AV_RECOVERY_ALREADY_ATTEMPTED") from None
+    b.write_once(root,base/"recovery"/"recovery.json",b.json_bytes({
+        "schema":"av_acquisition_recovery_v1","acquisition_key":key,"prior_files":prior}))
+    verify_recovery_link(root,base,key)
+    return download_once(root,base/"recovery",obj,key,ffmpeg,recovery=True)
 
 
 def resolve(root,key,*,video):
