@@ -9086,3 +9086,29 @@ implicitly prepare chunks or submit to AGY. No actual download or
 recovery execution approved in this development action.
 CI #426 offline baseline remains historical accepted evidence; new
 candidate requires regression acceptance before launcher repin/merge.
+
+### Limited acquisition maintenance candidate
+
+New acquisitions preserve download-stderr.txt and download-result.json
+(private raw stderr; actual process returncode or null for no observed exit,
+status, stdout/stderr byte counts and SHA-256). Both streams are flushed;
+diagnostic metadata is created before success/receipt checks. Legacy sealed
+receipts remain valid without new diagnostics. No raw stderr is published.
+
+One separate acquisition-only operation:
+`python -B -m ytresearch.av_product acquire --root <source-root> --key <failed-key> --confirm-recovery`.
+The operator must first establish that the previous downloader has stopped.
+Only the exact known empty-stdout, no-media, unsealed failure layout is
+eligible (legacy three files or modern verified nonzero process exit plus
+diagnostics). Timeout, unknown exit, partial/completed media, sealed receipt,
+tampered evidence or an existing recovery slot block this operation.
+An exclusive recovery subdirectory consumes the single recovery slot.
+Original file bytes are retained and their SHA-256/size recorded in
+recovery/recovery.json, then checked before new receipt sealing and reuse.
+Recovery creates separate source, intent, stdout/stderr, result and receipt
+files; ordinary acquire/resolve and default URL lookup reuse a verified
+recovery receipt without another download. No replay on recovery failure.
+No new schema for the original acquisition plan or existing receipt, no
+change to acquisition key, 1080p selection, stream-copy mux, model or OCR.
+Regression cases use mocked downloader and existing local test fixtures;
+candidate CI acceptance remains required. No actual download performed.
