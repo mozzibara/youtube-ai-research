@@ -9050,3 +9050,39 @@ independently of this append-only administrative record. Any automatic
 CI triggered by this record is separate; no recursive freeze-record
 cycle or redundant development is required absent a concrete failure.
 No new live execution authority; legacy release HOLD unchanged.
+
+## 2026-12-20 — actual CI #424 acquisition failure and environment recovery
+
+Owner restored the exact 17920-byte CI #424 launcher and verified SHA-256
+569e62a39a1bbf19d296d0a48124666ed9586546bff27a8ea4a47761898a274d.
+Owner console confirmed checkout 4f6d86fa7afbc246ad55e9fad53fa9023417167b
+and tree bd3d8d0d7543a0f6c3da8a155d38728611efdb2a. Explicit YES download
+attempt for a new 1080p-capped plan stopped with AV_DOWNLOAD_FAILED_NO_REPLAY.
+No new ACP attempts (0/0), no prepared chunks or sealed receipt reported.
+The private acquisition directory contained plan.json (204 bytes),
+intent.json (144 bytes), empty download-id.txt, no source.mp4 or receipt.
+Do not remove or mutate that evidence. Exact video/key retained privately.
+
+Owner metadata-only probe: Python 3.12.10, Deno 2.9.8, Node 22.23.3,
+FFmpeg/FFprobe present, approximately 258.5 GB free. yt-dlp 2026.10.26
+with EJS 0.8.0 emitted Deno n-challenge TypeError
+a.addOnDisposeCallback is not a function and n-challenge solving failed;
+format selection still succeeded at 2340x1080, exit 0. Existing pip check
+reported no broken requirements. Owner upgraded only yt-dlp[default]
+to 2026.12.12 (EJS 0.9.0); pip check passed. Same metadata-only probe
+selected 2340x1080 (400+140-3 instead of 400+140-1), exit 0, without
+reported challenge warnings. No new actual media download verified.
+1080p height filter passed metadata selection; actual download and visual
+quality remain unverified. Exact first-download cause cannot be recovered:
+frozen av_acquire.py discarded stderr via DEVNULL. Challenge incompatibility
+is a strong candidate, not proved as the original fatal error.
+
+Owner approves narrow maintenance development only: persist private
+downloader stderr and actual process exit status, preserve existing failed
+acquisition bytes and allow one separately confirmed recovery attempt.
+No automatic retry, no existing data deletion, no change to height,
+format, chunk, encoding, OCR, AGY or release policies. Recovery must not
+implicitly prepare chunks or submit to AGY. No actual download or
+recovery execution approved in this development action.
+CI #426 offline baseline remains historical accepted evidence; new
+candidate requires regression acceptance before launcher repin/merge.
