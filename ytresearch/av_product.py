@@ -545,9 +545,71 @@ def manual_auto(root,key,*,chunk_index=None,max_chunks=1):
     return result
 
 
+
+def manual_local_asr(root,base,key,job,results,source_root,model_dir,evidence_sha256):
+    """Explicit one-shot inference or exact sealed evidence reuse; no dispatch."""
+    from . import av_speech as m
+    s.need(bool(source_root) and ((model_dir is None)!=(evidence_sha256 is None)),
+           "AV_LOCAL_ASR_OPTION_SCOPE")
+    s.recheck(source_root,job["source"])
+    context=f.local_asr_base(root,base,key,job,results)
+    binding=context["binding"]
+    folder=base/"local-asr"
+    evidence_path=folder/"evidence.json"
+    intent_path=folder/"intent.json"
+    if model_dir is not None:
+        s.need(not b.safe_path(root,folder).exists(),"AV_LOCAL_ASR_ATTEMPT_EXISTS_NO_REPLAY")
+        model=m.local_asr_model(model_dir)
+        pcm,audio=m.local_asr_decode(context["media"],binding["duration_ms"])
+        s.need(b.sha(context["media"])==binding["media_sha256"],"AV_LOCAL_ASR_MEDIA_CHANGED")
+        b.safe_path(root,folder).mkdir(parents=True,exist_ok=False)
+        intent={"schema":"av_local_asr_intent_v1","binding":binding,
+                "model":model,"config":m.LOCAL_ASR_CONFIG,"audio":audio}
+        b.write_once(root,intent_path,b.json_bytes(intent))
+        try:
+            segments,language=m.local_asr_infer(b.safe_root(model_dir),pcm)
+            s.need(m.local_asr_model(model_dir)==model,"AV_LOCAL_ASR_MODEL_CHANGED")
+            evidence={"schema":m.LOCAL_ASR_SCHEMA,"binding":binding,"model":model,
+                      "config":m.LOCAL_ASR_CONFIG,"audio":audio,
+                      "segments":segments,"language":language}
+            m.local_asr_validate(evidence,binding)
+            s.recheck(source_root,job["source"])
+            s.need(f.local_asr_base(root,base,key,job,manual_results(root,[results[0][0]]))["binding"]
+                   ==binding,"AV_LOCAL_ASR_BASE_CHANGED")
+            raw=b.json_bytes(evidence)
+            b.write_once(root,evidence_path,raw)
+        except (Exception,KeyboardInterrupt) as exc:
+            b.write_once(root,folder/"failure.json",b.json_bytes({
+                "schema":"av_local_asr_failure_v1","code":b.public_error_code(exc),
+                "retry_authorized":False}))
+            raise
+        runs=1
+    else:
+        s.need(m.sha(evidence_sha256),"AV_LOCAL_ASR_EVIDENCE_DIGEST")
+        raw=b.read_bytes(b.safe_path(root,evidence_path),limit=m.LIMIT)
+        s.need(b.digest(raw)==evidence_sha256,"AV_LOCAL_ASR_EVIDENCE_CHANGED")
+        evidence=m.local_asr_validate(m.strict_json(raw),binding)
+        s.need(raw==b.json_bytes(evidence),"AV_LOCAL_ASR_EVIDENCE_CANONICAL")
+        intent={"schema":"av_local_asr_intent_v1","binding":binding,
+                "model":evidence["model"],"config":evidence["config"],"audio":evidence["audio"]}
+        s.need(b.read_bytes(b.safe_path(root,intent_path),limit=m.LIMIT)==b.json_bytes(intent)
+               and not b.safe_path(root,folder/"failure.json").exists(),"AV_LOCAL_ASR_INTENT_BINDING")
+        runs=0
+    result=f.build_local_asr(root,base,context,raw)
+    result.update(local_asr_inference_runs=runs,local_asr_review_required=True,
+                  new_agy_attempts=0,new_ocr_calls=0,new_frame_extractions=0)
+    return result
+
+
 def manual_export(root,key,*,local_visual_root=None,local_visual_job=None,
-                  source_root=None,paddle_root=None,gap_ocr=False,gap_ocr_cached_only=False):
+                  source_root=None,paddle_root=None,gap_ocr=False,gap_ocr_cached_only=False,
+                  local_asr_model_dir=None,local_asr_evidence=None):
     root,base,job,chunks=manual_load(root,key)
+    if local_asr_model_dir is not None or local_asr_evidence is not None:
+        s.need(not any((local_visual_root,local_visual_job,paddle_root,gap_ocr,gap_ocr_cached_only)),
+               "AV_LOCAL_ASR_OPTION_SCOPE")
+        return manual_local_asr(root,base,key,job,manual_results(root,chunks),
+                                source_root,local_asr_model_dir,local_asr_evidence)
     s.need(bool(local_visual_root)==bool(local_visual_job),"AV_MANUAL_SUPPLEMENT_INPUT")
     s.need(not gap_ocr_cached_only or (gap_ocr and not paddle_root),
            "AV_GAP_CACHED_ONLY_SCOPE")

@@ -1888,6 +1888,7 @@ def local_asr_model(model_dir):
     root = b.safe_root(model_dir)
     raw = b.read_bytes(b.safe_path(root, "ytr-asr-model.json"), limit=LIMIT)
     manifest = strict_json(raw)
+    s.need(raw==b.json_bytes(manifest),"AV_LOCAL_ASR_MODEL_MANIFEST_CANONICAL")
     s.need(set(manifest) == {"schema","model","revision","files","versions"}
            and manifest["schema"] == LOCAL_ASR_MODEL_SCHEMA
            and manifest["model"] == "Systran/faster-whisper-large-v3"
@@ -1978,7 +1979,9 @@ def local_asr_validate(evidence,binding):
            "AV_LOCAL_ASR_EVIDENCE_BINDING")
     model=evidence["model"]
     s.need(isinstance(model,dict) and set(model)=={"manifest","manifest_sha256"}
-           and sha(model["manifest_sha256"]),"AV_LOCAL_ASR_MODEL_EVIDENCE")
+           and sha(model["manifest_sha256"])
+           and model["manifest_sha256"]==b.digest(b.json_bytes(model["manifest"])),
+           "AV_LOCAL_ASR_MODEL_EVIDENCE")
     manifest=model["manifest"]
     s.need(isinstance(manifest,dict) and set(manifest)=={"schema","model","revision","files","versions"}
            and manifest["schema"]==LOCAL_ASR_MODEL_SCHEMA
