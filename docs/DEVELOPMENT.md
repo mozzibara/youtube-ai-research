@@ -9490,3 +9490,93 @@ against independent reference before declaring speech quality accepted.
 
 Decision: LOCAL_ASR_SCOPE_APPROVED; LOCAL_ASR_IMPLEMENTATION_CANDIDATE;
 OFFLINE_REGRESSION_PENDING; ACTUAL_ASR_EXECUTION_NOT_AUTHORIZED.
+
+### 2026-12-21 — CI #436 independent acceptance, PR #36 merge and minimal ASR operation
+
+- CI #436, run 50705484248, pull_request attempt 1, SUCCESS.
+  Windows job 156464049864: 973/973 passed, 511.613s.
+  Ubuntu job 156464049785: 963 passed, ten expected Windows-only
+  skips, 157.813s. Zero failures/errors. All six added local-ASR
+  tests passed individually on both platforms. Compilation, FFmpeg
+  encoders and WP4/WP5/Phase 5D/5E/5F preflights passed.
+  Audit job 156463915971: PUBLIC_SNAPSHOT_PASS files=202 violations=0.
+  Historical PR31-only scope stage skipped by condition; independently
+  compared approved nine-file change set (+799/-4), no new files,
+  default dependency or workflow changes. No new regression defect.
+  https://github.com/mozzibara/youtube-ai-research/actions/runs/50705484248
+- Raw WP5_OFFLINE_ACCEPTANCE independently SHA-256 recomputed:
+  Windows 6afdc6fb20af41360e17fea1cb884ac2cc33dea7b7f7f79ca85ae0547da03a52
+  Ubuntu ac8459521b27467a69a99bbd80abb1a0a7364e3ed1dd457cd6260d6d1c46a620
+  Both match logged digest, run/head/checkout/attempt match.
+  Required platform evidence complete; Windows nine true checks,
+  eleven structural evidence groups; Ubuntu journal_process_kill true.
+  Model requests 0, provider usage UNKNOWN, LIVE_EXECUTION_AUTHORIZED
+  false, RELEASE_READY false, release HOLD. ASR tests synthetic/mock,
+  not real acoustic inference or real AAC PTS/resampling acceptance.
+- Tested head 6b7630d70deda190b0255c9dd8281c826eb74e09;
+  checkout 08d2b122c722fc0b2b1eac26c05a46ef189fa0e9; common tree
+  54c42e71109e7b5df6fd530cd119cad052ee3316.
+  Owner authorized PR #36 merge. Main merge
+  0fe2e43cca6e3f04c3e908fd246bd14b9d375c24 (2026-12-21 01:30:10 UTC).
+  Verified exact tested tree, zero file differences.
+  https://github.com/mozzibara/youtube-ai-research/pull/36
+  Keep CI436 head/tree as explicit ASR candidate execution pin; no
+  ordinary launcher change, no recursive repin to documentation commit.
+  Main integrated regression is tracked separately before local inference.
+
+Minimal operation (procedure selected, not executed):
+1. Read-only owner hardware/Python preflight: CPU architecture/cores,
+   total/available RAM and disk, GPU inventory (CPU remains selected),
+   Python 3.12 x64, existing package versions and pip check, clean
+   tracked Git status. Confirm free storage and CPU int8 availability
+   before inference; suggested practical floor 16 GiB RAM and 10 GiB
+   free space, not proven minimum or guarantee. If insufficient, stop.
+2. Fetch and verify exact CI436 pin/tree and integrated Main acceptance.
+   Preserve existing .venv and CI429 launcher. Prefer a separate private
+   ASR virtual environment outside repository using existing Python 3.12.
+   Candidate faster-whisper==1.2.1 with repository requirements-multimodal
+   and compatible wheel dependencies; inspect resolver plan and pin
+   resolved versions, pip check, import PyAV/NumPy/CTranslate2/tokenizers/
+   faster_whisper; require int8 in supported CPU compute types.
+   No unreviewed package upgrades or silent GPU/model fallback.
+3. Separate approved environment preparation only: download the five
+   files at exact Systran/faster-whisper-large-v3 revision recorded above,
+   stage outside Git; approximately 3.09 GB model. Use staging separate
+   from final flat directory (exclude downloader cache, README and
+   metadata). Verify expected upstream revision and available upstream
+   file digests, record actual sizes/hashes; generate canonical local
+   ytr-asr-model.json using existing research_batch.json_bytes and exact
+   installed versions. Verify using local_asr_model. Archive pip freeze
+   privately. Model loading/profile preflight only, no transcribe call.
+4. Before consuming the ASR slot, use existing manual_load/manual_results,
+   av_source.recheck and av_bundle.local_asr_base to verify original
+   captured PARTIAL, base export manifest/artifacts, source/chunk hashes
+   and timing. Run existing local_asr_decode only for the approved clip
+   (no acoustic inference or file creation); verify PCM metadata,
+   contiguous PTS and audio duration. This is an optional read-only
+   technical preflight before the single inference, not model replay.
+   Stop for any actual defect, preserve all evidence.
+5. After explicit separate owner approval, run exact pinned
+   extract-export JOB --root ROOT --source-root SOURCE_ROOT
+   --local-asr-model-dir MODEL_DIR once. No normal Launcher invocation.
+   Set Hugging Face offline mode after staging; no network model fetch,
+   new AGY/OCR, video download, video encoding or frame extraction.
+   Existing one 200300-ms captured PARTIAL window only; no existing
+   local-asr attempt directory allowed. No replay if slot exists.
+6. Validate sealed ASR evidence and new manifest, exact hashes of
+   original export and retained visual artifacts, source/response
+   binding and remaining MISSING intervals. If evidence sealed but
+   export failed, only consider exact digest-bound --local-asr-evidence
+   after inspecting cause and output state; no new inference and no
+   deletion. Damaged/unsealed destination requires review, not clobber.
+   Independently listen and evaluate against actual reference with
+   existing speech metrics; normalized CER target <=0.10, raw CER/WER,
+   omissions, invented speech and timing separately. Keep REVIEW_REQUIRED
+   and prior visual/table defects; no automatic quality promotion.
+
+Decision: CI436_OFFLINE_ACCEPTED; PR36_MAIN_MERGED;
+LOCAL_ASR_MINIMAL_OPERATION_SELECTED; ACTUAL_ASR_RUNTIME_UNVERIFIED;
+ACTUAL_ASR_EXECUTION_NOT_AUTHORIZED.
+No model/package download or installation, new inference, media changes,
+provider call, OCR or Export performed here. Historical CI431 freeze,
+CI429 launcher, original evidence and release assets preserved.
