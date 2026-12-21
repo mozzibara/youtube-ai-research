@@ -9303,3 +9303,43 @@ product path. No new download, encoding, frame extraction, AGY, OCR,
 speech inference or product Export in this investigation. No private
 video ID, acquisition/job IDs, local paths, raw logs or transcript
 published here. Release HOLD remains; no additional live authority.
+
+### 2026-12-21 — existing ACP evidence-chain investigation closed
+
+Owner returned read-only diagnostic ytr_ci429_acp_audio_readonly_v1:
+39/39 checks passed, 15/15 existing files unchanged by size and SHA-256.
+Job/acquisition/media/prompt/attempt/session/send/sent/capture/turn/
+incoming/export manifest links verified. Source and chunk byte-identical.
+AGY CLI 1.6.0, requested gemini-4-carbon/high; same-session config
+readback candidate match only. Advertised audio/image/embeddedContext
+all true; native MP4 support UNKNOWN. No provider effective model proof.
+
+Request ID 3, 13486563 bytes recorded and written locally (equal).
+Request digest recorded, outgoing full frame not retained and digest
+not independently reconstructed. Pinned code embeds entire MP4;
+provider-received media hash and actual audio availability UNKNOWN.
+Capture: 88 frames, 17 agent message chunks, 64 ignored thought chunks,
+six other updates, one end_turn response; session and message sequence
+consistent, owned child stopped, no format recovery. Reconstructed
+agent message, incoming and exported response 172024 bytes, identical
+SHA-256 2c00277763ef11ac6478fbcb43fc62d1191edb1798bff12613ba559a7537434c.
+Existing stderr empty (0 bytes). No local capture/export response loss
+identified. Empty stderr and audio capability do not prove decoding.
+
+Response explicitly reports no audio access, 1-fps sampled visuals,
+one speech MISSING interval 0..200300 ms and 91 visual events.
+This is model-reported limitation, not provider telemetry. Client MP4
+decode, provider preprocessing, model context or inaccurate self-report
+remain unresolved; AV1 causation not proved. No concrete local code
+defect found in checked path. Prior UHD speech range is not a controlled
+codec comparison. No need to repeat local evidence-chain investigation
+absent new evidence or a concrete inconsistency.
+
+Decision: LOCAL_EVIDENCE_CHAIN_VERIFIED_AUDIO_ROOT_CAUSE_UNRESOLVED;
+LOCAL_EVIDENCE_INTEGRITY_REVIEW_CLOSED; EXTRACTION_QUALITY_ACCEPTANCE_FAIL.
+No new AGY/ACP, download, encoding, OCR, ASR or Export; zero product
+files written in diagnostic. Preserve CI #431 freeze, launcher pin,
+existing original/captured/export evidence and release HOLD.
+Owner requests source inventory and minimal local ASR integration design,
+not actual inference or new model dispatch. No private identifiers,
+session tokens, raw logs or transcript published.
