@@ -9,5 +9,9 @@ Initial single missing clip only within remaining research attempts;
 explicit owner execution. No actual submission during development.
 Preserve legacy fences, historical policy, budget and records. No legacy
 settlement or provider usage claim. Existing 29 mutable paths, R01-R06,
-no new modules/dependencies or security/independent regression gates.
+no new modules or security/independent regression gates. The owner-approved
+LOCAL_ASR_MINIMAL_SUPPLEMENT_V1 exception in FINAL_SCOPE_V9 permits only
+explicit optional faster-whisper/CTranslate2 local runtime and existing
+module/CLI extension; no default dependency, new inference during development,
+AGY replay or automatic fallback.
 Append DEVELOPMENT.md. Main/release only with owner acceptance.

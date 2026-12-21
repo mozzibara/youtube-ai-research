@@ -127,6 +127,9 @@ def add_parsers(sub):
             cmd.add_argument("--local-visual-job",help="Existing local OCR job ID (completed bundle or explicit gap scan)")
             cmd.add_argument("--gap-ocr",action="store_true",help="Only missing visual intervals in returned partial responses; requires existing local scan")
             cmd.add_argument("--gap-ocr-cached-only",action="store_true",help="With --gap-ocr, use saved observations only; no Paddle root, new inference or frame extraction")
+            asr=cmd.add_mutually_exclusive_group()
+            asr.add_argument("--local-asr-model-dir",help="Explicit one-shot local ASR with pinned prepared model directory; no AGY")
+            asr.add_argument("--local-asr-evidence",help="Exact SHA-256 of sealed local ASR evidence; no inference")
             cmd.add_argument("--paired-phase",choices=("prepare","review-a","compare","history","readiness","production-compare",
                                                        "architecture-prepare","architecture-merge","architecture-compare","architecture-readiness",
                                                        "personal-prepare","personal-pre-a","personal-status","personal-v7-prepare"),
@@ -171,7 +174,11 @@ def dispatch(args):
                     local_visual_job=getattr(args,"local_visual_job",None),
                     source_root=args.source_root,paddle_root=getattr(args,"paddle_root",None),
                     gap_ocr=getattr(args,"gap_ocr",False),
-                    gap_ocr_cached_only=getattr(args,"gap_ocr_cached_only",False))
+                    gap_ocr_cached_only=getattr(args,"gap_ocr_cached_only",False),
+                    **({"local_asr_model_dir":args.local_asr_model_dir}
+                       if getattr(args,"local_asr_model_dir",None) is not None else {}),
+                    **({"local_asr_evidence":args.local_asr_evidence}
+                       if getattr(args,"local_asr_evidence",None) is not None else {}))
         elif args.command=="extract-status":
             result=c.progress(args.root,args.job_id)
         elif args.command=="extract-pause":
@@ -184,7 +191,9 @@ def dispatch(args):
             s.need(not any((getattr(args,"local_visual_root",None),
                             getattr(args,"local_visual_job",None),
                             getattr(args,"paddle_root",None),getattr(args,"gap_ocr",False),
-                            getattr(args,"gap_ocr_cached_only",False))),"AV_MANUAL_SUPPLEMENT_SCOPE")
+                            getattr(args,"gap_ocr_cached_only",False),
+                            getattr(args,"local_asr_model_dir",None),
+                            getattr(args,"local_asr_evidence",None))),"AV_MANUAL_SUPPLEMENT_SCOPE")
             if args.paired_phase=="personal-v7-prepare":
                 s.need(args.paired_production_root and args.paired_evidence_root and
                        args.source_root and args.paired_contract_sha256,

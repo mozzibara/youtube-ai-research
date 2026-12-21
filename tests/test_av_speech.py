@@ -1305,5 +1305,111 @@ class PairedOfflineTests(unittest.TestCase):
             fence.expected_workflow(raw+old,"a"*40)
 
 
+
+class LocalASRTests(unittest.TestCase):
+    def model(self):
+        manifest={"schema":m.LOCAL_ASR_MODEL_SCHEMA,"model":"Systran/faster-whisper-large-v3",
+                  "revision":"edaa852ec7e145841d8ffdb056a99866b5f0a478",
+                  "files":{k:{"size_bytes":1,"sha256":"a"*64} for k in m.LOCAL_ASR_FILES},
+                  "versions":{k:"fixture" for k in m.LOCAL_ASR_PACKAGES}}
+        return {"manifest":manifest,"manifest_sha256":m.digest(manifest)}
+
+    def segment(self,start,end,text,**kwargs):
+        return {"start":start,"end":end,"text":text,"avg_logprob":-0.2,
+                "no_speech_prob":0.01,"compression_ratio":1.1,"temperature":0,**kwargs}
+
+    def evidence(self,segments):
+        binding={"duration_ms":1000,"job_id":"a"*64}
+        return {"schema":m.LOCAL_ASR_SCHEMA,"binding":binding,"model":self.model(),
+                "config":dict(m.LOCAL_ASR_CONFIG),"audio":{"sample_rate":16000,
+                "samples":16400,"start_sample":0,"audio_tail_samples":400,"pcm_sha256":"c"*64},
+                "segments":segments,"language":{"language":"ko","language_probability":0.9}}
+
+    def row(self,start,end,state,text=""):
+        return {"type":"SPEECH","time_ms":start,"start_ms":start,"end_ms":end,
+                "state":state,"text":text,"chunk":1,"precision_ms":100,"response_sha256":"b"*64}
+
+    def test_local_asr_gap_projection_preserves_original_and_uncertainty(self):
+        base=[self.row(0,100,"SPEECH","existing"),self.row(100,1000,"MISSING")]
+        evidence=self.evidence([self.segment(0.05,0.15,"crosses boundary"),
+            self.segment(0.2,0.4," raw candidate "),self.segment(0.5,0.6,"uncertain",avg_logprob=-1.1),
+            self.segment(0.9,1.01,"crosses video end")])
+        m.local_asr_validate(evidence,evidence["binding"])
+        result,metrics=m.local_asr_project(base,evidence,"d"*64)
+        self.assertEqual(result[0],base[0])
+        self.assertEqual([(r["start_ms"],r["end_ms"],r["state"]) for r in result],
+                         [(0,100,"SPEECH"),(100,200,"MISSING"),(200,400,"SPEECH"),
+                          (400,1000,"MISSING")])
+        self.assertEqual(result[2]["text"]," raw candidate ")
+        self.assertIsNone(result[2]["response_sha256"])
+        self.assertEqual(result[2]["origin"],"LOCAL_ASR_CANDIDATE")
+        self.assertTrue(result[2]["review_required"])
+        self.assertEqual(metrics,{"candidate_segments":1,"unprojected_segments":3,
+                                  "candidate_ms":200,"remaining_missing_ms":700})
+        self.assertEqual(base[1]["start_ms"],100)
+
+    def test_local_asr_empty_and_invalid_evidence(self):
+        from copy import deepcopy
+        evidence=self.evidence([])
+        m.local_asr_validate(evidence,evidence["binding"])
+        base=[self.row(0,1000,"MISSING")]
+        self.assertEqual(m.local_asr_project(base,evidence,"d"*64)[0],base)
+        for change in ("binding","model","offset","overlap","outside","nonfinite"):
+            changed=deepcopy(evidence)
+            if change=="binding":changed["binding"]["job_id"]="e"*64
+            if change=="model":changed["model"]["manifest"]["versions"]["av"]="other"
+            if change=="offset":changed["audio"]["start_sample"]=1
+            if change=="overlap":changed["segments"]=[self.segment(.1,.4,"a"),self.segment(.3,.5,"b")]
+            if change=="outside":changed["segments"]=[self.segment(.1,2,"a")]
+            if change=="nonfinite":changed["segments"]=[self.segment(.1,.2,"a",avg_logprob=float("nan"))]
+            with self.subTest(change=change),self.assertRaises(b.BatchError):
+                m.local_asr_validate(changed,evidence["binding"])
+
+    def test_local_asr_model_preflight_exact_files_and_runtime(self):
+        from unittest.mock import patch
+        from importlib.metadata import PackageNotFoundError
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory).resolve()
+            with self.assertRaises(b.BatchError):
+                m.local_asr_model(root)
+            for name in m.LOCAL_ASR_FILES:
+                (root/name).write_bytes(b"fixture")
+            (root/"preprocessor_config.json").write_bytes(b.json_bytes({"feature_size":128,"sampling_rate":16000}))
+            manifest=self.model()["manifest"]
+            manifest["files"]={name:{"size_bytes":(root/name).stat().st_size,"sha256":b.sha(root/name)}
+                               for name in m.LOCAL_ASR_FILES}
+            (root/"ytr-asr-model.json").write_bytes(b.json_bytes(manifest))
+            with patch("importlib.metadata.version",return_value="fixture"):
+                self.assertEqual(m.local_asr_model(root)["manifest_sha256"],m.digest(manifest))
+                (root/"tokenizer.json").unlink()
+                with self.assertRaises(b.BatchError):
+                    m.local_asr_model(root)
+                (root/"tokenizer.json").write_bytes(b"fixture")
+            with patch("importlib.metadata.version",side_effect=PackageNotFoundError):
+                with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_DEPENDENCY_REQUIRED"):
+                    m.local_asr_model(root)
+            with patch("importlib.metadata.version",return_value="changed"):
+                with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_RUNTIME_CHANGED"):
+                    m.local_asr_model(root)
+
+    def test_local_asr_infer_consumes_single_generator_fixed_options(self):
+        import sys
+        from types import SimpleNamespace
+        from unittest.mock import Mock,patch
+        segment=SimpleNamespace(**self.segment(.1,.2,"fixture"))
+        engine=Mock()
+        engine.model=SimpleNamespace(is_multilingual=True,n_mels=128)
+        engine.transcribe.return_value=(iter([segment]),SimpleNamespace(language="ko",language_probability=.9))
+        constructor=Mock(return_value=engine)
+        with patch.dict(sys.modules,{"faster_whisper":SimpleNamespace(WhisperModel=constructor)}):
+            rows,language=m.local_asr_infer("fixture","pcm")
+        constructor.assert_called_once_with("fixture",device="cpu",compute_type="int8",local_files_only=True)
+        engine.transcribe.assert_called_once_with("pcm",task="transcribe",language=None,beam_size=5,
+            temperature=0.0,word_timestamps=False,vad_filter=False,initial_prompt=None,
+            condition_on_previous_text=False)
+        self.assertEqual(rows,[self.segment(.1,.2,"fixture")])
+        self.assertEqual(language,{"language":"ko","language_probability":.9})
+
+
 if __name__=="__main__":
     unittest.main()

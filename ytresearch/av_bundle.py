@@ -717,3 +717,176 @@ def build_manual(root,base,key,job,results,*,supplement=None):
     b.write_once(root,target/"manifest.json",b.json_bytes(manifest))
     return {"status":status,"job_id":key,"output_path":str(b.safe_path(root,target)),
             "quality":quality,"model_requests":0,"provider_usage":"UNKNOWN","release":"HOLD"}
+
+
+def local_asr_base(root,base,key,job,results):
+    """Reuse only the exact current, already sealed base export."""
+    from . import av_speech as m
+    s.need(len(results)==1,"AV_LOCAL_ASR_SINGLE_CHUNK_REQUIRED")
+    chunk,state,raw,obj,error,recovery=results[0]
+    doc=job["source"];duration=doc["duration_ms"]
+    audio=doc["visual"]["metadata"].get("audio")
+    s.need(doc["audio_status"]=="EMBEDDED_AUDIO" and audio is not None
+           and audio["start_ms"]==0 and doc["visual"]["metadata"]["start_ms"]==0
+           and abs(audio["duration_ms"]-duration)<=1000
+           and 0<duration<=m.DURATION and chunk["index"]==1
+           and chunk["start_ms"]==0 and chunk["end_ms"]==duration
+           and chunk["duration_ms"]==duration and chunk["boundary_delta_ms"]==0
+           and chunk["media_sha256"]==doc["visual"]["sha256"]
+           and chunk["media_size_bytes"]==doc["visual"]["size_bytes"],
+           "AV_LOCAL_ASR_INITIAL_MEDIA_SCOPE")
+    s.need(state=="PARTIAL" and raw is not None and obj is not None
+           and error is None and recovery is None,"AV_LOCAL_ASR_CAPTURE_REQUIRED")
+    # Require the native captured response, not a newly supplied transcript.
+    capture=b.parse_json(b.read_bytes(b.safe_path(root,base/"acp/0001/capture.json")))
+    response_sha=b.digest(raw)
+    s.need(capture["status"]=="CAPTURED" and capture["response_state"]=="PARTIAL"
+           and capture["response_sha256"]==response_sha
+           and capture["prompt_frame_written"] is True
+           and capture["owned_child_stopped"] is True
+           and capture.get("format_recovery") is None,"AV_LOCAL_ASR_CAPTURE_BINDING")
+    media=b.safe_path(root,chunk["media"])
+    s.need(media.is_file() and media.stat().st_size==chunk["media_size_bytes"]
+           and b.sha(media)==chunk["media_sha256"],"AV_LOCAL_ASR_MEDIA_CHANGED")
+    identity=[{"index":1,"state":state,"response_sha256":response_sha,"error":None}]
+    export_key=b.digest(b.json_bytes({"job_id":key,"responses":identity,
+                                      "projection":"all_response_gaps_planned_windows_v3"}))
+    target=base/"exports"/export_key[:20]
+    manifest_raw=b.read_bytes(b.safe_path(root,target/"manifest.json"),limit=MAX_JSON)
+    manifest=b.parse_json(manifest_raw)
+    s.need(manifest["schema"]=="av_manual_bundle_v1" and manifest["export_sha256"]==export_key
+           and manifest["status"]=="MANUAL_EXPORT_PARTIAL_OR_REVIEW_REQUIRED"
+           and manifest["quality"]["chunks"]==identity
+           and manifest["quality"]["duration_ms"]==duration,
+           "AV_LOCAL_ASR_BASE_MANIFEST")
+    files={};total=0
+    for name,meta in manifest["artifacts"].items():
+        s.need(name not in ("manifest.json","asr-evidence.json")
+               and type(meta.get("size_bytes")) is int and 0<=meta["size_bytes"]<=MAX_JSON,
+               "AV_LOCAL_ASR_BASE_ARTIFACT")
+        total+=meta["size_bytes"]
+        s.need(total<=512*1024**2,"AV_LOCAL_ASR_BASE_SIZE_LIMIT")
+        path=b.safe_path(root,target/name)
+        s.need(path.is_file() and path.stat().st_size==meta["size_bytes"],
+               "AV_LOCAL_ASR_BASE_CHANGED")
+        data=b.read_bytes(path,limit=MAX_JSON)
+        s.need(meta=={"sha256":b.digest(data),"size_bytes":len(data)},
+               "AV_LOCAL_ASR_BASE_CHANGED")
+        files[name]=data
+    required={"responses/0001.json","source.json","timeline.json","structure.json",
+              "visual-index.json","quality.json","report.md","transcript.txt"}
+    required.update(k+".json" for k in m.KEYS)
+    s.need(required<=set(files),"AV_LOCAL_ASR_BASE_ARTIFACT_MISSING")
+    s.need(files["responses/0001.json"]==raw and files["source.json"]==b.json_bytes(doc)
+           and b.parse_json(files["quality.json"])==manifest["quality"],
+           "AV_LOCAL_ASR_BASE_BINDING")
+    timeline=b.parse_json(files["timeline.json"])
+    s.need(timeline["schema"]=="av_manual_timeline_v1","AV_LOCAL_ASR_BASE_TIMELINE")
+    speech=[r for r in timeline["events"] if r["type"]=="SPEECH"]
+    visuals=[r for r in timeline["events"] if r["type"]=="VISUAL"]
+    expected_visual=[manual_project_event(event,"VISUAL",chunk,response_sha,[])
+                     for event in obj["visual_events"]]
+    s.need([{k:v for k,v in row.items() if k!="image"} for row in visuals]==expected_visual
+           and b.parse_json(files["structure.json"])["events"]==visuals
+           and manifest["quality"]["visual_events"]==len(visuals),
+           "AV_LOCAL_ASR_BASE_VISUAL")
+    frames=b.parse_json(files["visual-index.json"])["frames"]
+    images={r["path"]:r for r in frames}
+    s.need(len(images)==len(frames)==manifest["quality"]["frame_images"]
+           and set(images)=={name for name in files if name.startswith("images/")}
+           and set(images)=={r["image"] for r in visuals if r.get("image")},
+           "AV_LOCAL_ASR_BASE_IMAGES")
+    for row in visuals:
+        name=row.get("image")
+        if name:
+            image=images[name]
+            s.need(image["sha256"]==b.digest(files[name])
+                   and image["requested_time_ms"]==row["start_ms"]
+                   and image["actual_frame_time_verified"] is False,
+                   "AV_LOCAL_ASR_BASE_IMAGE_BINDING")
+    expected=[manual_project_event(event,"SPEECH",chunk,response_sha,[])
+              for event in obj["speech_events"]]
+    end=expected[-1]["end_ms"] if expected else 0
+    if end<duration:
+        expected.append({"type":"SPEECH","time_ms":end,"start_ms":end,"end_ms":duration,
+                         "state":"MISSING","text":"","precision_ms":None,"chunk":1,
+                         "response_sha256":response_sha})
+    s.need(speech==expected and any(r["state"]=="MISSING" for r in speech),
+           "AV_LOCAL_ASR_BASE_SPEECH")
+    binding={"job_id":key,"source_sha256":doc["visual"]["sha256"],
+             "media_sha256":chunk["media_sha256"],"response_sha256":response_sha,
+             "base_export_sha256":export_key,"base_manifest_sha256":b.digest(manifest_raw),
+             "duration_ms":duration}
+    return {"binding":binding,"manifest":manifest,"files":files,
+            "timeline":timeline["events"],"speech":speech,"media":media}
+
+
+def build_local_asr(root,base,context,evidence_raw):
+    """New attributed export, with original visual artifacts copied exactly."""
+    from . import av_speech as m
+    binding=context["binding"]
+    evidence=m.local_asr_validate(m.strict_json(evidence_raw),binding)
+    digest=b.digest(evidence_raw)
+    speech,metrics=m.local_asr_project(context["speech"],evidence,digest)
+    timeline=[r for r in context["timeline"] if r["type"]!="SPEECH"]+speech
+    timeline.sort(key=lambda r:(r["time_ms"],r["type"]))
+    files=dict(context["files"])
+    quality=dict(context["manifest"]["quality"])
+    status="MANUAL_EXPORT_PARTIAL_OR_REVIEW_REQUIRED"
+    quality.update(status=status,accuracy_verified=False,
+                   speech_events=len(speech),local_asr={
+                       **metrics,"origin":"LOCAL_ASR_CANDIDATE","review_required":True,
+                       "evidence_sha256":digest,"base_manifest_sha256":binding["base_manifest_sha256"],
+                       "original_speech_events":len(context["speech"]),
+                       "original_missing_ms":sum(r["end_ms"]-r["start_ms"] for r in context["speech"]
+                                                 if r["state"]=="MISSING"),
+                       "actual_accuracy_verified":False,"timestamp_accuracy_verified":False})
+    quality["limitations"]=[*quality["limitations"],
+        {"note":"LOCAL_ASR_CANDIDATES_REQUIRE_INDEPENDENT_AUDIO_REVIEW",
+         "evidence_sha256":digest,"remaining_missing_ms":metrics["remaining_missing_ms"]}]
+    report=["# AGY visual + local ASR speech candidates — REVIEW REQUIRED",
+            "Original AGY response remains PARTIAL. Local ASR candidates are not verified verbatim "
+            "or provider observations. Unrecognized intervals remain MISSING. Times are milliseconds. "
+            "Original visual artifacts are unchanged; requested image times are not verified frame times."]
+    for event in timeline:
+        report.append("## %d–%d ms | %s"%(event["start_ms"],event["end_ms"],event["type"]))
+        if event.get("origin")=="LOCAL_ASR_CANDIDATE":
+            report.append("Local ASR candidate; timestamp accuracy and source fidelity unverified.")
+        report.append(literal(event.get("text") or "["+event.get("state",event["type"])+"]"))
+        if event.get("boundary_adjustment"):
+            report.append("Observed end %d ms; projected end clipped to planned window."%event["observed_end_ms"])
+        if event["type"]=="VISUAL":
+            for kind,values in event["expected"].items():
+                if values:report.extend([kind+":",literal(b.json_bytes(values).decode("utf-8"))])
+            if event.get("image"):
+                report.append("![Local frame at requested time]("+event["image"]+")")
+        if event["type"]=="VISUAL_MISSING":
+            report.append("Unobserved interval; source omission not established.")
+    report.extend(["## Limitations",literal(b.json_bytes(quality["limitations"]).decode("utf-8"))])
+    files.update({"timeline.json":b.json_bytes({"schema":"av_manual_timeline_v1","events":timeline}),
+                  "quality.json":b.json_bytes(quality),"asr-evidence.json":evidence_raw,
+                  "report.md":("\n\n".join(report)+"\n").encode("utf-8"),
+                  "transcript.txt":("\n".join("[%d-%d] %s%s"%(r["start_ms"],r["end_ms"],
+                      "[LOCAL_ASR_CANDIDATE] " if r.get("origin")=="LOCAL_ASR_CANDIDATE" else "",
+                      r["text"] or "["+r["state"]+"]") for r in speech)+"\n").encode("utf-8")})
+    export_key=b.digest(b.json_bytes({"projection":"local_asr_supplement_v1",
+                         "binding":binding,"asr_evidence_sha256":digest}))
+    target=base/"exports"/export_key[:20]
+    manifest={"schema":"av_manual_bundle_v1","export_sha256":export_key,"status":status,
+              "quality":quality,"artifacts":{name:{"sha256":b.digest(data),"size_bytes":len(data)}
+                                             for name,data in files.items()}}
+    manifest_raw=b.json_bytes(manifest)
+    path=b.safe_path(root,target/"manifest.json")
+    if path.exists():
+        s.need(b.read_bytes(path,limit=MAX_JSON)==manifest_raw,"AV_LOCAL_ASR_EXPORT_CONFLICT")
+        for name,meta in manifest["artifacts"].items():
+            item=b.safe_path(root,target/name)
+            s.need(item.is_file() and item.stat().st_size==meta["size_bytes"]
+                   and b.sha(item)==meta["sha256"],"AV_LOCAL_ASR_EXPORT_CHANGED")
+    else:
+        for name,data in files.items():
+            b.write_once(root,target/name,data)
+        b.write_once(root,target/"manifest.json",manifest_raw)
+    return {"status":status,"job_id":binding["job_id"],"output_path":str(b.safe_path(root,target)),
+            "quality":quality,"local_asr_evidence_sha256":digest,
+            "model_requests":0,"provider_usage":"UNKNOWN","release":"HOLD"}

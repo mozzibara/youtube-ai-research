@@ -9411,3 +9411,82 @@ No local ASR installed, downloaded, executed or integrated here.
 Decision: LOCAL_ASR_MINIMAL_DESIGN_SELECTED; SCOPE_AMENDMENT_PENDING;
 NO_NEW_AGY_REQUIRED_FOR_EXISTING_CAPTURE; ACTUAL_ASR_QUALITY_UNVERIFIED.
 CI431 maintenance freeze and CI429 launcher remain unchanged.
+
+### 2026-12-21 — LOCAL_ASR_MINIMAL_SUPPLEMENT_V1 approved implementation candidate
+
+Owner explicitly approved minimal V9 amendment and implementation.
+Policy commit b428eae4b3860a7f7ce6a660ba11e605ddefa994 updates only
+leading FINAL_SCOPE_V9 and AGENTS.md; archived prompts, historical
+PR31 checker and workflow unchanged. Existing CI431 freeze and CI429
+launcher untouched. Product candidate on separate feature branch;
+no Main merge or release approval. R01 missing actual speech / R03
+same-source timeline and output integration only.
+
+- av_speech.py: optional locally staged faster-whisper/CTranslate2
+  adapter, strict model/runtime manifest, audio-only PyAV resampling
+  to 16000 Hz float32 mono, zero initial PTS and contiguous sample
+  checks (one-sample rounding tolerance), <=301000 ms audio, within
+  1000 ms of video. Record PCM hash/sample count/tail; no new media file.
+  Runtime candidate large-v3 CPU int8, beam 5, transcribe, automatic
+  language, temperature 0, no VAD/word timestamps/initial prompt,
+  previous-text conditioning disabled. Consume one generator invocation.
+  Preserve raw segment strings and diagnostics; reject invalid timing,
+  overlap/nonfinite values. Conservative candidate screen: logprob >= -1,
+  no-speech probability <= .6, compression ratio <= 2.4; these are
+  screening thresholds, not calibrated accuracy or proof of silence.
+  Out-of-range/cross-boundary/uncertain intervals remain MISSING.
+  20 ms timestamp grid is nominal, not independently accurate.
+- av_bundle.py: verify exact original v3 export identity, source,
+  capture, response, manifest and every registered artifact, validate
+  speech projection and visual/index links; cap reused artifacts at
+  512 MiB. Copy existing raw responses, visual structures, tables,
+  images, source and visual-index bytes unchanged. Generate attributed
+  speech candidate timeline/transcript/report/quality and separate
+  manifest. Preserve original PARTIAL and review-required status;
+  do not convert uncovered speech into SILENCE. No image extraction.
+- av_product.py and av_cli.py: explicit single-chunk local-ASR path
+  only for already captured PARTIAL with zero-offset, byte-identical
+  source/chunk and missing speech. Recheck source before/after,
+  exclusive local-asr intent directory, no replay even on interruption,
+  retain failure code. Seal canonical evidence.json, digest-bound
+  cache-only reuse; no inference or model dependency on cache-only path.
+  New export identity binds exact base manifest and evidence SHA.
+  Legacy default, AGY, OCR and paired paths unchanged.
+- Existing test_av_speech.py and test_av_product.py: synthetic/mock
+  contract cases for evidence timing/overlap/uncertainty, existing
+  speech preservation, model file/runtime pins, single fixed-option
+  inference adapter, one-shot and cache reuse, original artifact
+  preservation, altered evidence/exports, failure slot and option scope.
+  Real model installation, decoding of owner's media and ASR not
+  executed. CI regression and actual local runtime quality remain pending.
+
+Optional runtime preparation contract (separate future owner operation):
+Use a dedicated private, flat model directory with exactly config.json,
+model.bin, preprocessor_config.json, tokenizer.json, vocabulary.json,
+and ytr-asr-model.json. Candidate upstream model
+https://huggingface.co/Systran/faster-whisper-large-v3/tree/edaa852ec7e145841d8ffdb056a99866b5f0a478
+is the selected revision. Download/install only as a separately approved
+environment setup; never from the product command. Manifest is canonical
+research_batch.json_bytes of an object with schema av_local_asr_model_v1,
+model Systran/faster-whisper-large-v3, revision above, files mapping each
+of the five filenames to size_bytes/sha256, versions mapping
+faster-whisper, ctranslate2, av, numpy, tokenizers to exact installed
+distribution versions. Actual hashes and versions must be established
+on owner PC; manifest pins local bytes, not independent upstream provenance.
+The product compares all file hashes and versions before and after inference.
+Tokenizer file required to prevent the library's missing-tokenizer fallback.
+No optional ASR dependency is added to default requirements or CI.
+
+After separate operational approval and candidate acceptance:
+existing extract-export JOB --root ROOT --source-root SOURCE_ROOT
+--local-asr-model-dir MODEL_DIR consumes one local inference slot;
+--local-asr-evidence EVIDENCE_SHA256 instead reuses the sealed evidence
+from the same job's local-asr/evidence.json, with no inference.
+Flags mutually exclusive with each other and OCR/paired paths.
+Both require the existing original captured export. No automated retry.
+No actual provider model request is added; local inference count is
+reported separately. The initial model must be validated on real audio
+against independent reference before declaring speech quality accepted.
+
+Decision: LOCAL_ASR_SCOPE_APPROVED; LOCAL_ASR_IMPLEMENTATION_CANDIDATE;
+OFFLINE_REGRESSION_PENDING; ACTUAL_ASR_EXECUTION_NOT_AUTHORIZED.
