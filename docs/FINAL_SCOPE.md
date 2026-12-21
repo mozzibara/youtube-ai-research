@@ -32,6 +32,52 @@ security or independent regression acceptance project. Reuse existing 29
 mutable paths and five commands; no new Python modules. Main merge/release
 requires separate owner acceptance. Retain V8/V7 text unchanged below.
 
+## Owner-approved LOCAL_ASR_MINIMAL_SUPPLEMENT_V1 (2026-12-21 KST)
+
+Narrow prospective V9 amendment: R01/R03 actual speech loss in a captured
+PARTIAL result is now eligible for an explicit local ASR supplement.
+Owner approved the minimal design recorded in DEVELOPMENT.md. Preserve
+existing 1080p acquisition, immutable CI431/CI429 baseline, V7 prompts,
+ACP contract, original responses, existing exports and release HOLD.
+No new AGY calls, OCR, video download, video encoding or frame extraction
+for this supplement. No automatic ASR, retry, cloud fallback or translation.
+
+One optional runtime exception to the dependency restriction: faster-whisper
+with CTranslate2 and its local dependencies, separately installed/pinned
+by the operator; no default test/CI dependency or implicit model download.
+Initial model candidate multilingual Whisper large-v3, CPU int8, explicit
+pre-staged model directory including tokenizer and preprocessor files.
+Only local audio decode/resample and inference, after separate operator
+execution approval. Initial scope: one existing captured PARTIAL chunk
+byte-identical to the source, zero audio/video relative start offset,
+bounded to the existing 300-second window and near-aligned audio duration.
+Record actual PCM sample count and time anchor; fail closed if unsupported.
+Use fixed CPU int8, transcribe, beam 5, temperature 0, no VAD, no word times,
+no initial prompt; retain model diagnostic fields, no inferred silence.
+Uncertain or out-of-window/cross-boundary segments remain MISSING.
+Existing valid speech and all visual observations remain unchanged.
+
+Existing extract-export gains mutually exclusive explicit model-directory
+and cached evidence-digest options. Verify exact base export manifest and
+all registered artifacts before inference or reuse. One exclusive ASR
+attempt slot per job; preserve interrupted/failed evidence, no replay.
+Seal local ASR evidence with source/job/response/base/model/config hashes;
+new export identity includes exact base manifest and evidence digest.
+Reuse existing images and structure byte-for-byte, only project speech
+into MISSING intervals and regenerate attributed timeline/transcript/report/
+quality/manifest. No claim of provider receipt, ASR fidelity or complete
+speech; independent reference required for CER/WER and timing acceptance.
+Raw response status remains PARTIAL; release HOLD remains.
+
+Product change allowance remains within existing 29 paths: av_speech.py,
+av_bundle.py, av_product.py, av_cli.py and two existing tests. No new
+Python modules or CLI commands. Optional runtime instructions in existing
+documentation; default requirements and CI unchanged. Historical PR31
+scope checker and immutable policy pins remain historical, not rewritten.
+Main merge/release requires separate owner acceptance. No actual model
+installation, inference or external dispatch authorized by this amendment.
+
+
 Official release: https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.27
 ACP protocol: https://agentclientprotocol.com/
 Previous immutable V8 pin 0acf9c276a31833b5a99b55999cf2aff261f80cc; transition base 82fc39db221cb2a09b51cb8eac11bc7c57f69284.
