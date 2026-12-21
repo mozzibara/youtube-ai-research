@@ -507,5 +507,116 @@ class AVTests(unittest.TestCase):
             self.assertNotEqual(reused["output_path"],result["output_path"])
 
 
+
+    def local_asr_fixture(self):
+        from io import BytesIO
+        from ytresearch import av_speech as m
+        buf=BytesIO();Image.new("RGB",(8,8),"white").save(buf,format="PNG")
+        png=buf.getvalue()
+        media=self.out/"clip.mp4";media.write_bytes(b"fixture")
+        doc={"duration_ms":1000,"audio_status":"EMBEDDED_AUDIO","visual":{
+            "sha256":b.sha(media),"size_bytes":media.stat().st_size,"metadata":{
+                "start_ms":0,"audio":{"start_ms":0,"duration_ms":1000}}}}
+        window={"index":1,"start_ms":0,"end_ms":1000}
+        job={"schema":p.MANUAL_SCHEMA,"source":doc,"windows":[window]}
+        key=b.digest(b.json_bytes(job));base=p.manual_base(key)
+        chunk={**window,"duration_ms":1000,"boundary_delta_ms":0,"media":"clip.mp4",
+               "media_sha256":b.sha(media),"media_size_bytes":media.stat().st_size,
+               "response":(base/"incoming/0001.json").as_posix()}
+        obj={"status":"PARTIAL","speech_events":[{"start_ms":0,"end_ms":1000,
+            "state":"MISSING","text":"","precision_ms":100}],"limitations":["no audio"],
+            "visual_events":[{"start_ms":0,"end_ms":900,"precision_ms":100,
+                               "text":"visible","expected":{"slide":["visible"]}}]}
+        raw=b.json_bytes(obj)
+        b.write_once(self.out,base/"job.json",b.json_bytes(job))
+        b.write_once(self.out,base/"chunks.json",b.json_bytes([chunk]))
+        b.write_once(self.out,chunk["response"],raw)
+        b.write_once(self.out,base/"acp/0001/capture.json",b.json_bytes({
+            "status":"CAPTURED","response_state":"PARTIAL","response_sha256":b.digest(raw),
+            "prompt_frame_written":True,"owned_child_stopped":True}))
+        with patch("shutil.which",return_value="mock-ffmpeg"), \
+             patch("subprocess.run",return_value=subprocess.CompletedProcess([],0,png,b"")):
+            prior=f.build_manual(self.out,base,key,job,p.manual_results(self.out,[chunk]))
+        manifest={"schema":m.LOCAL_ASR_MODEL_SCHEMA,"model":"Systran/faster-whisper-large-v3",
+                  "revision":"edaa852ec7e145841d8ffdb056a99866b5f0a478",
+                  "files":{k:{"size_bytes":1,"sha256":"a"*64} for k in m.LOCAL_ASR_FILES},
+                  "versions":{k:"fixture" for k in m.LOCAL_ASR_PACKAGES}}
+        model={"manifest":manifest,"manifest_sha256":m.digest(manifest)}
+        audio={"sample_rate":16000,"samples":16000,"start_sample":0,
+               "pcm_sha256":"a"*64,"audio_tail_samples":0}
+        segments=[{"start":.1,"end":.4,"text":"candidate","avg_logprob":-.2,
+                   "no_speech_prob":.01,"compression_ratio":1.0,"temperature":0}]
+        language={"language":"ko","language_probability":.9}
+        return key,base,Path(prior["output_path"]),model,audio,segments,language
+
+    def test_local_asr_export_one_shot_cache_and_no_visual_reprocessing(self):
+        from ytresearch import av_speech as m
+        key,base,prior,model,audio,segments,language=self.local_asr_fixture()
+        before={x.relative_to(prior).as_posix():b.sha(x) for x in prior.rglob("*") if x.is_file()}
+        with patch.object(s,"recheck"),patch.object(m,"local_asr_model",return_value=model) as check, \
+             patch.object(m,"local_asr_decode",return_value=("pcm",audio)) as decode, \
+             patch.object(m,"local_asr_infer",return_value=(segments,language)) as infer, \
+             patch("shutil.which",side_effect=AssertionError("no executable lookup")), \
+             patch("subprocess.run",side_effect=AssertionError("no external process")), \
+             patch("subprocess.Popen",side_effect=AssertionError("no dispatch")):
+            result=p.manual_export(self.out,key,source_root=self.src,local_asr_model_dir=self.src)
+            self.assertEqual(result["local_asr_inference_runs"],1)
+            self.assertEqual(check.call_count,2)
+            decode.assert_called_once();infer.assert_called_once()
+            target=Path(result["output_path"])
+            self.assertNotEqual(target,prior)
+            self.assertEqual(result["quality"]["local_asr"]["remaining_missing_ms"],700)
+            self.assertEqual(result["quality"]["visual_gap_ms"],100)
+            self.assertFalse(result["quality"]["accuracy_verified"])
+            for name,digest in before.items():
+                self.assertEqual(b.sha(prior/name),digest)
+                if name not in ("manifest.json","timeline.json","quality.json","report.md","transcript.txt"):
+                    self.assertEqual(b.sha(target/name),digest)
+            self.assertIn(b"[LOCAL_ASR_CANDIDATE] candidate",(target/"transcript.txt").read_bytes())
+            with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_ATTEMPT_EXISTS_NO_REPLAY"):
+                p.manual_export(self.out,key,source_root=self.src,local_asr_model_dir=self.src)
+            infer.assert_called_once()
+            cached=p.manual_export(self.out,key,source_root=self.src,
+                                    local_asr_evidence=result["local_asr_evidence_sha256"])
+            self.assertEqual(cached["output_path"],result["output_path"])
+            self.assertEqual(cached["local_asr_inference_runs"],0)
+            decode.assert_called_once();infer.assert_called_once()
+            self.assertEqual(check.call_count,2)
+            with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_EVIDENCE_CHANGED"):
+                p.manual_export(self.out,key,source_root=self.src,local_asr_evidence="f"*64)
+            # Preserve source export on all ASR paths, and fail closed on damaged input/output.
+            (target/"images/0001-0001.png").write_bytes(b"damaged")
+            with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_EXPORT_CHANGED"):
+                p.manual_export(self.out,key,source_root=self.src,
+                                local_asr_evidence=result["local_asr_evidence_sha256"])
+            (prior/"images/0001-0001.png").write_bytes(b"damaged")
+            with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_BASE_CHANGED"):
+                p.manual_export(self.out,key,source_root=self.src,
+                                local_asr_evidence=result["local_asr_evidence_sha256"])
+            infer.assert_called_once()
+
+    def test_local_asr_failed_attempt_and_option_scope(self):
+        from ytresearch import av_speech as m
+        key,base,prior,model,audio,segments,language=self.local_asr_fixture()
+        with patch.object(s,"recheck"),patch.object(m,"local_asr_model",return_value=model), \
+             patch.object(m,"local_asr_decode",return_value=("pcm",audio)), \
+             patch.object(m,"local_asr_infer",side_effect=b.BatchError("FIXTURE_STOP")) as infer:
+            with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_OPTION_SCOPE"):
+                p.manual_export(self.out,key,source_root=self.src,local_asr_model_dir=self.src,gap_ocr=True)
+            with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_OPTION_SCOPE"):
+                p.manual_export(self.out,key,source_root=self.src,local_asr_model_dir=self.src,
+                                local_asr_evidence="a"*64)
+            infer.assert_not_called()
+            with self.assertRaisesRegex(b.BatchError,"FIXTURE_STOP"):
+                p.manual_export(self.out,key,source_root=self.src,local_asr_model_dir=self.src)
+            self.assertTrue((self.out/base/"local-asr/intent.json").is_file())
+            self.assertTrue((self.out/base/"local-asr/failure.json").is_file())
+            self.assertFalse((self.out/base/"local-asr/evidence.json").exists())
+            with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_ATTEMPT_EXISTS_NO_REPLAY"):
+                p.manual_export(self.out,key,source_root=self.src,local_asr_model_dir=self.src)
+            infer.assert_called_once()
+            self.assertTrue((prior/"manifest.json").exists())
+
+
 if __name__=="__main__":
     unittest.main()
