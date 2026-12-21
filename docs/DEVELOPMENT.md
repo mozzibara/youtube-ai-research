@@ -9343,3 +9343,71 @@ existing original/captured/export evidence and release HOLD.
 Owner requests source inventory and minimal local ASR integration design,
 not actual inference or new model dispatch. No private identifiers,
 session tokens, raw logs or transcript published.
+
+### 2026-12-21 — minimal local ASR design (R01/R03, implementation pending)
+
+Survey of exact CI429 executable tree: 83 ytresearch Python modules,
+eight tools, three scripts and four requirements files retrieved and
+searched for ASR engines and speech/timeline integration identifiers.
+Relevant implementations and existing AV product/speech/quality tests
+inspected in detail. No integrated acoustic ASR engine or dependency
+identified. Collector imports captions; manual_verbatim and WP4/WP6
+prepare/import/export supplied/provider transcripts, not local ASR;
+timeline.py is the historical transcript/AGY summary path. Do not
+rebuild these or conflate captions with actual speech.
+
+Reuse av_source.inspect/recheck, av_acquire sealed recovery, manual_load/
+manual_results, av_speech interval/state validation and speech_metrics,
+av_quality scoring, av_bundle.build_manual and its verified cached-image
+reuse pattern, existing extract-export dispatch and write_once.
+Archived WP6 speech integration is source-bound historical import, not
+an ASR engine and not the current manual-product speech supplement.
+Current build_manual has only a visual supplement; no local speech hook.
+
+Selected candidate: explicit local faster-whisper/CTranslate2,
+multilingual Whisper large-v3, CPU int8 initial profile subject to
+owner hardware/compatibility preflight. No engine/model sweep.
+Optional dependency and pre-staged exact local model directory; pin
+installed versions and model hashes before inference; no implicit
+download, translation, cloud fallback or AGY/OCR. Decode only existing
+AAC stream to 16-kHz mono PCM in memory; preserve source/clip hashes,
+audio PTS offset, sample duration, raw ASR segments and diagnostics.
+First actual target is already captured single full-MISSING window,
+zero audio start offset. Record audio tail beyond video; do not invent
+timestamps or silence, preserve MISSING for uncertain/uncovered spans.
+Only project segments wholly inside original MISSING speech intervals;
+retain AGY speech elsewhere; do not split text at an uncertain boundary.
+ASR text is a candidate, not certified verbatim or provider output.
+
+Minimal implementation candidate: av_speech.py local optional adapter
+and evidence validation; av_bundle.py speech supplement plus verified
+base image reuse (no FFmpeg visual extraction); av_product.py explicit
+or cache-only supplement dispatch; av_cli.py additive extract-export
+options; existing test_av_speech.py and test_av_product.py fixtures.
+Use existing allowed paths; no new CLI commands or Python modules.
+No default CI model installation. Explicit local runtime dependency
+is a narrow exception requiring owner Scope approval under V9.
+Keep old raw response, attempt, manifest and export bytes immutable.
+Seal separate ASR evidence with source/job/response/model/config hashes;
+new export identity binds exact base manifest and ASR digest. Preserve
+visual, image, structure and raw AGY artifacts; emit attributed speech
+candidate timeline/transcript/report and honest quality/missing metrics
+with review required. No automatic rerun or silent status promotion.
+Cache-only reuse must reject mismatched input or damaged artifacts.
+
+Mocked tests: missing model/dependency, offset/duration and interval
+validation, absent speech stays MISSING, overlap/cross-boundary refusal,
+original speech retention, stale/tampered evidence rejection, exact
+cached image preservation, no invocation of AGY/OCR/network/video
+encoding, immutable prior export and stable legacy default path.
+Actual one-job inference only under separate owner approval after
+implementation acceptance; use existing audio, independent human
+reference and existing raw/normalized CER/WER/onset evaluation;
+existing normalized CER <= 0.10 criterion is a quality target, not a
+claim. Report missing speech and timing separately; no forced precision
+or fidelity assertion. Visual/table errors remain independent.
+No local ASR installed, downloaded, executed or integrated here.
+
+Decision: LOCAL_ASR_MINIMAL_DESIGN_SELECTED; SCOPE_AMENDMENT_PENDING;
+NO_NEW_AGY_REQUIRED_FOR_EXISTING_CAPTURE; ACTUAL_ASR_QUALITY_UNVERIFIED.
+CI431 maintenance freeze and CI429 launcher remain unchanged.
