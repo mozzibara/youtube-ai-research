@@ -1864,3 +1864,205 @@ def personal_comparison_review(root,source_root,job_id,contract_sha,*,capture_a,
             "merge_binding":binding,"actual_access_boundary_verified":False,
             "candidate_only":True,"actual_settlement_verified":False,
             "actual_provenance_authenticated":False}
+
+
+# Explicit, optional local supplement. Never called by the AGY path.
+LOCAL_ASR_SCHEMA = "av_local_asr_v1"
+LOCAL_ASR_MODEL_SCHEMA = "av_local_asr_model_v1"
+LOCAL_ASR_FILES = ("config.json", "model.bin", "preprocessor_config.json",
+                   "tokenizer.json", "vocabulary.json")
+LOCAL_ASR_PACKAGES = ("faster-whisper", "ctranslate2", "av", "numpy", "tokenizers")
+LOCAL_ASR_CONFIG = {
+    "device":"cpu", "compute_type":"int8", "local_files_only":True,
+    "task":"transcribe", "language":None, "beam_size":5, "temperature":0.0,
+    "word_timestamps":False, "vad_filter":False, "initial_prompt":None,
+    "condition_on_previous_text":False,
+}
+LOCAL_ASR_RATE = 16000
+LOCAL_ASR_MAX_MS = 301000
+
+
+def local_asr_model(model_dir):
+    """An operator-prepared flat model directory and exact runtime pin."""
+    from importlib.metadata import version, PackageNotFoundError
+    root = b.safe_root(model_dir)
+    raw = b.read_bytes(b.safe_path(root, "ytr-asr-model.json"), limit=LIMIT)
+    manifest = strict_json(raw)
+    s.need(set(manifest) == {"schema","model","revision","files","versions"}
+           and manifest["schema"] == LOCAL_ASR_MODEL_SCHEMA
+           and manifest["model"] == "Systran/faster-whisper-large-v3"
+           and manifest["revision"] == "edaa852ec7e145841d8ffdb056a99866b5f0a478"
+           and set(manifest["files"]) == set(LOCAL_ASR_FILES)
+           and set(manifest["versions"]) == set(LOCAL_ASR_PACKAGES),
+           "AV_LOCAL_ASR_MODEL_MANIFEST")
+    s.need({p.name for p in root.iterdir()} == set(LOCAL_ASR_FILES)|{"ytr-asr-model.json"},
+           "AV_LOCAL_ASR_MODEL_DIRECTORY")
+    for name in LOCAL_ASR_FILES:
+        path = b.safe_path(root,name)
+        meta = manifest["files"][name]
+        s.need(path.is_file() and path.stat().st_size > 0
+               and meta == {"size_bytes":path.stat().st_size,"sha256":b.sha(path)},
+               "AV_LOCAL_ASR_MODEL_CHANGED")
+    pre = strict_json(b.read_bytes(b.safe_path(root,"preprocessor_config.json"),limit=LIMIT))
+    s.need(pre.get("sampling_rate")==LOCAL_ASR_RATE and pre.get("feature_size")==128,
+           "AV_LOCAL_ASR_MODEL_PROFILE")
+    try:
+        installed = {name:version(name) for name in LOCAL_ASR_PACKAGES}
+    except PackageNotFoundError as exc:
+        raise b.BatchError("AV_LOCAL_ASR_DEPENDENCY_REQUIRED") from exc
+    s.need(installed == manifest["versions"],"AV_LOCAL_ASR_RUNTIME_CHANGED")
+    return {"manifest":manifest,"manifest_sha256":b.digest(raw)}
+
+
+def local_asr_decode(path, duration_ms):
+    """Decode only the already verified audio; no video frames or output file."""
+    from fractions import Fraction
+    import av
+    import numpy as np
+    s.need(type(duration_ms) is int and 0<duration_ms<=DURATION,"AV_LOCAL_ASR_DURATION")
+    resampler=av.AudioResampler(format="fltp",layout="mono",rate=LOCAL_ASR_RATE)
+    parts=[]; count=0; first=None
+    def accept(frame):
+        nonlocal count,first
+        s.need(frame.pts is not None and frame.time_base is not None
+               and frame.sample_rate==LOCAL_ASR_RATE,"AV_LOCAL_ASR_AUDIO_PTS")
+        pos=round(Fraction(frame.pts)*Fraction(frame.time_base)*LOCAL_ASR_RATE)
+        if first is None:
+            first=pos
+            s.need(first==0,"AV_LOCAL_ASR_AUDIO_START")
+        s.need(abs(pos-(first+count))<=1,"AV_LOCAL_ASR_AUDIO_DISCONTINUITY")
+        array=frame.to_ndarray().reshape(-1)
+        s.need(len(array)==frame.samples and np.isfinite(array).all(),"AV_LOCAL_ASR_PCM")
+        count+=len(array)
+        s.need(count<=LOCAL_ASR_MAX_MS*LOCAL_ASR_RATE//1000,"AV_LOCAL_ASR_PCM_LIMIT")
+        parts.append(array)
+    with path.open("rb") as handle, av.open(handle,mode="r",format="mov",
+            options={"enable_drefs":"0","use_absolute_path":"0",
+                     "protocol_whitelist":"file,pipe"}) as container:
+        s.need(len(container.streams.audio)==1,"AV_LOCAL_ASR_AUDIO_STREAM")
+        for frame in container.decode(audio=0):
+            for output in resampler.resample(frame):
+                accept(output)
+        for output in resampler.resample(None):
+            accept(output)
+    s.need(count>0 and abs(count-duration_ms*16)<=16000,"AV_LOCAL_ASR_AUDIO_LENGTH")
+    pcm=np.ascontiguousarray(np.concatenate(parts),dtype=np.float32)
+    return pcm, {"sample_rate":LOCAL_ASR_RATE,"samples":count,"start_sample":first,
+                 "pcm_sha256":b.digest(pcm.astype("<f4",copy=False).tobytes()),
+                 "audio_tail_samples":max(0,count-duration_ms*16)}
+
+
+def local_asr_infer(model_dir, pcm):
+    """Exactly one local transcribe invocation; consume the lazy generator."""
+    from faster_whisper import WhisperModel
+    model=WhisperModel(str(model_dir),device="cpu",compute_type="int8",local_files_only=True)
+    s.need(model.model.is_multilingual and model.model.n_mels==128,
+           "AV_LOCAL_ASR_MODEL_PROFILE")
+    options={k:v for k,v in LOCAL_ASR_CONFIG.items()
+             if k not in ("device","compute_type","local_files_only")}
+    segments,info=model.transcribe(pcm,**options)
+    rows=[]
+    for segment in segments:
+        s.need(len(rows)<3000,"AV_LOCAL_ASR_SEGMENT_LIMIT")
+        rows.append({k:getattr(segment,k) for k in
+                     ("start","end","text","avg_logprob","no_speech_prob","compression_ratio","temperature")})
+    return rows,{"language":info.language,"language_probability":info.language_probability}
+
+
+def local_asr_validate(evidence,binding):
+    """Validate the local candidate, not the truth of recognized speech."""
+    s.need(isinstance(evidence,dict) and set(evidence)==
+           {"schema","binding","model","config","audio","segments","language"}
+           and evidence["schema"]==LOCAL_ASR_SCHEMA
+           and evidence["binding"]==binding and evidence["config"]==LOCAL_ASR_CONFIG,
+           "AV_LOCAL_ASR_EVIDENCE_BINDING")
+    model=evidence["model"]
+    s.need(isinstance(model,dict) and set(model)=={"manifest","manifest_sha256"}
+           and sha(model["manifest_sha256"]),"AV_LOCAL_ASR_MODEL_EVIDENCE")
+    manifest=model["manifest"]
+    s.need(isinstance(manifest,dict) and set(manifest)=={"schema","model","revision","files","versions"}
+           and manifest["schema"]==LOCAL_ASR_MODEL_SCHEMA
+           and manifest["model"]=="Systran/faster-whisper-large-v3"
+           and manifest["revision"]=="edaa852ec7e145841d8ffdb056a99866b5f0a478"
+           and set(manifest["files"])==set(LOCAL_ASR_FILES)
+           and set(manifest["versions"])==set(LOCAL_ASR_PACKAGES)
+           and all(isinstance(v,str) and v for v in manifest["versions"].values())
+           and all(isinstance(v,dict) and set(v)=={"size_bytes","sha256"}
+                   and type(v["size_bytes"]) is int and v["size_bytes"]>0 and sha(v["sha256"])
+                   for v in manifest["files"].values()),"AV_LOCAL_ASR_MODEL_EVIDENCE")
+    a=evidence["audio"]
+    duration=binding["duration_ms"]
+    s.need(isinstance(a,dict) and set(a)==
+           {"sample_rate","samples","start_sample","pcm_sha256","audio_tail_samples"}
+           and a["sample_rate"]==LOCAL_ASR_RATE and type(a["samples"]) is int
+           and 0<a["samples"]<=LOCAL_ASR_MAX_MS*16 and a["start_sample"]==0
+           and abs(a["samples"]-duration*16)<=16000 and sha(a["pcm_sha256"])
+           and a["audio_tail_samples"]==max(0,a["samples"]-duration*16),
+           "AV_LOCAL_ASR_AUDIO_EVIDENCE")
+    def finite(v):
+        return type(v) in (int,float) and math.isfinite(v)
+    lang=evidence["language"]
+    s.need(isinstance(lang,dict) and set(lang)=={"language","language_probability"}
+           and isinstance(lang["language"],str) and 0<len(lang["language"])<=16
+           and finite(lang["language_probability"]) and 0<=lang["language_probability"]<=1,
+           "AV_LOCAL_ASR_LANGUAGE")
+    rows=evidence["segments"]
+    s.need(isinstance(rows,list) and len(rows)<=3000,"AV_LOCAL_ASR_SEGMENT_LIMIT")
+    last=0
+    for r in rows:
+        s.need(isinstance(r,dict) and set(r)==
+               {"start","end","text","avg_logprob","no_speech_prob","compression_ratio","temperature"}
+               and all(finite(r[k]) for k in ("start","end","avg_logprob","no_speech_prob",
+                                               "compression_ratio","temperature"))
+               and 0<=r["start"]<r["end"]<=a["samples"]/LOCAL_ASR_RATE+0.02
+               and r["start"]>=last and isinstance(r["text"],str) and len(r["text"])<=20000
+               and 0<=r["no_speech_prob"]<=1 and r["compression_ratio"]>=0
+               and r["temperature"]==0,"AV_LOCAL_ASR_SEGMENT")
+        last=r["end"]
+    s.need(len(b.json_bytes(evidence))<=LIMIT,"AV_LOCAL_ASR_EVIDENCE_LIMIT")
+    return evidence
+
+
+def local_asr_project(speech, evidence, evidence_sha256):
+    """Only candidate segments wholly within original MISSING windows."""
+    duration=evidence["binding"]["duration_ms"]
+    end=0
+    for row in speech:
+        s.need(row["start_ms"]==end and end<row["end_ms"]<=duration,
+               "AV_LOCAL_ASR_BASE_PARTITION")
+        end=row["end_ms"]
+    s.need(end==duration,"AV_LOCAL_ASR_BASE_PARTITION")
+    candidates=[]
+    for r in evidence["segments"]:
+        start,end=round(r["start"]*1000),round(r["end"]*1000)
+        # Conservative screening, not calibrated probability of correctness.
+        if (start<end<=duration and end*16<=evidence["audio"]["samples"]
+                and q.norm(r["text"]) and r["avg_logprob"]>=-1.0
+                and r["no_speech_prob"]<=0.6 and r["compression_ratio"]<=2.4):
+            candidates.append((start,end,r))
+    output=[]; accepted=0
+    for row in speech:
+        if row["state"]!="MISSING":
+            output.append(row)
+            continue
+        cursor=row["start_ms"]
+        for start,end,r in candidates:
+            if not cursor<=start<end<=row["end_ms"]:
+                continue
+            if cursor<start:
+                output.append({**row,"time_ms":cursor,"start_ms":cursor,"end_ms":start})
+            output.append({"type":"SPEECH","time_ms":start,"start_ms":start,"end_ms":end,
+                "state":"SPEECH","text":r["text"],"precision_ms":min(20,duration),
+                "chunk":row["chunk"],"response_sha256":None,
+                "origin":"LOCAL_ASR_CANDIDATE","review_required":True,
+                "timestamp_accuracy_verified":False,
+                "asr_evidence_sha256":evidence_sha256,
+                "replaced_response_sha256":row["response_sha256"]})
+            cursor=end; accepted+=1
+        if cursor<row["end_ms"]:
+            output.append({**row,"time_ms":cursor,"start_ms":cursor})
+    return output,{"candidate_segments":accepted,"unprojected_segments":len(evidence["segments"])-accepted,
+                   "candidate_ms":sum(r["end_ms"]-r["start_ms"] for r in output
+                                      if r.get("origin")=="LOCAL_ASR_CANDIDATE"),
+                   "remaining_missing_ms":sum(r["end_ms"]-r["start_ms"] for r in output
+                                              if r["state"]=="MISSING")}
