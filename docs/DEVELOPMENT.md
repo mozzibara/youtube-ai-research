@@ -9580,3 +9580,63 @@ ACTUAL_ASR_EXECUTION_NOT_AUTHORIZED.
 No model/package download or installation, new inference, media changes,
 provider call, OCR or Export performed here. Historical CI431 freeze,
 CI429 launcher, original evidence and release assets preserved.
+
+### 2026-12-21 — CI #438 final Main acceptance and local ASR offline baseline freeze
+
+Independent final Main regression acceptance (push, attempt 1):
+- CI #438 run 50708130227 completed SUCCESS; all three jobs successful.
+  Windows job 156472405873: 973/973 passed, 770.336s.
+  Ubuntu job 156472405892: 963 passed, ten expected Windows-only
+  skips, 212.306s. Zero failures/errors on both platforms.
+  Each of the six local-ASR tests passed individually on both platforms.
+  Compilation, FFmpeg encoder check, WP4/WP5 and Phase 5D/5E/5F
+  preflights passed. Public source audit job 156472346041:
+  PUBLIC_SNAPSHOT_PASS files=202 violations=0.
+  Historical PR31-only scope step skipped by condition, not a pass;
+  approved change scope independently verified in CI436 acceptance.
+  CI437 run 50707898843 cancelled; no pass claim or inferred cause.
+  CI438 supplies the exact final Main evidence.
+  https://github.com/mozzibara/youtube-ai-research/actions/runs/50708130227
+- Extracted raw WP5_OFFLINE_ACCEPTANCE JSON from each actual job log;
+  independently recomputed SHA-256 and matched logged digests:
+  Windows 928cee787704c30a429b74bbacb4648f3ddbae08b0ecffaa20006d7d3159a04e
+  Ubuntu 29b18d681da956e70fb2ff3500baae81a01fa0b1ace1cf9602f32717ea3d0f69
+  Both bind exact run ID, attempt 1, head and checkout. Required
+  platform evidence complete. Windows nine true checks and eleven
+  structural evidence groups; Ubuntu journal_process_kill true.
+  Raw acceptance is UNIT_SUITE_PASS_ONLY/PENDING_EXACT_FULL_CI;
+  external workflow, audit and commit comparison supply offline
+  acceptance, not actual transport or ASR quality attestation.
+  Model requests 0, provider usage UNKNOWN, actual_transport BLOCKED,
+  LIVE_EXECUTION_AUTHORIZED false, RELEASE_READY false, release HOLD.
+- Exact tested Main head and checkout
+  08c6be13bf5ee68490f86f5b005169a7293403c7
+  tree 74c1670fc37daf71fb5da20d294ddbbeb0c46828.
+  CI436 accepted execution pin 6b7630d70deda190b0255c9dd8281c826eb74e09
+  tree 54c42e71109e7b5df6fd530cd119cad052ee3316 unchanged.
+  Direct pin-to-tested-Main comparison: DEVELOPMENT.md +90/-0 only;
+  no executable, tests, dependencies, workflow, policy or README
+  differences. PR36 merge 0fe2e43cca6e3f04c3e908fd246bd14b9d375c24
+  remains accepted. Keep the CI436 ASR execution pin/tree and CI438
+  Main acceptance anchor separate. This append-only freeze record
+  is administrative; do not recursively repin to its own commit.
+- No regression fix indicated by the independently reviewed evidence.
+  Freeze the optional single-chunk local ASR implementation and existing
+  LOCAL_ASR_MINIMAL_OPERATION_V1. CI431 maintenance freeze and CI429
+  ordinary launcher remain unchanged. Existing v0.1.0 release ID
+  485761131 and both assets (893659309 / 11102 bytes;
+  893659310 / 11714 bytes) preserved per release API.
+- ASR tests remain synthetic/mock; real owner hardware, dependency
+  resolver, large-v3 model files, CPU INT8 support, AAC PTS/resample,
+  local inference, new export and CER/WER/timing fidelity unverified.
+  Remaining work: owner hardware preflight, separately authorized
+  optional environment/model staging, read-only source/base/PCM
+  preflight, separately approved one local inference, and independent
+  quality review. No automatic replay or new AGY/OCR/YouTube download,
+  video encoding or frame extraction. No actual ASR execution
+  authorization granted by this freeze.
+
+Decision: CI438_FINAL_MAIN_OFFLINE_ACCEPTED;
+LOCAL_ASR_OFFLINE_BASELINE_FROZEN; ASR_EXECUTION_PIN_UNCHANGED;
+NO_ADDITIONAL_REGRESSION_FIX_REQUIRED; ACTUAL_ASR_RUNTIME_UNVERIFIED;
+ACTUAL_ASR_EXECUTION_NOT_AUTHORIZED; RELEASE_HOLD.
