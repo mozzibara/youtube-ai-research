@@ -9222,3 +9222,84 @@ Tested integration snapshot and executable pin are frozen independently
 of this append-only record. Any automatic documentation CI is separate;
 no recursive freeze-record cycle absent a concrete failure.
 No new live execution authority; legacy release HOLD unchanged.
+
+## 2026-12-21 — actual 1080p recovery, byte-identical preparation and audio-access failure
+
+Owner console evidence from CI #429 pinned executable (CI #431 accepted):
+- Launcher restored with exact 17920-byte archive hash recorded above.
+  Freeze gate initially stopped with zero attempts; after freeze passed.
+  Separate RECOVER consent, verified original failure, Python dependencies
+  and environment (yt-dlp 2026.12.12/EJS 0.9.0), one recovery CLI attempt.
+  Actual downloader EXITED returncode 0; stdout 16 bytes, stderr 0 bytes,
+  both hashes checked by receipt reverification. Existing legacy plan
+  204 bytes, intent 144 bytes and empty download-id.txt retained and
+  verified before/after. Exclusive recovery slot consumed; no replay.
+  ACQUISITION_RECEIPT_SEALED, native mux policy, no new model requests.
+  Actual first failure cause remains unproved (original stderr discarded).
+  Actual codec preservation relative to YouTube input is not verified.
+- Recovered MP4 10104565 bytes, SHA-256
+  8074224b1d6c28068b31c9a6e705c72c1d2c8456a3b7aeee675d1953af29d32f.
+  2340x1080 AV1 Main, 30 fps, 6009 frames, 200300 ms video,
+  AAC LC stereo 44100 Hz, 200.364989 s audio, both start at zero.
+  FFprobe video 268701 bps, audio 127999 bps, container 403446 bps.
+  PrepareOnly reused sealed recovery without new download. One window
+  0..200300 ms, zero boundary delta, original and prepared MP4 same size
+  and SHA-256 (owner read-only verification); no preparation-added
+  compression loss. Media 10104565 <= 14800000 bytes, ACP upper bound
+  13489599 <= 20000000 bytes. Prompt hash matched. No additional
+  encoding needed for this clip. Absolute source fidelity and complete
+  stream decode were not established. Different content from prior UHD.
+- Owner separately approved RUN with MaxChunks 1, Carbon/High requested,
+  extra paid credits OFF per console, one new CLI attempt of one allowed.
+  PARTIAL captured, all one chunk has valid response, practical partial
+  Export generated, no OCR or automatic retry. Provider usage, effective
+  model/effort and provider-received media hash remain UNKNOWN.
+  FULL_VIDEO_PROCESSED denotes valid response coverage, not accuracy.
+
+Independent review of supplied existing Export ZIP (no new inference):
+- ZIP 54181077 bytes, SHA-256
+  dc42074763357c900997afbd6694df3333a1b6508200338f6d6993e14c4315f7.
+  CRC pass, 114 entries; 113 manifest artifact byte counts/hashes match.
+  Response SHA-256
+  2c00277763ef11ac6478fbcb43fc62d1191edb1798bff12613ba559a7537434c.
+  All 91 PNGs decode, 2340x1080; all distinct hashes; contact-sheet
+  review found no severe gray-frame collapse like prior UHD case.
+  Visual events 91, returned interval union 200000/200300 ms (99.8502%),
+  no internal gaps, final 300 ms unobserved. Response reports 1-fps
+  visual sampling and 1000 ms precision; these are model-reported,
+  not independent provider instrumentation. Prior UHD returned visual
+  range 35.031%; comparison is descriptive across different videos.
+- Speech events: one MISSING interval 0..200300 ms, zero speech text,
+  100% missing versus prior UHD 2.427% missing. Model limitation reports
+  no direct audio access and only sampled visual frames, explicitly
+  refuses to substitute burned-in subtitles. The actual prepared file
+  includes AAC and is byte-identical to the acquired MP4. Exact point
+  of audio access loss (client/media decode/provider preprocessing/model
+  context) is UNKNOWN; neither AV1 causation nor provider audio absence
+  is independently proved. No new submission warranted by this record.
+- Returned structures include 448 slide entries, 2133 chart labels
+  (88 distinct), 36 diagram edges (one distinct), four tables/CSV,
+  180 cells (153 nonempty, 8 empty strings, 19 null). No chart numeric
+  series or axis-label structures. Empty code/formula/terminal arrays
+  are not failures without corresponding source content. Screen/table
+  inspection found Korean header and numeric transcription errors
+  (including +100000 versus +300000) and representative-image/event
+  mismatch at requested 169000 ms. Root cause of timing mismatch and
+  global character/cell accuracy unverified without original video.
+  Returned interval coverage is not actual frame observation or accuracy.
+  Manifest/Export integrity PASS does not imply extraction quality PASS.
+
+Decision: ACTUAL_SINGLE_RECOVERY_PASS; ACTUAL_1080P_PREPARATION_PASS;
+SOURCE_CHUNK_BYTE_IDENTICAL; PRACTICAL_PARTIAL_EXPORT_VERIFIED;
+EXTRACTION_QUALITY_ACCEPTANCE_FAIL; AUDIO_ACCESS_ROOT_CAUSE_PENDING.
+Download maintenance closed for this observed case; offline CI #431
+freeze and CI429 launcher unchanged. Preserve all existing acquisition,
+attempt, response and export bytes; no automatic replay. Next authorized
+investigation is read-only existing ACP attempt/session/send/sent/capture,
+incoming response and incoming turn/stderr evidence, with existing job
+and media hash anchors. The request digest and local write receipt are
+not provider receipt proof; outgoing full frame is not persisted by this
+product path. No new download, encoding, frame extraction, AGY, OCR,
+speech inference or product Export in this investigation. No private
+video ID, acquisition/job IDs, local paths, raw logs or transcript
+published here. Release HOLD remains; no additional live authority.
