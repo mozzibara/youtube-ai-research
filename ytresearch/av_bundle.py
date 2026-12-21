@@ -759,19 +759,51 @@ def local_asr_base(root,base,key,job,results):
            and manifest["quality"]["chunks"]==identity
            and manifest["quality"]["duration_ms"]==duration,
            "AV_LOCAL_ASR_BASE_MANIFEST")
-    files={}
+    files={};total=0
     for name,meta in manifest["artifacts"].items():
-        s.need(name not in ("manifest.json","asr-evidence.json"),"AV_LOCAL_ASR_BASE_ARTIFACT")
-        data=b.read_bytes(b.safe_path(root,target/name),limit=MAX_JSON)
+        s.need(name not in ("manifest.json","asr-evidence.json")
+               and type(meta.get("size_bytes")) is int and 0<=meta["size_bytes"]<=MAX_JSON,
+               "AV_LOCAL_ASR_BASE_ARTIFACT")
+        total+=meta["size_bytes"]
+        s.need(total<=512*1024**2,"AV_LOCAL_ASR_BASE_SIZE_LIMIT")
+        path=b.safe_path(root,target/name)
+        s.need(path.is_file() and path.stat().st_size==meta["size_bytes"],
+               "AV_LOCAL_ASR_BASE_CHANGED")
+        data=b.read_bytes(path,limit=MAX_JSON)
         s.need(meta=={"sha256":b.digest(data),"size_bytes":len(data)},
                "AV_LOCAL_ASR_BASE_CHANGED")
         files[name]=data
+    required={"responses/0001.json","source.json","timeline.json","structure.json",
+              "visual-index.json","quality.json","report.md","transcript.txt"}
+    required.update(k+".json" for k in m.KEYS)
+    s.need(required<=set(files),"AV_LOCAL_ASR_BASE_ARTIFACT_MISSING")
     s.need(files["responses/0001.json"]==raw and files["source.json"]==b.json_bytes(doc)
            and b.parse_json(files["quality.json"])==manifest["quality"],
            "AV_LOCAL_ASR_BASE_BINDING")
     timeline=b.parse_json(files["timeline.json"])
     s.need(timeline["schema"]=="av_manual_timeline_v1","AV_LOCAL_ASR_BASE_TIMELINE")
     speech=[r for r in timeline["events"] if r["type"]=="SPEECH"]
+    visuals=[r for r in timeline["events"] if r["type"]=="VISUAL"]
+    expected_visual=[manual_project_event(event,"VISUAL",chunk,response_sha,[])
+                     for event in obj["visual_events"]]
+    s.need([{k:v for k,v in row.items() if k!="image"} for row in visuals]==expected_visual
+           and b.parse_json(files["structure.json"])["events"]==visuals
+           and manifest["quality"]["visual_events"]==len(visuals),
+           "AV_LOCAL_ASR_BASE_VISUAL")
+    frames=b.parse_json(files["visual-index.json"])["frames"]
+    images={r["path"]:r for r in frames}
+    s.need(len(images)==len(frames)==manifest["quality"]["frame_images"]
+           and set(images)=={name for name in files if name.startswith("images/")}
+           and set(images)=={r["image"] for r in visuals if r.get("image")},
+           "AV_LOCAL_ASR_BASE_IMAGES")
+    for row in visuals:
+        name=row.get("image")
+        if name:
+            image=images[name]
+            s.need(image["sha256"]==b.digest(files[name])
+                   and image["requested_time_ms"]==row["start_ms"]
+                   and image["actual_frame_time_verified"] is False,
+                   "AV_LOCAL_ASR_BASE_IMAGE_BINDING")
     expected=[manual_project_event(event,"SPEECH",chunk,response_sha,[])
               for event in obj["speech_events"]]
     end=expected[-1]["end_ms"] if expected else 0

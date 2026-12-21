@@ -1965,9 +1965,9 @@ def local_asr_infer(model_dir, pcm):
     rows=[]
     for segment in segments:
         s.need(len(rows)<3000,"AV_LOCAL_ASR_SEGMENT_LIMIT")
-        rows.append({k:getattr(segment,k) for k in
-                     ("start","end","text","avg_logprob","no_speech_prob","compression_ratio","temperature")})
-    return rows,{"language":info.language,"language_probability":info.language_probability}
+        rows.append({"text":segment.text,**{k:float(getattr(segment,k)) for k in
+                     ("start","end","avg_logprob","no_speech_prob","compression_ratio","temperature")}})
+    return rows,{"language":info.language,"language_probability":float(info.language_probability)}
 
 
 def local_asr_validate(evidence,binding):
