@@ -17,4 +17,7 @@ AGY replay or automatic fallback.
 LOCAL_ASR_FAILURE_RECOVERY_V1 permits only the documented separate
 one-shot recovery and raw-preserving row diagnosis; prior slot immutable.
 No recovery inference before new CI acceptance and explicit approval.
+LOCAL_ASR_CACHE_BOUNDARY_FIX_V1 permits only immutable cache reprojection
+for the confirmed adjacent-float boundary defect; both inference slots
+consumed. No additional inference authorized.
 Append DEVELOPMENT.md. Main/release only with owner acceptance.

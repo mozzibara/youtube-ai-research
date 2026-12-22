@@ -108,6 +108,27 @@ inference. Preserve existing model, venv, AGY/OCR limits, source and
 release HOLD. No new dependency, module, workflow or provider dispatch.
 Main merge requires separate owner acceptance.
 
+## Owner-approved LOCAL_ASR_CACHE_BOUNDARY_FIX_V1 (2026-12-22 KST)
+
+Both actual ASR slots consumed; additional inference authorization zero.
+Confirmed false OVERLAP at one adjacent binary float step on the same
+projected ms boundary. Preserve historical V1/V2 validators and bytes,
+first and recovery ledgers, model and both prior exports. Existing
+manual_export API gains explicit local_asr_reproject=True only with
+recovery link and exact V2 evidence SHA, never with model directory.
+Verify original source/base, sealed recovery capture/intent/evidence
+and prior V2 export byte-for-byte before new projection. Derive V3
+evidence deterministically from strict V2 with prior evidence digest.
+Only forgive forward adjacent-float overlap with same projected ms
+and strictly increasing starts/ends. All other rejection and quality
+rules remain. No changed raw values, new inference, OCR, AGY, media
+decode, download or model load. Existing export builder writes separate
+identity or verifies exact existing bytes; no new command or dependency.
+Final limited operational acceptance requires new CI, real cache export
+verification, 50 candidates/190800 ms and 9500 ms MISSING for this job,
+old bytes unchanged and no additional inference. Fidelity unverified
+without audio reference; release HOLD; stop further development.
+
 Official release: https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.27
 ACP protocol: https://agentclientprotocol.com/
 Previous immutable V8 pin 0acf9c276a31833b5a99b55999cf2aff261f80cc; transition base 82fc39db221cb2a09b51cb8eac11bc7c57f69284.

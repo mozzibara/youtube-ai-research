@@ -1469,5 +1469,46 @@ class LocalASRTests(unittest.TestCase):
             m.local_asr_admit(raw,intent["binding"])
 
 
+
+    def test_local_asr_exact_observed_float_boundary_cache_reprojection(self):
+        import math
+        from copy import deepcopy
+        old=self.evidence([])
+        old["binding"]["duration_ms"]=200300
+        old["audio"].update(samples=3205840,audio_tail_samples=1040)
+        rows=[self.segment(48.6,54.400000000000006,"first"),
+              self.segment(54.4,56.4,"second")]
+        intent={k:old[k] for k in ("binding","model","config","audio")}
+        intent["schema"]="av_local_asr_intent_v1"
+        raw=m.local_asr_raw_capture(intent,rows,old["language"])
+        v2=m.local_asr_admit(raw,intent["binding"])
+        frozen=b.json_bytes(v2)
+        self.assertEqual(v2["rejected_segments"],[
+            {"index":0,"reasons":["OVERLAP"]},{"index":1,"reasons":["OVERLAP"]}])
+        v3=m.local_asr_reproject_evidence(v2,intent["binding"])
+        self.assertEqual(v3["segments"],rows)
+        self.assertEqual(v3["rejected_segments"],[])
+        self.assertEqual(v3["prior_evidence_sha256"],b.digest(frozen))
+        self.assertEqual(v3["raw_capture"],raw)
+        self.assertEqual(b.json_bytes(v2),frozen)
+        m.local_asr_validate(v2,intent["binding"])
+        m.local_asr_validate(v3,intent["binding"])
+        base=[self.row(0,200300,"MISSING")]
+        result,metrics=m.local_asr_project(base,v3,m.digest(v3))
+        self.assertEqual(metrics["candidate_ms"],7800)
+        self.assertEqual([(r["start_ms"],r["end_ms"]) for r in result if r["state"]=="SPEECH"],
+                         [(48600,54400),(54400,56400)])
+        bad=deepcopy(v3);bad["prior_evidence_sha256"]="f"*64
+        with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_REPROJECTION_CHANGED"):
+            m.local_asr_validate(bad,intent["binding"])
+        # Two ULPs and genuine sub-ms overlap remain rejected.
+        for start in (math.nextafter(54.4,-math.inf),54.3999,54.39):
+            changed=deepcopy(raw);changed["segments"][1]["start"]=start
+            prior=m.local_asr_admit(changed,intent["binding"])
+            corrected=m.local_asr_reproject_evidence(prior,intent["binding"])
+            self.assertEqual(corrected["segments"],[])
+            self.assertEqual(corrected["rejected_segments"],prior["rejected_segments"])
+
+
 if __name__=="__main__":
     unittest.main()

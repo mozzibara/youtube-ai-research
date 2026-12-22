@@ -821,7 +821,7 @@ def local_asr_base(root,base,key,job,results):
             "timeline":timeline["events"],"speech":speech,"media":media}
 
 
-def build_local_asr(root,base,context,evidence_raw):
+def build_local_asr(root,base,context,evidence_raw,*,verify_only=False):
     """New attributed export, with original visual artifacts copied exactly."""
     from . import av_speech as m
     binding=context["binding"]
@@ -844,11 +844,15 @@ def build_local_asr(root,base,context,evidence_raw):
     quality["limitations"]=[*quality["limitations"],
         {"note":"LOCAL_ASR_CANDIDATES_REQUIRE_INDEPENDENT_AUDIO_REVIEW",
          "evidence_sha256":digest,"remaining_missing_ms":metrics["remaining_missing_ms"]}]
-    if evidence["schema"]==m.LOCAL_ASR_V2_SCHEMA:
+    if evidence["schema"] in (m.LOCAL_ASR_V2_SCHEMA,m.LOCAL_ASR_V3_SCHEMA):
         quality["local_asr"].update(raw_segments=len(evidence["raw_capture"]["segments"]),
             rejected_segments=len(evidence["rejected_segments"]),
             raw_capture_sha256=evidence["raw_capture_sha256"],
             recovery=evidence["raw_capture"]["intent"].get("recovery"))
+    if evidence["schema"]==m.LOCAL_ASR_V3_SCHEMA:
+        quality["local_asr"].update(prior_evidence_sha256=evidence["prior_evidence_sha256"],
+                                    boundary_rule="ADJACENT_FLOAT_SAME_MS_V1",
+                                    cache_only=True)
     report=["# AGY visual + local ASR speech candidates — REVIEW REQUIRED",
             "Original AGY response remains PARTIAL. Local ASR candidates are not verified verbatim "
             "or provider observations. Unrecognized intervals remain MISSING. Times are milliseconds. "
@@ -889,6 +893,7 @@ def build_local_asr(root,base,context,evidence_raw):
             s.need(item.is_file() and item.stat().st_size==meta["size_bytes"]
                    and b.sha(item)==meta["sha256"],"AV_LOCAL_ASR_EXPORT_CHANGED")
     else:
+        s.need(not verify_only,"AV_LOCAL_ASR_PRIOR_EXPORT_REQUIRED")
         for name,data in files.items():
             b.write_once(root,target/name,data)
         b.write_once(root,target/"manifest.json",manifest_raw)

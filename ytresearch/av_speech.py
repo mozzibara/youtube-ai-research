@@ -1970,7 +1970,14 @@ def local_asr_infer(model_dir, pcm):
     return rows,{"language":info.language,"language_probability":float(info.language_probability)}
 
 
-def _local_asr_validate_v1(evidence,binding):
+def _local_asr_adjacent_boundary(end,start):
+    """Only a one-ULP reversed boundary on the same projected ms."""
+    return (type(end) is float and type(start) is float and start<end
+            and math.nextafter(end,-math.inf)==start
+            and round(end*1000)==round(start*1000))
+
+
+def _local_asr_validate_v1(evidence,binding,*,boundary_ulp=False):
     """Validate the local candidate, not the truth of recognized speech."""
     s.need(isinstance(evidence,dict) and set(evidence)==
            {"schema","binding","model","config","audio","segments","language"}
@@ -2018,7 +2025,8 @@ def _local_asr_validate_v1(evidence,binding):
                and all(finite(r[k]) for k in ("start","end","avg_logprob","no_speech_prob",
                                                "compression_ratio","temperature"))
                and 0<=r["start"]<r["end"]<=a["samples"]/LOCAL_ASR_RATE+0.02
-               and r["start"]>=last and isinstance(r["text"],str) and len(r["text"])<=20000
+               and (r["start"]>=last or (boundary_ulp and _local_asr_adjacent_boundary(last,r["start"])))
+               and isinstance(r["text"],str) and len(r["text"])<=20000
                and 0<=r["no_speech_prob"]<=1 and r["compression_ratio"]>=0
                and r["temperature"]==0,"AV_LOCAL_ASR_SEGMENT")
         last=r["end"]
@@ -2027,6 +2035,7 @@ def _local_asr_validate_v1(evidence,binding):
 
 
 LOCAL_ASR_V2_SCHEMA = "av_local_asr_v2"
+LOCAL_ASR_V3_SCHEMA = "av_local_asr_v3"
 LOCAL_ASR_RAW_SCHEMA = "av_local_asr_raw_v1"
 
 
@@ -2050,7 +2059,7 @@ def local_asr_recovery_link(link):
     return link
 
 
-def local_asr_admit(raw,binding):
+def local_asr_admit(raw,binding,*,boundary_ulp=False):
     """Reject only invalid/ambiguous rows; no rewriting or timing repair."""
     s.need(isinstance(raw,dict) and set(raw)=={"schema","intent","segments","language"}
            and raw["schema"]==LOCAL_ASR_RAW_SCHEMA,"AV_LOCAL_ASR_RAW_SCHEMA")
@@ -2097,19 +2106,38 @@ def local_asr_admit(raw,binding):
     for pos,(i,start,end) in enumerate(timed):
         for j,other_start,other_end in timed[pos+1:]:
             if start<other_end and other_start<end:
-                reasons[i].add("OVERLAP");reasons[j].add("OVERLAP")
+                if not (boundary_ulp and start<other_start and end<other_end
+                        and _local_asr_adjacent_boundary(end,other_start)):
+                    reasons[i].add("OVERLAP");reasons[j].add("OVERLAP")
             elif other_start<start:
                 reasons[i].add("ORDER");reasons[j].add("ORDER")
     core["segments"]=[r for i,r in enumerate(rows) if not reasons[i]]
-    _local_asr_validate_v1(core,binding)
+    _local_asr_validate_v1(core,binding,boundary_ulp=boundary_ulp)
     return {**core,"schema":LOCAL_ASR_V2_SCHEMA,
             "raw_capture":raw,"raw_capture_sha256":digest(raw),
             "rejected_segments":[{"index":i,"reasons":sorted(bad)}
                                  for i,bad in enumerate(reasons) if bad]}
 
 
+def local_asr_reproject_evidence(prior,binding):
+    """Derive a new evidence identity from an unchanged validated V2 capture."""
+    s.need(isinstance(prior,dict) and prior.get("schema")==LOCAL_ASR_V2_SCHEMA,
+           "AV_LOCAL_ASR_REPROJECT_V2_REQUIRED")
+    local_asr_validate(prior,binding)
+    corrected=local_asr_admit(prior["raw_capture"],binding,boundary_ulp=True)
+    result={**corrected,"schema":LOCAL_ASR_V3_SCHEMA,
+            "prior_evidence_sha256":digest(prior)}
+    s.need(len(b.json_bytes(result))<=LIMIT,"AV_LOCAL_ASR_EVIDENCE_LIMIT")
+    return result
+
+
 def local_asr_validate(evidence,binding):
-    """Validate historical strict v1 or reproducible raw-preserving v2 evidence."""
+    """Validate historical v1/v2 or deterministic cache-derived V3 evidence."""
+    if isinstance(evidence,dict) and evidence.get("schema")==LOCAL_ASR_V3_SCHEMA:
+        prior=local_asr_admit(evidence.get("raw_capture"),binding)
+        s.need(evidence==local_asr_reproject_evidence(prior,binding),
+               "AV_LOCAL_ASR_REPROJECTION_CHANGED")
+        return evidence
     if isinstance(evidence,dict) and evidence.get("schema")==LOCAL_ASR_V2_SCHEMA:
         s.need(evidence==local_asr_admit(evidence.get("raw_capture"),binding),
                "AV_LOCAL_ASR_ADMISSION_CHANGED")
