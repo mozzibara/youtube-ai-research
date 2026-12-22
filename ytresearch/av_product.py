@@ -569,11 +569,15 @@ def local_asr_prior_failure(root,base,binding,recovery):
     return intent
 
 
-def manual_local_asr(root,base,key,job,results,source_root,model_dir,evidence_sha256,recovery=None):
+def manual_local_asr(root,base,key,job,results,source_root,model_dir,evidence_sha256,recovery=None,
+                     reproject=False):
     """Explicit one-shot inference or exact sealed evidence reuse; no dispatch."""
     from . import av_speech as m
     s.need(bool(source_root) and ((model_dir is None)!=(evidence_sha256 is None)),
            "AV_LOCAL_ASR_OPTION_SCOPE")
+    s.need(type(reproject) is bool and (not reproject or
+           (model_dir is None and evidence_sha256 is not None and recovery is not None)),
+           "AV_LOCAL_ASR_REPROJECT_CACHE_ONLY")
     s.recheck(source_root,job["source"])
     context=f.local_asr_base(root,base,key,job,results)
     binding=context["binding"]
@@ -642,7 +646,13 @@ def manual_local_asr(root,base,key,job,results,source_root,model_dir,evidence_sh
     if prior is not None:
         s.need(local_asr_prior_failure(root,base,binding,recovery)==prior,
                "AV_LOCAL_ASR_RECOVERY_PRIOR_CHANGED")
+    if reproject:
+        # Verify existing V2 export, never recreate it or mutate its ledger.
+        f.build_local_asr(root,base,context,raw,verify_only=True)
+        raw=b.json_bytes(m.local_asr_reproject_evidence(evidence,binding))
     result=f.build_local_asr(root,base,context,raw)
+    if reproject:
+        result["local_asr_reprojected_from"]=evidence_sha256
     result.update(local_asr_inference_runs=runs,local_asr_review_required=True,
                   new_agy_attempts=0,new_ocr_calls=0,new_frame_extractions=0)
     return result
@@ -650,13 +660,16 @@ def manual_local_asr(root,base,key,job,results,source_root,model_dir,evidence_sh
 
 def manual_export(root,key,*,local_visual_root=None,local_visual_job=None,
                   source_root=None,paddle_root=None,gap_ocr=False,gap_ocr_cached_only=False,
-                  local_asr_model_dir=None,local_asr_evidence=None,local_asr_recovery=None):
+                  local_asr_model_dir=None,local_asr_evidence=None,local_asr_recovery=None,
+                  local_asr_reproject=False):
     root,base,job,chunks=manual_load(root,key)
-    if local_asr_model_dir is not None or local_asr_evidence is not None or local_asr_recovery is not None:
+    if (local_asr_model_dir is not None or local_asr_evidence is not None or
+            local_asr_recovery is not None or local_asr_reproject is not False):
         s.need(not any((local_visual_root,local_visual_job,paddle_root,gap_ocr,gap_ocr_cached_only)),
                "AV_LOCAL_ASR_OPTION_SCOPE")
         return manual_local_asr(root,base,key,job,manual_results(root,chunks),
-                                source_root,local_asr_model_dir,local_asr_evidence,local_asr_recovery)
+                                source_root,local_asr_model_dir,local_asr_evidence,local_asr_recovery,
+                                local_asr_reproject)
     s.need(bool(local_visual_root)==bool(local_visual_job),"AV_MANUAL_SUPPLEMENT_INPUT")
     s.need(not gap_ocr_cached_only or (gap_ocr and not paddle_root),
            "AV_GAP_CACHED_ONLY_SCOPE")

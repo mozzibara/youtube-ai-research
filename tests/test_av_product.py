@@ -734,5 +734,63 @@ class AVTests(unittest.TestCase):
             self.assertEqual(b.sha(self.out/old/"failure.json"),link["failure_sha256"])
             self.assertTrue((prior/"manifest.json").exists())
 
+
+    def test_local_asr_cache_boundary_reprojection_preserves_both_exports(self):
+        import math
+        from ytresearch import av_speech as m
+        key,base,prior,model,audio,segments,language=self.local_asr_fixture()
+        _,_,job,chunks=p.manual_load(self.out,key)
+        context=f.local_asr_base(self.out,base,key,job,p.manual_results(self.out,chunks))
+        old_intent={"schema":"av_local_asr_intent_v1","binding":context["binding"],
+                    "model":model,"config":m.LOCAL_ASR_CONFIG,"audio":audio}
+        old_failure={"schema":"av_local_asr_failure_v1","code":"AV_LOCAL_ASR_SEGMENT",
+                     "retry_authorized":False}
+        old=base/"local-asr"
+        b.write_once(self.out,old/"intent.json",b.json_bytes(old_intent))
+        b.write_once(self.out,old/"failure.json",b.json_bytes(old_failure))
+        link={"intent_sha256":m.digest(old_intent),"failure_sha256":m.digest(old_failure)}
+        folder=base/"local-asr-recovery-v1"
+        intent={**old_intent,"recovery":link}
+        rows=[{**segments[0],"end":math.nextafter(.4,math.inf)},
+              {**segments[0],"start":.4,"end":.6,"text":"second"}]
+        raw=m.local_asr_raw_capture(intent,rows,language)
+        v2=m.local_asr_admit(raw,context["binding"])
+        for name,value in (("intent.json",intent),("raw-segments.json",raw),("evidence.json",v2)):
+            b.write_once(self.out,folder/name,b.json_bytes(value))
+        v2sha=m.digest(v2)
+        with patch.object(s,"recheck"), \
+             patch.object(m,"local_asr_model",side_effect=AssertionError("no model load")), \
+             patch.object(m,"local_asr_decode",side_effect=AssertionError("no decode")), \
+             patch.object(m,"local_asr_infer",side_effect=AssertionError("no inference")), \
+             patch("subprocess.Popen",side_effect=AssertionError("no dispatch")), \
+             patch("subprocess.run",side_effect=AssertionError("no extraction")):
+            args={"source_root":self.src,"local_asr_evidence":v2sha,"local_asr_recovery":link}
+            with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_PRIOR_EXPORT_REQUIRED"):
+                p.manual_export(self.out,key,**args,local_asr_reproject=True)
+            with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_OPTION_SCOPE"):
+                p.manual_export(self.out,key,**args,local_asr_model_dir=self.src,local_asr_reproject=True)
+            original=p.manual_export(self.out,key,**args)
+            target=Path(original["output_path"])
+            self.assertEqual(original["quality"]["local_asr"]["candidate_ms"],0)
+            frozen={x:b.sha(x) for path in (prior,target,self.out/old,self.out/folder)
+                    for x in path.rglob("*") if x.is_file()}
+            corrected=p.manual_export(self.out,key,**args,local_asr_reproject=True)
+            self.assertEqual(corrected["local_asr_inference_runs"],0)
+            self.assertEqual(corrected["local_asr_reprojected_from"],v2sha)
+            self.assertEqual(corrected["quality"]["local_asr"]["candidate_ms"],500)
+            self.assertEqual(corrected["quality"]["local_asr"]["remaining_missing_ms"],500)
+            new=Path(corrected["output_path"])
+            self.assertNotIn(new,(prior,target))
+            self.assertEqual(b.parse_json((new/"asr-evidence.json").read_bytes())["schema"],
+                             m.LOCAL_ASR_V3_SCHEMA)
+            self.assertEqual(b.sha(new/"images/0001-0001.png"),b.sha(prior/"images/0001-0001.png"))
+            self.assertEqual({x:b.sha(x) for x in frozen},frozen)
+            self.assertEqual(p.manual_export(self.out,key,**args,local_asr_reproject=True)["output_path"],
+                             corrected["output_path"])
+            (target/"transcript.txt").write_bytes(b"changed")
+            with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_EXPORT_CHANGED"):
+                p.manual_export(self.out,key,**args,local_asr_reproject=True)
+
+
 if __name__=="__main__":
     unittest.main()

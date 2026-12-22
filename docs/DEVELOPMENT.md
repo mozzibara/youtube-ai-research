@@ -9843,3 +9843,22 @@ and 9500 ms MISSING for this job, no added model execution. Record
 limited operational acceptance and stop development. CER/WER and
 timestamp accuracy require independent audio reference; do not claim
 verified verbatim accuracy or release readiness without it. Release HOLD.
+
+### 2026-12-22 — cache-only adjacent-float correction candidate
+
+LOCAL_ASR_CACHE_BOUNDARY_FIX_V1: preserve strict historical V1/V2
+verification; V3 derived evidence binds exact V2 digest and unchanged
+raw capture. Boundary exception only for one adjacent binary64 step,
+same rounded ms, forward strictly increasing start/end. No broad ms
+tolerance; genuine overlap (including sub-ms) remains rejected.
+Existing manual_export keyword local_asr_reproject=True requires exact
+sealed recovery V2 digest and first failure link; model option excluded.
+Verify prior V2 export deterministically without writing it; derive
+separate V3 export with cache-only provenance and prior evidence hash.
+No new inference, decode, model load or external processes. Original
+ledgers and exports unchanged. Two new offline regression cases cover
+actual 54.400000000000006 / 54.4 boundary, strict old schema, true overlap,
+tampering, missing prior export, zero-inference cache replay and retained
+artifact bytes. Actual ZIP independent calculation predicts 50 rows,
+190800 ms candidates, 9500 ms MISSING. New CI and actual cache-only
+export acceptance pending; no further ASR approval.
