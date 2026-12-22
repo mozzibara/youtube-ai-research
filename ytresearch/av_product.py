@@ -546,7 +546,30 @@ def manual_auto(root,key,*,chunk_index=None,max_chunks=1):
 
 
 
-def manual_local_asr(root,base,key,job,results,source_root,model_dir,evidence_sha256):
+def local_asr_prior_failure(root,base,binding,recovery):
+    from . import av_speech as m
+    m.local_asr_recovery_link(recovery)
+    folder=base/"local-asr"
+    path=b.safe_path(root,folder)
+    s.need(path.is_dir() and {p.name for p in path.iterdir()}=={"intent.json","failure.json"},
+           "AV_LOCAL_ASR_RECOVERY_PRIOR_FILES")
+    intent_raw=b.read_bytes(b.safe_path(root,folder/"intent.json"),limit=m.LIMIT)
+    failure_raw=b.read_bytes(b.safe_path(root,folder/"failure.json"),limit=m.LIMIT)
+    s.need(b.digest(intent_raw)==recovery["intent_sha256"]
+           and b.digest(failure_raw)==recovery["failure_sha256"],
+           "AV_LOCAL_ASR_RECOVERY_PRIOR_CHANGED")
+    intent=m.strict_json(intent_raw)
+    s.need(intent_raw==b.json_bytes(intent) and set(intent)==
+           {"schema","binding","model","config","audio"}
+           and intent["schema"]=="av_local_asr_intent_v1" and intent["binding"]==binding
+           and intent["config"]==m.LOCAL_ASR_CONFIG
+           and failure_raw==b.json_bytes({"schema":"av_local_asr_failure_v1",
+                                          "code":"AV_LOCAL_ASR_SEGMENT","retry_authorized":False}),
+           "AV_LOCAL_ASR_RECOVERY_PRIOR_CONTRACT")
+    return intent
+
+
+def manual_local_asr(root,base,key,job,results,source_root,model_dir,evidence_sha256,recovery=None):
     """Explicit one-shot inference or exact sealed evidence reuse; no dispatch."""
     from . import av_speech as m
     s.need(bool(source_root) and ((model_dir is None)!=(evidence_sha256 is None)),
@@ -554,28 +577,40 @@ def manual_local_asr(root,base,key,job,results,source_root,model_dir,evidence_sh
     s.recheck(source_root,job["source"])
     context=f.local_asr_base(root,base,key,job,results)
     binding=context["binding"]
-    folder=base/"local-asr"
+    prior=local_asr_prior_failure(root,base,binding,recovery) if recovery is not None else None
+    folder=base/("local-asr-recovery-v1" if prior is not None else "local-asr")
     evidence_path=folder/"evidence.json"
     intent_path=folder/"intent.json"
+    raw_path=folder/"raw-segments.json"
     if model_dir is not None:
         s.need(not b.safe_path(root,folder).exists(),"AV_LOCAL_ASR_ATTEMPT_EXISTS_NO_REPLAY")
         model=m.local_asr_model(model_dir)
         pcm,audio=m.local_asr_decode(context["media"],binding["duration_ms"])
         s.need(b.sha(context["media"])==binding["media_sha256"],"AV_LOCAL_ASR_MEDIA_CHANGED")
-        b.safe_path(root,folder).mkdir(parents=True,exist_ok=False)
         intent={"schema":"av_local_asr_intent_v1","binding":binding,
                 "model":model,"config":m.LOCAL_ASR_CONFIG,"audio":audio}
+        if prior is not None:
+            s.need(intent==prior and local_asr_prior_failure(root,base,binding,recovery)==prior,
+                   "AV_LOCAL_ASR_RECOVERY_INPUT_CHANGED")
+            intent["recovery"]=recovery
+        b.safe_path(root,folder).mkdir(parents=True,exist_ok=False)
         b.write_once(root,intent_path,b.json_bytes(intent))
         try:
             segments,language=m.local_asr_infer(b.safe_root(model_dir),pcm)
+            capture=m.local_asr_raw_capture(intent,segments,language)
+            b.write_once(root,raw_path,b.json_bytes(capture))
             s.need(m.local_asr_model(model_dir)==model,"AV_LOCAL_ASR_MODEL_CHANGED")
-            evidence={"schema":m.LOCAL_ASR_SCHEMA,"binding":binding,"model":model,
-                      "config":m.LOCAL_ASR_CONFIG,"audio":audio,
-                      "segments":segments,"language":language}
+            evidence=m.local_asr_admit(capture,binding)
             m.local_asr_validate(evidence,binding)
+            if prior is not None:
+                s.need(local_asr_prior_failure(root,base,binding,recovery)==prior,
+                       "AV_LOCAL_ASR_RECOVERY_PRIOR_CHANGED")
             s.recheck(source_root,job["source"])
             s.need(f.local_asr_base(root,base,key,job,manual_results(root,[results[0][0]]))["binding"]
                    ==binding,"AV_LOCAL_ASR_BASE_CHANGED")
+            s.need(b.read_bytes(b.safe_path(root,raw_path),limit=m.LIMIT)==b.json_bytes(capture)
+                   and b.read_bytes(b.safe_path(root,intent_path),limit=m.LIMIT)==b.json_bytes(intent),
+                   "AV_LOCAL_ASR_RAW_CHANGED")
             raw=b.json_bytes(evidence)
             b.write_once(root,evidence_path,raw)
         except (Exception,KeyboardInterrupt) as exc:
@@ -592,9 +627,21 @@ def manual_local_asr(root,base,key,job,results,source_root,model_dir,evidence_sh
         s.need(raw==b.json_bytes(evidence),"AV_LOCAL_ASR_EVIDENCE_CANONICAL")
         intent={"schema":"av_local_asr_intent_v1","binding":binding,
                 "model":evidence["model"],"config":evidence["config"],"audio":evidence["audio"]}
+        if prior is not None:
+            s.need(intent==prior and evidence["schema"]==m.LOCAL_ASR_V2_SCHEMA,
+                   "AV_LOCAL_ASR_RECOVERY_INPUT_CHANGED")
+            intent["recovery"]=recovery
+        if evidence["schema"]==m.LOCAL_ASR_V2_SCHEMA:
+            s.need(evidence["raw_capture"]["intent"]==intent
+                   and b.read_bytes(b.safe_path(root,raw_path),limit=m.LIMIT)
+                       ==b.json_bytes(evidence["raw_capture"]),
+                   "AV_LOCAL_ASR_RAW_CHANGED")
         s.need(b.read_bytes(b.safe_path(root,intent_path),limit=m.LIMIT)==b.json_bytes(intent)
                and not b.safe_path(root,folder/"failure.json").exists(),"AV_LOCAL_ASR_INTENT_BINDING")
         runs=0
+    if prior is not None:
+        s.need(local_asr_prior_failure(root,base,binding,recovery)==prior,
+               "AV_LOCAL_ASR_RECOVERY_PRIOR_CHANGED")
     result=f.build_local_asr(root,base,context,raw)
     result.update(local_asr_inference_runs=runs,local_asr_review_required=True,
                   new_agy_attempts=0,new_ocr_calls=0,new_frame_extractions=0)
@@ -603,13 +650,13 @@ def manual_local_asr(root,base,key,job,results,source_root,model_dir,evidence_sh
 
 def manual_export(root,key,*,local_visual_root=None,local_visual_job=None,
                   source_root=None,paddle_root=None,gap_ocr=False,gap_ocr_cached_only=False,
-                  local_asr_model_dir=None,local_asr_evidence=None):
+                  local_asr_model_dir=None,local_asr_evidence=None,local_asr_recovery=None):
     root,base,job,chunks=manual_load(root,key)
-    if local_asr_model_dir is not None or local_asr_evidence is not None:
+    if local_asr_model_dir is not None or local_asr_evidence is not None or local_asr_recovery is not None:
         s.need(not any((local_visual_root,local_visual_job,paddle_root,gap_ocr,gap_ocr_cached_only)),
                "AV_LOCAL_ASR_OPTION_SCOPE")
         return manual_local_asr(root,base,key,job,manual_results(root,chunks),
-                                source_root,local_asr_model_dir,local_asr_evidence)
+                                source_root,local_asr_model_dir,local_asr_evidence,local_asr_recovery)
     s.need(bool(local_visual_root)==bool(local_visual_job),"AV_MANUAL_SUPPLEMENT_INPUT")
     s.need(not gap_ocr_cached_only or (gap_ocr and not paddle_root),
            "AV_GAP_CACHED_ONLY_SCOPE")

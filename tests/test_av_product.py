@@ -618,5 +618,121 @@ class AVTests(unittest.TestCase):
             self.assertTrue((prior/"manifest.json").exists())
 
 
+
+    def test_local_asr_raw_survives_global_validation_failure(self):
+        from ytresearch import av_speech as m
+        key,base,prior,model,audio,segments,language=self.local_asr_fixture()
+        language["language_probability"]=2
+        with patch.object(s,"recheck"),patch.object(m,"local_asr_model",return_value=model), \
+             patch.object(m,"local_asr_decode",return_value=("pcm",audio)), \
+             patch.object(m,"local_asr_infer",return_value=(segments,language)) as infer:
+            with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_LANGUAGE"):
+                p.manual_export(self.out,key,source_root=self.src,local_asr_model_dir=self.src)
+            raw=b.parse_json((self.out/base/"local-asr/raw-segments.json").read_bytes())
+            self.assertEqual(raw["segments"],segments)
+            self.assertEqual(raw["language"],language)
+            self.assertFalse((self.out/base/"local-asr/evidence.json").exists())
+            self.assertTrue((self.out/base/"local-asr/failure.json").is_file())
+            link={"intent_sha256":b.sha(self.out/base/"local-asr/intent.json"),
+                  "failure_sha256":b.sha(self.out/base/"local-asr/failure.json")}
+            with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_RECOVERY_PRIOR_FILES"):
+                p.manual_export(self.out,key,source_root=self.src,local_asr_model_dir=self.src,
+                                local_asr_recovery=link)
+            infer.assert_called_once()
+
+    def test_local_asr_recovery_preserves_legacy_failure_and_one_slot(self):
+        from ytresearch import av_speech as m
+        key,base,prior,model,audio,segments,language=self.local_asr_fixture()
+        _,_,job,chunks=p.manual_load(self.out,key)
+        context=f.local_asr_base(self.out,base,key,job,p.manual_results(self.out,chunks))
+        old_intent={"schema":"av_local_asr_intent_v1","binding":context["binding"],
+                    "model":model,"config":m.LOCAL_ASR_CONFIG,"audio":audio}
+        old_failure={"schema":"av_local_asr_failure_v1","code":"AV_LOCAL_ASR_SEGMENT",
+                     "retry_authorized":False}
+        old=base/"local-asr"
+        b.write_once(self.out,old/"intent.json",b.json_bytes(old_intent))
+        b.write_once(self.out,old/"failure.json",b.json_bytes(old_failure))
+        link={"intent_sha256":m.digest(old_intent),"failure_sha256":m.digest(old_failure)}
+        invalid={**segments[0],"start":.5,"end":.5,"text":"zero duration"}
+        rows=segments+[invalid]
+        folder=self.out/base/"local-asr-recovery-v1"
+        with patch.object(s,"recheck"),patch.object(m,"local_asr_model",return_value=model), \
+             patch.object(m,"local_asr_decode",return_value=("pcm",audio)), \
+             patch.object(m,"local_asr_infer",return_value=(rows,language)) as infer, \
+             patch("subprocess.Popen",side_effect=AssertionError("no dispatch")), \
+             patch("subprocess.run",side_effect=AssertionError("no extraction")):
+            with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_RECOVERY_PRIOR_CHANGED"):
+                p.manual_export(self.out,key,source_root=self.src,local_asr_model_dir=self.src,
+                                local_asr_recovery={**link,"failure_sha256":"f"*64})
+            with patch.object(m,"local_asr_decode",return_value=("pcm",{**audio,"pcm_sha256":"b"*64})):
+                with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_RECOVERY_INPUT_CHANGED"):
+                    p.manual_export(self.out,key,source_root=self.src,local_asr_model_dir=self.src,
+                                    local_asr_recovery=link)
+            infer.assert_not_called()
+            self.assertFalse(folder.exists())
+            result=p.manual_export(self.out,key,source_root=self.src,local_asr_model_dir=self.src,
+                                   local_asr_recovery=link)
+            infer.assert_called_once()
+            evidence=b.parse_json((folder/"evidence.json").read_bytes())
+            self.assertEqual(evidence["segments"],segments)
+            self.assertEqual(evidence["rejected_segments"],[{"index":1,"reasons":["NONPOSITIVE_DURATION"]}])
+            self.assertEqual((folder/"raw-segments.json").read_bytes(),b.json_bytes(evidence["raw_capture"]))
+            self.assertEqual(evidence["raw_capture"]["intent"]["recovery"],link)
+            self.assertEqual(result["quality"]["local_asr"]["remaining_missing_ms"],700)
+            self.assertEqual(result["quality"]["local_asr"]["raw_segments"],2)
+            self.assertEqual(result["quality"]["local_asr"]["rejected_segments"],1)
+            self.assertEqual(b.sha(self.out/old/"intent.json"),link["intent_sha256"])
+            self.assertEqual(b.sha(self.out/old/"failure.json"),link["failure_sha256"])
+            self.assertEqual((Path(result["output_path"])/"images/0001-0001.png").read_bytes(),
+                             (prior/"images/0001-0001.png").read_bytes())
+            with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_ATTEMPT_EXISTS_NO_REPLAY"):
+                p.manual_export(self.out,key,source_root=self.src,local_asr_model_dir=self.src,
+                                local_asr_recovery=link)
+            cached=p.manual_export(self.out,key,source_root=self.src,
+                local_asr_evidence=result["local_asr_evidence_sha256"],local_asr_recovery=link)
+            self.assertEqual(cached["local_asr_inference_runs"],0)
+            self.assertEqual(cached["output_path"],result["output_path"])
+            infer.assert_called_once()
+            (folder/"raw-segments.json").write_bytes(b"changed")
+            with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_RAW_CHANGED"):
+                p.manual_export(self.out,key,source_root=self.src,
+                    local_asr_evidence=result["local_asr_evidence_sha256"],local_asr_recovery=link)
+            infer.assert_called_once()
+
+
+
+    def test_local_asr_recovery_failure_consumes_only_extra_slot(self):
+        from ytresearch import av_speech as m
+        key,base,prior,model,audio,segments,language=self.local_asr_fixture()
+        _,_,job,chunks=p.manual_load(self.out,key)
+        context=f.local_asr_base(self.out,base,key,job,p.manual_results(self.out,chunks))
+        old_intent={"schema":"av_local_asr_intent_v1","binding":context["binding"],
+                    "model":model,"config":m.LOCAL_ASR_CONFIG,"audio":audio}
+        old_failure={"schema":"av_local_asr_failure_v1","code":"AV_LOCAL_ASR_SEGMENT",
+                     "retry_authorized":False}
+        old=base/"local-asr"
+        b.write_once(self.out,old/"intent.json",b.json_bytes(old_intent))
+        b.write_once(self.out,old/"failure.json",b.json_bytes(old_failure))
+        link={"intent_sha256":m.digest(old_intent),"failure_sha256":m.digest(old_failure)}
+        folder=self.out/base/"local-asr-recovery-v1"
+        with patch.object(s,"recheck"),patch.object(m,"local_asr_model",return_value=model), \
+             patch.object(m,"local_asr_decode",return_value=("pcm",audio)), \
+             patch.object(m,"local_asr_infer",side_effect=b.BatchError("FIXTURE_STOP")) as infer:
+            with self.assertRaisesRegex(b.BatchError,"FIXTURE_STOP"):
+                p.manual_export(self.out,key,source_root=self.src,local_asr_model_dir=self.src,
+                                local_asr_recovery=link)
+            self.assertTrue((folder/"intent.json").is_file())
+            self.assertTrue((folder/"failure.json").is_file())
+            self.assertFalse((folder/"evidence.json").exists())
+            with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_ATTEMPT_EXISTS_NO_REPLAY"):
+                p.manual_export(self.out,key,source_root=self.src,local_asr_model_dir=self.src,
+                                local_asr_recovery=link)
+            with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_ATTEMPT_EXISTS_NO_REPLAY"):
+                p.manual_export(self.out,key,source_root=self.src,local_asr_model_dir=self.src)
+            infer.assert_called_once()
+            self.assertEqual(b.sha(self.out/old/"intent.json"),link["intent_sha256"])
+            self.assertEqual(b.sha(self.out/old/"failure.json"),link["failure_sha256"])
+            self.assertTrue((prior/"manifest.json").exists())
+
 if __name__=="__main__":
     unittest.main()

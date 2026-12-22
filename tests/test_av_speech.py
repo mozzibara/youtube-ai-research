@@ -1411,5 +1411,63 @@ class LocalASRTests(unittest.TestCase):
         self.assertEqual(language,{"language":"ko","language_probability":.9})
 
 
+
+    def test_local_asr_raw_diagnostics_preserve_and_reject_individual_rows(self):
+        from copy import deepcopy
+        rows=[self.segment(.01,.05,"valid original "),
+              self.segment(.1,.2,"bad confidence",no_speech_prob=1.2),
+              self.segment(.25,.25,"zero duration"),
+              self.segment(.3,.4,"overlap one"),
+              self.segment(.35,.45,"overlap two"),
+              self.segment(.5,.6,"nonfinite",avg_logprob=float("nan")),
+              self.segment(.7,1.2,"beyond audio"),
+              self.segment(.8,.9,"other valid")]
+        legacy=self.evidence(rows)
+        intent={k:legacy[k] for k in ("binding","model","config","audio")}
+        intent["schema"]="av_local_asr_intent_v1"
+        capture=m.local_asr_raw_capture(intent,rows,legacy["language"])
+        raw=b.json_bytes(capture)
+        self.assertEqual(capture["segments"][5]["avg_logprob"],{"nonfinite_float":"nan"})
+        evidence=m.local_asr_admit(m.strict_json(raw),intent["binding"])
+        self.assertEqual(evidence["segments"],[rows[0],rows[7]])
+        self.assertEqual(evidence["raw_capture_sha256"],b.digest(raw))
+        self.assertEqual(evidence["rejected_segments"],[
+            {"index":1,"reasons":["NO_SPEECH_RANGE"]},
+            {"index":2,"reasons":["NONPOSITIVE_DURATION"]},
+            {"index":3,"reasons":["OVERLAP"]},{"index":4,"reasons":["OVERLAP"]},
+            {"index":5,"reasons":["NONFINITE_OR_TYPE_AVG_LOGPROB"]},
+            {"index":6,"reasons":["AUDIO_RANGE"]}])
+        m.local_asr_validate(evidence,intent["binding"])
+        base=[self.row(0,1000,"MISSING")]
+        result,metrics=m.local_asr_project(base,evidence,m.digest(evidence))
+        self.assertEqual([r["text"] for r in result if r["state"]=="SPEECH"],
+                         ["valid original ","other valid"])
+        self.assertEqual(metrics["remaining_missing_ms"],860)
+        for field in ("segments","rejected_segments","raw_capture_sha256"):
+            damaged=deepcopy(evidence)
+            damaged[field]=[] if field!="raw_capture_sha256" else "f"*64
+            with self.subTest(field=field),self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_ADMISSION_CHANGED"):
+                m.local_asr_validate(damaged,intent["binding"])
+
+    def test_local_asr_reversed_order_all_invalid_stays_missing(self):
+        rows=[self.segment(.5,.6,"later"),self.segment(.1,.2,"earlier"),
+              self.segment(.8,.9,"wrong temperature",temperature=.2)]
+        old=self.evidence(rows)
+        intent={k:old[k] for k in ("binding","model","config","audio")}
+        intent["schema"]="av_local_asr_intent_v1"
+        raw=m.local_asr_raw_capture(intent,rows,old["language"])
+        result=m.local_asr_admit(raw,intent["binding"])
+        self.assertEqual(result["segments"],[])
+        self.assertEqual(result["rejected_segments"],[
+            {"index":0,"reasons":["ORDER"]},{"index":1,"reasons":["ORDER"]},
+            {"index":2,"reasons":["TEMPERATURE"]}])
+        base=[self.row(0,1000,"MISSING")]
+        self.assertEqual(m.local_asr_project(base,result,m.digest(result))[0],base)
+        # Global envelope problems cannot be downgraded to row rejection.
+        raw["language"]={"language":"ko","language_probability":2}
+        with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_LANGUAGE"):
+            m.local_asr_admit(raw,intent["binding"])
+
+
 if __name__=="__main__":
     unittest.main()

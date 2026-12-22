@@ -77,6 +77,36 @@ scope checker and immutable policy pins remain historical, not rewritten.
 Main merge/release requires separate owner acceptance. No actual model
 installation, inference or external dispatch authorized by this amendment.
 
+## Owner-approved LOCAL_ASR_FAILURE_RECOVERY_V1 (2026-12-22 KST)
+
+The first local-ASR attempt consumed its slot and returned from inference,
+but AV_LOCAL_ASR_SEGMENT validation failed before raw output was persisted.
+Keep its original intent/failure bytes, prior export, historical CI438
+freeze, original media and prepared environment unchanged. No inference
+during development. Correct only returned-result capture and projection:
+seal raw returned rows/language before validation, preserving nonfinite
+numbers with explicit diagnostic tags, and bind capture to intent. Reject
+invalid rows and all participants in ambiguous overlapping or reversed
+row order; retain exact valid rows without timestamp/text adjustment.
+Record rejected row indices and reason codes with raw values available.
+Keep legacy v1 strict validation; new v2 evidence derives accepted rows
+and diagnostics reproducibly from exact sealed raw capture, including
+cache-only reuse. Entire invalid envelope still fails closed with raw
+capture retained. No claim of audio accuracy or restored silence.
+
+A single separate recovery slot, local-asr-recovery-v1, is allowed only
+for the known legacy AV_LOCAL_ASR_SEGMENT failed first attempt with
+exact caller-supplied intent/failure SHA-256, no other attempt files
+and identical binding/model/config/PCM. Never delete, overwrite or
+reopen either slot. Recovery is explicit through existing product API
+and separately accepted pinned operator script; no extra CLI command.
+No other failure or raw/evidence-bearing attempt is eligible. Recovery
+requires new CI acceptance and explicit owner execution confirmation;
+at most one additional local inference, no automatic retry. Cached
+recovery requires the same prior hashes and sealed raw/evidence; no
+inference. Preserve existing model, venv, AGY/OCR limits, source and
+release HOLD. No new dependency, module, workflow or provider dispatch.
+Main merge requires separate owner acceptance.
 
 Official release: https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.27
 ACP protocol: https://agentclientprotocol.com/
