@@ -608,6 +608,9 @@ def manual_local_asr(root,base,key,job,results,source_root,model_dir,evidence_sh
             s.recheck(source_root,job["source"])
             s.need(f.local_asr_base(root,base,key,job,manual_results(root,[results[0][0]]))["binding"]
                    ==binding,"AV_LOCAL_ASR_BASE_CHANGED")
+            s.need(b.read_bytes(b.safe_path(root,raw_path),limit=m.LIMIT)==b.json_bytes(capture)
+                   and b.read_bytes(b.safe_path(root,intent_path),limit=m.LIMIT)==b.json_bytes(intent),
+                   "AV_LOCAL_ASR_RAW_CHANGED")
             raw=b.json_bytes(evidence)
             b.write_once(root,evidence_path,raw)
         except (Exception,KeyboardInterrupt) as exc:

@@ -9690,3 +9690,55 @@ at most one separate recovery inference after new CI acceptance
 and explicit operator approval. No AGY/OCR/model or video download,
 encoding or frame extraction; no inference in development. Exact
 failed predicate remains UNKNOWN; no arbitrary timestamp repair.
+
+### 2026-12-22 — LOCAL_ASR_FAILURE_RECOVERY_V1 corrective implementation candidate
+
+Owner-approved scope amendment on separate recovery branch; the first
+failure record on Main and CI438 historical freeze remain unchanged.
+Changes within existing av_speech.py, av_product.py, av_bundle.py and
+two existing tests. No new module, dependency, CLI command or workflow.
+
+- Immediately seal raw-segments.json after local_asr_infer returns,
+  before model recheck or result validation. Capture exact returned
+  fields (nonfinite floats encoded as explicit tags), language and
+  immutable intent. This covers the observed post-return validation
+  failure, not an interrupted generator before return.
+- Keep historical strict v1 evidence reader. New v2 evidence derives
+  admissible segments and rejected zero-based row indices/reason codes
+  from raw capture, binds canonical capture SHA and includes exact raw
+  values. Reject all participants in valid-time overlapping/reversed
+  pairs. No timestamp repair, text normalization, sorting or expansion
+  of existing audio bounds. Uncertain/cross-boundary rows still follow
+  existing projection rules. Invalid global envelope fails closed after
+  raw capture. Empty admitted list preserves MISSING.
+- Product verifies sealed raw/intent before evidence and on cached
+  reuse; new export includes v2 evidence and raw/rejected counts.
+  Original visual artifacts and existing valid speech unchanged.
+- Explicit existing manual_export keyword local_asr_recovery takes
+  intent_sha256 and failure_sha256. Only legacy first attempt with
+  exactly intent.json and failure.json, AV_LOCAL_ASR_SEGMENT and
+  retry_authorized false is eligible. Compare original intent to
+  current job/base/model/config/PCM; never alter original files.
+  One exclusive local-asr-recovery-v1 directory, no retry on failure.
+  Cache-only recovery requires same link and sealed evidence/raw.
+  Existing ordinary CLI does not acquire recovery authority.
+- Five new synthetic/mock tests cover per-row diagnoses, nonfinite
+  raw tags, overlap/order rejection, empty projection, global failure
+  preservation, input mismatch, prior immutability, successful cache
+  reuse and failure/no replay. Full cross-platform CI pending.
+- Separate local recovery launcher must verify exact candidate pin/tree
+  and future independently accepted CI record on Main; no actual run
+  before owner acceptance and explicit execution confirmation. For
+  launcher consumption, append these four contiguous exact lines to
+  DEVELOPMENT.md only after independent acceptance (replace placeholders):
+  ASR_RECOVERY_ACCEPTED_PIN: [tested commit]
+  ASR_RECOVERY_ACCEPTED_TREE: [tested tree]
+  ASR_RECOVERY_ACCEPTED_RUN: [verified run ID]
+  ASR_RECOVERY_OFFLINE_ACCEPTED: true
+  The record commit must be reachable from origin/main, and the accepted
+  executable pin must also be reachable from origin/main (separate
+  merge approval). Retain existing prepared venv/model and old code
+  worktree; use separate detached recovery worktree.
+
+Decision: LOCAL_ASR_FAILURE_RECOVERY_V1_IMPLEMENTED_CANDIDATE;
+RECOVERY_CI_PENDING; RECOVERY_EXECUTION_NOT_AUTHORIZED.

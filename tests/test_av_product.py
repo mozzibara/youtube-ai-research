@@ -700,5 +700,39 @@ class AVTests(unittest.TestCase):
             infer.assert_called_once()
 
 
+
+    def test_local_asr_recovery_failure_consumes_only_extra_slot(self):
+        from ytresearch import av_speech as m
+        key,base,prior,model,audio,segments,language=self.local_asr_fixture()
+        _,_,job,chunks=p.manual_load(self.out,key)
+        context=f.local_asr_base(self.out,base,key,job,p.manual_results(self.out,chunks))
+        old_intent={"schema":"av_local_asr_intent_v1","binding":context["binding"],
+                    "model":model,"config":m.LOCAL_ASR_CONFIG,"audio":audio}
+        old_failure={"schema":"av_local_asr_failure_v1","code":"AV_LOCAL_ASR_SEGMENT",
+                     "retry_authorized":False}
+        old=base/"local-asr"
+        b.write_once(self.out,old/"intent.json",b.json_bytes(old_intent))
+        b.write_once(self.out,old/"failure.json",b.json_bytes(old_failure))
+        link={"intent_sha256":m.digest(old_intent),"failure_sha256":m.digest(old_failure)}
+        folder=self.out/base/"local-asr-recovery-v1"
+        with patch.object(s,"recheck"),patch.object(m,"local_asr_model",return_value=model), \
+             patch.object(m,"local_asr_decode",return_value=("pcm",audio)), \
+             patch.object(m,"local_asr_infer",side_effect=b.BatchError("FIXTURE_STOP")) as infer:
+            with self.assertRaisesRegex(b.BatchError,"FIXTURE_STOP"):
+                p.manual_export(self.out,key,source_root=self.src,local_asr_model_dir=self.src,
+                                local_asr_recovery=link)
+            self.assertTrue((folder/"intent.json").is_file())
+            self.assertTrue((folder/"failure.json").is_file())
+            self.assertFalse((folder/"evidence.json").exists())
+            with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_ATTEMPT_EXISTS_NO_REPLAY"):
+                p.manual_export(self.out,key,source_root=self.src,local_asr_model_dir=self.src,
+                                local_asr_recovery=link)
+            with self.assertRaisesRegex(b.BatchError,"AV_LOCAL_ASR_ATTEMPT_EXISTS_NO_REPLAY"):
+                p.manual_export(self.out,key,source_root=self.src,local_asr_model_dir=self.src)
+            infer.assert_called_once()
+            self.assertEqual(b.sha(self.out/old/"intent.json"),link["intent_sha256"])
+            self.assertEqual(b.sha(self.out/old/"failure.json"),link["failure_sha256"])
+            self.assertTrue((prior/"manifest.json").exists())
+
 if __name__=="__main__":
     unittest.main()
