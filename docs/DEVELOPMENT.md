@@ -9910,3 +9910,71 @@ LOCAL_ASR_CACHE_EXECUTION_BASELINE_FROZEN;
 NO_ADDITIONAL_REGRESSION_FIX_REQUIRED;
 CACHE_ONLY_OPERATION_PENDING; ADDITIONAL_ASR_AUTHORIZED_ZERO;
 ACTUAL_FIDELITY_UNVERIFIED; RELEASE_HOLD.
+
+### 2026-12-22 — final actual cache-only export, independent ZIP acceptance and limited development closure
+
+Operator returned CACHE_ONLY_ASR_EXPORT_COMPLETE using the frozen
+CI445 executable pin a97cf96212dcb8e9f4a142a479193ee5ecdbe6e7,
+tree 06e3ab50a65f81d2f1936777f03b4941584f7ed7, acceptance record
+a964d11881e18cfa8ad1e0961573205c4e0a843c. Reported both old
+exports and both attempt directories unchanged; zero new ASR
+inference, model load, audio decode, AGY/OCR, download, encoding
+or frame extraction, one new derived export. Both inference slots
+remain consumed. No further inference or replay authorized.
+
+Independent inspection of actual submitted ZIPs:
+- AGY base 54181077 bytes, SHA-256
+  dc42074763357c900997afbd6694df3333a1b6508200338f6d6993e14c4315f7,
+  113 registered artifacts.
+- Recovery V2 54193128 bytes, SHA-256
+  231a2968950fef01bb517f9e6214fd1fb0ed8ff7fcc79b824cd4bca8a5302ca0,
+  114 registered artifacts.
+- Final V3 a182b91794d6dde6c7b8.zip, 54193474 bytes, SHA-256
+  d8c85a9010054506e9f947755a963fb8c36e31eb819038effad48a215f06fb59,
+  115 archive entries including manifest, 114/114 artifacts verified.
+  Manifest SHA-256 600c94693df2c61a5b081e83b2c6a1842826729c9475ac27075dc1b83b3a42d1.
+  All three CRC, canonical manifest, exact entry set, artifact size
+  and digest checks pass. Windows separators normalized for lookup.
+  Byte comparison across all three: 109 retained artifacts, including
+  91 PNGs, unchanged; all non-speech timeline rows identical; no
+  deletions. V2 to V3 changes only asr-evidence, manifest, quality,
+  report, timeline and transcript. Old attempt directories unchanged
+  per operator report; not independently accessed on operator PC.
+
+Canonical V3 independently reconstructed from V2 and exact raw rows:
+V2 af57291e71191a2e151ece97a7f5a495c129db0c1bc161b2cfae590dfebcfdd0;
+raw f0eca85dae1733f29dbccb905a3a8cfb9d55b9784934a5bb817bb2c6a675051d;
+V3 034fecdb84fa7637a3feabe557bd727ecb34a81c3adc2915543fe511790688a3.
+All match actual embedded bytes. Raw capture, model and binding
+unchanged; prior intent and failure canonical digests independently
+reconstructed from embedded link. Export identity recomputed
+a182b91794d6dde6c7b8bdec4ea60785c301abcd74ddf27ca3e2b53a167df210.
+Exact original 50 raw rows; only historical false overlap 13/14,
+one adjacent binary64 step at 54400 ms. All 50 admitted/projected
+with original text and rounded millisecond boundaries; zero rejects,
+zero unprojected. Speech timeline contiguous nonoverlapping partition
+0..200300 ms. 50 candidates 190800 ms (95.257% candidate coverage),
+22 MISSING windows 9500 ms, max gap 1180 ms. Prior V2 48 candidates
+183000 ms, 23 gaps 17300 ms. +7800 ms, 45.09% reduction of missing time.
+91 visual observations and one 300 ms visual gap unchanged.
+DEFECT-ASR-04 resolved in actual cache output.
+
+LOCAL_ASR_CACHE_BOUNDARY_FIX_V1 final limited operational exit criteria
+satisfied for this captured job. Stop further feature development,
+experiments and unnecessary regression cycles. Freeze existing CI445
+execution pin/tree; document-only closure does not repin. Personal
+partial extraction use accepted within approved scope; no claim of
+verified verbatim fidelity or generalization to other media. ASR
+CER/WER, acoustic boundary accuracy and silence classification remain
+unverified (no independently annotated reference audio); existing
+screen text, table and chart fidelity limitations remain. Output
+MANUAL_EXPORT_PARTIAL_OR_REVIEW_REQUIRED, RELEASE_HOLD, v0.1.0
+unchanged. Owner final subjective quality signoff not inferred.
+No product code, dependency, model or launcher changes in this record.
+
+Decision: CACHE_ONLY_V3_ACTUAL_EXPORT_ACCEPTED;
+FINAL_ZIP_INDEPENDENT_INTEGRITY_PASS; DEFECT_ASR_04_RESOLVED;
+LIMITED_PERSONAL_OPERATIONAL_EXIT_CRITERIA_MET;
+DEVELOPMENT_BASELINE_FROZEN; FEATURE_DEVELOPMENT_COMPLETE;
+ADDITIONAL_ASR_AUTHORIZED_ZERO; ACTUAL_FIDELITY_UNVERIFIED;
+RELEASE_HOLD.
