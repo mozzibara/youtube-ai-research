@@ -9640,3 +9640,53 @@ Decision: CI438_FINAL_MAIN_OFFLINE_ACCEPTED;
 LOCAL_ASR_OFFLINE_BASELINE_FROZEN; ASR_EXECUTION_PIN_UNCHANGED;
 NO_ADDITIONAL_REGRESSION_FIX_REQUIRED; ACTUAL_ASR_RUNTIME_UNVERIFIED;
 ACTUAL_ASR_EXECUTION_NOT_AUTHORIZED; RELEASE_HOLD.
+
+### 2026-12-22 — actual local ASR preparation, PCM acceptance and first attempt failure
+
+Operator V3 preparation: Intel i5-1335U (10 cores/12 threads), 16 GiB
+installed, 6.18 GiB available at preparation, 246.72 GiB free disk,
+Python 3.12.10 x64. Owner reduced available-RAM preparation threshold
+from 8 to 4 GiB (not a proven inference memory minimum). Dedicated
+venv and detached CI436 execution worktree; 37 resolved packages,
+pip check PASS, faster-whisper 1.2.1, CTranslate2 4.9.4, av 17.1.0,
+numpy 2.5.5, tokenizers 0.23.3, huggingface-hub 2.8.0.
+CPU int8 supported; five model files verified at pinned upstream
+revision, model load profile PASS (multilingual, 128 mels, CPU int8).
+Model manifest SHA-256 2b32cd46bb049d63f3c3c4e8ff5ee788e6a71a5a48193cae2011c70509739869.
+Prepared receipt SHA-256 d433243f6fd72ab7043b1ecb29993a54cf4519f3dc762335c44468f3c46cb353.
+Environment preparation did not invoke acoustic inference.
+Read-only source/base/PCM preflight PASS: existing 200300 ms single
+chunk, 113 registered artifacts and 91 images verified; 16000 Hz
+mono float32, 3205840 samples from zero, 200365 ms decoded audio,
+1040 tail samples (65 ms). PCM SHA-256
+636176deb11526772c43903090d6f6df500d960bd95f6ff917e39af2e2e5b340.
+
+Operator explicitly approved RUN-ASR-ONCE; available RAM 6.28 GiB.
+Preflight passed again. local_asr_infer returned its segment list
+and language; av_product.py:575 called local_asr_validate, which
+rejected a row at av_speech.py:2016 with AV_LOCAL_ASR_SEGMENT.
+No individual failing predicate/value retained. Do not attribute
+to timing overlap, model defect or resource exhaustion without evidence.
+Read-only attempt inspection: intent.json 2429 bytes SHA-256
+ae29a9740d9075ad093c843e287df997ecb039f2c294e7f852aea0ff5b7a9e8e;
+failure.json 105 bytes SHA-256
+409ae680915adc80dd5621b8df768d4294ba962a455d03e1c3989a058e6438db.
+Independent canonical JSON reconstruction of intent, failure and
+embedded model manifest matched all three reported sizes/digests.
+This verifies submitted evidence consistency, not remote PC bytes.
+Only those two attempt files exist; evidence.json absent, only
+original export remains. Existing inference slot consumed, raw
+results not persisted by old code, no official cache-only recovery.
+No successful integrated export or actual ASR accuracy acceptance.
+
+Confirmed defects: raw returned segment data lost on validation
+failure; aggregate error obscures row/predicate; one rejected row
+blocks all otherwise usable candidates. Preserve CI438 historical
+offline PASS but actual operational acceptance FAIL. Owner approved
+LOCAL_ASR_FAILURE_RECOVERY_V1: bounded corrective implementation,
+raw-before-validation capture, explicit row-level rejection reasons,
+conservative valid-only projection, immutable first failure and
+at most one separate recovery inference after new CI acceptance
+and explicit operator approval. No AGY/OCR/model or video download,
+encoding or frame extraction; no inference in development. Exact
+failed predicate remains UNKNOWN; no arbitrary timestamp repair.
