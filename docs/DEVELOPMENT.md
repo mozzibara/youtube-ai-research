@@ -9862,3 +9862,51 @@ tampering, missing prior export, zero-inference cache replay and retained
 artifact bytes. Actual ZIP independent calculation predicts 50 rows,
 190800 ms candidates, 9500 ms MISSING. New CI and actual cache-only
 export acceptance pending; no further ASR approval.
+
+### 2026-12-22 — CI #445 independent cache-only acceptance and execution freeze
+
+Owner approved PR38 merge after independent CI445 acceptance. Exact
+run 51007683839 attempt 1, completed SUCCESS on all three jobs.
+- Windows 157475982457: 980/980 passed, 1042.882s, zero failures,
+  errors or skips. Ubuntu 157475982546: 970/980 passed, 138.561s,
+  ten expected Windows-native skips, zero failures/errors.
+  All thirteen ASR tests per platform, including two new boundary/cache
+  tests, individually passed. Compilation, FFmpeg, WP4/WP5 and 5D/5E/5F
+  preflight steps passed.
+- Public audit 157475851528: PUBLIC_SNAPSHOT_PASS files=202 violations=0.
+  Historical PR31-only scope step skipped; independent scope comparison
+  eight files +200/-12; no module/dependency/CLI/workflow additions.
+- Actual job log acceptance JSON SHA-256 independently recomputed:
+  Windows 4ce1a3c31600d87a9d46c9aee93380a7f8b6906222ddb733b6de02b4c72c6d7b
+  Ubuntu 5d4b706d3812353a0546e9f9c7c7cdb8f2fa4ea61ba08c06be12a680be4c180f.
+  Both exact matches. Head/checkout/run/attempt match; Windows nine
+  required checks true, eleven evidence groups; Ubuntu journal process
+  kill true. Required platform evidence complete. Raw UNIT_SUITE_PASS_ONLY
+  and PENDING_EXACT_FULL_CI resolved externally by workflow, audit and
+  exact tree comparison, not by changing evidence. Zero model requests,
+  no live execution authorization or replay, release HOLD.
+- Exact accepted pin a97cf96212dcb8e9f4a142a479193ee5ecdbe6e7, synthetic CI checkout
+  2c08e6f1ace40de03eaa150176fce6652d6cc313 and actual Main merge
+  609d1e54c0f3116834eb32fb412fc61e181bb3da have identical tree
+  06e3ab50a65f81d2f1936777f03b4941584f7ed7, zero file differences.
+  https://github.com/mozzibara/youtube-ai-research/actions/runs/51007683839
+- No additional actual regression defect found; no further source
+  or test change. Retain CI441 historical evidence and both consumed
+  ASR slots, old exports, model and venv. Cache-only operation binds
+  exact prior V2 and raw capture; no inference, model load, decode,
+  frame extraction, AGY/OCR, download, encoding or automatic replay.
+  Expected 50 candidates, 190800 ms covered, 9500 ms MISSING; actual
+  owner PC cache reprojection and independent new ZIP review pending.
+  No accuracy or release claim. Freeze execution pin, not this
+  administrative documentation commit.
+
+ASR_CACHE_ACCEPTED_PIN: a97cf96212dcb8e9f4a142a479193ee5ecdbe6e7
+ASR_CACHE_ACCEPTED_TREE: 06e3ab50a65f81d2f1936777f03b4941584f7ed7
+ASR_CACHE_ACCEPTED_RUN: 51007683839
+ASR_CACHE_OFFLINE_ACCEPTED: true
+
+Decision: CI445_FINAL_OFFLINE_ACCEPTED; PR38_MAIN_MERGED;
+LOCAL_ASR_CACHE_EXECUTION_BASELINE_FROZEN;
+NO_ADDITIONAL_REGRESSION_FIX_REQUIRED;
+CACHE_ONLY_OPERATION_PENDING; ADDITIONAL_ASR_AUTHORIZED_ZERO;
+ACTUAL_FIDELITY_UNVERIFIED; RELEASE_HOLD.
