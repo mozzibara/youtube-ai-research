@@ -1970,7 +1970,7 @@ def local_asr_infer(model_dir, pcm):
     return rows,{"language":info.language,"language_probability":float(info.language_probability)}
 
 
-def local_asr_validate(evidence,binding):
+def _local_asr_validate_v1(evidence,binding):
     """Validate the local candidate, not the truth of recognized speech."""
     s.need(isinstance(evidence,dict) and set(evidence)==
            {"schema","binding","model","config","audio","segments","language"}
@@ -2024,6 +2024,98 @@ def local_asr_validate(evidence,binding):
         last=r["end"]
     s.need(len(b.json_bytes(evidence))<=LIMIT,"AV_LOCAL_ASR_EVIDENCE_LIMIT")
     return evidence
+
+
+LOCAL_ASR_V2_SCHEMA = "av_local_asr_v2"
+LOCAL_ASR_RAW_SCHEMA = "av_local_asr_raw_v1"
+
+
+def local_asr_raw_capture(intent, segments, language):
+    """Preserve returned values, including explicit tags for nonfinite floats."""
+    def encode(value):
+        if type(value) is float and not math.isfinite(value):
+            return {"nonfinite_float":str(value)}
+        if isinstance(value,list):
+            return [encode(v) for v in value]
+        if isinstance(value,dict):
+            return {k:encode(v) for k,v in value.items()}
+        return value
+    return encode({"schema":LOCAL_ASR_RAW_SCHEMA,"intent":intent,
+                   "segments":segments,"language":language})
+
+
+def local_asr_recovery_link(link):
+    s.need(isinstance(link,dict) and set(link)=={"intent_sha256","failure_sha256"}
+           and all(sha(v) for v in link.values()),"AV_LOCAL_ASR_RECOVERY_LINK")
+    return link
+
+
+def local_asr_admit(raw,binding):
+    """Reject only invalid/ambiguous rows; no rewriting or timing repair."""
+    s.need(isinstance(raw,dict) and set(raw)=={"schema","intent","segments","language"}
+           and raw["schema"]==LOCAL_ASR_RAW_SCHEMA,"AV_LOCAL_ASR_RAW_SCHEMA")
+    intent=raw["intent"]
+    required={"schema","binding","model","config","audio"}
+    s.need(isinstance(intent,dict) and set(intent) in (required,required|{"recovery"})
+           and intent["schema"]=="av_local_asr_intent_v1","AV_LOCAL_ASR_RAW_INTENT")
+    if "recovery" in intent:
+        local_asr_recovery_link(intent["recovery"])
+    core={k:intent[k] for k in ("binding","model","config","audio")}
+    core.update(schema=LOCAL_ASR_SCHEMA,segments=[],language=raw["language"])
+    _local_asr_validate_v1(core,binding)
+    rows=raw["segments"]
+    s.need(isinstance(rows,list) and len(rows)<=3000,"AV_LOCAL_ASR_SEGMENT_LIMIT")
+    reasons=[set() for _ in rows]; timed=[]
+    keys={"start","end","text","avg_logprob","no_speech_prob","compression_ratio","temperature"}
+    numeric=keys-{"text"}
+    limit=core["audio"]["samples"]/LOCAL_ASR_RATE+0.02
+    def finite(v):
+        return type(v) in (int,float) and math.isfinite(v)
+    for i,r in enumerate(rows):
+        bad=reasons[i]
+        if not isinstance(r,dict) or set(r)!=keys:
+            bad.add("ROW_FIELDS");continue
+        for k in numeric:
+            if not finite(r[k]):
+                bad.add("NONFINITE_OR_TYPE_"+k.upper())
+        if not isinstance(r["text"],str) or len(r["text"])>20000:
+            bad.add("TEXT_TYPE_OR_LENGTH")
+        if finite(r["start"]) and finite(r["end"]):
+            if r["start"]<0:bad.add("NEGATIVE_START")
+            if r["start"]>=r["end"]:bad.add("NONPOSITIVE_DURATION")
+            if r["end"]>limit:bad.add("AUDIO_RANGE")
+            if 0<=r["start"]<r["end"]<=limit:
+                timed.append((i,r["start"],r["end"]))
+        if finite(r["no_speech_prob"]) and not 0<=r["no_speech_prob"]<=1:
+            bad.add("NO_SPEECH_RANGE")
+        if finite(r["compression_ratio"]) and r["compression_ratio"]<0:
+            bad.add("COMPRESSION_RANGE")
+        if finite(r["temperature"]) and r["temperature"]!=0:
+            bad.add("TEMPERATURE")
+    # Reject both participants, not only the later row, in every ambiguity.
+    # At most 3000 rows; exact original order is retained.
+    for pos,(i,start,end) in enumerate(timed):
+        for j,other_start,other_end in timed[pos+1:]:
+            if start<other_end and other_start<end:
+                reasons[i].add("OVERLAP");reasons[j].add("OVERLAP")
+            elif other_start<start:
+                reasons[i].add("ORDER");reasons[j].add("ORDER")
+    core["segments"]=[r for i,r in enumerate(rows) if not reasons[i]]
+    _local_asr_validate_v1(core,binding)
+    return {**core,"schema":LOCAL_ASR_V2_SCHEMA,
+            "raw_capture":raw,"raw_capture_sha256":digest(raw),
+            "rejected_segments":[{"index":i,"reasons":sorted(bad)}
+                                 for i,bad in enumerate(reasons) if bad]}
+
+
+def local_asr_validate(evidence,binding):
+    """Validate historical strict v1 or reproducible raw-preserving v2 evidence."""
+    if isinstance(evidence,dict) and evidence.get("schema")==LOCAL_ASR_V2_SCHEMA:
+        s.need(evidence==local_asr_admit(evidence.get("raw_capture"),binding),
+               "AV_LOCAL_ASR_ADMISSION_CHANGED")
+        s.need(len(b.json_bytes(evidence))<=LIMIT,"AV_LOCAL_ASR_EVIDENCE_LIMIT")
+        return evidence
+    return _local_asr_validate_v1(evidence,binding)
 
 
 def local_asr_project(speech, evidence, evidence_sha256):

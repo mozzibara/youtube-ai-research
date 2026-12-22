@@ -844,6 +844,11 @@ def build_local_asr(root,base,context,evidence_raw):
     quality["limitations"]=[*quality["limitations"],
         {"note":"LOCAL_ASR_CANDIDATES_REQUIRE_INDEPENDENT_AUDIO_REVIEW",
          "evidence_sha256":digest,"remaining_missing_ms":metrics["remaining_missing_ms"]}]
+    if evidence["schema"]==m.LOCAL_ASR_V2_SCHEMA:
+        quality["local_asr"].update(raw_segments=len(evidence["raw_capture"]["segments"]),
+            rejected_segments=len(evidence["rejected_segments"]),
+            raw_capture_sha256=evidence["raw_capture_sha256"],
+            recovery=evidence["raw_capture"]["intent"].get("recovery"))
     report=["# AGY visual + local ASR speech candidates — REVIEW REQUIRED",
             "Original AGY response remains PARTIAL. Local ASR candidates are not verified verbatim "
             "or provider observations. Unrecognized intervals remain MISSING. Times are milliseconds. "

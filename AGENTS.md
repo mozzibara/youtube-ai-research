@@ -14,4 +14,7 @@ LOCAL_ASR_MINIMAL_SUPPLEMENT_V1 exception in FINAL_SCOPE_V9 permits only
 explicit optional faster-whisper/CTranslate2 local runtime and existing
 module/CLI extension; no default dependency, new inference during development,
 AGY replay or automatic fallback.
+LOCAL_ASR_FAILURE_RECOVERY_V1 permits only the documented separate
+one-shot recovery and raw-preserving row diagnosis; prior slot immutable.
+No recovery inference before new CI acceptance and explicit approval.
 Append DEVELOPMENT.md. Main/release only with owner acceptance.
