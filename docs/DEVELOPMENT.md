@@ -9742,3 +9742,54 @@ two existing tests. No new module, dependency, CLI command or workflow.
 
 Decision: LOCAL_ASR_FAILURE_RECOVERY_V1_IMPLEMENTED_CANDIDATE;
 RECOVERY_CI_PENDING; RECOVERY_EXECUTION_NOT_AUTHORIZED.
+
+### 2026-12-22 — CI #441 independent recovery acceptance and execution baseline freeze
+
+Owner approved PR37 Main merge and acceptance record. Exact CI441 run
+50998682418, attempt 1, completed SUCCESS for all three jobs:
+- Windows 157446385839: 978/978 passed in 1029.095s, zero errors,
+  failures or skips. Ubuntu 157446385781: 968/978 passed, ten expected
+  Windows-native skips, 142.954s, zero errors/failures. All eleven
+  local ASR tests (five new recovery tests and six existing) passed
+  individually on both platforms. Compilation, FFmpeg encoder checks,
+  WP4/WP5 and Phase 5D/5E/5F preflights successful.
+- Public source audit 157446254478: PUBLIC_SNAPSHOT_PASS files=202
+  violations=0. Historical PR31-only scope step conditionally skipped,
+  not a pass. Independent diff verifies approved recovery scope:
+  eight files, +413/-10, no new modules/dependencies/CLI/workflow.
+- Raw WP5_OFFLINE_ACCEPTANCE JSON SHA-256 independently recomputed
+  from actual job logs, exact matches:
+  Windows f042610bb1a1a23c4a03cc3e5a9e72548def07d4782929e1a61c31d931a54bad
+  Ubuntu 928ceb2220798c9af71c996de5dc374d950b1a840d6b03e6047695dc047405d5.
+  Run ID/attempt/head/checkout match; Windows nine true checks,
+  eleven structural evidence groups; Ubuntu journal_process_kill true.
+  Required platform evidence complete. Raw UNIT_SUITE_PASS_ONLY and
+  PENDING_EXACT_FULL_CI externally resolved by actual workflow/audit
+  and tree comparison, not actual transport or ASR quality proof.
+  All nested model_requests zero; no live approval/reservation/replay.
+- PR head 15760adebbf8eab9d65c89a7cf0d0437b102fd5e, CI synthetic merge checkout
+  6100df2df5947673b38f71617623bbeb89010031, identical tree
+  8873799b2818cb5edd94a7412f0d6d946d98660a; no file differences.
+  Owner-approved PR37 actual merge 35072a0331061ca74dc83b02255338bc02fe471b,
+  same tree and zero file differences from accepted pin.
+  https://github.com/mozzibara/youtube-ai-research/actions/runs/50998682418
+- Freeze this exact recovery execution pin/tree, not the administrative
+  acceptance record commit. Prior CI438/CI431/CI429 baselines, original
+  consumed intent/failure, prepared model/venv, existing source/response
+  and visual export remain preserved. No additional defect indicated
+  in CI441; no additional source/test change. Actual recovery inference,
+  new integrated export, CER/WER and timestamp fidelity not yet verified.
+  Only separately confirmed one additional local ASR attempt allowed
+  under LOCAL_ASR_FAILURE_RECOVERY_V1. No automatic replay, AGY/OCR,
+  model or video redownload, encoding, frame extraction. Release HOLD.
+
+ASR_RECOVERY_ACCEPTED_PIN: 15760adebbf8eab9d65c89a7cf0d0437b102fd5e
+ASR_RECOVERY_ACCEPTED_TREE: 8873799b2818cb5edd94a7412f0d6d946d98660a
+ASR_RECOVERY_ACCEPTED_RUN: 50998682418
+ASR_RECOVERY_OFFLINE_ACCEPTED: true
+
+Decision: CI441_FINAL_OFFLINE_ACCEPTED; PR37_MAIN_MERGED;
+LOCAL_ASR_RECOVERY_EXECUTION_BASELINE_FROZEN;
+NO_ADDITIONAL_REGRESSION_FIX_REQUIRED;
+RECOVERY_EXECUTION_REQUIRES_EXPLICIT_OPERATOR_CONFIRMATION;
+ACTUAL_ASR_QUALITY_UNVERIFIED; RELEASE_HOLD.
