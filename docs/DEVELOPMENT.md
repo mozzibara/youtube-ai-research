@@ -9793,3 +9793,53 @@ LOCAL_ASR_RECOVERY_EXECUTION_BASELINE_FROZEN;
 NO_ADDITIONAL_REGRESSION_FIX_REQUIRED;
 RECOVERY_EXECUTION_REQUIRES_EXPLICIT_OPERATOR_CONFIRMATION;
 ACTUAL_ASR_QUALITY_UNVERIFIED; RELEASE_HOLD.
+
+### 2026-12-22 — actual CI441 recovery success and independent ZIP acceptance
+
+Owner explicitly confirmed one additional local ASR recovery, RAM 6.89 GiB.
+CI441 pin/tree and official acceptance verified, prepared environment,
+source/base/PCM reverified. Actual local inference returned 50 rows,
+48 admitted, indices 13/14 rejected OVERLAP; 183000 ms candidates,
+17300 ms MISSING (91.363% time coverage, not accuracy).
+Both authorized ASR slots now consumed (initial failed + recovery);
+no further inference authorized. No AGY/OCR, model/video download,
+encoding or frame extraction. Separate export created:
+bfb67031594bad86686a35b7332e8b4b77dd6d65f59f7fca73b7a04e3a695240.
+Recovery evidence SHA-256 af57291e71191a2e151ece97a7f5a495c129db0c1bc161b2cfae590dfebcfdd0;
+raw capture f0eca85dae1733f29dbccb905a3a8cfb9d55b9784934a5bb817bb2c6a675051d;
+export manifest dd413a2b5497b351b2849f84ac6e8ec5b453c7cb4070d38084cafa67069a89e5.
+Independent actual ZIP inspection (normalize Windows archive separators
+only for lookup): new ZIP 54193128 bytes SHA-256
+231a2968950fef01bb517f9e6214fd1fb0ed8ff7fcc79b824cd4bca8a5302ca0;
+original ZIP 54181077 bytes SHA-256
+dc42074763357c900997afbd6694df3333a1b6508200338f6d6993e14c4315f7.
+Both CRC PASS, canonical manifests and exact registered entry sets,
+114/114 and 113/113 artifact size/digest checks PASS; 109 original
+artifacts and 91 PNGs byte-identical; four projected artifacts changed,
+new asr-evidence.json added. Embedded raw capture digest MATCH.
+Recovery execution and export integrity accepted; actual fidelity
+unverified. Existing visual errors and ASR text discrepancies against
+unverified screen subtitles do not establish CER/WER.
+
+Confirmed DEFECT-ASR-04: raw index 13 ends at 54.400000000000006 s,
+index 14 starts at 54.4 s, one representable float step apart
+(7.105427357601002e-15 s), both project to 54400 ms. Actual pair
+is a numerical false overlap, not evidence of acoustic overlap.
+Independent re-evaluation of all 50 raw rows: only this adjacent-float
+pair conflicts; no true overlap; all pass existing projection bounds
+and score criteria. Expected cache-only result 190800 ms candidates,
+9500 ms MISSING (95.257% coverage), +7800 ms, no new inference.
+First lost attempt's exact predicate remains UNKNOWN.
+Owner approved minimal correction and immutable cache reprojection.
+Keep old v1/v2 evidence, first/recovery ledgers and both existing
+exports unchanged. New derived evidence and distinct export only.
+No relaxation of actual overlap, order, duration, audio bounds,
+confidence, provenance or review requirements; no other development.
+
+Exit condition: independent new cross-platform CI, verified exact
+cache-only reprojection of sealed V2 evidence with both existing
+exports unchanged, new manifest and timeline integrity, 50 candidates
+and 9500 ms MISSING for this job, no added model execution. Record
+limited operational acceptance and stop development. CER/WER and
+timestamp accuracy require independent audio reference; do not claim
+verified verbatim accuracy or release readiness without it. Release HOLD.
