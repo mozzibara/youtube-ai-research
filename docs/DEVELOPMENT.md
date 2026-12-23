@@ -10542,3 +10542,55 @@ for both mixed spellings, outside root, traversal and link rejection
 (mock reparse predicate only when directory symlink creation unavailable).
 No core engine, launcher, dependency, policy, API or unrelated changes.
 Replacement CI pending; no actual server operation or model inference.
+
+### 2026-12-23 — CI455 independent acceptance and final offline merge review
+
+CI455 run 51257343114 attempt 1, PR39 head
+6fc7ee0f64984dfa72c72d0add3742482348ac8c, checkout
+45edd6c64571d8a6ddeb2b73c3be937ee2c87f18, identical tree
+8d16f2e3699ce12d892def11d251631b94b493bd. Overall SUCCESS.
+Public audit job 158330864360 PASS, 229 files, zero violations.
+Windows job 158331000274: 995/995 PASS, 1039.738 s.
+Ubuntu job 158331000192: 985/995 PASS, 10 expected Windows-only
+skips, 142.858 s. Zero errors/failures on both; all 15 new Web and
+installer/public allowlist tests passed including prior ZIP path
+failure and link rejection. All WP4/WP5/5D/5E/5F steps PASS.
+Historical PR31-specific scope step skipped, not counted as pass.
+Acceptance raw JSON digest independently recomputed, exact log matches:
+Windows 274cc4199fef88109f2f924feb03341ce1ff7a147f4f4c3a241f96ec5efa5d56
+Ubuntu d79772abd486d3b293526fce432d3ffb23368eb204b0238f81bfa60d8d317120.
+Both exact run/head/checkout/attempt bindings and required platform
+evidence verified; Windows nine checks and eleven evidence groups,
+Ubuntu journal_process_kill. Raw UNIT_SUITE_PASS_ONLY /
+PENDING_EXACT_FULL_CI reconciled externally against successful workflow.
+model_requests=0, provider UNKNOWN, actual transport BLOCKED, live false,
+release HOLD. CI455 regression accepted for its exact tree.
+
+Final merge review: 33 changed paths versus Main within integrated
+scope, zero core engine changes, no prior baseline rebind. Found same
+proven Windows alias mismatch at config.load: it called safe_root for
+validation but discarded canonical data path. Existing-job lookup
+and report/transcript preview subsequently compare safe_path outputs
+against the original raw root. Minimal fix retains safe_root result
+at config load; no relaxation of original path checks. One offline
+synthetic end-to-end regression exercises real config, existing
+Export lookup, worker reuse, ZIP publication, preview/download API,
+and tamper refusal without subprocess/model/network calls. Do not
+claim target-server acceptance from this test. Replacement exact
+full CI required before merge; PR39 remains open. No other product
+features or engine changes in this review.
+
+Minimum remaining path: replacement CI and explicit owner merge
+acceptance, then actual HomeLab host and target worker Gate 0,
+choose supported platform, verify account/Carbon quota mapping,
+credits OFF, native CLI, resources, private Tailscale, install only
+base/Web, persist private roots and config, test service restart and
+reuse existing large ZIP before any new model call. One separately
+owner-authorized bounded new video for remaining operational ACs;
+no retry, OCR or ASR. Optional R01 assets still not supplied; ASR
+external verified script remains optional, neither blocks AGY Web V1.
+No separate deployment framework, automatic recovery of consumed
+attempts, or quality experiment. Service manager config on selected
+platform is part of WP04, not a new extraction development package.
+Live flags stay OFF until target prerequisites and separate bounded
+authorization; release HOLD unchanged.

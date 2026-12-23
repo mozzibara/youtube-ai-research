@@ -59,6 +59,10 @@ def load(path=None):
         if not Path(raw[key]).is_absolute():
             raise ValueError("ABSOLUTE_PATH_REQUIRED")
         raw[key] = Path(raw[key])
+    # Keep the validated canonical root, not the original Windows 8.3
+    # spelling. safe_path returns canonical-root paths; existing-job lookup
+    # and text preview must use the same root for relative_to.
+    raw["data"] = b.safe_root(raw["data"])
     cfg = Config(**raw)
     u = urlsplit(cfg.origin)
     if (u.scheme != "https" or not u.hostname or not u.hostname.endswith(".ts.net")
