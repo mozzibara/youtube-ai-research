@@ -103,7 +103,7 @@ def create_app(cfg=None, store=None, query=usage.query):
         except ValueError:
             enabled = False
         return {"status":"OBSERVED_CONFIG_ONLY", "live_config_enabled":enabled,
-                "actual_server_compatibility_verified":cfg.gate0_accepted}
+                "operator_gate0_attestation":cfg.gate0_accepted}
 
     @app.get("/api/v1/usage")
     def get_usage():

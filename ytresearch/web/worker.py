@@ -42,7 +42,7 @@ class Worker:
         return value
 
     def finish(self, key, state, ytr_key, directory, before=None, after=None,
-               attempts=0, frames=0):
+               attempts=0, frames=0, stop_reason=None):
         self.store.update(key, state, "PACKAGING", ytr_job_id=ytr_key)
         out = archive.package(self.cfg.root, directory, ytr_key, self.cfg.archives)
         result = {"export": out, "usage": {"before": before, "after": after,
@@ -52,7 +52,7 @@ class Worker:
                   "provider_model_requests": None, "exact_job_consumption": None},
                   "actual_accuracy_verified": False, "release": "HOLD"}
         self.store.update(key, "PACKAGING", "REVIEW_REQUIRED", result=result,
-                          current_chunk=None, attempts=attempts, frames=frames)
+                          current_chunk=None, attempts=attempts, frames=frames, error=stop_reason)
 
     def once(self):
         job = self.store.claim()
@@ -85,17 +85,25 @@ class Worker:
             before = None
             completed = []
             attempts = frames = 0
+            stop_reason = None
             for index in plan["indices"]:
-                # No stale snapshot or unverified group dispatch.
-                current = self.snapshot(key, "BEFORE_CHUNK")
-                usage.permit(current, self.cfg.quota_group)
+                # Complete the expensive media/source check before querying quota.
+                self.engine.check_next(plan, index, completed)
+                try:
+                    current = self.snapshot(key, "BEFORE_CHUNK")
+                    usage.permit(current, self.cfg.quota_group)
+                except Exception:
+                    if not completed:
+                        raise
+                    stop_reason = "QUOTA_STOPPED_NO_RETRY"
+                    break
                 if before is None:
                     before = current
-                self.engine.check_next(plan, index, completed)
                 # Record a reserved program attempt BEFORE dispatch, even on failure.
                 attempts += 1
                 self.store.update(key, phase, phase, current_chunk=index, attempts=attempts)
-                frames += self.engine.run(plan, index, completed)
+                frames += self.engine.run(plan, index, completed,
+                    quota_guard=lambda: usage.permit(current, self.cfg.quota_group))
                 completed.append(index)
                 self.store.update(key, phase, phase, frames=frames)
             try:
@@ -104,7 +112,7 @@ class Worker:
                 after = None
             self.store.update(key, phase, "EXPORTING", current_chunk=None)
             directory = self.engine.export(plan["job_id"], completed)
-            self.finish(key, "EXPORTING", plan["job_id"], directory, before, after, attempts, frames)
+            self.finish(key, "EXPORTING", plan["job_id"], directory, before, after, attempts, frames, stop_reason)
         except Exception:
             # Do not expose credentials, provider stderr or local paths.
             current = self.store.get(key)

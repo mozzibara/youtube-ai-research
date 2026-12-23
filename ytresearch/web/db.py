@@ -112,6 +112,11 @@ class Store:
         with self.tx() as c:
             if c.execute("SELECT 1 FROM jobs WHERE state IN (?,?,?,?)", ACTIVE).fetchone():
                 return None
+            # Unknown prior child/session state blocks all further claims.
+            # Owner recovery is separate; no web reset or auto-reclaim.
+            if c.execute("SELECT 1 FROM jobs WHERE state='REVIEW_REQUIRED' AND "
+                         "(error='INTERRUPTED_NO_REPLAY' OR (error='OPERATION_STOPPED_NO_RETRY' AND attempts>0))").fetchone():
+                return None
             row = c.execute("SELECT * FROM jobs WHERE state IN ('QUEUED_PREPARE','QUEUED_RUN') ORDER BY created_at,id LIMIT 1").fetchone()
             if row is None:
                 return None

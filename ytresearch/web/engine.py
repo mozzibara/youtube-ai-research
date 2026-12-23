@@ -114,7 +114,10 @@ class Engine:
                 if not HEX.fullmatch(folder.name):
                     raise ValueError("UNEXPECTED_JOB_PATH")
                 p = b.safe_path(self.cfg.root, folder.relative_to(self.cfg.root) / "job.json")
-                doc = b.parse_json(b.read_bytes(p))
+                raw = b.read_bytes(p)
+                doc = b.parse_json(raw)
+                if b.digest(raw) != folder.name:
+                    raise ValueError("EXISTING_JOB_IDENTITY_CHANGED")
                 if doc["source"]["video_id"] == video:
                     matches.append(folder)
         if not matches:
@@ -230,8 +233,9 @@ class Engine:
                 and cap["prompt_frame_written"] is True and cap["owned_child_stopped"] is True
                 and cap.get("format_recovery") is None)
 
-    def run(self, plan, index, completed):
+    def run(self, plan, index, completed, *, quota_guard):
         self.check_next(plan, index, completed)
+        quota_guard()
         result = self.cli("extract-resume", plan["job_id"], "--root", str(self.cfg.root),
                           "--source-root", str(self.cfg.source), "--agy-auto",
                           "--chunk-index", str(index), "--max-chunks", "1", timeout=2100)
@@ -244,8 +248,11 @@ class Engine:
     def export(self, key, completed):
         self.cfg.require_live()
         state = self.inspect(key)["state"]
-        if not completed or any(not self.captured(key, c) for c in state["chunks"] if c["index"] in completed):
-            raise ValueError("NO_VALID_CAPTURE")
+        if (not completed or any(
+                not self.captured(key,c) if c["index"] in completed else
+                (c["state"]!="MISSING" or c["acp_attempt_exists"])
+                for c in state["chunks"])):
+            raise ValueError("NO_VALID_CAPTURE_OR_UNCERTAIN_ATTEMPT")
         result = self.cli("extract-export", key, "--root", str(self.cfg.root),
                           "--source-root", str(self.cfg.source), timeout=3600)
         if result["job_id"] != key:

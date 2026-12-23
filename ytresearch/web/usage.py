@@ -28,7 +28,7 @@ def parse(raw, captured_at):
             result[key] = val
         return result
     doc = json.loads(raw, object_pairs_hook=unique)
-    if doc["status"] != "SUCCESS" or doc["num_turns"] != 0:
+    if doc["status"] != "SUCCESS" or type(doc["num_turns"]) is not int or doc["num_turns"] != 0:
         raise ValueError("USAGE_ENVELOPE_NOT_READONLY")
     if any(type(doc["usage"][k]) is not int or doc["usage"][k] != 0
            for k in ("input_tokens", "output_tokens", "total_tokens")):

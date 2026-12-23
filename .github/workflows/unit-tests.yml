@@ -63,6 +63,8 @@ jobs:
           cache-dependency-path: requirements-dev.txt
       - name: Install offline test dependencies
         run: python -m pip install -r requirements-dev.txt
+      - name: Install optional Web test dependencies
+        run: python -m pip install -r requirements-web-dev.txt
       - name: Ensure FFmpeg is available (Ubuntu)
         if: runner.os == 'Linux'
         shell: bash

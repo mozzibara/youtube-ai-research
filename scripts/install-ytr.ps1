@@ -17,7 +17,7 @@ $Repo = [IO.Path]::GetFullPath($Repo)
 $RuntimeRoot = [IO.Path]::GetFullPath($RuntimeRoot)
 $Pin = 'aacff41b1383ab7e87249fefcc03006ac9e3d407'
 function Checked([string]$Exe,[string[]]$Arguments) {
-    & $Exe @Arguments
+    & $Exe @Arguments | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'NATIVE_COMMAND_FAILED' }
 }
 function Plain([string]$Path) {

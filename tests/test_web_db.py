@@ -1,0 +1,38 @@
+import tempfile
+from pathlib import Path
+import unittest
+from ytresearch.web.db import Store, Conflict
+
+class QueueTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.store=Store(Path(self.temp.name)/"web.sqlite3")
+
+    def test_duplicate_claim_approval_and_restart(self):
+        j,reused=self.store.submit("Tst00000001","synthetic",10)
+        self.assertFalse(reused)
+        self.assertEqual(self.store.submit("Tst00000001","other",10)[0]["id"],j["id"])
+        self.assertEqual(self.store.claim()["state"],"PREPARING")
+        self.assertIsNone(self.store.claim())
+        key=j["id"]
+        self.store.update(key,"PREPARING","WAITING_APPROVAL",plan={"indices":[1]},plan_sha256="a"*64)
+        with self.assertRaises(Conflict):
+            self.store.approve(key,"b"*64,[1],1)
+        self.store.approve(key,"a"*64,[1],1)
+        self.store.approve(key,"a"*64,[1],1)
+        self.assertEqual(self.store.claim()["state"],"RUNNING_AGY")
+        with self.assertRaises(Conflict):
+            self.store.cancel(key)
+        self.store.reconcile()
+        self.assertEqual(self.store.get(key)["error"],"INTERRUPTED_NO_REPLAY")
+        self.store.submit("Tst00000002","synthetic",10)
+        self.assertIsNone(self.store.claim())
+
+    def test_cancel_and_queue_bound(self):
+        j,_=self.store.submit("Tst00000001","synthetic",1)
+        with self.assertRaises(Conflict):
+            self.store.submit("Tst00000002","synthetic",1)
+        self.store.cancel(j["id"])
+        self.assertEqual(self.store.get(j["id"])["state"],"CANCELLED")
+        self.assertIsNone(self.store.claim())
