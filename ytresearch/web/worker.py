@@ -53,6 +53,18 @@ class Worker:
                   "actual_accuracy_verified": False, "release": "HOLD"}
         self.store.update(key, "PACKAGING", "REVIEW_REQUIRED", result=result,
                           current_chunk=None, attempts=attempts, frames=frames, error=stop_reason)
+        # Never retire a reused or failed job; the result is durable first.
+        if self.cfg.low_memory and attempts==frames==1 and stop_reason is None:
+            from . import media_retention
+            try:
+                media_retention.retire(self.cfg,self.store,key,ytr_key,directory,result)
+                code="MEDIA_RETIRED_EXPORT_PRESERVED"
+            except Exception:
+                # A sealed result remains downloadable. Preserve any intent and
+                # undeleted bytes; do not retry or mark AGY as unconsumed.
+                code="MEDIA_RETIREMENT_REVIEW_REQUIRED"
+            with self.store.tx() as conn:
+                self.store.event(conn,key,"REVIEW_REQUIRED",code)
 
     def once(self):
         job = self.store.claim()

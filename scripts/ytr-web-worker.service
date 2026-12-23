@@ -19,6 +19,7 @@ Environment=GIT_CONFIG_KEY_1=safe.directory
 Environment=GIT_CONFIG_VALUE_1=/srv/ytr/engine
 ExecStart=/srv/ytr/environments/web/bin/python -B -m ytresearch.web.worker
 NoNewPrivileges=true
+MemoryAccounting=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
