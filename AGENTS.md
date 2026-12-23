@@ -21,3 +21,14 @@ LOCAL_ASR_CACHE_BOUNDARY_FIX_V1 permits only immutable cache reprojection
 for the confirmed adjacent-float boundary defect; both inference slots
 consumed. No additional inference authorized.
 Append DEVELOPMENT.md. Main/release only with owner acceptance.
+
+Owner-approved YTR-PERSONAL-WEB-SERVICE-V1 integrated amendment in
+FINAL_SCOPE_V9 is the only new-module/dependency exception for optional
+Web operations and selected runtime installation wrappers. Same repository,
+no duplicate extraction engine or new private repo. Preserve historical
+CI429/CI445 pins, core source, base requirements, prompts, ledgers and
+PR31 checker. Follow exact new/modified path allowlist; optional install
+does not authorize inference. No live operations during development.
+Web V1 OCR/ASR OFF; no automatic retries, permission bypass, paid credits,
+or provider quota fabrication. Append DEVELOPMENT.md; separate acceptance
+required for implementation Main merge, real deployment and live execution.

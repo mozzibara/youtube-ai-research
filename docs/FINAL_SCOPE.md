@@ -129,6 +129,107 @@ verification, 50 candidates/190800 ms and 9500 ms MISSING for this job,
 old bytes unchanged and no additional inference. Fidelity unverified
 without audio reference; release HOLD; stop further development.
 
+
+## Owner-approved YTR-PERSONAL-WEB-SERVICE-V1 integrated amendment (2026-12-23 KST)
+
+Same existing public repository only; supersede the separate-private-repository
+design recorded earlier in DEVELOPMENT.md. Existing frozen extraction engine,
+CLI launcher, historical ASR slots, prompts, schemas, source/response/exports,
+tests, CI429 and CI445 pins, prior policies and v0.1.0 RELEASE HOLD remain.
+This is a narrow prospective development authorization, not live execution,
+not permission to install runtime packages/models or deploy to a real host now.
+
+Web V1 is an optional interface and small server operations layer around the
+same engine, not a new extraction product. Maintain the previously recorded
+18 P0 requirements, three screens, twelve REST endpoints, five SQLite tables
+and 15 ACs, except repository separation means module/runtime separation within
+the same Git repository (AC-14). No new repository, duplicate engine, submodule,
+framework rewrite, independent enterprise audit project or new model pipeline.
+Use one clone; initially reuse the exact CI429 general execution pin
+aacff41b1383ab7e87249fefcc03006ac9e3d407 and tree
+d717de79df5bbc67c11fff640dbf3eb6c02f27d3 with a detached worktree from that
+clone if needed. The Web package runs in its own optional environment. CI445
+ASR pin a97cf96212dcb8e9f4a142a479193ee5ecdbe6e7 and tree
+06e3ab50a65f81d2f1936777f03b4941584f7ed7 stay unchanged. A future single
+integrated execution pin requires offline compatibility evidence and owner
+acceptance; do not repin the historical launcher or copy engine source.
+Prefer existing functions for pure inspection and existing bounded CLI for
+media acquisition, native ACP and Export. No direct private ACP invocation,
+legacy live adapter, synthetic queue promotion, fallback, retry or YES/RUN
+keystroke automation. The Web worker must own execution, not the HTTP request.
+
+Keep URL/download consent distinct from exact prepared AGY approval; verify
+prepared plan digest and media/prompt identities, original source, current
+pin/tree, selected unattempted chunk, quota freshness and user approval before
+each dispatch. Use existing per-chunk attempt evidence as authority. No
+concurrent CLI or second service using the same runtime roots/account during
+Web processing. Single worker/transactional claim, durable history, no replay
+of an uncertain/consumed attempt. No public access; Tailscale private owner
+identity, loopback, CSRF, safe URL and download paths, text escaping. Web V1
+OCR/ASR execution remains OFF even if the optional runtimes are installed.
+Existing local explicit OCR/ASR use remains within prior contracts; no added
+inference or quality experiments. URL-only automatic AGY authorization, image
+gallery, search, notifications and Web OCR/ASR controls remain deferred.
+Initial 30-minute/6-new-chunk/one-worker/ten-queued limits and existing
+1080p, 14800000-byte media, 20000000-byte request limits unchanged; actual
+deployment must verify resources and Linux native AGY behavior.
+
+Allowed NEW tracked paths for implementation only, not created by this amendment:
+- ytresearch/web/__init__.py, config.py, app.py, db.py, worker.py, engine.py,
+  usage.py, archive.py (all under ytresearch/web/).
+- ytresearch/web/templates/base.html, dashboard.html, jobs.html, job.html;
+  ytresearch/web/static/app.css, app.js.
+- requirements-web.txt, requirements-web-dev.txt, config/web.example.toml.
+- scripts/install-ytr.ps1, scripts/setup-asr.ps1, scripts/setup-ocr.ps1,
+  scripts/ytr-web.service, scripts/ytr-web-worker.service (platform-appropriate
+  only; ASR/OCR setup helpers only if verified inputs are available).
+- tests/test_web_app.py, test_web_engine.py, test_web_db.py,
+  test_web_worker.py, test_web_usage.py, test_web_archive.py,
+  test_optional_install.py (all under tests/).
+Modify only README.md, docs/DEVELOPMENT.md, .gitignore,
+tools/check_public_snapshot.py, tests/test_public_snapshot_guard.py and
+.github/workflows/unit-tests.yml as needed for this amendment; no broader
+allowlist prefix, no relaxation of private-data or secret scanning. Existing
+historical tools/check_final_scope.py and PR31 workflow pin/conditional step
+remain unchanged. Add optional Web test dependency and scoped offline test
+coverage in the existing workflow, not a new enterprise CI system.
+Base requirements and base CLI imports stay independent of Web/OCR/ASR.
+Any additional path or extraction-engine change needs separate approval for
+an actual demonstrated blocker. No deletion or weakening of existing tests.
+
+One install entrypoint (proposed scripts/install-ytr.ps1) defaults to base
+only, with independent opt-in Web, ASR and OCR switches; do not treat install
+as model execution or server start. Base requirements-multimodal.txt unchanged.
+Web uses a separate venv and requirements-web.txt (FastAPI, Uvicorn, Jinja2;
+pin compatible versions during implementation); do not implicitly install
+OCR/ASR/legacy TUI/dev packages. Web-dev dependencies separate.
+ASR uses verified existing preparation contract, pinned model revision and
+exact manifest/runtime in isolated venv. Recover/verify actual distributed
+script before committing or adapting it; no invented script bytes or digest.
+OCR is Windows-specific under current exact prepared R01 contract: Python
+3.12.10 x64, four pinned contract file digests, locked wheels, eleven model
+directories. Use verified operator-provided asset/wheel bundle and rebuild
+destination venv; no copying relocatable venv assumptions, model substitution,
+manifest rewriting or bypass. Optional profiles with missing verified inputs
+or unsupported OS are BLOCKED with actionable instructions; base/Web remain
+independent. A new self-contained optional installer is an implementation
+goal only when exact inputs/licensing are verified, not a present capability.
+No requirement to obtain or run OCR/ASR to accept AGY-only Web V1.
+Linux base/Web deployment instructions only after Gate 0; no claim Linux
+optional runtime compatibility. All downloads/installations explicitly selected
+and confirmed; never launch AGY, OCR or ASR during install.
+
+Shortest path: Gate 0 actual usage schema and server readiness -> optional
+base/Web installer and exact CLI adapter -> minimal durable queue/approval
+and usage/archive functions -> three screens and offline tests -> one private
+deployment and bounded real owner-approved video acceptance. Reuse prior
+source/quality evidence; existing large ZIP fixture may test delivery without
+new inference. No new provider prompt during development. Final 15 ACs remain
+the limited Web exit conditions; actual fidelity unverified, release HOLD.
+Main implementation merge and real operation require separate owner acceptance.
+This documentation transition does not change executable source or dependency
+files and does not authorize a new actual video acquisition or model call.
+
 Official release: https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.27
 ACP protocol: https://agentclientprotocol.com/
 Previous immutable V8 pin 0acf9c276a31833b5a99b55999cf2aff261f80cc; transition base 82fc39db221cb2a09b51cb8eac11bc7c57f69284.

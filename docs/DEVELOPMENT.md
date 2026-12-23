@@ -10222,3 +10222,215 @@ Decision: WEB_V1_SPECIFICATION_RECORDED; SEPARATE_PRIVATE_REPO_LAYOUT_DEFINED;
 GATE_0_PENDING; OPTIONAL_OCR_ASR_DEFAULT_OFF;
 FRESH_PC_OPTIONAL_INSTALLER_NOT_SELF_CONTAINED;
 EXISTING_ENGINE_BASELINE_FROZEN; NO_LIVE_EXECUTION_AUTHORIZED.
+
+### 2026-12-23 — integrated Web V1 scope revision and full engine reuse inventory
+
+Owner superseded the previous separate-private-repository proposal.
+Use current mozzibara/youtube-ai-research only. No new repository, duplicate
+engine or submodule. Historical separate-repo record above stays intact;
+this later amendment governs prospective Web implementation. Keep FR01-18,
+three screens, REST contract, queue states, five DB tables, P0/P1 separation,
+initial deployment limits and AC01-15 from prior section; AC14 now separates
+modules/runtime records rather than repositories. Web V1 does not reopen
+accepted extraction engine development. Approval here is documentation/scope
+and offline future implementation only, not actual install or deployment.
+
+#### Static source inventory at b6df8682b3ecb0f742730cba89818051728a455a
+
+Recursive tree: 202 tracked blobs, not truncated; 83 ytresearch Python
+modules, 76 test modules, 8 tools, 3 scripts. Retrieved all 83 Python
+module sources for static module/function classification, inspected
+key public entrypoints and their contracts, reviewed CLI429 versions and
+CI445 diff, build dependencies, historical scope/public audit and CI,
+and relevant regression tests. This is not a new line-by-line behavioral
+proof of all 83 modules or full test rerun. No PC/server access or inference.
+
+Reuse directly / through exact existing CLI:
+- wp6_workspace.video_id (also av_source.video_id alias): syntax validation
+  only, accepts bare ID/shorts/live paths. Web adds exact YouTube single
+  URL policy, playlist/live/metadata availability/duration limits and
+  canonical video ID; no arbitrary external URLs or redirects.
+- av_cli.start / dispatch: extract-video --agy-manual plans/reuses acquisition;
+  only exact --acquisition-key plus --confirm-download authorizes download.
+  No --run-local, --ocr or --paddle-root for AGY manual preparation.
+- av_acquire.plan, load, acquire(confirmed=True), verify, resolve and
+  existing_default_receipt_key: deterministic acquisition and receipt reuse;
+  recover is an explicit special operation, not Web auto-retry.
+- av_source.inspect, resolve, recheck; transcript_workflow.windows;
+  av_product.manual_prepare, manual_load, manual_results, manual_status:
+  source/media hashes, bounded clip preparation, read-only state and
+  existing response/ACP-attempt evidence. manual_status reports duration,
+  chunk state, response digest, acp_attempt_exists, format_recovery,
+  media/prompt paths; its model_requests=0 is status invocation only,
+  never historical provider usage. Keep private paths off public UI.
+- av_product.manual_auto via extract-resume --agy-auto --chunk-index N
+  --max-chunks 1, --root and --source-root. Existing acp_request_upper_bytes,
+  acp_media_frame, acp_collect_turn, _acp_product_once and underlying
+  wp5_acp_selection.select, wp5_acp_transport, wp5_structured_observer
+  remain internal, not new Web transport. manual_auto stops after PARTIAL;
+  wrapper may advance only after normally sealed CAPTURED PARTIAL and
+  existing explicit authorization for another unattempted chunk.
+  Preserve the CI429 launcher hold/historical-job policy, validate actual
+  source/clip/prompt hashes and exact plan again before every dispatch;
+  no parallel CLI/manual operations on same roots or same account.
+- av_product.manual_export via extract-export --root, optional source-root;
+  av_bundle.build_manual and existing timeline/structure/PNG generation
+  are the sole output builders. No second extraction/analysis pipeline.
+- research_batch.safe_root, safe_path, read_bytes, parse_json, json_bytes,
+  digest, sha, write_once; immutable files and private-root containment.
+  These are reusable primitives, not all-sufficient Web auth/ZIP checks.
+- av_bundle.verify validates av_bundle_v1 (local visual bundle), NOT
+  av_manual_bundle_v1. build_manual existing-manifest fast path only checks
+  export identity, then returns existing metadata. Therefore archive.py
+  must independently verify actual manual manifest, identity, exact
+  registered entries, safe names, size/digest and ZIP CRC before download
+  and reuse; cannot infer integrity merely from CLI output. Reuse hashing
+  and path helpers, no core manifest schema changes.
+- av_speech.local_asr_model, local_asr_validate, local_asr_project,
+  av_product.manual_local_asr/manual_export and av_bundle.local_asr_base/
+  build_local_asr: preserve exact local optional contracts. Historical V3
+  recovery cache is job-specific, not general ASR API. No Web execution.
+- av_specialist.check_prepared(full=True), runtime_paddle_identity,
+  selected_worker, av_checkpoint.prepare/execute, manual_export OCR and
+  gap cache options remain optional, not Web execution. OCR check requires
+  .venv/Scripts/python.exe and exact four contract files and eleven models.
+- av_quality/quality_gate, av_visual/av_extract/av_structure, av_fixture,
+  manual_verbatim, timeline, collector, evidence_refs and claim modules:
+  existing offline/local/quality/caption/research functionality retained,
+  no new Web analysis or truth claims.
+- batch_queue, batch_budget, batch_plan, batch_checkpoint, batch_stress,
+  batch_worker_contract, phase5f_* and transcript_controller are historical
+  synthetic/dry-run or older contracts. In particular batch_queue uses
+  SQLite BEGIN IMMEDIATE but outputs SIMULATED, not live; reuse design
+  patterns only, do not promote synthetic leases/cost counters or use
+  old research-state DB as the new Web execution ledger.
+- storage.atomic_write/read_json and progress.report are existing
+  persistence/logging helpers; do not call storage.connect to mutate
+  legacy research registry for Web jobs.
+- agent.Agy, pipeline, batch, multimodal, research_runner/state/report,
+  timed_pilot, production_controller, video_evidence and other WP5/WP6
+  rehearsal/GUI/approval/release modules remain historical independent
+  routes; no alternate provider dispatch. multimodal.parse_agy_stream_json_usage
+  and batch_worker_contract.normalize_agy_usage_contract parse per-session
+  usage or synthetic normalized tokens, NOT current account quota.
+  av_product.acp_collect_turn ignores usage_update for text capture.
+  No verified current account quota parser in these routes. Implement
+  usage.py ONLY after actual server agy usage --json schema is observed;
+  no invented fields or billing precision. Verify candidate command in
+  Gate 0. Existing no-prompt metadata probe can inform compatibility,
+  not actual Linux capture or service identity proof.
+
+#### Minimum new implementation in same repository
+
+Use ytresearch/web/ subpackage (avoids generic top-level web import name);
+config.py, app.py, db.py, worker.py, engine.py, usage.py, archive.py plus
+__init__.py, four templates and two static assets. Existing __main__.py
+and base package import must not require optional Web dependencies.
+Entry examples: python -m uvicorn ytresearch.web.app:app and
+python -m ytresearch.web.worker (future, not existing commands).
+No duplicate engine installation/repository: single Git clone, separate
+base/Web venv, optional same-clone detached CI429 worktree for exact
+execution pin; pure helpers from frozen engine when bytes match, process
+boundary for long commands. Do not switch a running Web checkout.
+Use trusted local absolute interpreter/worktree, subprocess argument
+arrays, bounded structured stdout/stderr, no shell, no exposed commands.
+Store runtime roots, SQLite, archive and usage outside every Git worktree.
+
+New functionality only: (1) HTTP/UI/config/private access; (2) exact
+CLI adapter and bounded metadata/prepared approval; (3) durable queue,
+single-worker claim/restart/deduplication; (4) real quota snapshots and
+comparison; (5) manual Export integrity + separate ZIP/download; (6)
+optional install entrypoint and service setup. Existing UI results show
+review-required vs ready, speech/visual coverage not actual accuracy.
+Test existing response reuse before any new acquisition/dispatch; no
+new identity to bypass consumption; interrupted attempt stays blocked.
+CLI/Web must not run concurrently on same account/roots; no implicit
+resume after quota reset. Use prior REST API and UI contract unchanged.
+
+Actual repo blocker: tools/check_public_snapshot.py has exact file
+allowlist and only .py under ytresearch/; HTML/CSS/JS, Web requirements,
+config and installer/deployment files would fail NON_ALLOWLISTED_FILE.
+During implementation add only exact new approved paths to allowlist
+and regression tests retaining literal/secret/private corpus detection.
+Do not change historical tools/check_final_scope.py, its 29 paths,
+pin or PR31-only conditional. Reuse existing CI with separate optional
+Web-dev dependency and focused tests; base test path remains functional
+without optional dependencies. No OCR/ASR packages/models in CI.
+No need to change base requirements, engine modules or old tests.
+Exact allowed paths in integrated amendment of FINAL_SCOPE.md.
+
+#### Unified optional installation structure (design, not implemented)
+
+One Windows PowerShell entrypoint scripts/install-ytr.ps1:
+default = base only; independent switches -Web, -ASR, -OCR, combinable.
+Optional inputs -AsrPrepareScript and -OcrAssetsRoot for exact verified
+preparation material; paths and names are proposed interface, not an
+existing script. Inspect, resolve chosen profiles and show plan before
+explicit install confirmation. Reuse verified existing env; never
+overwrite, reset a checkout, automatically download missing models,
+or start a service/inference. Separate installation success from
+runtime compatibility and operation authority.
+
+Base: requirements-multimodal.txt existing, CPython 3.12 x64, git,
+FFmpeg/FFprobe, native agy (>=1.5.27), ordinary login done separately.
+No Paddle, Whisper, TUI or Web deps. Web: optional requirements-web.txt
+with compatible pinned FastAPI/Uvicorn/Jinja2, separate .venv or private
+environment; use existing base interpreter for engine subprocess.
+Optional requirements-web-dev.txt for HTTP test dependency only.
+No Web install inside frozen base venv. Use explicit local config and
+start/deploy only after separate authorization.
+
+ASR: separately distributed ytr-ci438-asr-prepare-v3.ps1 recorded
+digest in README, not currently tracked; first obtain actual verified
+bytes, then reuse/adapt as approved setup helper. Exact revision
+edaa852ec7e145841d8ffdb056a99866b5f0a478 and five model files,
+canonical ytr-asr-model.json, runtime version manifest, isolated venv.
+Verify metadata and upstream digests when available, pip check,
+CPU INT8 and existing local_asr_model contract. Explicit selected
+model download only during authorized preparation. Existing prepared
+receipt and model reused, no reinstall on verified environment.
+No automatic model load/inference during ordinary installation.
+
+OCR: current selected_worker/check_prepared hard-code Python 3.12.10
+x64 and Windows .venv/Scripts/python.exe. Verify existing exact
+assets-manifest.json, effective-pipeline-v4.yaml, requirements.lock,
+wheel-manifest.json against pinned SHA-256 in av_specialist.PADDLE_FILES
+and exact 11 models in PADDLE_MODELS. Rebuild venv at target from
+verified lock/wheels with hash checking, preserve immutable assets;
+do not copy a venv assuming relocation, invent missing lock, download
+arbitrary replacements, rewrite pinned manifests or relax checks.
+Historical PaddlePaddle/PaddleOCR/PaddleX versions alone insufficient.
+Need operator-supplied verified R01 bundle and license/redistribution
+review before any public helper or assets; no model weights in Git.
+Missing optional material -> BLOCKED/NOT_PREPARED for that profile,
+not base/Web failure nor inference. Existing OCR quality unaccepted.
+Linux base/Web only pending Gate 0; no unsupported OCR/ASR claim.
+All four profiles install independently; Web V1 executes AGY only.
+Fresh Git-only optional installer not yet complete; do not report
+future script/optional packages as installed. No installer execution
+or actual environment changes in this task.
+
+#### Lean delivery order (supersedes separate-repository plan)
+
+GATE 0: actual target OS/CPU/RAM/disk, AGY CLI/login/ordinary credit
+settings, sanitized real quota schema, FFmpeg/yt-dlp and Tailscale.
+No prompt, actual media acquisition, deployment or model install
+unless separately authorized. Linux actual ACP still unverified.
+WP01: one base/Web optional installer and exact CLI adapter with
+synthetic/mock tests; optional ASR/OCR preparation helpers only after
+exact inputs are available; otherwise document explicit blocked profile
+without holding AGY-only Web V1 acceptance. No new OCR/ASR inference.
+WP02: one SQLite queue/approval/reconciliation, quota/ZIP contract.
+WP03: three simple web views, API, private access, minimal test matrix
+using current CI; no additional engine regression cycles without defect.
+WP04: one accepted platform deployment, existing large ZIP download,
+restart/duplicate/no-replay tests, one separately approved new video
+end-to-end, all AC01-15, then freeze and close. No further experiments.
+Existing extracted videos and frozen pins unchanged.
+No real server test, package installation, new dependency/engine code,
+new repository or actual AGY/ASR/OCR execution in this documentation task.
+
+Decision: WEB_V1_INTEGRATED_SCOPE_APPROVED; SAME_REPOSITORY;
+ENGINE_STATIC_REUSE_INVENTORY_COMPLETE; OPTIONAL_INSTALL_DESIGN_DEFINED;
+OPTIONAL_INSTALLER_IMPLEMENTATION_PENDING; GATE_0_PENDING;
+FROZEN_ENGINE_PRESERVED; LIVE_EXECUTION_NOT_AUTHORIZED; RELEASE_HOLD.
