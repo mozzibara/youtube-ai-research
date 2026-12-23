@@ -166,7 +166,7 @@ class PublicDomainTests(unittest.IsolatedAsyncioTestCase):
                 return load(f)
             self.assertEqual(load_with().access_mode,"public_domain")
             for origin in ("http://ytr.example.com","https://127.0.0.1","https://ytr.example.com:8443",
-                           "https://ytr.example.com/path","https://user@ytr.example.com","https://ytr.example.ts.net"):
+                           "https://ytr.example.com/path","https://user"+"@"+"ytr.example.com","https://ytr.example.ts.net"):
                 with self.assertRaises(ValueError): load_with(origin=origin)
             with self.assertRaises(ValueError): load_with(acceptance_video_id="Tst00000001")
             with self.assertRaises(ValueError): load_with(access_mode="none")
