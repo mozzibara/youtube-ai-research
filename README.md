@@ -1,5 +1,58 @@
 # YouTube AI Research
 
+
+## Optional low-memory VPS profile (candidate; actual target not yet accepted)
+
+YTR-LOW-MEMORY-PROFILE-V1 / MEDIA_RETENTION_EXPORT_ONLY_V1.
+For a fresh Ubuntu 24.04 amd64 VPS with >=2 vCPU, >=1.5 GiB OS-visible
+RAM, nominal 4 GiB swap, cgroup v2 and >=20 GiB free disk. These are
+admission candidates, not load-tested minima. Existing services must
+be separately reviewed; do not wipe or overwrite the existing VPS.
+Use the new exact accepted Main commit/tree/CI only after independent
+acceptance. Add `--low-memory` to `--plan` and `--install`; later
+phases use the recorded profile. The standard path remains CI429.
+Low-memory engine is an independent worktree of the same accepted
+Web commit, recorded in root-owned config and approved plans.
+
+Low-memory: 1080p max, 512 MiB source budget, one video/one chunk/300 s,
+one worker and no OCR/ASR, including after production activation.
+FFmpeg decoder/encoder/filter threads 1/2/1 for preparation only.
+Existing frame extraction options, AGY prompts, media/wire caps and
+quality settings preserved. Ordinary export writes immutable artifacts
+one at a time and seals manifest last. No re-encoding quality downgrade.
+Current headroom admission: >=256 MiB MemAvailable and >=1 GiB free
+swap, provisional conservative guards, not proof of sufficient RAM.
+Keep 20 GiB disk floor; 40 GB disk may still be insufficient after
+install or accumulated outputs. Do not weaken guards automatically.
+
+After DB result commitment and exact ZIP/manifest/capture validation,
+remove only direct newly acquired source.mp4 and newly generated
+0001.mp4 for this profile, with immutable ownership/intent/outcome.
+Do not retire historical/shared/linked/external files or on incomplete
+export, uncertain capture, frame extraction failure or tamper.
+No retry of interrupted retirement. Export, ZIP, PNG, raw response,
+job/receipt/ledger and quota records remain. Existing verified output
+can be served with no MP4; ASR, new frame extraction or source byte
+revalidation after retirement is unavailable. Preserve original video
+on the owner PC separately if later needed. No automatic result deletion.
+
+Before first live activation: use private copies of existing source,
+chunk and response evidence; compare standard vs streamed ordinary
+export on identical chunk/response (all registered bytes), compare
+bounded low-thread encode vs ordinary encode for dimensions/audio/
+duration/playback/visual quality, measure each full subprocess group
+with cgroup v2 memory.current/peak/swap.current/events, MemAvailable,
+vmstat and elapsed time. Do not run AGY/OCR/ASR. Record actual target
+evidence separately; the launcher requires explicit operator attestation
+of this test, not a fabricated measurement. Its --status observes
+live service cgroups; --accept requires the same Worker invocation,
+zero OOM events, measured memory peak and successful retirement.
+No arbitrary MemoryMax or automatic resource/quality downgrade.
+A separate owner approval limits first live acceptance to one video
+and one AGY program attempt. Actual VPS compatibility remains unverified.
+
+---
+
 ## Ubuntu VPS public-domain deployment candidate
 
 Owner-only HTTPS access, no Tailscale required. This extension preserves

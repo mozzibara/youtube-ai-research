@@ -10791,3 +10791,43 @@ Decision: CI459_EXACT_OFFLINE_ACCEPTED; PR40_MAIN_MERGED;
 VPS_INSTALL_LAUNCHER_OFFLINE_BASELINE_FROZEN;
 TARGET_VPS_GATE0_PENDING; ACTUAL_PUBLIC_DEPLOYMENT_UNVERIFIED;
 LIVE_EXECUTION_NOT_AUTHORIZED; RELEASE_HOLD.
+
+### 2026-12-23 — owner approval of low-memory VPS and export-only retention
+
+Owner approved both policies. Implement on separate branch from frozen CI459 Main. No live operations authorized. See scope amendment for quality and retention gates.
+
+### 2026-12-23 — low-memory VPS implementation candidate
+
+Added opt-in low-memory job marker and fixed 1/2/1 preparation decoder,
+encoder and filter threads; ordinary artifact sink writes immutable
+bytes immediately and holds only registry metadata (JSON/timeline still
+materialized, no claim of constant total memory). Existing frame command
+unchanged; manifest sealed last, unsealed destination refuses replay.
+No supplement on low-memory job. General engine default unchanged.
+Web adapter pins exact new accepted Web tree in separate low-memory
+engine worktree; standard CI429 fixed. New direct acquisition only,
+1080p, 512 MiB source budget, 300 s/one chunk/queue one. Headroom guards
+256 MiB MemAvailable, 1 GiB free swap, 4 GiB nominal total (1 MiB header
+tolerance). Preserve 20 GiB disk floor. All are provisional admission
+limits, not performance certificates. No automatic promotion of duration.
+New retention module binds fresh acquisition and job, exact plan,
+source/chunk sizes/hashes, direct receipt, capture and committed DB result,
+full verified ordinary export and ZIP. Only those two MP4 files removed
+after checks; no hardlinks, shared references, historical or uncertain
+work. Immutable intent/outcome and no automatic replay. Failed retirement
+leaves verified output downloadable and records review event.
+VPS installer records profile, separate engine pin, cgroup memory stats,
+owner offline quality/resource attestation and same invocation/OOM/retirement
+checks for bounded first operation. Actual target no-inference benchmark
+not yet performed; operator must execute and retain evidence before
+activation. No low fixed MemoryMax; systemd MemoryAccounting enabled.
+Added real generated-frame byte parity and partial write tests,
+synthetic FFmpeg flag checks, actual DB/archive retirement and refusal
+tests, and installer plan check. No actual server, source deletion,
+network acquisition or model request performed during development.
+CI and independent merge acceptance pending; CI459 frozen, release HOLD.
+
+Pre-CI review: retirement additionally checks durable exact one-chunk
+approval at removal time; regression covers package failure and an
+interrupted second unlink (first deletion intent preserved; no replay),
+low-memory config limits and headroom rejection. No actual media removed.

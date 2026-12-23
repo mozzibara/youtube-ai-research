@@ -74,3 +74,22 @@ class OptionalInstallTests(unittest.TestCase):
                 p=subprocess.run(["bash",str(launcher),"--plan","--domain",invalid],
                                  capture_output=True,timeout=10)
                 self.assertNotEqual(p.returncode,0)
+
+    def test_low_memory_vps_plan_and_bounded_production(self):
+        import json
+        import sys
+        code=(ROOT/"scripts/ytr-vps-admin.py").read_text()
+        ast.parse(code)
+        self.assertIn("LOW_MEMORY_SWAP_OR_CGROUP_REQUIRED",code)
+        self.assertIn("LOW_MEMORY_PREFLIGHT_REQUIRED",code)
+        self.assertIn("values.update(max_attempts=1,max_duration_s=300,queue_limit=1)",code)
+        self.assertIn("engine_pin,engine_tree=(a.web_pin,a.web_tree) if a.low_memory else (PIN,TREE)",code)
+        if sys.platform=="linux":
+            p=subprocess.run(["bash",str(ROOT/"scripts/install-ytr-vps.sh"),"--plan",
+                              "--low-memory","--domain","ytr.example.com"],
+                             capture_output=True,text=True,check=True,timeout=10)
+            result=json.loads(p.stdout)
+            self.assertEqual(result["runtime_profile"],"low_memory_v1")
+            self.assertEqual(result["actual_operations"],0)
+            self.assertFalse(result["live_execution_authorized"])
+            self.assertIn("swap_bytes",result["resources"])

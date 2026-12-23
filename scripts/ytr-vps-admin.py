@@ -129,20 +129,26 @@ def resources():
     if Path("/proc/meminfo").is_file():
         mem={l.split(":")[0]:int(l.split()[1])*1024
              for l in Path("/proc/meminfo").read_text().splitlines()
-             if l.startswith(("MemTotal:","MemAvailable:"))}
+             if l.startswith(("MemTotal:","MemAvailable:","SwapTotal:","SwapFree:"))}
     return {"os":osr.get("ID"),"version":osr.get("VERSION_ID"),
             "machine":platform.machine(),"cpu":os.cpu_count(),
             "ram_bytes":mem.get("MemTotal",0),"available_bytes":mem.get("MemAvailable",0),
+            "swap_bytes":mem.get("SwapTotal",0),"swap_free_bytes":mem.get("SwapFree",0),
             "disk_free_bytes":shutil.disk_usage(ROOT if ROOT.exists() else "/").free,
             "systemd":Path("/run/systemd/system").is_dir()}
 
-def target():
+def target(low=False):
     r=resources()
     require(r["os"]=="ubuntu" and r["version"]=="24.04" and
             r["machine"]=="x86_64" and r["systemd"] and sys.version_info[:2]==(3,12),
             "UBUNTU_2404_AMD64_SYSTEMD_REQUIRED")
-    require(r["cpu"]>=2 and r["ram_bytes"]>=int(3.5*1024**3) and
+    require(r["cpu"]>=2 and r["ram_bytes"]>=int((1.5 if low else 3.5)*1024**3) and
             r["disk_free_bytes"]>=20*1024**3,"RESOURCE_FLOOR_NOT_MET")
+    if low:
+        # One MiB tolerance for kernel swap header on nominal 4 GiB swap.
+        require(r["swap_bytes"]>=4*1024**3-1024**2 and
+                Path("/sys/fs/cgroup/cgroup.controllers").is_file(),
+                "LOW_MEMORY_SWAP_OR_CGROUP_REQUIRED")
     return r
 
 def ci_acceptance(a):
@@ -171,7 +177,14 @@ def service(name):
 def verify_installed():
     st=json.loads(STATE.read_text())
     pin(APP,st["web_pin"],st["web_tree"])
-    pin(ENGINE,PIN,TREE)
+    low=st.get("runtime_profile","standard")=="low_memory_v1"
+    pin(ENGINE,st["web_pin"] if low else PIN,st["web_tree"] if low else TREE)
+    if CONF.exists():
+        c=cfg()
+        require(c.get("runtime_profile","standard")==st.get("runtime_profile","standard")
+                and (not low or (c.get("engine_pin")==st["web_pin"]
+                and c.get("engine_tree")==st["web_tree"]
+                and c.get("media_retention")=="export_only")),"PROFILE_BINDING_CHANGED")
     require(Path(__file__).read_bytes()==(APP/"scripts/ytr-vps-admin.py").read_bytes(),
             "LAUNCHER_SOURCE_CHANGED")
     require(st["schema"]=="ytr_vps_install_v1","INSTALLATION_STATE_INVALID")
@@ -181,11 +194,12 @@ def verify_installed():
     return st
 
 def install(a):
-    target()
+    target(a.low_memory)
     if STATE.exists():
         st=verify_installed()
         require(st["web_pin"]==a.web_pin and st["web_tree"]==a.web_tree
-                and st["domain"]==a.domain and st["owner"]==a.owner,"EXISTING_INSTALLATION_MISMATCH")
+                and st["domain"]==a.domain and st["owner"]==a.owner
+                and (st.get("runtime_profile")=="low_memory_v1")==a.low_memory,"EXISTING_INSTALLATION_MISMATCH")
         print("BASE_ALREADY_INSTALLED; continue --login or --configure-domain")
         return
     # Deliberately fail closed on an interrupted fresh installation. No reset.
@@ -225,8 +239,9 @@ def install(a):
     (ROOT/"backups").mkdir(mode=0o700)
     run("git","clone","--no-checkout","--no-local",source,APP,timeout=300)
     run("git","-C",APP,"checkout","--detach",a.web_pin)
-    run("git","-C",APP,"worktree","add","--detach",ENGINE,PIN)
-    pin(APP,a.web_pin,a.web_tree);pin(ENGINE,PIN,TREE)
+    engine_pin,engine_tree=(a.web_pin,a.web_tree) if a.low_memory else (PIN,TREE)
+    run("git","-C",APP,"worktree","add","--detach",ENGINE,engine_pin)
+    pin(APP,a.web_pin,a.web_tree);pin(ENGINE,engine_pin,engine_tree)
     # Root-owned immutable code and venvs; package wheel install is explicit.
     for name,req in (("engine","requirements-multimodal.txt"),("web","requirements-web.txt")):
         env=ROOT/"environments"/name
@@ -241,6 +256,7 @@ def install(a):
     run("systemctl","daemon-reload")
     save(STATE,{"schema":"ytr_vps_install_v1","web_pin":a.web_pin,"web_tree":a.web_tree,
                 "ci_run":a.ci_run,"domain":a.domain,"owner":a.owner,"base_web_installed":True,
+                "runtime_profile":"low_memory_v1" if a.low_memory else "standard",
                 "resources":resources(),"live_execution_authorized":False})
     print("BASE_WEB_INSTALLED; NO PROXY OR WORKER STARTED")
 
@@ -287,6 +303,9 @@ def login(a):
                       paid_credits_off_verified=False,exclusive_account_verified=False,
                       quota_group="",max_attempts=1,max_duration_s=300,queue_limit=1,
                       acceptance_video_id="")
+        if st.get("runtime_profile")=="low_memory_v1":
+            settings.update(runtime_profile="low_memory_v1",media_retention="export_only",
+                            engine_pin=st["web_pin"],engine_tree=st["web_tree"])
         write(CONF,"\n".join(k+" = "+json.dumps(v) for k,v in settings.items())+"\n",
               mode=0o640,group="ytr")
     require(cfg()["agy"]==str(agy),"AGY_PATH_CHANGED")
@@ -370,6 +389,18 @@ def auth():
     password=getpass.getpass("Web password (not stored): ")
     return {"Authorization":"Basic "+base64.b64encode((st["owner"]+":"+password).encode()).decode()}
 
+def memory_sample():
+    out={}
+    for name in ("ytr-web.service","ytr-web-worker.service","ytr-caddy.service"):
+        group=run("systemctl","show","-p","ControlGroup","--value",name,capture=True).stdout.strip()
+        if not group.startswith("/") or ".." in Path(group).parts:
+            out[name]=None
+            continue
+        root=Path("/sys/fs/cgroup")/group.lstrip("/")
+        out[name]={p:(root/p).read_text().strip() if (root/p).is_file() else None
+                   for p in ("memory.current","memory.peak","memory.swap.current","memory.events")}
+    return out
+
 def verify(a):
     st=verify_installed()
     require(not cfg()["live_enabled"] and not service("ytr-web-worker.service"),"VERIFY_REQUIRES_LIVE_OFF")
@@ -440,10 +471,19 @@ with worker_lock(c.data):
     request(prefix+"/result",200,headers)
     quota()
     confirm("PC-MOBILE-HTTPS-AND-FIREWALL-VERIFIED")
+    low=st.get("runtime_profile")=="low_memory_v1"
+    if low:
+        # The owner must separately perform no-inference FFmpeg/Export
+        # comparison and measure their complete cgroups on this target.
+        # This attestation is not an automatic quality or resource certificate.
+        target(True)
+        confirm("LOW-MEMORY-OFFLINE-QUALITY-AND-RESOURCES-VERIFIED")
     save(REPORT/"preflight.json",{"schema":"ytr_vps_preflight_v1","web_pin":st["web_pin"],
          "web_tree":st["web_tree"],"domain":st["domain"],"quota_observed":True,
          "existing_zip_sha256":h.hexdigest(),"existing_zip_bytes":size,
          "owner_external_access_attested":True,"login_abuse_filter_matched":True,
+         "low_memory_offline_attested":low,"resources":resources(),
+         "memory_observation":memory_sample() if low else None,
          "live_execution_authorized":False},replace=(REPORT/"preflight.json").exists())
     print("NO_INFERENCE_PREFLIGHT_VERIFIED; separate activation required")
 
@@ -458,6 +498,9 @@ def activate(a):
     pre=json.loads((REPORT/"preflight.json").read_text())
     require(pre["web_pin"]==st["web_pin"] and pre["web_tree"]==st["web_tree"] and
             pre["domain"]==st["domain"],"PREFLIGHT_CHANGED")
+    if st.get("runtime_profile")=="low_memory_v1":
+        require(pre.get("low_memory_offline_attested") is True,"LOW_MEMORY_PREFLIGHT_REQUIRED")
+        target(True)
     require(service("ytr-caddy.service") and service("ytr-web.socket"),"PROXY_NOT_RUNNING")
     require(not any(r["state"] in PENDING or
             (r["state"]=="REVIEW_REQUIRED" and (r["error"]=="INTERRUPTED_NO_REPLAY" or
@@ -471,6 +514,8 @@ def activate(a):
         require(accepted["web_pin"]==st["web_pin"] and accepted["operational_acceptance"],"OPERATION_ACCEPTANCE_REQUIRED")
         confirm("ENABLE-NORMAL-OWNER-OPERATION")
         values=dict(acceptance_video_id="",max_attempts=6,max_duration_s=1800,queue_limit=10)
+        if st.get("runtime_profile")=="low_memory_v1":
+            values.update(max_attempts=1,max_duration_s=300,queue_limit=1)
     else:
         require(a.video_id and VID.fullmatch(a.video_id) and not any(r["video_id"]==a.video_id for r in dbrows()),"NEW_ACCEPTANCE_VIDEO_REQUIRED")
         require(not (REPORT/"activation.json").exists(),"ACCEPTANCE_SLOT_ALREADY_ISSUED")
@@ -486,6 +531,13 @@ def activate(a):
                  exclusive_account_verified=True,quota_group=a.quota_group))
     run("systemctl","start","ytr-web.socket","ytr-caddy.service")
     run("systemctl","enable","--now","ytr-web-worker.service")
+    if st.get("runtime_profile")=="low_memory_v1" and not a.production:
+        invocation=run("systemctl","show","-p","InvocationID","--value",
+                       "ytr-web-worker.service",capture=True).stdout.strip()
+        require(re.fullmatch(r"[0-9a-f]{32}",invocation) and invocation!="0"*32,
+                "WORKER_INVOCATION_UNAVAILABLE")
+        save(REPORT/"activation-runtime.json",{"invocation_id":invocation,
+             "memory_observation":memory_sample(),"resources":resources()})
     print("WORKER_ENABLED; submit only authorized URL and approve exact prepared plan in Web")
 
 def accept():
@@ -508,6 +560,25 @@ def accept():
         while block:=response.read(1024*1024): h.update(block);n+=len(block)
         require(h.hexdigest()==result["export"]["zip_sha256"] and n==result["export"]["size_bytes"],"DOWNLOAD_HASH_CHANGED")
     finally: conn.close()
+    low=st.get("runtime_profile")=="low_memory_v1"
+    memory=None
+    if low:
+        # Wait for the worker's retirement receipt, not just DB completion.
+        root=DATA/"local"/"av-manual"/j["ytr_job_id"]
+        receipt=json.loads((root/"retention-result.json").read_text())
+        require(receipt["status"]=="MEDIA_RETIRED_EXPORT_PRESERVED","RETIREMENT_NOT_VERIFIED")
+        memory=memory_sample()
+        worker=memory.get("ytr-web-worker.service") or {}
+        events=dict(x.split() for x in (worker.get("memory.events") or "").splitlines())
+        require("oom" in events and "oom_kill" in events and
+                all(int(events.get(k,"0"))==0 for k in ("oom","oom_kill","oom_group_kill")) and
+                str(worker.get("memory.peak")).isdecimal() and
+                str(worker.get("memory.swap.current")).isdecimal(),"WORKER_OOM_OR_MEMORY_UNVERIFIED")
+        activation=json.loads((REPORT/"activation-runtime.json").read_text())
+        invocation=run("systemctl","show","-p","InvocationID","--value",
+                       "ytr-web-worker.service",capture=True).stdout.strip()
+        require(activation["invocation_id"]==invocation,"WORKER_RESTARTED_DURING_ACCEPTANCE")
+        confirm("LOW-MEMORY-PEAK-SWAP-QUALITY-AND-RETIREMENT-REVIEWED")
     confirm("OWNER-REVIEWED-ALL-15-AC-AND-EXTERNAL-DOWNLOAD")
     run("systemctl","disable","--now","ytr-web-worker.service")
     run("systemctl","stop","ytr-caddy.service","ytr-web.service","ytr-web.socket")
@@ -516,7 +587,8 @@ def accept():
     save(REPORT/"operation.json",{"schema":"ytr_vps_operation_v1","web_pin":st["web_pin"],
          "video_id":slot["video_id"],"program_attempts":1,"operational_acceptance":True,
          "zip_sha256":result["export"]["zip_sha256"],"actual_accuracy_verified":False,
-         "owner_attestation":True,"live_execution_authorized":False})
+         "owner_attestation":True,"low_memory_owner_attestation":low,
+         "memory_observation":memory,"live_execution_authorized":False})
     print("BOUNDED_ACCEPTANCE_RECORDED; normal operation requires --activate --production")
 
 def backup():
@@ -540,6 +612,7 @@ def main(argv=None):
         mode.add_argument("--"+name,dest="mode",action="store_const",const=name)
     p.set_defaults(mode="plan")
     p.add_argument("--domain");p.add_argument("--owner",default="owner")
+    p.add_argument("--low-memory",action="store_true",help="explicit 2GB-class fresh VPS profile")
     p.add_argument("--web-pin");p.add_argument("--web-tree");p.add_argument("--ci-run")
     p.add_argument("--agy-installer-sha");p.add_argument("--deno-installer-sha")
     p.add_argument("--public-ip");p.add_argument("--reuse-job")
@@ -549,14 +622,19 @@ def main(argv=None):
     require(re.fullmatch(r"[A-Za-z0-9_-]{1,64}",a.owner),"INVALID_OWNER")
     if a.mode=="plan":
         print(json.dumps({"mode":"PLAN_ONLY","domain":a.domain,"resources":resources(),
+              "runtime_profile":"low_memory_v1" if a.low_memory else "standard",
               "base_web_only":True,"actual_operations":0,"live_execution_authorized":False},indent=2))
         return
     require(os.geteuid()==0,"ROOT_INSTALL_ADMIN_REQUIRED")
     os.environ["PATH"]="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-    target()
+    low=a.low_memory if a.mode=="install" else (
+        STATE.exists() and json.loads(STATE.read_text()).get("runtime_profile")=="low_memory_v1")
+    target(low)
     if a.mode=="status":
         print(json.dumps({"installed":STATE.exists(),"services":{n:service(n) for n in UNITS},
             "preflight_exists":(REPORT/"preflight.json").exists(),"operation_exists":(REPORT/"operation.json").exists(),
+            "runtime_profile":"low_memory_v1" if low else "standard",
+            "resources":resources(),"worker_memory":memory_sample() if low else None,
             "live_enabled":cfg()["live_enabled"] if CONF.exists() else False},indent=2))
         return
     # Lock admin phases. Never reset or replay an uncertain provider attempt.

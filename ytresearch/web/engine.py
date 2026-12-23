@@ -67,6 +67,9 @@ class Engine:
         # No shell, no user-supplied flags. Do not log raw provider output.
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1",
                    AGY_CLI_DISABLE_AUTO_UPDATE="true", GIT_OPTIONAL_LOCKS="0")
+        env.pop("YTR_ENGINE_PROFILE",None)
+        if self.cfg.low_memory:
+            env["YTR_ENGINE_PROFILE"]="low_memory_v1"
         cp = subprocess.run(args, cwd=self.cfg.engine, env=env, timeout=timeout,
                             capture_output=True, check=False)
         if cp.returncode or len(cp.stdout) > 16 * 1024 * 1024:
@@ -79,7 +82,7 @@ class Engine:
             raise ValueError("GIT_REQUIRED")
         def run(*args):
             return self.invoke([git, "-C", str(self.cfg.engine), *args]).strip()
-        if (run("rev-parse", "HEAD") != PIN or run("rev-parse", "HEAD^{tree}") != TREE
+        if (run("rev-parse", "HEAD") != self.cfg.execution_pin or run("rev-parse", "HEAD^{tree}") != self.cfg.execution_tree
                 or run("status", "--porcelain", "--untracked-files=all")):
             raise ValueError("ENGINE_PIN_OR_CLEANNESS")
         native = shutil.which("agy")
@@ -140,6 +143,19 @@ class Engine:
             raise ValueError("EXISTING_JOB_REVIEW_REQUIRED")
         return candidates[0]
 
+    def low_resource_guard(self):
+        if not self.cfg.low_memory:
+            return
+        mem={}
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith(("MemAvailable:","SwapFree:","SwapTotal:")):
+                mem[line.split(":")[0]]=int(line.split()[1])*1024
+        # Conservative admission checks, not measured runtime minima.
+        if (mem.get("MemAvailable",0)<256*1024**2
+                or mem.get("SwapFree",0)<1024**3
+                or mem.get("SwapTotal",0)<4*1024**3-1024**2):
+            raise ValueError("LOW_MEMORY_HEADROOM_BLOCKED")
+
     def prepare(self, video, url):
         if normalize(url) != (video, url):
             raise ValueError("URL_CHANGED")
@@ -147,6 +163,7 @@ class Engine:
         if prior:
             return {"existing": prior}
         self.cfg.require_live()
+        self.low_resource_guard()
         self.pin()
         # Gate 0 must accept the host. Explicit user URL submission authorizes
         # metadata query and download only; no AGY dispatch here.
@@ -166,16 +183,26 @@ class Engine:
                 raise ValueError("DISK_SPACE_BLOCKED")
         args = ["extract-video", url, "--agy-manual", "--root", str(self.cfg.root),
                 "--source-root", str(self.cfg.source)]
+        if self.cfg.low_memory:
+            from . import media_retention as retention
+            old_acquisitions,old_jobs=retention.before_prepare(self.cfg,video)
+            args.extend(["--max-height","1080","--max-bytes",str(512*1024**2)])
         result = self.cli(*args, timeout=14400)
+        if self.cfg.low_memory and result["status"]!="ACQUISITION_PLANNED_NO_NETWORK":
+            raise ValueError("LOW_MEMORY_FRESH_ACQUISITION_REQUIRED")
         if result["status"] == "ACQUISITION_PLANNED_NO_NETWORK":
             key = result["acquisition_key"]
             if not HEX.fullmatch(key) or result["plan"]["video_id"] != video:
                 raise ValueError("ACQUISITION_PLAN_CHANGED")
+            if self.cfg.low_memory:
+                retention.check_new_acquisition(self.cfg,key,old_acquisitions)
             result = self.cli(*args, "--acquisition-key", key, "--confirm-download", timeout=14400)
         key = result["job_id"]
         if key in HELD:
             raise ValueError("HISTORICAL_JOB_HOLD")
         plan = self.plan(key, video)
+        if self.cfg.low_memory:
+            retention.register(self.cfg,plan,old_jobs,old_acquisitions)
         return {"plan": plan, "plan_sha256": b.digest(b.json_bytes(plan))}
 
     def plan(self, key, video):
@@ -191,7 +218,7 @@ class Engine:
                        or c["format_recovery"] for c in chunks)):
             raise ValueError("PREPARED_JOB_REVIEW_REQUIRED")
         return {"job_id": key, "video_id": video, "source_sha256": checked["source_sha256"],
-                "pin": PIN, "tree": TREE, "duration_ms": state["duration_ms"],
+                "pin": self.cfg.execution_pin, "tree": self.cfg.execution_tree, "duration_ms": state["duration_ms"],
                 "model_requested": "Carbon", "effort_requested": "High",
                 "paid_credits_off_required": True,
                 "indices": [c["index"] for c in chunks],
@@ -204,13 +231,14 @@ class Engine:
 
     def check_next(self, plan, index, completed):
         self.cfg.require_live()
+        self.low_resource_guard()
         checked = self.inspect(plan["job_id"])
         state = checked["state"]
         if (checked["source_sha256"] != plan["source_sha256"] or checked["video_id"] != plan["video_id"]
                 or state["status"] == "MANUAL_PAUSED"
                 or state["duration_ms"] != plan["duration_ms"]
                 or [self.binding(c) for c in state["chunks"]] != plan["chunks"]
-                or plan["pin"] != PIN or plan["tree"] != TREE):
+                or plan["pin"] != self.cfg.execution_pin or plan["tree"] != self.cfg.execution_tree):
             raise ValueError("APPROVED_PLAN_CHANGED")
         for c in state["chunks"]:
             if c["index"] in completed:

@@ -792,5 +792,93 @@ class AVTests(unittest.TestCase):
                 p.manual_export(self.out,key,**args,local_asr_reproject=True)
 
 
+    def test_low_memory_streamed_export_identical_and_failure_unsealed(self):
+        media=self.out/"clip.mp4"
+        shutil.copyfile(self.make_video(),media)
+        chunk={"index":1,"start_ms":0,"end_ms":2000,"duration_ms":2000,
+               "boundary_delta_ms":0,"media":"clip.mp4","media_sha256":b.sha(media)}
+        obj={"status":"PARTIAL","speech_events":[],"limitations":[],
+             "visual_events":[{"start_ms":i,"end_ms":i+300,"precision_ms":100,
+                              "text":"synthetic","expected":{}} for i in (0,500,1000)]}
+        raw=b.json_bytes(obj)
+        results=[(chunk,"PARTIAL",raw,obj,None,None)]
+        job={"source":{"duration_ms":2000}}
+        original=f.build_manual(self.out,Path("ordinary"),"fixture",job,results)
+        standard=Path(original["output_path"])
+        identity=standard.name
+        frozen={x.relative_to(standard).as_posix():b.sha(x)
+                for x in standard.rglob("*") if x.is_file()}
+        self.assertEqual(len(list((standard/"images").glob("*.png"))),3)
+        lowjob={**job,"runtime_profile":"low_memory_v1"}
+        target=self.out/"low"/"exports"/identity
+        real_run=subprocess.run
+        calls=[]
+        def inspect(*args,**kwargs):
+            if calls:
+                self.assertTrue((target/"images"/("0001-%04d.png"%len(calls))).is_file())
+            calls.append(1)
+            return real_run(*args,**kwargs)
+        with patch("subprocess.run",side_effect=inspect):
+            result=f.build_manual(self.out,Path("low"),"fixture",lowjob,results)
+        self.assertEqual(len(calls),3)
+        self.assertEqual(Path(result["output_path"]),target)
+        self.assertEqual({x.relative_to(target).as_posix():b.sha(x)
+                          for x in target.rglob("*") if x.is_file()},frozen)
+        self.assertEqual(f.build_manual(self.out,Path("low"),"fixture",lowjob,results),result)
+        write=b.write_once
+        def fail(root,relative,data):
+            if relative.name=="0001-0002.png":
+                raise OSError("synthetic write failure")
+            return write(root,relative,data)
+        with patch.object(b,"write_once",side_effect=fail):
+            with self.assertRaisesRegex(b.BatchError,"AV_LOW_MEMORY_ARTIFACT_WRITE_FAILED"):
+                f.build_manual(self.out,Path("failed"),"fixture",lowjob,results)
+        failed=self.out/"failed"/"exports"/identity
+        self.assertTrue((failed/"images/0001-0001.png").is_file())
+        self.assertFalse((failed/"manifest.json").exists())
+        with self.assertRaisesRegex(b.BatchError,"AV_LOW_MEMORY_UNSEALED_EXPORT"):
+            f.build_manual(self.out,Path("failed"),"fixture",lowjob,results)
+        self.assertEqual({x.relative_to(standard).as_posix():b.sha(x)
+                          for x in standard.rglob("*") if x.is_file()},frozen)
+
+    def test_low_memory_prepare_profile_threads_and_identity(self):
+        # Synthetic oversized source; real encoder is not needed to prove flags.
+        source=self.src/"fixture.mp4"
+        with source.open("wb") as handle:
+            handle.truncate(p.MANUAL_MEDIA_LIMIT+1)
+        meta={"width":1920,"height":1080,"duration_ms":300000,"audio":{"codec":"aac"}}
+        doc={"kind":"ACQUIRED_YOUTUBE","duration_ms":300000,"audio_status":"EMBEDDED_AUDIO",
+             "visual":{"path":"fixture.mp4","metadata":meta,"size_bytes":source.stat().st_size,
+                       "sha256":b.sha(source)}}
+        commands=[]
+        def encode(args,**kwargs):
+            commands.append(args)
+            Path(args[-1]).write_bytes(b"synthetic clip")
+            return subprocess.CompletedProcess(args,0,b"",b"")
+        def inspect(root,relative,max_bytes):
+            file=root/relative
+            return {"metadata":meta,"sha256":b.sha(file),"size_bytes":file.stat().st_size}
+        with patch.dict(os.environ,{"YTR_ENGINE_PROFILE":"low_memory_v1"}), \
+             patch.object(s,"recheck"),patch.object(s,"inspect",side_effect=inspect), \
+             patch("shutil.which",return_value="mock-ffmpeg"),patch("subprocess.run",side_effect=encode):
+            result=p.manual_prepare(self.out,self.src,doc)
+        self.assertEqual(len(commands),1)
+        cmd=commands[0]
+        self.assertLess(cmd.index("-threads"),cmd.index("-i"))
+        self.assertEqual(cmd[cmd.index("-threads")+1],"1")
+        self.assertEqual(cmd[cmd.index("-threads:v")+1],"2")
+        self.assertEqual(cmd[cmd.index("-filter_threads")+1],"1")
+        self.assertEqual(cmd[cmd.index("-crf")+1],"15")
+        self.assertEqual(cmd[cmd.index("-preset")+1],"fast")
+        self.assertEqual(cmd[cmd.index("-b:a")+1],"192k")
+        self.assertNotIn("-vf",cmd)
+        key=result["job_id"]
+        job=b.parse_json((self.out/"av-manual"/key/"job.json").read_bytes())
+        self.assertEqual(job["runtime_profile"],"low_memory_v1")
+        self.assertEqual(len(result["chunks"]),1)
+        with self.assertRaisesRegex(b.BatchError,"AV_LOW_MEMORY_SUPPLEMENT_DISABLED"):
+            p.manual_export(self.out,key,gap_ocr=True)
+
+
 if __name__=="__main__":
     unittest.main()
