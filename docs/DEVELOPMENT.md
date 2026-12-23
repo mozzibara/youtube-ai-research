@@ -10831,3 +10831,75 @@ Pre-CI review: retirement additionally checks durable exact one-chunk
 approval at removal time; regression covers package failure and an
 interrupted second unlink (first deletion intent preserved; no replay),
 low-memory config limits and headroom rejection. No actual media removed.
+
+### 2026-12-23 — CI462 exact offline acceptance and low-memory VPS baseline freeze
+
+CI462 run 51284806694 attempt 1, PR41 head
+cfc117a14c09720821f2b80af354bc62ed80e0e3, actual checkout
+f0e4014a3c73f61a5b2259ae1f99b34d81e0fa7c, identical tree
+0c1cc855c5ec8df6c72851b636748faf5bb74e69. Overall SUCCESS,
+completed 2026-12-23T08:31:49Z. Public audit job 158421006154:
+240 files, zero violations; historical PR31 conditional skipped.
+Windows job 158421146278: 1003/1013 PASS, 10 expected Linux-only
+skips (9 retention tests and 1 Unix socket), 739.517 s.
+Ubuntu job 158421146290: 1003/1013 PASS, 10 expected Windows-only
+skips, 153.583 s. No failures/errors. New tests: Windows 3 passed,
+9 skipped; Ubuntu all 12 passed. Generated-frame ordinary/streamed
+artifact byte parity, unsealed write failure, preparation thread
+flags, low-memory configuration and headroom, installer plan,
+committed DB/ZIP retirement, reuse without MP4, hardlink/shared/
+historical/uncertain-capture refusal, package failure and interrupted
+unlink/no replay covered. All WP4/WP5/5D/5E/5F steps successful.
+
+Raw Acceptance JSON SHA-256 independently recomputed, exact matches:
+Windows a03e1de3bc6fd035969680c7c3cc9149385f2dc281cf7618e38252efeacd7207
+Ubuntu 0a08cbfa20b431e45009fa2cd9664bd9c4fbf3fbb0bb7ee6b44e55cb5d439806.
+Run/head/checkout/attempt bindings verified; required platform evidence
+complete, Windows 9 checks/11 groups, Ubuntu journal process kill.
+Raw UNIT_SUITE_PASS_ONLY / PENDING_EXACT_FULL_CI reconciled externally
+against exact successful full workflow. Model requests 0, provider
+UNKNOWN, actual transport BLOCKED, live false, release HOLD.
+No actual regression defect identified; no additional product-code fix.
+
+Owner explicitly authorized PR41 Main merge after CI462 acceptance.
+Merge 07f849a22a0f657b5fb56cff38bc60c115220e1d verified on Main,
+tree 0c1cc855c5ec8df6c72851b636748faf5bb74e69 identical to tested
+head and checkout, zero file differences from PR head. Approved 16
+paths, +927/-18 versus preceding Main. Existing CI429/445/456/459
+historical pins and Windows launcher bytes preserved; DEVELOPMENT.md
+history append-only. No release change.
+
+Freeze low-memory Web and separate low-memory engine worktree at
+this exact merge commit/tree, not moving Main or documentation commit.
+Standard engine still CI429. Independently recomputed ASCII/LF SHA-256:
+scripts/install-ytr-vps.sh (153 bytes)
+f4bb0520be1660852b31b26db562ba0e6202b1a72bab5a868b66daf70870a4df
+scripts/ytr-vps-admin.py (36119 bytes)
+611b29787088022e045c2ab4fbc1a27c1bb60116f9443ed7b187517283b90054.
+Use complete accepted repository checkout. Explicit --low-memory
+--install with --web-pin 07f849a22a0f657b5fb56cff38bc60c115220e1d
+--web-tree 0c1cc855c5ec8df6c72851b636748faf5bb74e69
+--ci-run 51284806694; --plan --low-memory is read-only.
+Main push CI is follow-up evidence, not claimed completed here.
+
+Acceptance is offline only. Fresh Ubuntu 24.04 amd64, >=2 vCPU,
+>=1.5 GiB visible RAM, nominal 4 GiB swap, cgroup v2, >=20 GiB free
+disk remain provisional admission limits; 256 MiB MemAvailable and
+1 GiB free swap guards are not measured sufficient runtime minima.
+Single job/300 s/one chunk, 1080p cap, 512 MiB source budget, OCR/ASR
+off even in production profile. Retire only newly owned source and
+chunk MP4 after exact capture, committed result and verified ZIP;
+retain evidence, PNG, Export, ZIP, metadata and historical media.
+No automatic retry or deletion on uncertain work. Existing VPS
+services and free space require target Gate 0; no forced reinstall.
+Actual no-inference FFmpeg/Export quality and peak memory/swap/OOM
+measurement, Caddy/systemd, AGY login/usage and Linux native ACP,
+external access and separately authorized single live acceptance
+remain pending. No target installation, video acquisition, inference,
+actual user media deletion or server configuration performed here.
+
+Decision: CI462_EXACT_OFFLINE_ACCEPTED; PR41_MAIN_MERGED;
+LOW_MEMORY_VPS_OFFLINE_BASELINE_FROZEN;
+MEDIA_RETENTION_EXPORT_ONLY_OFFLINE_ACCEPTED;
+TARGET_VPS_GATE0_PENDING; ACTUAL_LOW_MEMORY_OPERATION_UNVERIFIED;
+LIVE_EXECUTION_NOT_AUTHORIZED; RELEASE_HOLD.
