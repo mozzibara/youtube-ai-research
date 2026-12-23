@@ -10594,3 +10594,89 @@ attempts, or quality experiment. Service manager config on selected
 platform is part of WP04, not a new extraction development package.
 Live flags stay OFF until target prerequisites and separate bounded
 authorization; release HOLD unchanged.
+
+### 2026-12-23 — CI456 exact offline acceptance, PR39 Main merge and VPS deployment direction
+
+CI456 run 51261339569 attempt 1, head
+1dd592d3b271a67b0c9a7e84e1a5305a6f15105d, checkout
+a488b8b2ced4482afbea5d30623816eecfc7091a, identical tree
+829972cdd97e70dfa6dcf86fd8a272549401d8f7. Overall SUCCESS.
+Public audit 158343961792: 229 files, zero violations. Historical PR31
+conditional skipped, not counted as pass. Windows job 158344257166:
+996/996 PASS, 873.995 s. Ubuntu job 158344257269: 986/996 PASS plus
+10 expected skips, 142.492 s. Zero errors/failures. All 16 Web/install
+related tests passed, including canonical config, existing Export
+reuse, report/transcript preview, ZIP delivery and tamper refusal.
+All WP4/WP5/5D/5E/5F standalone checks successful.
+Raw Acceptance SHA-256 independently recalculated, exact matches:
+Windows f6f15ba98b8ccbdee73ad98a14a692b054688430ab75ca5b458fa7e4939f1776
+Ubuntu 96d1b42f82134b4d90424fc05c5f377ba9c5339962196f368d1c68ebdd5c4913.
+Both run/head/checkout/attempt bindings verified; required platform
+evidence complete, Windows 9 checks/11 groups, Ubuntu journal kill.
+Raw UNIT_SUITE_PASS_ONLY / PENDING_EXACT_FULL_CI reconciled externally
+against exact successful full workflow. No new regression defect.
+Provider UNKNOWN, model_requests=0, actual transport BLOCKED, live
+authorization false, release HOLD.
+
+Owner explicitly authorized PR39 Main merge after CI456 acceptance.
+Merge f9f60d9559f47c8627982c2c346d37c34ccd5747 verified Main and PR merged,
+tree 829972cdd97e70dfa6dcf86fd8a272549401d8f7 exactly identical to
+CI456 head/checkout. Zero file differences head to merge.
+33 paths, +1984/-0 vs preceding Main, approved scope only, existing
+core engine/requirements/launcher/policies unchanged. Freeze this exact
+Web offline baseline; subsequent documentation commits do not rebind it.
+Historical CI429 and CI445 pins remain immutable. No actual installs,
+downloads, prompts, OCR/ASR or deployment performed. Main push CI
+is follow-up evidence, not claimed completed by this record.
+
+Owner revised intended deployment: public domain on Internet, no
+Tailscale; external VPS preferred over local mini-PC. Interpret public
+reachability as owner-only authenticated service, not anonymous use
+or multiuser access to personal quota/data. HomeLab host report not
+received; Windows reference report is the only actual Gate 0 evidence.
+VPS Gate 0 supersedes HomeLab resource test if VPS selected. Initial
+candidate Ubuntu 24.04 LTS amd64, 4 vCPU, 4 GiB floor target/8 GiB
+preferred, 100+ GiB disk and 20+ GiB free plus measured workspace,
+one worker, no GPU/OCR/ASR. Resource estimates not load-tested minima.
+Verify host region/provider allows AGY account access, headless OAuth,
+service-user credential persistence after restart, actual Carbon/High
+selection, quota group, credits OFF, ordinary permissions and exclusive
+account; YouTube metadata/download availability from VPS IP and
+network/storage throughput remain unverified. No evasion or fallback.
+
+Public deployment BLOCKED on frozen Web code: config.load requires
+.ts.net origin; app middleware trusts Tailscale identity at loopback.
+Do not fake Tailscale headers or remove authentication. Proposed narrow
+public-domain deployment amendment (design only, not code approval):
+one Caddy TLS reverse proxy with owner-only authentication (strong
+unique hashed password or stronger approved identity gateway),
+authenticated proxy header overwritten and backend private trust
+binding, exact HTTPS origin/Host and existing CSRF, no anonymous routes,
+no direct backend exposure, login abuse control, SSH key-only and
+restricted management port. Secrets outside Git, no credential logs,
+non-root services, persistent private data and backup. Preserve all
+engine/approval/quota/no-replay/ZIP contracts. Only config/app,
+deployment config, targeted auth tests and scope/README/allowlist as
+necessary; no new extraction features. Scope Lock still prohibits
+public access until explicit revised policy and implementation acceptance.
+No server selected, purchased, configured or publicly exposed here.
+
+Minimum deployment sequence: (1) choose VPS/domain and verify Gate 0
+on actual non-root worker using existing diagnostic, replace Tailscale
+criterion with public HTTPS/auth checks; (2) narrowly approve and
+implement authenticated domain access with offline regression;
+(3) install base/Web only in isolated environments, one clone and
+detached CI429 worktree, verify exact pins, use official AGY login
+and confirm noninteractive quota query under real service identity;
+(4) configure DNS/TLS/firewall and two service processes, test blocked
+anonymous/spoofed/direct access, restart and existing >=100 MB
+verified ZIP delivery before prompt; (5) separately authorize one
+new short single-chunk video, verify all existing ACs with AC02
+replaced by authenticated public domain PC/mobile access, no retry,
+then final operational freeze. No automatic enabling live flags.
+Do not classify optional OCR/ASR install as required for VPS V1.
+
+Decision: CI456_EXACT_OFFLINE_ACCEPTED; PR39_MAIN_MERGED;
+WEB_V1_OFFLINE_BASELINE_FROZEN; VPS_PUBLIC_DOMAIN_DESIGN_PENDING;
+PUBLIC_DEPLOYMENT_BLOCKED; TARGET_GATE0_PENDING;
+LIVE_EXECUTION_NOT_AUTHORIZED; RELEASE_HOLD.
