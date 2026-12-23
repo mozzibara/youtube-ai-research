@@ -10716,3 +10716,10 @@ read-only plan. Actual install, TLS, Fail2ban, systemd socket activation,
 provider login/native ACP and VPS network remain target verification,
 not certified by static tests. New CI and independent Main acceptance
 pending. Existing CI456 frozen; actual live execution remains OFF.
+
+Pre-CI review: require public GitHub successful workflow and actual Main
+ancestry for supplied Web pin; exact deployed launcher bytes on later
+phases. Keep proxy secret out of AGY child environment. Local independent
+Uvicorn 0.48.0 synthetic inherited Unix fd probe confirmed ASGI client=None;
+added actual Linux socket Web regression to verify owner/secret contract.
+This local probe did not run YTR product code or actual Caddy/systemd.

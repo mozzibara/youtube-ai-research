@@ -170,3 +170,49 @@ class PublicDomainTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(ValueError): load_with(origin=origin)
             with self.assertRaises(ValueError): load_with(acceptance_video_id="Tst00000001")
             with self.assertRaises(ValueError): load_with(access_mode="none")
+
+    async def test_real_unix_socket_with_inherited_fd(self):
+        import json,os,socket,subprocess,sys,asyncio
+        if sys.platform!="linux":
+            self.skipTest("Linux inherited Unix socket contract")
+        from pathlib import Path
+        # Launch only the Web app, never the worker or provider process.
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp);data=p/"data";data.mkdir()
+            for n in ("local","source","archives"): (data/n).mkdir()
+            agy=p/"agy";agy.write_bytes(b"synthetic-not-executable")
+            settings=p/"web.toml"
+            raw={"data":str(data),"engine":str(p),"python":sys.executable,"agy":str(agy),
+                 "owner":"owner","origin":"https://ytr.example.com","access_mode":"public_domain"}
+            settings.write_text("\n".join(k+" = "+json.dumps(v) for k,v in raw.items()),encoding="utf-8")
+            secret="b"*64
+            env=dict(os.environ,YTR_WEB_CONFIG=str(settings),YTR_PROXY_SECRET=secret,
+                     PYTHONDONTWRITEBYTECODE="1")
+            with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as listener:
+                listener.bind(str(p/"web.sock"));listener.listen(8)
+                proc=subprocess.Popen([sys.executable,"-B","-m","uvicorn",
+                    "ytresearch.web.app:create_app","--factory","--fd",str(listener.fileno()),
+                    "--no-proxy-headers","--no-access-log"],pass_fds=(listener.fileno(),),
+                    cwd=Path(__file__).resolve().parents[1],env=env,stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL)
+                try:
+                    import httpx
+                    async with httpx.AsyncClient(transport=httpx.AsyncHTTPTransport(uds=str(p/"web.sock")),
+                                                 base_url="http://ytr.example.com",timeout=1) as c:
+                        for _ in range(30):
+                            self.assertIsNone(proc.poll(),"Web process exited")
+                            try:
+                                r=await c.get("/api/v1/health")
+                                break
+                            except httpx.TransportError:
+                                await asyncio.sleep(.1)
+                        else:
+                            self.fail("Unix socket Web process did not respond")
+                        self.assertEqual(r.status_code,403)
+                        good={"X-YTR-Owner":"owner","X-YTR-Proxy-Secret":secret}
+                        self.assertEqual((await c.get("/api/v1/health",headers=good)).status_code,200)
+                finally:
+                    proc.terminate()
+                    try: proc.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        proc.kill();proc.wait(timeout=5)

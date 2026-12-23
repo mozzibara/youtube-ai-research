@@ -35,7 +35,9 @@ def create_app(cfg=None, store=None, query=usage.query):
     cfg = cfg or load()
     proxy_secret = None
     if cfg.access_mode == "public_domain":
-        proxy_secret = os.environ.get("YTR_PROXY_SECRET", "")
+        # Keep the secret in the middleware closure, not the environment
+        # inherited by subsequent AGY usage-query child processes.
+        proxy_secret = os.environ.pop("YTR_PROXY_SECRET", "")
         if not re.fullmatch(r"[0-9a-f]{64}", proxy_secret):
             raise ValueError("PRIVATE_PROXY_SECRET_REQUIRED")
     store = store or Store(cfg.db)

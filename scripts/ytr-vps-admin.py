@@ -159,7 +159,10 @@ def ci_acceptance(a):
     head=get("/git/commits/"+result["head_sha"])
     web=get("/git/commits/"+a.web_pin)
     require(head["tree"]["sha"]==a.web_tree==web["tree"]["sha"],"CI_TREE_MISMATCH")
-    # Operator must additionally have independently accepted this CI and Main.
+    merged=get("/compare/"+a.web_pin+"...main")
+    require(merged["status"] in ("ahead","identical") and
+            merged["merge_base_commit"]["sha"]==a.web_pin,"WEB_PIN_NOT_ON_MAIN")
+    # Operator must additionally have independently accepted this CI.
     require(a.web_pin!="f9f60d9559f47c8627982c2c346d37c34ccd5747","OLD_TAILSCALE_PIN_BLOCKED")
 
 def service(name):
@@ -169,6 +172,8 @@ def verify_installed():
     st=json.loads(STATE.read_text())
     pin(APP,st["web_pin"],st["web_tree"])
     pin(ENGINE,PIN,TREE)
+    require(Path(__file__).read_bytes()==(APP/"scripts/ytr-vps-admin.py").read_bytes(),
+            "LAUNCHER_SOURCE_CHANGED")
     require(st["schema"]=="ytr_vps_install_v1","INSTALLATION_STATE_INVALID")
     if st.get("agy_path"):
         exe=Path(st["agy_path"])
@@ -325,7 +330,7 @@ def configure(a):
     write(ETC/"proxy.env","YTR_PROXY_SECRET="+secret+"\n")
     write(ETC/"Caddyfile",content,mode=0o640,group="caddy")
     # Logs are created before validation/start; no credential headers/URI.
-    log=Path("/var/log/ytr-caddy")
+    log=private_path(Path("/var/log/ytr-caddy"))
     log.mkdir(mode=0o750,exist_ok=True);shutil.chown(log,user="caddy",group="caddy")
     write(log/"access.log","",mode=0o640,owner="caddy",group="caddy")
     run("runuser","-u","caddy","--","caddy","validate","--config",ETC/"Caddyfile",
