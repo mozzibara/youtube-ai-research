@@ -1,5 +1,430 @@
 # YouTube AI Research
 
+## 최종 사용자 운영 매뉴얼 V1.1 — 2026-12-23 KST
+
+이 절은 아래의 과거 운영 안내보다 우선한다. 기존 안내, Launcher 원문 및
+개발 이력은 삭제하지 않는다. 현재 제품은 **개인용 부분 추출 운영 인수 완료 /
+기능 개발 동결 / 실제 원문 정확도 미검증 / Release HOLD** 상태다.
+기존 v0.1.0 Preview Release와 자산은 유지한다.
+
+### 1. 운영 구조 및 기준선
+
+YouTube URL 또는 로컬 MP4 → 원본 확보·Chunk 준비 → AGY ACP 시청각 추출
+→ 기본 Export → quality.json / timeline.json 검토 → 필요한 경우에만 적격
+신규 Job의 로컬 ASR 보완 → 기존 자료와 별도 Export 보존·연구 활용.
+
+| 용도 | 고정 운영 도구 |
+|---|---|
+| 일반 다운로드·준비·AGY·Export | `ytr-personal-final-ci429.ps1` |
+| 선택적 ASR 최초 환경 준비 | `ytr-ci438-asr-prepare-v3.ps1` (별도 보관 파일) |
+| 적격 신규 Job ASR / 일반 Evidence 재사용 | CI445 소스의 `extract-export` CLI |
+| 역사적 실패 복구 | CI441 복구 스크립트: 소비된 슬롯, 재실행 금지 |
+| 역사적 V2→V3 캐시 재평가 | CI445 캐시 스크립트: 기존 특정 Job 전용, 완료 |
+
+- 일반 Pin: `aacff41b1383ab7e87249fefcc03006ac9e3d407`, Tree: `d717de79df5bbc67c11fff640dbf3eb6c02f27d3`.
+- ASR Pin: `a97cf96212dcb8e9f4a142a479193ee5ecdbe6e7`, Tree: `06e3ab50a65f81d2f1936777f03b4941584f7ed7`.
+- ASR 공식 인수 Commit: `a964d11881e18cfa8ad1e0961573205c4e0a843c`.
+- 개발 종료 기록: `b4513b5ee4eb864f246325961da4b7ea1c366d9c`.
+- CI445: Windows 980/980, Ubuntu 970 PASS + Windows 전용 10 Skip, 공개 소스 검사 202개/위반 0.
+
+일반 Launcher를 CI445로 교체한 것은 아니다. 두 실행 기준선을 각각 유지한다.
+ASR은 일반 Launcher에 자동 연결되지 않으며 OCR은 기본 OFF다. 이 문서는
+신규 AGY/ASR 실행 승인, 재시도 승인 또는 새 Release 승인이 아니다.
+
+### 2. 새 Windows PC에 설치 (최초 1회)
+
+먼저 Git, CPython 3.12 x64, FFmpeg/FFprobe(libx264/AAC 지원), native
+[Antigravity CLI](https://github.com/google-antigravity/antigravity-cli/releases)
+(기존 계약 1.5.27 이상, 관측 버전 1.6.0)를 공식 배포 경로로 설치하고 PATH에
+추가한다. AGY 정상 로그인, Carbon/High 선택 가능 여부, 기존 구독 및 추가
+유료 크레딧 OFF를 확인한다. 공급자 내부 사용량은 UNKNOWN이다.
+[Git](https://git-scm.com/downloads/win), [Python](https://www.python.org/downloads/windows/),
+[FFmpeg](https://ffmpeg.org/download.html)의 공식 설치 안내를 참고한다.
+
+아래는 프로젝트 설치 명령 전체이다. 기존 저장소가 없는 PC에서만 실행한다.
+관리자 권한이나 시스템 실행 정책 변경은 필요하지 않다. `-Repo` 경로를
+바꾸면 이후 모든 명령에도 같은 경로를 사용한다.
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $Repo = 'C:\kmj-ai-agent\YouTube-AI-Research-Public'
+    $Pin = 'aacff41b1383ab7e87249fefcc03006ac9e3d407'
+    $Tree = 'd717de79df5bbc67c11fff640dbf3eb6c02f27d3'
+    Get-Command git, py, ffmpeg, ffprobe, agy -ErrorAction Stop | Out-Null
+    & py -3.12 -c "import struct; assert struct.calcsize('P') == 8"
+    if ($LASTEXITCODE -ne 0) { throw 'Python 3.12 x64 required' }
+    if (Test-Path -LiteralPath $Repo) { throw 'Existing repo: reuse, do not overwrite' }
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Repo) | Out-Null
+    git clone https://github.com/mozzibara/youtube-ai-research.git $Repo
+    if ($LASTEXITCODE -ne 0) { throw 'Clone failed' }
+    git -C $Repo checkout --detach $Pin
+    if ($LASTEXITCODE -ne 0) { throw 'Checkout failed' }
+    $head = & git -C $Repo rev-parse HEAD
+    if ($LASTEXITCODE -ne 0 -or $head -cne $Pin) { throw 'Pin mismatch' }
+    $actualTree = & git -C $Repo rev-parse 'HEAD^{tree}'
+    if ($LASTEXITCODE -ne 0 -or $actualTree -cne $Tree) { throw 'Tree mismatch' }
+    py -3.12 -m venv (Join-Path $Repo '.venv')
+    if ($LASTEXITCODE -ne 0) { throw 'venv failed' }
+    $Python = Join-Path $Repo '.venv\Scripts\python.exe'
+    & $Python -m pip install -r (Join-Path $Repo 'requirements-multimodal.txt')
+    if ($LASTEXITCODE -ne 0) { throw 'Install failed' }
+    & $Python -m pip check
+    if ($LASTEXITCODE -ne 0) { throw 'Dependency check failed' }
+    & $Python -c "import av, PIL, yt_dlp; print('Media dependencies OK')"
+    if ($LASTEXITCODE -ne 0) { throw 'Import failed' }
+    ffmpeg -version
+    ffprobe -version
+    agy --version
+    ffmpeg -hide_banner -encoders
+    Write-Host 'PROJECT_INSTALL_COMPLETE: verify libx264 and AAC encoders above'
+}
+```
+
+의존성 파일의 버전 범위 때문에 새 환경은 과거 PC와 바이트 단위로 동일하지
+않을 수 있다. 전체 CI, PaddleOCR, CUDA, cuDNN, 개발용 requirements는 일상
+운영에 필요하지 않다. 기존 PC는 설치를 반복하지 말고 기존 .venv를 재사용한다.
+ASR이 필요하지 않다면 별도 모델 설치도 불필요하다.
+
+### 3. 일반 Launcher 원본 복원 및 무결성 확인
+
+아래 명령은 보존된 README 원문의 ASCII/LF 스크립트만 복원한다.
+네트워크는 Git 소스 확보용이며 영상 다운로드나 AGY 실행은 하지 않는다.
+이미 동일한 Launcher가 있으면 그대로 유지한다.
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $Repo = 'C:\kmj-ai-agent\YouTube-AI-Research-Public'
+    $Doc = 'b4513b5ee4eb864f246325961da4b7ea1c366d9c'
+    $Out = Join-Path $HOME 'Downloads\ytr-personal-final-ci429.ps1'
+    $Expected = '58ddb0eea7ca47e0acd2612529bc65c591f453e3d4e0b24d3c72cbcd069de3c8'
+    git -C $Repo fetch origin main
+    if ($LASTEXITCODE -ne 0) { throw 'Git fetch failed' }
+    $lines = @(& git -C $Repo show ($Doc + ':README.md'))
+    if ($LASTEXITCODE -ne 0) { throw 'README read failed' }
+    $start = [Array]::IndexOf($lines, '<!-- BEGIN YTR_LEAN_FINAL_CI429_PS1 -->')
+    $end = [Array]::IndexOf($lines, '<!-- END YTR_LEAN_FINAL_CI429_PS1 -->')
+    if ($start -lt 0 -or $end -le ($start + 3) -or
+        $lines[$start+1] -cne '```powershell' -or $lines[$end-1] -cne '```') {
+        throw 'Launcher archive markers invalid'
+    }
+    $body = ($lines[($start+2)..($end-2)] -join "`n") + "`n"
+    $bytes = [Text.Encoding]::ASCII.GetBytes($body)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $actual = ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-','').ToLowerInvariant()
+    } finally { $sha.Dispose() }
+    if ($bytes.Length -ne 17920 -or $actual -cne $Expected) {
+        throw 'Launcher integrity mismatch'
+    }
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Out) | Out-Null
+    if (-not (Test-Path -LiteralPath $Out)) { [IO.File]::WriteAllBytes($Out,$bytes) }
+    if ((Get-FileHash -LiteralPath $Out -Algorithm SHA256).Hash.ToLowerInvariant() -cne $Expected) {
+        throw 'Existing launcher differs; preserve it'
+    }
+    Write-Host "LAUNCHER_RESTORE_VERIFIED: $Out"
+}
+```
+
+검증된 파일에만 호스트 정책이 허용하는 경우 Unblock-File을 사용한다.
+실행 정책은 RemoteSigned를 프로세스 범위에서 적용하며 시스템 정책을 변경하지 않는다.
+
+### 4. 일상 영상 처리
+
+**준비만:**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "$HOME\Downloads\ytr-personal-final-ci429.ps1" -PrepareOnly
+```
+
+YouTube URL 또는 로컬 MP4 경로를 입력한다. 새 다운로드만 확인 후 YES.
+동일 원본 재사용은 같은 URL과 저장 Root를 유지한다. 예상하지 않은 다운로드
+요청은 거절한다. PrepareOnly는 다운로드/분할/인코딩이 가능하지만 AGY,
+OCR 및 Export는 실행하지 않는다. 기본 청크 길이는 최대 약 300초, 신규
+다운로드 선택 상한 1080p, 미디어 14,800,000 bytes, 요청 20,000,000 bytes.
+기존 원본 고해상도 영수증은 유지하며 1080p가 항상 확보되는 것은 아니다.
+
+**AGY 추출 및 Export:**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "$HOME\Downloads\ytr-personal-final-ci429.ps1" -MaxChunks 1
+```
+
+처음 처리하는 영상은 신규 시도 상한 1개를 권장한다. 동일 URL 또는 MP4를
+입력하고 Job ID, 청크 번호, 전송 권한, 구독 설정 및 최대 실행 수를 확인한
+경우에만 RUN을 입력한다. 별도 승인한 범위 내에서 정상 Capture된 PARTIAL
+다음의 미시도 청크를 처리할 수 있다. 이미 시도한 청크는 재전송하지 않는다.
+기본 Export는 대표 PNG를 추출할 수 있다.
+
+| 옵션 | 동작 |
+|---|---|
+| -Video | URL 또는 MP4 경로 직접 지정 |
+| -MaxChunks N | 신규 청크 시도 상한 (0은 전체 적격 청크) |
+| -PrepareOnly | 준비까지만 수행 |
+| -NoOpen | 결과 폴더 자동 열기 생략 |
+| -Repo | 기존 Git 경로 |
+| -Root / -SourceRoot | 결과 / 원본 저장 위치 |
+| -CheckoutPin | 깨끗한 Checkout을 고정 Pin으로 전환할 것을 명시 |
+
+Checkout이 Pin과 다르면 깨끗한 경우만 CHECKOUT을 입력한다. reset/stash,
+자동 fetch, 자동 재시도, 대체 모델 호출은 하지 않는다.
+FULL_VIDEO_PROCESSED는 모든 청크에서 유효 응답이 있다는 의미이며 정확도
+보장이 아니다. PERSONAL_OPERATION_REVIEW_REQUIRED(종료 2)도 유효한
+PARTIAL Export를 포함할 수 있다. OPERATION_STOPPED(종료 1)는 중단으로
+기존 증거를 보존한다. HISTORICAL_JOB_HOLD는 이전 실험 Job의 실행 금지다.
+
+**읽기 전용 상태 확인:**
+
+```powershell
+$Repo = 'C:\kmj-ai-agent\YouTube-AI-Research-Public'
+$Python = Join-Path $Repo '.venv\Scripts\python.exe'
+$Root = Join-Path $env:LOCALAPPDATA 'YTR-Local'
+$Job = Read-Host 'Job ID (64 hex characters)'
+if ($Job -cnotmatch '^[0-9a-f]{64}$') { throw 'Invalid Job ID' }
+Push-Location -LiteralPath $Repo
+try {
+    & $Python -B -m ytresearch extract-status $Job --root $Root
+    if ($LASTEXITCODE -ne 0) { throw 'Status check failed' }
+} finally { Pop-Location }
+```
+
+### 5. 선택적 로컬 ASR
+
+AGY 음성 MISSING이 없거나 충분하면 ASR을 실행하지 않는다. ASR은 화면 누락,
+표/차트 오류 또는 기존 AGY 텍스트의 오인식 정정 기능이 아니다.
+
+적용 조건: 별도 승인된 신규 Job, 정상 ACP Capture된 단일 PARTIAL Chunk,
+원본 MP4와 Chunk 크기·SHA-256 동일, 영상·음성 시작 오프셋 0, 길이 300초
+이하, 내장 음성, 음성 길이 차이 1000ms 이하, 봉인된 기본 Export, 실제
+MISSING 음성 구간. 재인코딩된 Chunk, 여러 Chunk, 이미 소비된 ASR 슬롯,
+부적격 원본에는 실행하지 않는다. 제품 검증 함수가 최종 적격성을 판단한다.
+
+**최초 ASR 환경 준비 (선택 사항):** 기존에 별도 배포된
+`ytr-ci438-asr-prepare-v3.ps1`을 새 PC의 Downloads에 복사한다.
+이 파일은 일반 설치에 포함된 Git 추적 파일이나 Release 자산이 아니다.
+ASR 환경이 없는 경우에만 실행하며 파일이 없으면 기존 배포본을 확보하기
+전까지 일반 AGY 운영만 사용한다. 기존 설치는 덮어쓰지 않는다.
+
+```powershell
+$Repo = 'C:\kmj-ai-agent\YouTube-AI-Research-Public'
+$Script = Join-Path $HOME 'Downloads\ytr-ci438-asr-prepare-v3.ps1'
+$Expected = '3c1e4d471b94d2caed6e1a4ac847fd9649e348646106e9530f8aae730c3eae8b'
+if ((Get-FileHash -LiteralPath $Script -Algorithm SHA256).Hash.ToLowerInvariant() -cne $Expected) {
+    throw 'ASR preparation script integrity mismatch'
+}
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $Script -Repo $Repo
+```
+
+PREPARE와 INSTALL 승인 필요. 설치 RAM 16GiB, 가용 RAM 4GiB, 여유 디스크
+10GiB의 준비 기준은 절대 최소 추론 사양이 아니다. 독립 venv 및 고정
+`Systran/faster-whisper-large-v3` Revision
+`edaa852ec7e145841d8ffdb056a99866b5f0a478`(약 3.09GB)를 준비한다.
+CPU INT8, 128 Mel, 16kHz mono, beam 5, temperature 0, 번역·VAD·word timestamp
+없음. 모델 파일 5개 및 ytr-asr-model.json, prepared.json, 런타임 Lock을
+보존한다. -InspectOnly는 환경 검사, -VerifyOnly는 모델 로딩 검증 포함.
+환경 준비에는 실제 음성 인식이 없다.
+
+**신규 적격 Job 전용 ASR 사전검사 및 실행 예시:**
+
+기존 준비 환경을 재사용한다. 아래 명령은 역사적 실험 Job의 재실행이나
+자동 복구에 사용하지 않는다. 최초 한 번만 CI445 별도 Worktree를 확보한다.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$Repo = 'C:\kmj-ai-agent\YouTube-AI-Research-Public'
+$Asr = Join-Path $env:LOCALAPPDATA 'YTR-ASR'
+$Code = Join-Path $Asr 'cache-code'
+$Python = Join-Path $Asr 'venv\Scripts\python.exe'
+$Model = Join-Path $Asr 'models\large-v3'
+$Root = Join-Path $env:LOCALAPPDATA 'YTR-Local'
+$Source = Join-Path $env:LOCALAPPDATA 'YTR-Source'
+$Pin = 'a97cf96212dcb8e9f4a142a479193ee5ecdbe6e7'
+$Tree = '06e3ab50a65f81d2f1936777f03b4941584f7ed7'
+foreach ($Path in @($Python,$Model,(Join-Path $Asr 'prepared.json'))) {
+    if (-not (Test-Path -LiteralPath $Path)) { throw 'Prepared ASR environment required' }
+}
+git -C $Repo fetch origin main
+if ($LASTEXITCODE -ne 0) { throw 'Fetch failed' }
+if (-not (Test-Path -LiteralPath $Code)) {
+    git -C $Repo worktree add --detach $Code $Pin
+    if ($LASTEXITCODE -ne 0) { throw 'Worktree creation failed' }
+}
+$head = & git -C $Code rev-parse HEAD
+if ($LASTEXITCODE -ne 0 -or $head -cne $Pin) { throw 'ASR pin mismatch' }
+$treeNow = & git -C $Code rev-parse 'HEAD^{tree}'
+if ($LASTEXITCODE -ne 0 -or $treeNow -cne $Tree) { throw 'ASR tree mismatch' }
+$dirty = @(& git -C $Code status --porcelain --untracked-files=all)
+if ($LASTEXITCODE -ne 0 -or $dirty.Count) { throw 'ASR checkout dirty' }
+& $Python -m pip check
+if ($LASTEXITCODE -ne 0) { throw 'Dependency check failed' }
+$Job = Read-Host 'New separately approved Job ID (64 hex characters)'
+if ($Job -cnotmatch '^[0-9a-f]{64}$') { throw 'Invalid Job ID' }
+$Base = Join-Path $Root "av-manual\$Job"
+foreach ($slot in @('local-asr','local-asr-recovery-v1')) {
+    if (Test-Path -LiteralPath (Join-Path $Base $slot)) { throw 'Existing ASR slot: no replay' }
+}
+$Preflight = @'
+import json, sys
+from pathlib import Path
+code, root, source, model = map(Path, sys.argv[1:5])
+key = sys.argv[5]
+sys.path.insert(0, str(code))
+from ytresearch import av_product as p, av_source as s, av_bundle as f, av_speech as m
+root, base, job, chunks = p.manual_load(root, key)
+s.recheck(source, job["source"])
+ctx = f.local_asr_base(root, base, key, job, p.manual_results(root, chunks))
+manifest = m.local_asr_model(model)
+print(json.dumps({"status":"ASR_INPUT_PREFLIGHT_PASS",
+ "binding":ctx["binding"], "model_manifest_sha256":manifest["manifest_sha256"],
+ "original_missing_ms":sum(r["end_ms"]-r["start_ms"] for r in ctx["speech"] if r["state"]=="MISSING")}, indent=2))
+'@
+$Preflight | & $Python -I -B -X utf8 - $Code $Root $Source $Model $Job
+if ($LASTEXITCODE -ne 0) { throw 'ASR preflight failed; do not infer' }
+```
+
+사전검사는 모델 파일 무결성과 원본/기본 Export를 확인하며 추론하지 않는다.
+원본 메타데이터 확인용 로컬 probe는 수행할 수 있다. 위 변수를 유지한 같은
+PowerShell 세션에서 사전검사가 성공했고, 별도 실행 승인까지 받은 경우만
+다음 명령을 실행한다. 실제 추론 1회가 포함된다.
+
+```powershell
+if ((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB -lt 4) {
+    throw 'Available RAM below 4 GiB'
+}
+foreach ($slot in @('local-asr','local-asr-recovery-v1')) {
+    if (Test-Path -LiteralPath (Join-Path $Base $slot)) { throw 'Existing ASR slot: no replay' }
+}
+if ((Read-Host 'Separately approved new job only. Type RUN-ASR-ONCE') -cne 'RUN-ASR-ONCE') {
+    throw 'Cancelled: no inference'
+}
+$old = @{}
+foreach ($n in @('HF_HUB_OFFLINE','TRANSFORMERS_OFFLINE','HF_HUB_DISABLE_TELEMETRY')) {
+    $old[$n] = [Environment]::GetEnvironmentVariable($n,'Process')
+    [Environment]::SetEnvironmentVariable($n,'1','Process')
+}
+Push-Location -LiteralPath $Code
+try {
+    & $Python -B -m ytresearch extract-export $Job --root $Root --source-root $Source --local-asr-model-dir $Model
+    if ($LASTEXITCODE -ne 0) { throw 'ASR stopped; preserve attempt, no retry' }
+} finally {
+    Pop-Location
+    foreach ($n in $old.Keys) { [Environment]::SetEnvironmentVariable($n,$old[$n],'Process') }
+}
+```
+
+일반 신규 ASR은 V2 Evidence를 생성하며 다른 영상에서의 실제 end-to-end
+성공은 인증되지 않았다. 기존 발화와 화면을 보존하고 MISSING에만 후보를
+투영한다. 정확도 및 시간축 실제 충실도는 별도 검토 대상이다.
+기존 일반 봉인 Evidence(실패 원장 없음)는 위 경로/Pin/Tree 확인 후
+`--local-asr-evidence <exact SHA-256>`를 모델 디렉터리 옵션 대신 지정하여
+`extract-export`를 사용한다. 신규 슬롯 부재 검사는 캐시 재사용에는 적용하지
+않는다. 모델 로드·추론 없이 기존 증거를 사용한다. V2→V3 역사적 복구
+재평가는 정확한 최초 실패 링크를 요구하는 별도 API 계약이며 일반 CLI
+옵션이 아니다. 이미 완료된 역사적 Job을 위해 다시 추론하지 않는다.
+
+### 6. 결과 파일 및 저장 위치
+
+원본은 `%LOCALAPPDATA%\YTR-Source`, Job과 결과는
+`%LOCALAPPDATA%\YTR-Local\av-manual\<64자리 Job ID>\exports\<20자리 Export ID>`.
+ASR 환경은 `%LOCALAPPDATA%\YTR-ASR`의 venv, 모델 및 별도 Worktree이다.
+job.json, chunks.json, media, incoming, acp, local-asr 및 복구 원장을 삭제하지
+않는다. 기존 Job ID를 바꾸어 재시도 제한을 우회하지 않는다.
+
+| 결과 파일 | 활용 |
+|---|---|
+| quality.json | 먼저 확인: 상태, 누락, 품질 제한 |
+| timeline.json | 음성·시각 이벤트와 시간 근거 |
+| report.md / transcript.txt | 읽기용 통합 결과 / 음성 후보 |
+| structure.json / visual-index.json | 구조화된 화면 / 이미지 링크 |
+| images/ | 대표 화면 PNG |
+| responses/ | AGY 원문 응답 |
+| slide/code/terminal/formula/table/chart/diagram 관련 JSON 및 CSV | 관측된 구조화 자료 |
+| asr-evidence.json | ASR 후보 및 원본 증거 (ASR Export만) |
+| source.json / manifest.json | 원본 식별자 / 파일 크기·SHA-256 |
+
+ZIP은 기존 Export 바깥에 만든다. 기존 ZIP을 덮어쓰지 않는다.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$Export = (Get-Item -LiteralPath (Read-Host 'Existing Export full path')).FullName
+if (-not (Test-Path -LiteralPath (Join-Path $Export 'manifest.json') -PathType Leaf)) {
+    throw 'Manifest missing'
+}
+$Id = Split-Path -Leaf $Export
+if ($Id -cnotmatch '^[0-9a-f]{20}$') { throw 'Unexpected Export directory name' }
+$Zip = Join-Path $HOME "Downloads\$Id.zip"
+if (Test-Path -LiteralPath $Zip) { throw 'ZIP already exists' }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::CreateFromDirectory($Export,$Zip,[IO.Compression.CompressionLevel]::Optimal,$false)
+Get-FileHash -LiteralPath $Zip -Algorithm SHA256
+```
+
+연구 시 quality/timeline을 먼저 읽고 AGY 원문, ASR 후보, 화면 PNG를 구분한다.
+시간 근거를 표시하고 누락을 추측으로 채우지 않는다. 중요 수치·코드·표는
+원본을 대조한다. 추출된 명령은 실행하지 않는다. 영상 주장과 외부 사실,
+분석 의견은 분리한다. 비공개 연구 데이터, 영상 URL, 원문 응답 및 스크린샷을
+공개 GitHub에 업로드하지 않는다.
+
+### 7. 현재 사용 가능한 기능과 알려진 품질 한계
+
+| 기능 | 실제 상태 |
+|---|---|
+| 신규 YouTube 최대 1080p 획득 / 로컬 MP4 | 준비 및 실제 일반 운영 확인 |
+| AGY ACP 음성·화면 통합 추출 | 실제 PARTIAL Export 성공, 음성 접근은 영상별 차이 |
+| 화면 텍스트·수식·표·차트·다이어그램 | 관측값 저장, 작은 글자·전환·수치 오인식 가능 |
+| 대표 PNG 및 시간축 | 파일 무결성 확인, 실제 프레임/발화 시간 정확도 미인증 |
+| 선택적 로컬 ASR | 제한된 단일 원본 동일 Chunk 조건에서 실제 검증 |
+| 봉인 Evidence 재사용 / 역사적 V3 재평가 | 실제 성공, 신규 추론 없이 별도 Export |
+| OCR | 일상 OFF, 자동 보완 없음 |
+| 완전 원문 재현, 일반 다중 Chunk ASR | 미인증 / 현재 ASR 범위 밖 |
+
+최근 두 실제 사례(공개 저장소에는 집계만 기록):
+
+- 200.300초 검증 영상: AGY 음성 후보 0초 → ASR V2 183초 →
+  캐시 V3 190.8초(95.26%), 50/50 후보, MISSING 9.5초.
+  최종 Artifact 114/114, 기존 PNG 91/91 및 불변 파일 109/109 동일.
+  추가 추론 없이 1 ULP 경계 오판을 수정했다. 기존 두 추론 슬롯 소비 완료.
+- 289.722초 신규 일반 운영: PrepareOnly 및 동일 Job 재사용, 신규 AGY 시도
+  1회, 정상 PARTIAL Capture와 기본 Export. 제출 ZIP CRC 및 Manifest,
+  등록 Artifact 156/156, PNG 126/126(1920x1080), Export ID 재계산 PASS.
+  음성 Timeline 110개 이벤트: 발화 54개/258.750초, NONVERBAL 55개/28.550초,
+  SILENCE 1개/2.422초, MISSING 0초. 시각 126개 이벤트/270.822초(93.48%),
+  미관측 47개/18.900초. 수식 3개, 표 10개, 차트 2개, 다이어그램 14개 이벤트.
+  원본 MP4/ACP 로컬 원장은 제출 ZIP에 없어 독립 바이트 검증하지 않았다.
+  현재 ASR 대상이 아니다. 추가 다운로드·추론·OCR 없이 결과를 활용한다.
+
+모든 비율은 관측 시간 또는 후보 확보 시간이며 CER/WER 또는 실제 정확도가
+아니다. 화면 미관측은 원본 내용 누락의 직접 증명이 아니다. NONVERBAL/SILENCE
+분류, 숫자·고유명사·표·차트, 빠른 전환, 작은 글씨를 원본과 대조해야 한다.
+빈 유형 배열도 원본에 해당 내용이 없다는 증거가 아니다. 실제 정확도,
+일반화, 주관적 품질 승인은 미완료이며 Release HOLD를 유지한다.
+
+### 8. 장애 대응 및 운영 종료
+
+| 상황 | 조치 |
+|---|---|
+| Pin/Tree 불일치 또는 dirty Checkout | 중단, 기존 변경 보존 |
+| 재사용 예정인데 신규 다운로드 요청 | 거절, URL/SourceRoot/receipt 확인 |
+| 다운로드 실패 | stderr/result/intent 보존, 승인된 별도 획득 복구만 |
+| 미디어/요청 상한 초과 | 전송 중단, 원장 변경 금지 |
+| 정상 PARTIAL | 유효 Export 사용, 승인된 미시도 청크만 진행 |
+| INVALID / 불확실한 Capture / 형식 복구 / PAUSED | 중단, 원장 보존, 동일 청크 재전송 금지 |
+| ASR 부적격 / 슬롯 존재 | 기본 Export 보존, 추론 금지 |
+| 일부 ASR 후보 제외 | 원본 및 제외 사유 확인, MISSING 유지 |
+| Manifest/Evidence 불일치 | 중단, 덮어쓰기 금지 |
+| 화면 정보 부족 | 원본/PNG 수동 확인, 자동 OCR 없음 |
+
+기능 개발은 종료했다. 실제 결함이 발견된 경우에만 유지보수한다.
+[최종 개발 종료 기록](https://github.com/mozzibara/youtube-ai-research/blob/b4513b5ee4eb864f246325961da4b7ea1c366d9c/docs/DEVELOPMENT.md),
+[최종 Scope](https://github.com/mozzibara/youtube-ai-research/blob/b4513b5ee4eb864f246325961da4b7ea1c366d9c/docs/FINAL_SCOPE.md),
+[CI445](https://github.com/mozzibara/youtube-ai-research/actions/runs/51007683839)
+및 아래 보존된 일반 Launcher 원문을 참조한다.
+
+---
+
+## 이하 기존 운영 안내 및 역사적 기록 (원문 보존)
+
 ## Current personal operation — CI #429 acquisition recovery maintenance (2026-12-20 KST)
 
 This section supersedes the earlier current-operation sections below.
