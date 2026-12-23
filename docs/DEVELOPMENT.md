@@ -10680,3 +10680,46 @@ Decision: CI456_EXACT_OFFLINE_ACCEPTED; PR39_MAIN_MERGED;
 WEB_V1_OFFLINE_BASELINE_FROZEN; VPS_PUBLIC_DOMAIN_DESIGN_PENDING;
 PUBLIC_DEPLOYMENT_BLOCKED; TARGET_GATE0_PENDING;
 LIVE_EXECUTION_NOT_AUTHORIZED; RELEASE_HOLD.
+
+### 2026-12-23 — owner approval of public-domain VPS extension
+
+Owner approved YTR-PUBLIC-DOMAIN-DEPLOYMENT-V1 and
+YTR-VPS-INSTALL-LAUNCHER-V1. Exact scope amendment recorded.
+CI456 baseline remains frozen. Implement only public-domain authentication
+and minimal fresh Ubuntu VPS installation/acceptance tooling in a new branch.
+No real server, packages, credentials, models or provider operations
+authorized during development. Main merge requires new CI acceptance.
+
+### 2026-12-23 — public-domain VPS implementation candidate
+
+Public-domain Config and app middleware now require exact HTTPS host,
+single owner header and independent 256-bit private proxy value on
+Unix ASGI peer (no IP); reject legacy spoof, duplicates, wrong origin
+and TCP peer. Legacy Tailscale remains intact for historic installations.
+Caddy template uses hashed generated high-entropy password, restricted
+systemd Unix socket, separate non-root Caddy and YTR users, no admin API,
+no Authorization/legacy identity forwarding, access log field stripping
+and Fail2ban for repeated 401. No external direct backend port.
+Launcher is Bash + standard-library Python, with plan/install/login/
+configure-domain/verify/activate/accept/status/resume/backup. Exact CI
+tree and accepted checkout required, root-owned code/venvs, explicitly
+reviewed installer SHA for official AGY/Deno, headless OAuth under
+service user. Separate explicit phases. Fresh VPS only, no automatic
+repair of a partial installation; preserve data. Existing >=100 MB ZIP
+reuse, external HTTPS/auth/CSRF/direct socket and real filter match,
+service restart and normalized usage query prior to activation. First
+activation exact single new video, max one chunk, 300s, one prompt plan;
+normal operation only after bounded result and manual AC attestation.
+No model prompt by launcher, no new core engine, queue or archive code.
+CI tests cover public auth, legacy compatibility, static units and Linux
+read-only plan. Actual install, TLS, Fail2ban, systemd socket activation,
+provider login/native ACP and VPS network remain target verification,
+not certified by static tests. New CI and independent Main acceptance
+pending. Existing CI456 frozen; actual live execution remains OFF.
+
+Pre-CI review: require public GitHub successful workflow and actual Main
+ancestry for supplied Web pin; exact deployed launcher bytes on later
+phases. Keep proxy secret out of AGY child environment. Local independent
+Uvicorn 0.48.0 synthetic inherited Unix fd probe confirmed ASGI client=None;
+added actual Linux socket Web regression to verify owner/secret contract.
+This local probe did not run YTR product code or actual Caddy/systemd.

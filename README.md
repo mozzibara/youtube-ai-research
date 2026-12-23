@@ -1,5 +1,101 @@
 # YouTube AI Research
 
+## Ubuntu VPS public-domain deployment candidate
+
+Owner-only HTTPS access, no Tailscale required. This extension preserves
+the CI429 engine and CI456 Web baseline. Do not deploy until the new
+public-domain PR has independently passed both platforms and been merged.
+The following commands are an operating contract, not live authorization.
+
+Use a **fresh Ubuntu 24.04 amd64 systemd VPS** with at least 4 GB class
+RAM, 2 vCPU (4 recommended), 100 GB class persistent disk and sufficient
+working space. Provider firewall: SSH limited to administrator, TCP
+80/443 for Caddy, no public backend port. DNS A must point at its real
+public IPv4; remove unverified AAAA. No SSH/firewall reset is performed.
+Use an administrator-owned clean checkout of the exact accepted Web
+commit and tree, not arbitrary Main or an unaccepted PR. Example:
+
+```bash
+bash scripts/install-ytr-vps.sh --plan --domain ytr.example.com
+sudo bash scripts/install-ytr-vps.sh --install --domain ytr.example.com \
+  --web-pin "$ACCEPTED_WEB_COMMIT" --web-tree "$ACCEPTED_WEB_TREE" \
+  --ci-run "$ACCEPTED_CI_RUN_ID"
+```
+
+The launcher validates the successful CI tree through the public GitHub
+API and asks for explicit owner confirmation. Root owns deployed code;
+engine and Web venvs are separate. No OCR/ASR installation.
+Fresh-install partial failures are preserved and require manual review;
+no overwrite or forced reinstall. Use root-owned checkout or explicitly
+prepare a trusted Git checkout that root can read without global unsafe
+safe.directory changes. Service users have exact repo-scoped Git trust.
+
+Obtain the official AGY and Deno installers, review their content and
+calculate SHA-256. The launcher independently downloads and verifies
+the exact reviewed bytes before executing as non-root ytr, not root.
+Hashes are operator inputs, not invented upstream signatures.
+
+```bash
+curl -fsSL https://antigravity.google/cli/install.sh -o agy-install.sh
+curl -fsSL https://deno.land/install.sh -o deno-install.sh
+sha256sum agy-install.sh deno-install.sh
+sudo bash scripts/install-ytr-vps.sh --login \
+  --agy-installer-sha "$REVIEWED_AGY_SHA256" \
+  --deno-installer-sha "$REVIEWED_DENO_SHA256"
+sudo bash scripts/install-ytr-vps.sh --configure-domain --public-ip "$VPS_IPV4"
+```
+
+Google headless OAuth is interactive; select existing subscription and
+never paste credentials into logs. Save generated Web password in a
+password manager. Caddy handles TLS and owner Basic Auth, disables
+admin API, overwrites identity and proxy secret, and strips Authorization
+and legacy Tailscale headers. Uvicorn accepts only a restricted systemd
+Unix socket and a private proxy secret. Fail2ban controls repeated 401
+responses; existing SSH settings are untouched, and no new SSH jail
+is enabled. No public proxy/worker starts during base installation.
+Domain configuration validates Caddy and jail before starting proxy.
+Failed configuration or login is not automatically replayed.
+
+Copy a previously authorized existing ordinary job directory (at least
+job.json and complete registered exports) through private SSH transfer
+to /srv/ytr/data/local/av-manual/<job-id>, ensuring the ytr service user
+owns/readably accesses its private files. Do not upload it to Git.
+Use an existing export whose ZIP is at least 100,000,000 bytes.
+
+```bash
+sudo bash scripts/install-ytr-vps.sh --verify --reuse-job "$EXISTING_JOB_ID"
+sudo bash scripts/install-ytr-vps.sh --activate \
+  --quota-group "$VERIFIED_CARBON_QUOTA_GROUP" --video-id "$NEW_VIDEO_ID"
+```
+
+Verification checks HTTPS/auth/spoof/CSRF/socket, actual quota envelope,
+login abuse filter, existing ZIP SHA-256 and service restart. PC/mobile
+external reachability, cloud firewall, account mapping, paid credits OFF,
+ordinary permissions and Linux AGY compatibility require owner checks.
+The first activation admits only one specified video, one chunk and up
+to 300 seconds; use Web UI to explicitly authorize download then approve
+exact prepared AGY plan. No automatic inference from the launcher.
+After verifying the result and all 15 operational conditions:
+
+```bash
+sudo bash scripts/install-ytr-vps.sh --accept
+sudo bash scripts/install-ytr-vps.sh --activate --production \
+  --quota-group "$VERIFIED_CARBON_QUOTA_GROUP"
+sudo bash scripts/install-ytr-vps.sh --status
+```
+
+Normal operation requires separate explicit consent. No automatic
+model retry. Reports under /srv/ytr/acceptance are private; --resume
+only verifies the base state and identifies next phase, not a provider
+attempt. --backup requires stopped worker, stops ingress and creates
+a private archive of data/config/reports; credential HOME and TLS keys
+are excluded. Restart explicitly after reviewing backup. Backups contain
+sensitive private config; never export publicly. No automatic deletion.
+Actual VPS deployment and Linux native AGY are unverified until target
+Gate 0 and bounded operational acceptance.
+
+---
+
 
 ## Optional Web V1 development candidate (not deployed)
 

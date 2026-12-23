@@ -33,3 +33,44 @@ class OptionalInstallTests(unittest.TestCase):
                 # No invocation of user scripts. Avoid host-specific CLI quoting.
                 code=cmd.replace("$args[0]","'"+str(ROOT/"scripts"/name).replace("'","''")+"'")
                 subprocess.run(["pwsh","-NoProfile","-NonInteractive","-Command",code],check=True,timeout=30)
+
+    def test_vps_launcher_and_templates_static(self):
+        import sys
+        helper=ROOT/"scripts/ytr-vps-admin.py"
+        code=helper.read_text(encoding="utf-8")
+        tree=ast.parse(code)
+        self.assertIn("CI_TREE_MISMATCH",code)
+        self.assertIn("ACCEPTANCE_SLOT_ALREADY_ISSUED",code)
+        self.assertIn("NO_INFERENCE_PREFLIGHT_VERIFIED",code)
+        # Embedded reuse code compiles separately from its orchestration.
+        embedded=next(n.value.value for n in ast.walk(tree) if isinstance(n,ast.Assign)
+            and any(isinstance(t,ast.Name) and t.id=="reuse_code" for t in n.targets))
+        ast.parse(embedded)
+        caddy=(ROOT/"config/ytr.Caddyfile.example").read_text()
+        self.assertIn("admin off",caddy)
+        self.assertIn("reverse_proxy unix//run/ytr-web.sock",caddy)
+        self.assertIn("header_up -Authorization",caddy)
+        self.assertIn("header_up X-YTR-Proxy-Secret @PROXY_SECRET@",caddy)
+        self.assertIn("request>headers delete",caddy)
+        sock=(ROOT/"scripts/ytr-web.socket").read_text()
+        self.assertIn("SocketMode=0660",sock)
+        web=(ROOT/"scripts/ytr-web.service").read_text()
+        self.assertIn("--fd 3 --no-proxy-headers",web)
+        self.assertNotIn("--host 0.0.0.0",web)
+        self.assertIn("EnvironmentFile=/etc/ytr/proxy.env",web)
+        worker=(ROOT/"scripts/ytr-web-worker.service").read_text()
+        self.assertNotIn("proxy.env",worker)
+        if sys.platform=="linux":
+            launcher=ROOT/"scripts/install-ytr-vps.sh"
+            subprocess.run(["bash","-n",str(launcher)],check=True,timeout=10)
+            p=subprocess.run(["bash",str(launcher),"--plan","--domain","ytr.example.com"],
+                             capture_output=True,text=True,check=True,timeout=10)
+            import json
+            result=json.loads(p.stdout)
+            self.assertEqual(result["mode"],"PLAN_ONLY")
+            self.assertEqual(result["actual_operations"],0)
+            self.assertFalse(result["live_execution_authorized"])
+            for invalid in ("127.0.0.1","ytr.example.com/path","ytr.example.ts.net"):
+                p=subprocess.run(["bash",str(launcher),"--plan","--domain",invalid],
+                                 capture_output=True,timeout=10)
+                self.assertNotEqual(p.returncode,0)

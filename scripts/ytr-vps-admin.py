@@ -1,0 +1,586 @@
+"""Owner-operated fresh Ubuntu VPS installation. No live provider prompt here."""
+import argparse
+import base64
+import fcntl
+import getpass
+import hashlib
+import http.client
+import ipaddress
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import secrets
+import shutil
+import socket
+import sqlite3
+import ssl
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import tomllib
+import urllib.request
+
+ROOT=Path("/srv/ytr")
+ETC=Path("/etc/ytr")
+APP=ROOT/"app"
+ENGINE=ROOT/"engine"
+DATA=ROOT/"data"
+HOME=Path("/var/lib/ytr")
+WEB=ROOT/"environments/web/bin/python"
+PY=ROOT/"environments/engine/bin/python"
+STATE=ETC/"installation.json"
+CONF=ETC/"web.toml"
+REPORT=ROOT/"acceptance"
+REPO="mozzibara/youtube-ai-research"
+PIN="aacff41b1383ab7e87249fefcc03006ac9e3d407"
+TREE="d717de79df5bbc67c11fff640dbf3eb6c02f27d3"
+PATH=str(HOME/".local/bin")+":"+str(HOME/".deno/bin")+":/usr/local/bin:/usr/bin:/bin"
+UNITS=("ytr-web.socket","ytr-web.service","ytr-web-worker.service","ytr-caddy.service")
+HEX=re.compile(r"[0-9a-f]{40}\Z")
+VID=re.compile(r"[A-Za-z0-9_-]{11}\Z")
+PENDING=("QUEUED_PREPARE","PREPARING","WAITING_APPROVAL","QUEUED_RUN","RUNNING_AGY","EXPORTING","PACKAGING")
+
+def require(condition, code):
+    if not condition:
+        raise ValueError(code)
+
+def run(*args, capture=False, input_text=None, timeout=None, cwd=None, check=True):
+    # Do not include arguments, stdout or stderr in a raised exception.
+    cp=subprocess.run([str(a) for a in args],cwd=cwd,text=True,input=input_text,
+                      capture_output=capture,timeout=timeout,check=False)
+    if check and cp.returncode:
+        raise ValueError("COMMAND_FAILED:"+Path(str(args[0])).name)
+    return cp
+
+def user(*args, capture=False, input_text=None, timeout=None):
+    return run("runuser","-u","ytr","--","env","-i","HOME="+str(HOME),
+               "PATH="+PATH,"PYTHONDONTWRITEBYTECODE=1","AGY_CLI_DISABLE_AUTO_UPDATE=true",
+               "YTR_WEB_CONFIG="+str(CONF),"LANG=C.UTF-8",
+               "GIT_CONFIG_COUNT=2","GIT_CONFIG_KEY_0=safe.directory","GIT_CONFIG_VALUE_0="+str(APP),
+               "GIT_CONFIG_KEY_1=safe.directory","GIT_CONFIG_VALUE_1="+str(ENGINE),*args,
+               capture=capture,input_text=input_text,timeout=timeout,cwd=APP)
+
+def confirm(phrase):
+    require(sys.stdin.isatty(),"INTERACTIVE_OWNER_REQUIRED")
+    require(input("Type "+phrase+" to continue: ")==phrase,"OWNER_CANCELLED")
+
+def private_path(path):
+    require(path.is_absolute(),"ABSOLUTE_PATH_REQUIRED")
+    for p in (path,*path.parents):
+        require(not p.is_symlink(),"SYMLINK_PATH_REFUSED")
+    return path
+
+def write(path, data, *, mode=0o600, owner="root", group="root", replace=False):
+    private_path(path)
+    require(replace or not path.exists(),"EXISTING_FILE_PRESERVED:"+path.name)
+    fd,tmp=tempfile.mkstemp(dir=path.parent,prefix=".ytr-")
+    try:
+        with os.fdopen(fd,"w",encoding="utf-8") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp,mode)
+        shutil.chown(tmp,user=owner,group=group)
+        if replace:
+            os.replace(tmp,path)
+        else:
+            os.link(tmp,path)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
+
+def save(path,obj,replace=False):
+    write(path,json.dumps(obj,sort_keys=True,indent=2)+"\n",replace=replace)
+
+def cfg():
+    return tomllib.loads(CONF.read_text())
+
+def set_cfg(values):
+    data=cfg()
+    data.update(values)
+    lines=[]
+    for k,v in data.items():
+        require(type(v) in (str,bool,int),"INVALID_CONFIG_TYPE")
+        lines.append(k+" = "+json.dumps(v,ensure_ascii=True))
+    write(CONF,"\n".join(lines)+"\n",mode=0o640,group="ytr",replace=True)
+
+def git(path,*args):
+    return run("git","-C",path,*args,capture=True,timeout=60).stdout.strip()
+
+def pin(path,commit,tree):
+    require(git(path,"rev-parse","HEAD")==commit and
+            git(path,"rev-parse","HEAD^{tree}")==tree and
+            not git(path,"status","--porcelain","--untracked-files=all"),"PIN_OR_TREE_CHANGED")
+
+def domain(value):
+    require(isinstance(value,str) and len(value)<=253 and "." in value and
+            not value.endswith((".local",".localhost",".ts.net")) and
+            re.search("[a-z]",value.split(".")[-1]) and all(
+                re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?",x)
+                for x in value.split(".")),"INVALID_PUBLIC_DOMAIN")
+    return value
+
+def resources():
+    osr=platform.freedesktop_os_release() if sys.platform=="linux" else {}
+    mem={}
+    if Path("/proc/meminfo").is_file():
+        mem={l.split(":")[0]:int(l.split()[1])*1024
+             for l in Path("/proc/meminfo").read_text().splitlines()
+             if l.startswith(("MemTotal:","MemAvailable:"))}
+    return {"os":osr.get("ID"),"version":osr.get("VERSION_ID"),
+            "machine":platform.machine(),"cpu":os.cpu_count(),
+            "ram_bytes":mem.get("MemTotal",0),"available_bytes":mem.get("MemAvailable",0),
+            "disk_free_bytes":shutil.disk_usage(ROOT if ROOT.exists() else "/").free,
+            "systemd":Path("/run/systemd/system").is_dir()}
+
+def target():
+    r=resources()
+    require(r["os"]=="ubuntu" and r["version"]=="24.04" and
+            r["machine"]=="x86_64" and r["systemd"] and sys.version_info[:2]==(3,12),
+            "UBUNTU_2404_AMD64_SYSTEMD_REQUIRED")
+    require(r["cpu"]>=2 and r["ram_bytes"]>=int(3.5*1024**3) and
+            r["disk_free_bytes"]>=20*1024**3,"RESOURCE_FLOOR_NOT_MET")
+    return r
+
+def ci_acceptance(a):
+    require(HEX.fullmatch(a.web_pin or "") and HEX.fullmatch(a.web_tree or "") and
+            a.ci_run and a.ci_run.isdecimal(),"ACCEPTED_PIN_TREE_CI_REQUIRED")
+    def get(path):
+        url="https://api.github.com/repos/"+REPO+path
+        with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"YTR-VPS"}),timeout=30) as f:
+            return json.loads(f.read(4*1024*1024))
+    result=get("/actions/runs/"+a.ci_run)
+    require(result["conclusion"]=="success" and result["status"]=="completed"
+            and result["repository"]["full_name"].lower()==REPO
+            and result["name"]=="Public offline regression CI","CI_NOT_ACCEPTED")
+    head=get("/git/commits/"+result["head_sha"])
+    web=get("/git/commits/"+a.web_pin)
+    require(head["tree"]["sha"]==a.web_tree==web["tree"]["sha"],"CI_TREE_MISMATCH")
+    merged=get("/compare/"+a.web_pin+"...main")
+    require(merged["status"] in ("ahead","identical") and
+            merged["merge_base_commit"]["sha"]==a.web_pin,"WEB_PIN_NOT_ON_MAIN")
+    # Operator must additionally have independently accepted this CI.
+    require(a.web_pin!="f9f60d9559f47c8627982c2c346d37c34ccd5747","OLD_TAILSCALE_PIN_BLOCKED")
+
+def service(name):
+    return run("systemctl","is-active","--quiet",name,capture=True,check=False).returncode==0
+
+def verify_installed():
+    st=json.loads(STATE.read_text())
+    pin(APP,st["web_pin"],st["web_tree"])
+    pin(ENGINE,PIN,TREE)
+    require(Path(__file__).read_bytes()==(APP/"scripts/ytr-vps-admin.py").read_bytes(),
+            "LAUNCHER_SOURCE_CHANGED")
+    require(st["schema"]=="ytr_vps_install_v1","INSTALLATION_STATE_INVALID")
+    if st.get("agy_path"):
+        exe=Path(st["agy_path"])
+        require(exe.is_file() and hashlib.sha256(exe.read_bytes()).hexdigest()==st["agy_sha256"],"AGY_BINARY_CHANGED")
+    return st
+
+def install(a):
+    target()
+    if STATE.exists():
+        st=verify_installed()
+        require(st["web_pin"]==a.web_pin and st["web_tree"]==a.web_tree
+                and st["domain"]==a.domain and st["owner"]==a.owner,"EXISTING_INSTALLATION_MISMATCH")
+        print("BASE_ALREADY_INSTALLED; continue --login or --configure-domain")
+        return
+    # Deliberately fail closed on an interrupted fresh installation. No reset.
+    require(not any(p.exists() or p.is_symlink() for p in (ROOT,ETC,HOME))
+            and run("id","ytr",capture=True,check=False).returncode!=0
+            and not any(Path("/etc/systemd/system",n).exists() for n in UNITS)
+            and not shutil.which("caddy") and not shutil.which("fail2ban-client"),"FRESH_VPS_REQUIRED_OR_PARTIAL_INSTALL_PRESERVED")
+    require(not any(service(n) for n in ("nginx","apache2","caddy")),"EXISTING_PROXY")
+    for port in (80,443):
+        with socket.socket() as s:
+            try: s.bind(("0.0.0.0",port))
+            except OSError: raise ValueError("PORT_IN_USE")
+    ci_acceptance(a)
+    source=Path(__file__).resolve().parents[1]
+    pin(source,a.web_pin,a.web_tree)
+    confirm("INSTALL-ACCEPTED-VPS")
+    run("apt-get","update",timeout=600)
+    # Mask the distro's default proxy before package installation. The YTR
+    # proxy will only be exposed by the separately approved domain phase.
+    run("systemctl","mask","caddy.service","fail2ban.service")
+    run("apt-get","install","-y","--no-install-recommends","git","python3.12",
+        "python3.12-venv","ffmpeg","curl","ca-certificates","dnsutils","unzip",
+        "caddy","fail2ban","nftables",timeout=1800)
+    run("useradd","--system","--create-home","--home-dir",HOME,"--shell","/usr/sbin/nologin","--user-group","ytr")
+    os.chmod(HOME,0o700)
+    # Public-to-local-users code/runtime directories must be traversable;
+    # private data and configuration still receive explicit restrictive modes.
+    os.umask(0o022)
+    ROOT.mkdir(mode=0o755)
+    ETC.mkdir(mode=0o750)
+    # ytr needs config; Caddy uses a separate root:caddy child directory.
+    # A traversable directory has no readable listing or sensitive contents.
+    os.chmod(ETC,0o711)
+    for p in (DATA,DATA/"source",DATA/"local",DATA/"archives"):
+        p.mkdir(mode=0o700);shutil.chown(p,user="ytr",group="ytr")
+    REPORT.mkdir(mode=0o700)
+    (ROOT/"backups").mkdir(mode=0o700)
+    run("git","clone","--no-checkout","--no-local",source,APP,timeout=300)
+    run("git","-C",APP,"checkout","--detach",a.web_pin)
+    run("git","-C",APP,"worktree","add","--detach",ENGINE,PIN)
+    pin(APP,a.web_pin,a.web_tree);pin(ENGINE,PIN,TREE)
+    # Root-owned immutable code and venvs; package wheel install is explicit.
+    for name,req in (("engine","requirements-multimodal.txt"),("web","requirements-web.txt")):
+        env=ROOT/"environments"/name
+        run("python3.12","-m","venv",env,timeout=180)
+        py=env/"bin/python"
+        run(py,"-m","pip","--isolated","--disable-pip-version-check","install",
+            "--only-binary=:all:","-r",APP/req,timeout=900)
+        run(py,"-m","pip","check")
+        write(REPORT/(name+"-packages.txt"),run(py,"-m","pip","freeze",capture=True).stdout)
+    for name in UNITS:
+        write(Path("/etc/systemd/system",name),(APP/"scripts"/name).read_text(),mode=0o644)
+    run("systemctl","daemon-reload")
+    save(STATE,{"schema":"ytr_vps_install_v1","web_pin":a.web_pin,"web_tree":a.web_tree,
+                "ci_run":a.ci_run,"domain":a.domain,"owner":a.owner,"base_web_installed":True,
+                "resources":resources(),"live_execution_authorized":False})
+    print("BASE_WEB_INSTALLED; NO PROXY OR WORKER STARTED")
+
+def tool_install(name,url,sha):
+    # No shell lookup from untrusted inputs: only fixed command names.
+    cp=run("runuser","-u","ytr","--","env","-i","HOME="+str(HOME),"PATH="+PATH,
+           "which",name,capture=True,check=False)
+    if cp.returncode==0:
+        return Path(cp.stdout.strip())
+    require(re.fullmatch(r"[0-9a-f]{64}",sha or ""),"REVIEWED_INSTALLER_SHA_REQUIRED:"+name)
+    with tempfile.TemporaryDirectory(prefix="ytr-installer-") as tmp:
+        os.chmod(tmp,0o755)
+        file=Path(tmp)/"installer.sh"
+        run("curl","--fail","--silent","--show-error","--location","--proto","=https",
+            "--proto-redir","=https","--max-time","60","--output",file,url,timeout=75)
+        require(hashlib.sha256(file.read_bytes()).hexdigest()==sha,"INSTALLER_HASH_CHANGED")
+        os.chmod(file,0o644)
+        confirm("INSTALL-"+name.upper())
+        user("bash",file,timeout=600)
+    return Path(user("which",name,capture=True).stdout.strip())
+
+def login(a):
+    verify_installed()
+    require(not service("ytr-web-worker.service") and (not CONF.exists() or not cfg()["live_enabled"]),"STOP_WORKER_AND_DISABLE_LIVE_FIRST")
+    agy=tool_install("agy","https://antigravity.google/cli/install.sh",a.agy_installer_sha)
+    deno=tool_install("deno","https://deno.land/install.sh",a.deno_installer_sha)
+    require(agy.name=="agy" and agy.is_file() and deno.is_file(),"NATIVE_RUNTIME_REQUIRED")
+    version=user(agy,"--version",capture=True,timeout=30).stdout.strip()
+    m=re.search(r"(\d+)\.(\d+)\.(\d+)",version)
+    require(m and tuple(map(int,m.groups()))>=(1,5,27),"AGY_VERSION_UNSUPPORTED")
+    confirm("LOGIN-EXISTING-SUBSCRIPTION")
+    user(agy,"login","--no-browser")
+    # Do not retain raw login status or quota stdout.
+    user(agy,"login","--status",capture=True,timeout=30)
+    st=json.loads(STATE.read_text())
+    st.update(agy_path=str(agy),agy_version=m.group(0),
+              agy_sha256=hashlib.sha256(agy.read_bytes()).hexdigest(),
+              deno_version=user(deno,"--version",capture=True,timeout=30).stdout.splitlines()[0])
+    save(STATE,st,replace=True)
+    if not CONF.exists():
+        settings=dict(data=str(DATA),engine=str(ENGINE),python=str(PY),agy=str(agy),
+                      owner=st["owner"],origin="https://"+st["domain"],
+                      access_mode="public_domain",live_enabled=False,gate0_accepted=False,
+                      paid_credits_off_verified=False,exclusive_account_verified=False,
+                      quota_group="",max_attempts=1,max_duration_s=300,queue_limit=1,
+                      acceptance_video_id="")
+        write(CONF,"\n".join(k+" = "+json.dumps(v) for k,v in settings.items())+"\n",
+              mode=0o640,group="ytr")
+    require(cfg()["agy"]==str(agy),"AGY_PATH_CHANGED")
+    quota()
+    print("LOGIN_AND_QUOTA_OBSERVED; actual account/model/credit attestations still required")
+
+def quota():
+    code=("from ytresearch.web.config import load; from ytresearch.web import usage;"
+          "from ytresearch.web.db import Store;c=load();q=usage.query(c);"
+          "Store(c.db).snapshot(None,'VPS_GATE0',q);"
+          "import json;print(json.dumps(q))")
+    return json.loads(user(WEB,"-B","-c",code,capture=True,timeout=60).stdout)
+
+def configure(a):
+    st=verify_installed()
+    require(CONF.exists() and not cfg()["live_enabled"] and not service("ytr-web-worker.service"),
+            "LOGIN_FIRST_AND_LIVE_OFF")
+    require(a.public_ip is not None,"PUBLIC_IPV4_REQUIRED")
+    ip=ipaddress.ip_address(a.public_ip)
+    require(ip.version==4 and ip.is_global,"PUBLIC_IPV4_REQUIRED")
+    records={x[4][0] for x in socket.getaddrinfo(st["domain"],443,socket.AF_INET,socket.SOCK_STREAM)}
+    require(records=={str(ip)},"DNS_A_MISMATCH")
+    require(not run("dig","+short","AAAA",st["domain"],capture=True,timeout=20).stdout.strip(),
+            "REMOVE_UNVERIFIED_AAAA")
+    require(not any(p.exists() for p in (ETC/"Caddyfile",ETC/"proxy.env",
+              Path("/etc/fail2ban/filter.d/ytr-http-auth.conf"),Path("/etc/fail2ban/jail.d/ytr-http-auth.conf"))),
+            "EXISTING_PROXY_CONFIG_PRESERVED")
+    confirm("EXPOSE-AUTHENTICATED-HTTPS")
+    password=secrets.token_urlsafe(32)
+    secret=secrets.token_hex(32)
+    hashed=run("caddy","hash-password",input_text=password+"\n",capture=True,timeout=30).stdout.strip()
+    require(re.fullmatch(r"\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}",hashed),"CADDY_HASH_INVALID")
+    version=run("caddy","version",capture=True).stdout
+    m=re.search(r"v?(\d+)\.(\d+)\.(\d+)",version)
+    require(m and tuple(map(int,m.groups()))>=(2,6,0),"CADDY_VERSION_UNSUPPORTED")
+    directive="basic_auth" if tuple(map(int,m.groups()))>=(2,8,0) else "basicauth"
+    content=(APP/"config/ytr.Caddyfile.example").read_text()
+    for k,v in {"DOMAIN":st["domain"],"OWNER":st["owner"],"PASSWORD_HASH":hashed,
+                "PROXY_SECRET":secret,"AUTH_DIRECTIVE":directive}.items():
+        content=content.replace("@"+k+"@",v)
+    write(ETC/"proxy.env","YTR_PROXY_SECRET="+secret+"\n")
+    write(ETC/"Caddyfile",content,mode=0o640,group="caddy")
+    # Logs are created before validation/start; no credential headers/URI.
+    log=private_path(Path("/var/log/ytr-caddy"))
+    log.mkdir(mode=0o750,exist_ok=True);shutil.chown(log,user="caddy",group="caddy")
+    write(log/"access.log","",mode=0o640,owner="caddy",group="caddy")
+    run("runuser","-u","caddy","--","caddy","validate","--config",ETC/"Caddyfile",
+        "--adapter","caddyfile",capture=True,timeout=30)
+    for source,dest in (("filter","filter.d"),("jail","jail.d")):
+        write(Path("/etc/fail2ban",dest,"ytr-http-auth.conf"),
+              (APP/("config/ytr-fail2ban-"+source+".conf")).read_text(),mode=0o644)
+    run("fail2ban-client","-t",capture=True,timeout=30)
+    run("systemctl","unmask","fail2ban.service")
+    run("systemctl","enable","--now","fail2ban.service")
+    run("fail2ban-client","reload",capture=True,timeout=30)
+    run("fail2ban-client","status","ytr-http-auth",capture=True,timeout=30)
+    # Display once on the local interactive terminal only; no report/log.
+    print("Save the generated Web password in a password manager NOW:",flush=True)
+    print(password,flush=True)
+    confirm("PASSWORD-SAVED")
+    run("systemctl","enable","--now","ytr-web.socket")
+    run("systemctl","enable","--now","ytr-caddy.service")
+    print("HTTPS configuration started; external certificate/auth verification still required.")
+
+def https(path,method="GET",headers=None,body=None):
+    host=json.loads(STATE.read_text())["domain"]
+    c=http.client.HTTPSConnection(host,443,timeout=120,context=ssl.create_default_context())
+    c.request(method,path,body=body,headers=headers or {})
+    return c,c.getresponse()
+
+def request(path,expected,headers=None,method="GET",body=None):
+    c,r=https(path,method,headers,body)
+    try:
+        require(r.status==expected,"HTTPS_STATUS_MISMATCH")
+        return r.read(16*1024*1024)
+    finally:
+        c.close()
+
+def auth():
+    st=json.loads(STATE.read_text())
+    password=getpass.getpass("Web password (not stored): ")
+    return {"Authorization":"Basic "+base64.b64encode((st["owner"]+":"+password).encode()).decode()}
+
+def verify(a):
+    st=verify_installed()
+    require(not cfg()["live_enabled"] and not service("ytr-web-worker.service"),"VERIFY_REQUIRES_LIVE_OFF")
+    require(service("ytr-caddy.service") and service("ytr-web.socket"),"PROXY_NOT_RUNNING")
+    headers=auth()
+    # Fail closed on bad TLS, redirect, missing owner authorization or spoof.
+    request("/api/v1/health",401)
+    request("/api/v1/health",401,{"X-YTR-Owner":st["owner"],"X-YTR-Proxy-Secret":"0"*64})
+    health=json.loads(request("/api/v1/health",200,headers))
+    require(not health["live_config_enabled"],"LIVE_MUST_BE_OFF")
+    request("/api/v1/jobs",403,{**headers,"Origin":"https://invalid.example.com","X-YTR-Action":"1",
+            "Content-Type":"application/json"},"POST",b"{}")
+    # Direct socket access still requires private proxy secret.
+    s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);s.settimeout(15)
+    try:
+        s.connect("/run/ytr-web.sock")
+        s.sendall(("GET /api/v1/health HTTP/1.1\r\nHost: "+st["domain"]+
+                   "\r\nX-YTR-Owner: "+st["owner"]+"\r\nConnection: close\r\n\r\n").encode())
+        require(b" 403 " in s.recv(4096).split(b"\r\n",1)[0],"DIRECT_SOCKET_AUTH_FAILED")
+    finally: s.close()
+    require(not run("ss","-ltnH","sport = :8000",capture=True).stdout.strip(),"BACKEND_TCP_EXPOSED")
+    run("fail2ban-client","status","ytr-http-auth",capture=True,timeout=30)
+    # Validate actual access-log format against the installed filter.
+    matches=run("fail2ban-regex","/var/log/ytr-caddy/access.log",
+                "/etc/fail2ban/filter.d/ytr-http-auth.conf",capture=True,timeout=30).stdout
+    require(re.search(r"\b[1-9]\d* matched\b",matches),"LOGIN_ABUSE_FILTER_NOT_PROVEN")
+    q=quota()
+    require(a.reuse_job and re.fullmatch(r"[0-9a-f]{64}",a.reuse_job),"EXISTING_JOB_REQUIRED")
+    # Existing private job.json and full ordinary export must be copied intact
+    # by owner; no source MP4 is needed for this read-only reuse path.
+    reuse_code="""
+import sys,json
+from ytresearch.web.config import load
+from ytresearch.web.db import Store
+from ytresearch.web.engine import Engine,normalize
+from ytresearch.web.worker import Worker,worker_lock
+from ytresearch import research_batch as b
+from pathlib import Path
+c=load();s=Store(c.db);key=sys.argv[1]
+with worker_lock(c.data):
+    raw=b.read_bytes(b.safe_path(c.root,Path('av-manual')/key/'job.json'))
+    if b.digest(raw)!=key: raise ValueError('JOB_CHANGED')
+    vid=b.parse_json(raw)['source']['video_id']
+    vid,url=normalize('https://www.youtube.com/watch?v='+vid)
+    e=Engine(c);prior=e.existing(vid)
+    if not prior or prior[0]!=key: raise ValueError('NO_EXACT_EXISTING_EXPORT')
+    if any(j['state'] in ('QUEUED_PREPARE','PREPARING','WAITING_APPROVAL','QUEUED_RUN','RUNNING_AGY','EXPORTING','PACKAGING') for j in s.list(100)): raise ValueError('QUEUE_NOT_EMPTY')
+    j,_=s.submit(vid,url,c.queue_limit)
+    if j['result'] is None: Worker(c,s,e).once()
+    j=s.get(j['id'])
+    if not j['result'] or j['attempts'] or j['frames']: raise ValueError('REUSE_FAILED')
+    print(json.dumps({'id':j['id'],'export':j['result']['export']}))
+"""
+    reuse=json.loads(user(WEB,"-B","-c",reuse_code,a.reuse_job,capture=True,timeout=300).stdout)
+    prefix="/api/v1/jobs/"+reuse["id"]
+    result=json.loads(request(prefix+"/result",200,headers))
+    require(result["export"]==reuse["export"],"RESULT_CHANGED")
+    require(reuse["export"]["size_bytes"]>=100_000_000,"LARGE_EXPORT_REQUIRED")
+    c,r=https(prefix+"/download",headers=headers)
+    try:
+        require(r.status==200,"DOWNLOAD_FAILED")
+        h=hashlib.sha256();size=0
+        while chunk:=r.read(1024*1024):
+            h.update(chunk);size+=len(chunk)
+        require(h.hexdigest()==reuse["export"]["zip_sha256"] and size==reuse["export"]["size_bytes"],"DOWNLOAD_HASH_CHANGED")
+    finally: c.close()
+    run("systemctl","restart","ytr-web.service")
+    request(prefix+"/result",200,headers)
+    quota()
+    confirm("PC-MOBILE-HTTPS-AND-FIREWALL-VERIFIED")
+    save(REPORT/"preflight.json",{"schema":"ytr_vps_preflight_v1","web_pin":st["web_pin"],
+         "web_tree":st["web_tree"],"domain":st["domain"],"quota_observed":True,
+         "existing_zip_sha256":h.hexdigest(),"existing_zip_bytes":size,
+         "owner_external_access_attested":True,"login_abuse_filter_matched":True,
+         "live_execution_authorized":False},replace=(REPORT/"preflight.json").exists())
+    print("NO_INFERENCE_PREFLIGHT_VERIFIED; separate activation required")
+
+def dbrows():
+    with sqlite3.connect("file:"+str(DATA/"web.sqlite3")+"?mode=ro",uri=True) as c:
+        c.row_factory=sqlite3.Row
+        return [dict(r) for r in c.execute("SELECT * FROM jobs")]
+
+def activate(a):
+    st=verify_installed()
+    require(not cfg()["live_enabled"] and not service("ytr-web-worker.service"),"LIVE_ALREADY_ENABLED")
+    pre=json.loads((REPORT/"preflight.json").read_text())
+    require(pre["web_pin"]==st["web_pin"] and pre["web_tree"]==st["web_tree"] and
+            pre["domain"]==st["domain"],"PREFLIGHT_CHANGED")
+    require(service("ytr-caddy.service") and service("ytr-web.socket"),"PROXY_NOT_RUNNING")
+    require(not any(r["state"] in PENDING or
+            (r["state"]=="REVIEW_REQUIRED" and (r["error"]=="INTERRUPTED_NO_REPLAY" or
+             (r["error"]=="OPERATION_STOPPED_NO_RETRY" and r["attempts"]>0))) for r in dbrows()),"QUEUE_OR_HOLD_PRESENT")
+    q=quota()
+    require(a.quota_group and {r["window"] for r in q["buckets"] if r["group"]==a.quota_group
+            and r["remaining_fraction"]>0 and r["reset_time"]}=={"weekly","5h"},"QUOTA_GROUP_NOT_READY")
+    confirm("ACCOUNT-CARBON-HIGH-CREDITS-OFF-EXCLUSIVE-VERIFIED")
+    if a.production:
+        accepted=json.loads((REPORT/"operation.json").read_text())
+        require(accepted["web_pin"]==st["web_pin"] and accepted["operational_acceptance"],"OPERATION_ACCEPTANCE_REQUIRED")
+        confirm("ENABLE-NORMAL-OWNER-OPERATION")
+        values=dict(acceptance_video_id="",max_attempts=6,max_duration_s=1800,queue_limit=10)
+    else:
+        require(a.video_id and VID.fullmatch(a.video_id) and not any(r["video_id"]==a.video_id for r in dbrows()),"NEW_ACCEPTANCE_VIDEO_REQUIRED")
+        require(not (REPORT/"activation.json").exists(),"ACCEPTANCE_SLOT_ALREADY_ISSUED")
+        confirm("ENABLE-ONE-ACCEPTANCE-VIDEO")
+        save(REPORT/"activation.json",{"web_pin":st["web_pin"],"video_id":a.video_id,
+             "max_program_attempts":1,"separate_web_approval_required":True})
+        values=dict(acceptance_video_id=a.video_id,max_attempts=1,max_duration_s=300,queue_limit=1)
+    # Stop the ingress and socket before final queue check; no pre-activation
+    # requests can race the single-video acceptance limit.
+    run("systemctl","stop","ytr-caddy.service","ytr-web.service","ytr-web.socket")
+    require(not any(r["state"] in PENDING for r in dbrows()),"QUEUE_CHANGED_BEFORE_ACTIVATION")
+    set_cfg(dict(values,live_enabled=True,gate0_accepted=True,paid_credits_off_verified=True,
+                 exclusive_account_verified=True,quota_group=a.quota_group))
+    run("systemctl","start","ytr-web.socket","ytr-caddy.service")
+    run("systemctl","enable","--now","ytr-web-worker.service")
+    print("WORKER_ENABLED; submit only authorized URL and approve exact prepared plan in Web")
+
+def accept():
+    st=verify_installed()
+    slot=json.loads((REPORT/"activation.json").read_text())
+    require(cfg()["acceptance_video_id"]==slot["video_id"],"ACCEPTANCE_SLOT_CHANGED")
+    rows=[r for r in dbrows() if r["video_id"]==slot["video_id"]]
+    require(len(rows)==1 and rows[0]["state"]=="REVIEW_REQUIRED" and rows[0]["attempts"]==1
+            and rows[0]["frames"]==1 and rows[0]["result"],"BOUNDED_RESULT_NOT_READY")
+    j=rows[0];result=json.loads(j["result"])
+    require(result["export"]["integrity_verified"] and result["usage"]["before"] and
+            result["usage"]["after"],"ACCEPTANCE_EVIDENCE_INCOMPLETE")
+    headers=auth()
+    prefix="/api/v1/jobs/"+j["id"]
+    require(json.loads(request(prefix+"/result",200,headers))==result,"RESULT_CHANGED")
+    conn,response=https(prefix+"/download",headers=headers)
+    try:
+        require(response.status==200,"DOWNLOAD_FAILED")
+        h=hashlib.sha256();n=0
+        while block:=response.read(1024*1024): h.update(block);n+=len(block)
+        require(h.hexdigest()==result["export"]["zip_sha256"] and n==result["export"]["size_bytes"],"DOWNLOAD_HASH_CHANGED")
+    finally: conn.close()
+    confirm("OWNER-REVIEWED-ALL-15-AC-AND-EXTERNAL-DOWNLOAD")
+    run("systemctl","disable","--now","ytr-web-worker.service")
+    run("systemctl","stop","ytr-caddy.service","ytr-web.service","ytr-web.socket")
+    set_cfg({"live_enabled":False})
+    run("systemctl","start","ytr-web.socket","ytr-caddy.service")
+    save(REPORT/"operation.json",{"schema":"ytr_vps_operation_v1","web_pin":st["web_pin"],
+         "video_id":slot["video_id"],"program_attempts":1,"operational_acceptance":True,
+         "zip_sha256":result["export"]["zip_sha256"],"actual_accuracy_verified":False,
+         "owner_attestation":True,"live_execution_authorized":False})
+    print("BOUNDED_ACCEPTANCE_RECORDED; normal operation requires --activate --production")
+
+def backup():
+    verify_installed()
+    require(not service("ytr-web-worker.service"),"STOP_WORKER_FIRST")
+    confirm("BACKUP-PRIVATE-DATA")
+    # Disable all Web mutations before making a consistent DB/data copy.
+    run("systemctl","stop","ytr-caddy.service","ytr-web.service","ytr-web.socket")
+    dest=ROOT/"backups"/("ytr-"+time.strftime("%Y%m%dT%H%M%SZ",time.gmtime())+".tar.gz")
+    require(not dest.exists(),"BACKUP_EXISTS")
+    fd=os.open(dest,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+    os.close(fd)
+    run("tar","-czf",dest,"-C","/","srv/ytr/data","srv/ytr/acceptance","etc/ytr",timeout=7200)
+    # Credentials in /var/lib/ytr and TLS keys deliberately excluded.
+    print("PRIVATE_BACKUP_CREATED; services stopped, inspect then restart explicitly")
+
+def main(argv=None):
+    p=argparse.ArgumentParser(description=__doc__)
+    mode=p.add_mutually_exclusive_group()
+    for name in ("plan","install","login","configure-domain","verify","activate","accept","status","resume","backup"):
+        mode.add_argument("--"+name,dest="mode",action="store_const",const=name)
+    p.set_defaults(mode="plan")
+    p.add_argument("--domain");p.add_argument("--owner",default="owner")
+    p.add_argument("--web-pin");p.add_argument("--web-tree");p.add_argument("--ci-run")
+    p.add_argument("--agy-installer-sha");p.add_argument("--deno-installer-sha")
+    p.add_argument("--public-ip");p.add_argument("--reuse-job")
+    p.add_argument("--quota-group");p.add_argument("--video-id");p.add_argument("--production",action="store_true")
+    a=p.parse_args(argv)
+    if a.domain: domain(a.domain)
+    require(re.fullmatch(r"[A-Za-z0-9_-]{1,64}",a.owner),"INVALID_OWNER")
+    if a.mode=="plan":
+        print(json.dumps({"mode":"PLAN_ONLY","domain":a.domain,"resources":resources(),
+              "base_web_only":True,"actual_operations":0,"live_execution_authorized":False},indent=2))
+        return
+    require(os.geteuid()==0,"ROOT_INSTALL_ADMIN_REQUIRED")
+    os.environ["PATH"]="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    target()
+    if a.mode=="status":
+        print(json.dumps({"installed":STATE.exists(),"services":{n:service(n) for n in UNITS},
+            "preflight_exists":(REPORT/"preflight.json").exists(),"operation_exists":(REPORT/"operation.json").exists(),
+            "live_enabled":cfg()["live_enabled"] if CONF.exists() else False},indent=2))
+        return
+    # Lock admin phases. Never reset or replay an uncertain provider attempt.
+    fd=os.open("/run/ytr-vps-admin.lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,"w") as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        if a.mode=="install":
+            require(a.domain,"DOMAIN_REQUIRED");install(a)
+        elif a.mode=="resume":
+            require(STATE.exists(),"PARTIAL_INSTALL_REVIEW_REQUIRED")
+            verify_installed()
+            print("Verified base; use --login, --configure-domain, --verify or --activate for next phase. No automatic replay.")
+        elif a.mode=="login": login(a)
+        elif a.mode=="configure-domain": configure(a)
+        elif a.mode=="verify": verify(a)
+        elif a.mode=="activate": activate(a)
+        elif a.mode=="accept": accept()
+        elif a.mode=="backup": backup()
+
+if __name__=="__main__":
+    try:
+        main()
+    except (ValueError,OSError,KeyError,RuntimeError,subprocess.SubprocessError) as exc:
+        # Avoid raw output, auth material or exception paths.
+        print("STOPPED_REVIEW_REQUIRED:",str(exc) if isinstance(exc,ValueError) and
+              re.fullmatch(r"[A-Z0-9_:-]+",str(exc)) else type(exc).__name__,file=sys.stderr)
+        raise SystemExit(1)

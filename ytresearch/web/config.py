@@ -2,6 +2,8 @@
 from dataclasses import dataclass
 from pathlib import Path
 import os
+import re
+import ipaddress
 import tomllib
 from urllib.parse import urlsplit
 from ytresearch import research_batch as b
@@ -25,6 +27,8 @@ class Config:
     max_duration_s: int = 1800
     max_attempts: int = 6
     queue_limit: int = 10
+    access_mode: str = "tailscale"
+    acceptance_video_id: str = ""
 
     @property
     def root(self):
@@ -65,14 +69,37 @@ def load(path=None):
     raw["data"] = b.safe_root(raw["data"])
     cfg = Config(**raw)
     u = urlsplit(cfg.origin)
-    if (u.scheme != "https" or not u.hostname or not u.hostname.endswith(".ts.net")
+    if (u.scheme != "https" or not u.hostname or u.netloc != u.hostname
             or u.username or u.password or u.path or u.query or u.fragment
             or not cfg.owner or not cfg.owner.isascii()):
-        raise ValueError("PRIVATE_ORIGIN_REQUIRED")
+        raise ValueError("PRIVATE_HTTPS_ORIGIN_REQUIRED")
+    if cfg.access_mode == "tailscale":
+        if not u.hostname.endswith(".ts.net"):
+            raise ValueError("PRIVATE_ORIGIN_REQUIRED")
+    elif cfg.access_mode == "public_domain":
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", cfg.owner):
+            raise ValueError("INVALID_OWNER")
+        labels = u.hostname.split(".")
+        if (len(labels) < 2 or len(u.hostname) > 253
+                or any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in labels)
+                or not re.search(r"[a-z]", labels[-1])
+                or u.hostname.endswith((".localhost", ".local", ".ts.net"))):
+            raise ValueError("PUBLIC_DOMAIN_REQUIRED")
+        try:
+            ipaddress.ip_address(u.hostname)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("PUBLIC_DOMAIN_REQUIRED")
+    else:
+        raise ValueError("UNKNOWN_ACCESS_MODE")
     if not (type(cfg.max_duration_s) is int and 1 <= cfg.max_duration_s <= 1800
             and type(cfg.max_attempts) is int and 1 <= cfg.max_attempts <= 6
             and type(cfg.queue_limit) is int and 1 <= cfg.queue_limit <= 10):
         raise ValueError("INVALID_LIMITS")
+    if cfg.acceptance_video_id and (not re.fullmatch(r"[A-Za-z0-9_-]{11}", cfg.acceptance_video_id)
+                                    or cfg.max_attempts != 1 or cfg.max_duration_s > 300):
+        raise ValueError("INVALID_ACCEPTANCE_BOUND")
     for p in (cfg.data, cfg.root, cfg.source, cfg.archives):
         b.safe_root(p)
     if not cfg.engine.is_dir() or not cfg.python.is_file() or not cfg.agy.is_file():

@@ -54,6 +54,12 @@ class PublicSnapshotAuditTests(unittest.TestCase):
         self.assertIn("NON_EXAMPLE_EMAIL",scan_record("ytresearch/web/templates/job.html","x"+"@"+"notexample.invalid"))
         self.assertEqual(scan_record("scripts/install-ytr.ps1","Write-Host 'Plan'"),[])
 
+    def test_vps_exact_deployment_paths(self):
+        self.assertEqual(scan_record("scripts/install-ytr-vps.sh","#!/bin/bash"),[])
+        self.assertEqual(scan_record("config/ytr.Caddyfile.example","admin off"),[])
+        self.assertIn("NON_ALLOWLISTED_FILE",scan_record("config/Caddyfile","admin off"))
+        self.assertIn("NON_ALLOWLISTED_FILE",scan_record("scripts/secret.env","value"))
+
 
 if __name__ == "__main__":
     unittest.main()

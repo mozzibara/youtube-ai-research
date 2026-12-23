@@ -110,3 +110,109 @@ class WebTests(unittest.TestCase):
                 (directory/"report.md").write_bytes(b"changed")
                 self.assertEqual(client.get(prefix+"/report").status_code,409)
                 self.assertEqual(client.get(prefix+"/download").status_code,409)
+
+@unittest.skipUnless(WEB_AVAILABLE,"optional Web test dependencies not installed")
+class PublicDomainTests(unittest.IsolatedAsyncioTestCase):
+    async def test_domain_proxy_auth_and_csrf(self):
+        import httpx
+        from unittest.mock import patch, Mock
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            cfg=Config(p,p,p,p,"owner","https://ytr.example.com",
+                       access_mode="public_domain",acceptance_video_id="Tst00000001",
+                       max_attempts=1,max_duration_s=300)
+            store=Store(p/"web.sqlite3")
+            with patch.dict("os.environ",{"YTR_PROXY_SECRET":""}):
+                with self.assertRaises(ValueError):
+                    create_app(cfg,store)
+            secret="a"*64
+            query=Mock()
+            with patch.dict("os.environ",{"YTR_PROXY_SECRET":secret}):
+                app=create_app(cfg,store,query)
+            good={"x-ytr-owner":"owner","x-ytr-proxy-secret":secret}
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app,client=None),base_url=cfg.origin) as c:
+                for route in ("/","/static/app.js","/api/v1/usage","/api/v1/jobs","/api/v1/jobs/missing/download"):
+                    self.assertEqual((await c.get(route)).status_code,403)
+                    self.assertEqual((await c.get(route,headers={"tailscale-user-login":"owner"})).status_code,403)
+                self.assertEqual((await c.get("/api/v1/health",headers=good)).status_code,200)
+                for bad in ({**good,"x-ytr-proxy-secret":"b"*64},{**good,"x-ytr-owner":"other"},
+                            {**good,"tailscale-user-login":"owner"},{**good,"host":"other.example.com"}):
+                    self.assertEqual((await c.get("/api/v1/health",headers=bad)).status_code,403)
+                duplicate=list(good.items())+[("x-ytr-proxy-secret",secret)]
+                self.assertEqual((await c.get("/api/v1/health",headers=duplicate)).status_code,403)
+                body={"url":"https://youtu.be/Tst00000001","confirm_download":True}
+                self.assertEqual((await c.post("/api/v1/jobs",headers=good,json=body)).status_code,403)
+                mutation={**good,"origin":cfg.origin,"x-ytr-action":"1"}
+                other={**body,"url":"https://youtu.be/Tst00000002"}
+                self.assertEqual((await c.post("/api/v1/jobs",headers=mutation,json=other)).status_code,409)
+                self.assertEqual((await c.post("/api/v1/jobs",headers=mutation,json=body)).status_code,202)
+                self.assertEqual((await c.post("/api/v1/usage/refresh",headers=mutation,json={})).status_code,503)
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app,client=("127.0.0.1",1)),base_url=cfg.origin) as c:
+                self.assertEqual((await c.get("/api/v1/health",headers=good)).status_code,403)
+            query.assert_not_called()
+
+    async def test_public_domain_config_validation(self):
+        import json,os,sys
+        from ytresearch.web.config import load
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp);data=p/"data";data.mkdir()
+            for n in ("local","source","archives"): (data/n).mkdir()
+            agy=p/("agy.exe" if os.name=="nt" else "agy");agy.write_bytes(b"synthetic")
+            raw={"data":str(data),"engine":str(p),"python":sys.executable,"agy":str(agy),
+                 "owner":"owner","origin":"https://ytr.example.com","access_mode":"public_domain"}
+            f=p/"web.toml"
+            def load_with(**kw):
+                f.write_text("\n".join(k+" = "+json.dumps(v) for k,v in {**raw,**kw}.items()),encoding="utf-8")
+                return load(f)
+            self.assertEqual(load_with().access_mode,"public_domain")
+            for origin in ("http://ytr.example.com","https://127.0.0.1","https://ytr.example.com:8443",
+                           "https://ytr.example.com/path","https://user"+"@"+"ytr.example.com","https://ytr.example.ts.net"):
+                with self.assertRaises(ValueError): load_with(origin=origin)
+            with self.assertRaises(ValueError): load_with(acceptance_video_id="Tst00000001")
+            with self.assertRaises(ValueError): load_with(access_mode="none")
+
+    async def test_real_unix_socket_with_inherited_fd(self):
+        import json,os,socket,subprocess,sys,asyncio
+        if sys.platform!="linux":
+            self.skipTest("Linux inherited Unix socket contract")
+        from pathlib import Path
+        # Launch only the Web app, never the worker or provider process.
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp);data=p/"data";data.mkdir()
+            for n in ("local","source","archives"): (data/n).mkdir()
+            agy=p/"agy";agy.write_bytes(b"synthetic-not-executable")
+            settings=p/"web.toml"
+            raw={"data":str(data),"engine":str(p),"python":sys.executable,"agy":str(agy),
+                 "owner":"owner","origin":"https://ytr.example.com","access_mode":"public_domain"}
+            settings.write_text("\n".join(k+" = "+json.dumps(v) for k,v in raw.items()),encoding="utf-8")
+            secret="b"*64
+            env=dict(os.environ,YTR_WEB_CONFIG=str(settings),YTR_PROXY_SECRET=secret,
+                     PYTHONDONTWRITEBYTECODE="1")
+            with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as listener:
+                listener.bind(str(p/"web.sock"));listener.listen(8)
+                proc=subprocess.Popen([sys.executable,"-B","-m","uvicorn",
+                    "ytresearch.web.app:create_app","--factory","--fd",str(listener.fileno()),
+                    "--no-proxy-headers","--no-access-log"],pass_fds=(listener.fileno(),),
+                    cwd=Path(__file__).resolve().parents[1],env=env,stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL)
+                try:
+                    import httpx
+                    async with httpx.AsyncClient(transport=httpx.AsyncHTTPTransport(uds=str(p/"web.sock")),
+                                                 base_url="http://ytr.example.com",timeout=1) as c:
+                        for _ in range(30):
+                            self.assertIsNone(proc.poll(),"Web process exited")
+                            try:
+                                r=await c.get("/api/v1/health")
+                                break
+                            except httpx.TransportError:
+                                await asyncio.sleep(.1)
+                        else:
+                            self.fail("Unix socket Web process did not respond")
+                        self.assertEqual(r.status_code,403)
+                        good={"X-YTR-Owner":"owner","X-YTR-Proxy-Secret":secret}
+                        self.assertEqual((await c.get("/api/v1/health",headers=good)).status_code,200)
+                finally:
+                    proc.terminate()
+                    try: proc.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        proc.kill();proc.wait(timeout=5)

@@ -1,0 +1,31 @@
+[Unit]
+Description=YTR single bounded worker
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=simple
+User=ytr
+Group=ytr
+WorkingDirectory=/srv/ytr/app
+Environment=HOME=/var/lib/ytr
+Environment=PATH=/var/lib/ytr/.local/bin:/var/lib/ytr/.deno/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=AGY_CLI_DISABLE_AUTO_UPDATE=true
+Environment=YTR_WEB_CONFIG=/etc/ytr/web.toml
+Environment=GIT_CONFIG_COUNT=2
+Environment=GIT_CONFIG_KEY_0=safe.directory
+Environment=GIT_CONFIG_VALUE_0=/srv/ytr/app
+Environment=GIT_CONFIG_KEY_1=safe.directory
+Environment=GIT_CONFIG_VALUE_1=/srv/ytr/engine
+ExecStart=/srv/ytr/environments/web/bin/python -B -m ytresearch.web.worker
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/ytr/data /var/lib/ytr
+UMask=0077
+KillMode=control-group
+Restart=on-failure
+RestartSec=5
+[Install]
+WantedBy=multi-user.target
