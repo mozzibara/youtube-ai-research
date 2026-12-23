@@ -10826,3 +10826,8 @@ synthetic FFmpeg flag checks, actual DB/archive retirement and refusal
 tests, and installer plan check. No actual server, source deletion,
 network acquisition or model request performed during development.
 CI and independent merge acceptance pending; CI459 frozen, release HOLD.
+
+Pre-CI review: retirement additionally checks durable exact one-chunk
+approval at removal time; regression covers package failure and an
+interrupted second unlink (first deletion intent preserved; no replay),
+low-memory config limits and headroom rejection. No actual media removed.

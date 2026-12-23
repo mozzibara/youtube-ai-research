@@ -135,6 +135,13 @@ def retire(cfg,store,web_key,key,directory,result):
          and row["ytr_job_id"]==key and row["attempts"]==row["frames"]==1
          and row["error"] is None and row["plan_sha256"]==b.digest(b.json_bytes(row["plan"])),
          "RETENTION_RESULT_NOT_COMMITTED")
+    # The original authorization must still bind the exact consumed plan.
+    with store.tx() as conn:
+        approval=conn.execute("SELECT plan_sha256,indices,attempt_limit FROM approvals WHERE job_id=?",
+                              (web_key,)).fetchone()
+        need(approval is not None and approval["plan_sha256"]==row["plan_sha256"]
+             and b.parse_json(approval["indices"].encode("utf-8"))==[1]
+             and approval["attempt_limit"]==1,"RETENTION_APPROVAL_CHANGED")
     base,job,c,acq,expected=identity(cfg,key)
     expected["plan_sha256"]=row["plan_sha256"]
     own=read(cfg.root,base/"retention-ownership.json")

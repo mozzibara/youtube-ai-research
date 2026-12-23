@@ -153,3 +153,61 @@ class RetentionTests(unittest.TestCase):
         self.assertFalse(c.low_memory)
         self.assertEqual((c.execution_pin,c.execution_tree),(PIN,TREE))
         self.assertEqual((self.cfg.execution_pin,self.cfg.execution_tree),("a"*40,"b"*40))
+
+    def test_packaging_failure_never_retires_media(self):
+        with patch("ytresearch.web.worker.archive.package",side_effect=ValueError("ZIP failure")):
+            with self.assertRaisesRegex(ValueError,"ZIP failure"):
+                self.finish()
+        self.assertTrue(self.source.exists())
+        self.assertTrue(self.chunk.exists())
+        self.assertIsNone(self.store.get(self.web_key)["result"])
+        self.assertFalse((self.cfg.root/self.base/"retention-intent.json").exists())
+
+    def test_interruption_after_first_unlink_preserves_remaining_media(self):
+        original=Path.unlink
+        def fail(p,*args,**kwargs):
+            if p==self.chunk:
+                raise OSError("synthetic second unlink failure")
+            return original(p,*args,**kwargs)
+        with patch.object(Path,"unlink",fail):
+            self.finish()
+        row=self.store.get(self.web_key)
+        self.assertIsNotNone(row["result"])
+        self.assertFalse(self.source.exists())
+        self.assertTrue(self.chunk.exists())
+        self.assertTrue((self.cfg.root/self.base/"retention-intent.json").exists())
+        self.assertFalse((self.cfg.root/self.base/"retention-result.json").exists())
+        with self.assertRaisesRegex(ValueError,"RETENTION_ALREADY_CONSUMED"):
+            m.retire(self.cfg,self.store,self.web_key,self.key,self.directory,row["result"])
+        self.assertTrue(self.chunk.exists())
+        self.assertEqual(archive.package(self.cfg.root,self.directory,self.key,self.cfg.archives),
+                         row["result"]["export"])
+
+    def test_low_memory_configuration_bounds_and_headroom(self):
+        import json
+        import sys
+        from ytresearch.web.config import load
+        if sys.platform!="linux":
+            self.skipTest("Linux profile")
+        agy=self.cfg.data/"agy"
+        agy.write_bytes(b"synthetic")
+        settings=self.cfg.data/"test.toml"
+        fields={"data":str(self.cfg.data),"engine":str(self.cfg.engine),"python":sys.executable,
+                "agy":str(agy),"owner":"owner","origin":"https://ytr.example.com",
+                "access_mode":"public_domain","runtime_profile":"low_memory_v1",
+                "media_retention":"export_only","engine_pin":"a"*40,"engine_tree":"b"*40,
+                "max_duration_s":300,"max_attempts":1,"queue_limit":1}
+        def config(**kw):
+            settings.write_text("\n".join(k+" = "+json.dumps(v) for k,v in {**fields,**kw}.items()))
+            return load(settings)
+        self.assertTrue(config().low_memory)
+        for invalid in ({"max_attempts":2},{"max_duration_s":301},{"queue_limit":2},
+                        {"media_retention":"retain"},{"engine_pin":PIN},{"engine_tree":""}):
+            with self.assertRaisesRegex(ValueError,"INVALID_LOW_MEMORY_PROFILE"):
+                config(**invalid)
+        e=Engine(config())
+        with patch.object(Path,"read_text",return_value="MemAvailable: 100 kB\nSwapFree: 200 kB\nSwapTotal: 4194300 kB\n"):
+            with self.assertRaisesRegex(ValueError,"LOW_MEMORY_HEADROOM_BLOCKED"):
+                e.low_resource_guard()
+        with patch.object(Path,"read_text",return_value="MemAvailable: 524288 kB\nSwapFree: 2097152 kB\nSwapTotal: 4194300 kB\n"):
+            e.low_resource_guard()
