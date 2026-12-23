@@ -48,6 +48,12 @@ class PublicSnapshotAuditTests(unittest.TestCase):
         email = "operator" + "@" + "nonexample.invalid"
         self.assertIn("NON_EXAMPLE_EMAIL", scan_record("tests/fixture.py", email))
 
+    def test_web_exact_paths_not_broad_static_allowlist(self):
+        self.assertEqual(scan_record("ytresearch/web/static/app.css","body {}"),[])
+        self.assertIn("NON_ALLOWLISTED_FILE",scan_record("ytresearch/web/static/private.json","{}"))
+        self.assertIn("NON_EXAMPLE_EMAIL",scan_record("ytresearch/web/templates/job.html","x"+"@"+"notexample.invalid"))
+        self.assertEqual(scan_record("scripts/install-ytr.ps1","Write-Host 'Plan'"),[])
+
 
 if __name__ == "__main__":
     unittest.main()

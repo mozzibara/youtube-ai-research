@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block body %}
+<h1>영상 연구</h1><section><h2>AGY 할당량</h2><p id="health">설정 확인 중</p><div id="quota"></div><button id="refresh" type="button">사용량 조회</button></section>
+<section><h2>새 영상</h2><form id="submit"><label for="url">YouTube URL</label><input id="url" type="url" required maxlength="2048" placeholder="https://www.youtube.com/…">
+<label class="check"><input id="consent" type="checkbox" required>영상 접근·다운로드 권한 확인 및 준비 동의</label>
+<p>최대 1080p · 30분 · 신규 청크 최대 6개 · OCR/ASR OFF</p><button type="submit">영상 준비</button></form></section>
+<section><h2>현재 및 최근 작업</h2><div id="jobs"></div></section>
+{% endblock %}

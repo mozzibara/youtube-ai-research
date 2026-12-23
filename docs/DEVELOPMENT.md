@@ -10464,3 +10464,133 @@ Linux native capture or private PC/mobile access proof. No server
 deployment/installation or new actual model operations authorized.
 Owner requested offline WP01-WP03 implementation in same repository.
 Keep frozen extraction engine and optional runtime inputs unchanged.
+
+### 2026-12-23 — integrated Web V1 offline implementation candidate
+
+Gate 0 reference observation committed separately on Main. Implemented
+optional ytresearch/web package with config, CLI adapter, SQLite five-table
+queue and immutable approval, one independent worker, observed quota
+parser, ordinary manual-export/ZIP validation and three HTML views,
+twelve REST endpoints, same-origin/owner access and safe text previews.
+Engine CI429 pin/tree verified at use; no extraction source modification.
+Exact per-chunk media/prompt binding, separate download/AGY consent,
+metadata duration checks, held/existing job detection, no replay,
+quota refresh and guard before dispatch. No precise quota-cost forecast;
+positive quota does not guarantee completion. Global hold after uncertain
+interruption or dispatch; no web reset. Valid completed chunks may be
+exported when quota blocks subsequent unattempted chunks. Existing
+validated ordinary export reused without new engine execution; no ASR
+projection or OCR in Web. Manifest/registered bytes/response binding/CRC
+and separate ZIP no-clobber publication. Raw usage not stored in public
+Git; runtime retains normalized fields, raw digest and size only.
+Comparison requires same-account attestation, group/window/reset match;
+missing reset, noncomparable or unavailable observations UNKNOWN.
+
+Implemented Windows install-ytr.ps1 base default with independent Web,
+ASR, OCR and PlanOnly; isolated Web dependencies, ASR exact previously
+distributed script wrapper (actual local file SHA-256 independently
+matched README, wrapper needs that file), OCR exact R01 assets/wheels
+and locked no-index venv reconstruction wrapper. No model inference or
+service start. Optional OCR assets not supplied/verified, actual clean
+Windows installation and target Linux deployment untested. ASR explicit
+preparation may load model for compatibility, not transcribe. Web
+dependency top-level versions selected from locally available compatible
+package versions; full resolver/CI validation pending. No optional OCR/ASR
+dependencies in base or CI. Existing launcher archive retained byte for
+byte. Narrow public source allowlist and existing CI optional Web tests;
+historical PR31 checker unchanged. New unit tests for usage, queue,
+engine gate, archive, worker, API and installer static/embedded syntax.
+No new actual provider or media operation; CI results pending independent
+verification. GATE_0_HOST_AND_WORKER_PENDING; LIVE_EXECUTION_DISABLED;
+IMPLEMENTATION_CANDIDATE_PENDING_CI; RELEASE_HOLD.
+
+CI453 run 51251991834: public-source-audit failed before unit tests;
+one NON_EXAMPLE_EMAIL in the new negative test fixture itself.
+Construct the synthetic forbidden email at test runtime (as existing
+negative tests do). Do not weaken the public checker or change the
+expected rejection. No engine/runtime code change for this correction.
+Full replacement CI pending.
+
+### 2026-12-23 — CI454 independent regression review and minimal Windows path correction
+
+CI454 run 51252406196 attempt 1, PR39 head
+b2730574e43f0973cf314ade86925f3af9a8420a; actual checkout
+26b34cb8f0d59ddf62127ac4f3419168f9c46b77, identical tree
+d5c8c2ea83b41248f8d28c2ff8f69d80ff6a74e5. Overall FAILURE.
+Public audit job 158314698667 PASS, 229 files, 0 violations;
+historical PR31 conditional skipped (not counted as pass).
+Windows job 158314936043: 994 tests, 1 error, 0 failures/skips,
+1029.044 s, all other tests successful; native structural checks 9/9,
+11 evidence groups, raw unit_suite null, FAILED_OR_UNKNOWN.
+Ubuntu job 158314936131: 984 passed, 10 expected skips of 994,
+228.719 s, no errors/failures, all WP4/WP5/5E/5F/5D steps passed.
+Raw Acceptance JSON SHA-256 independently recalculated, exact log matches:
+Windows d4e97c28e0de3446a361e9f087ca457dbf87398a870ec3afdb4fdac65f0fa54b
+Ubuntu 5ccf6b5d5162fc4cc0fa79cc1315ebb2e209c7e1f6ed29b18344fd0793828525.
+Both run/attempt/head/checkout bindings match, platform evidence complete,
+model_requests=0, live authorization false, provider UNKNOWN, release HOLD.
+No full-CI acceptance on a failing workflow, no Main merge.
+
+Single error: test_web_archive exact_manifest_and_no_clobber,
+archive.verify relative_to(root) mixed Windows short TEMP ancestor and
+canonical long root. Canonicalize both paths using existing safe_root
+(which rejects traversal, links/reparse points and Git runtime paths
+before resolution), then enforce containment with safe_path. Apply same
+canonical paths throughout package including ZIP writes and timeline read.
+Preserve manifest/CRC/digest and atomic no-clobber checks. Extend regression
+for both mixed spellings, outside root, traversal and link rejection
+(mock reparse predicate only when directory symlink creation unavailable).
+No core engine, launcher, dependency, policy, API or unrelated changes.
+Replacement CI pending; no actual server operation or model inference.
+
+### 2026-12-23 — CI455 independent acceptance and final offline merge review
+
+CI455 run 51257343114 attempt 1, PR39 head
+6fc7ee0f64984dfa72c72d0add3742482348ac8c, checkout
+45edd6c64571d8a6ddeb2b73c3be937ee2c87f18, identical tree
+8d16f2e3699ce12d892def11d251631b94b493bd. Overall SUCCESS.
+Public audit job 158330864360 PASS, 229 files, zero violations.
+Windows job 158331000274: 995/995 PASS, 1039.738 s.
+Ubuntu job 158331000192: 985/995 PASS, 10 expected Windows-only
+skips, 142.858 s. Zero errors/failures on both; all 15 new Web and
+installer/public allowlist tests passed including prior ZIP path
+failure and link rejection. All WP4/WP5/5D/5E/5F steps PASS.
+Historical PR31-specific scope step skipped, not counted as pass.
+Acceptance raw JSON digest independently recomputed, exact log matches:
+Windows 274cc4199fef88109f2f924feb03341ce1ff7a147f4f4c3a241f96ec5efa5d56
+Ubuntu d79772abd486d3b293526fce432d3ffb23368eb204b0238f81bfa60d8d317120.
+Both exact run/head/checkout/attempt bindings and required platform
+evidence verified; Windows nine checks and eleven evidence groups,
+Ubuntu journal_process_kill. Raw UNIT_SUITE_PASS_ONLY /
+PENDING_EXACT_FULL_CI reconciled externally against successful workflow.
+model_requests=0, provider UNKNOWN, actual transport BLOCKED, live false,
+release HOLD. CI455 regression accepted for its exact tree.
+
+Final merge review: 33 changed paths versus Main within integrated
+scope, zero core engine changes, no prior baseline rebind. Found same
+proven Windows alias mismatch at config.load: it called safe_root for
+validation but discarded canonical data path. Existing-job lookup
+and report/transcript preview subsequently compare safe_path outputs
+against the original raw root. Minimal fix retains safe_root result
+at config load; no relaxation of original path checks. One offline
+synthetic end-to-end regression exercises real config, existing
+Export lookup, worker reuse, ZIP publication, preview/download API,
+and tamper refusal without subprocess/model/network calls. Do not
+claim target-server acceptance from this test. Replacement exact
+full CI required before merge; PR39 remains open. No other product
+features or engine changes in this review.
+
+Minimum remaining path: replacement CI and explicit owner merge
+acceptance, then actual HomeLab host and target worker Gate 0,
+choose supported platform, verify account/Carbon quota mapping,
+credits OFF, native CLI, resources, private Tailscale, install only
+base/Web, persist private roots and config, test service restart and
+reuse existing large ZIP before any new model call. One separately
+owner-authorized bounded new video for remaining operational ACs;
+no retry, OCR or ASR. Optional R01 assets still not supplied; ASR
+external verified script remains optional, neither blocks AGY Web V1.
+No separate deployment framework, automatic recovery of consumed
+attempts, or quality experiment. Service manager config on selected
+platform is part of WP04, not a new extraction development package.
+Live flags stay OFF until target prerequisites and separate bounded
+authorization; release HOLD unchanged.

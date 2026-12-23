@@ -72,3 +72,9 @@ window_diagnostics*.json
 agy-blind-*/
 agy_blind_private/
 answer.json
+
+# Personal Web runtime/configuration (never track actual settings)
+config/web.toml
+.venv-web/
+web.sqlite3-*
+worker.lock

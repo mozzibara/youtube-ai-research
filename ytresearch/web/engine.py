@@ -1,0 +1,264 @@
+"""Adapter for the frozen CI429 CLI. No direct provider transport."""
+import json
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+from urllib.parse import parse_qs, urlsplit
+from ytresearch import research_batch as b
+from .config import PIN, TREE
+from . import archive
+
+HELD = {"513a9abcca1a04eadc94c679550fe5eed93c36c38859915ffd7f6951c311a201",
+        "4573093b5bb1949ea98b54d87093a9a26b7f84b37d40bfc5ecbc96c37d990e4b"}
+HEX = re.compile(r"[0-9a-f]{64}\Z")
+VID = re.compile(r"[A-Za-z0-9_-]{11}\Z")
+
+def normalize(url):
+    if not isinstance(url, str) or not 1 <= len(url) <= 2048:
+        raise ValueError("UNSUPPORTED_URL")
+    u = urlsplit(url.strip())
+    if (u.scheme != "https" or u.username or u.password or u.port
+            or u.hostname not in ("youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be")):
+        raise ValueError("UNSUPPORTED_URL")
+    q = parse_qs(u.query, keep_blank_values=True)
+    if "list" in q:
+        raise ValueError("PLAYLIST_NOT_SUPPORTED")
+    if u.hostname == "youtu.be":
+        v = u.path.removeprefix("/")
+    elif u.path == "/watch":
+        v = q.get("v", [""])[0] if len(q.get("v", [])) == 1 else ""
+    elif u.path.startswith("/shorts/"):
+        v = u.path.removeprefix("/shorts/")
+    else:
+        raise ValueError("UNSUPPORTED_URL")
+    if not VID.fullmatch(v):
+        raise ValueError("UNSUPPORTED_VIDEO_ID")
+    return v, "https://www.youtube.com/watch?v=" + v
+
+# Execute inspection in the pinned code, not the Web interpreter.
+INSPECT = """
+import json,sys
+sys.path.insert(0,sys.argv[1])
+from ytresearch import av_product as p,av_source as s,research_batch as b
+root,base,job,chunks=p.manual_load(sys.argv[2],sys.argv[4])
+s.recheck(sys.argv[3],job["source"])
+state=p.manual_status(root,sys.argv[4])
+for c in state["chunks"]:
+    media=b.safe_path(root,c["media"])
+    prompt=b.safe_path(root,c["prompt"])
+    raw=b.read_bytes(prompt)
+    if (b.sha(media)!=c["media_sha256"] or media.stat().st_size!=c["media_size_bytes"]
+        or b.digest(raw)!=c["prompt_sha256"]
+        or media.stat().st_size>14800000
+        or p.acp_request_upper_bytes(media,raw,media.stat().st_size)>20000000):
+        raise ValueError("CHUNK_CHANGED")
+print(json.dumps({"state":state,"source_sha256":job["source"]["visual"]["sha256"],
+                  "video_id":job["source"]["video_id"]},ensure_ascii=True))
+"""
+
+class Engine:
+    def __init__(self, cfg):
+        self.cfg = cfg
+
+    def invoke(self, args, *, timeout=30):
+        # No shell, no user-supplied flags. Do not log raw provider output.
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1",
+                   AGY_CLI_DISABLE_AUTO_UPDATE="true", GIT_OPTIONAL_LOCKS="0")
+        cp = subprocess.run(args, cwd=self.cfg.engine, env=env, timeout=timeout,
+                            capture_output=True, check=False)
+        if cp.returncode or len(cp.stdout) > 16 * 1024 * 1024:
+            raise ValueError("ENGINE_COMMAND_FAILED")
+        return cp.stdout.decode("utf-8", "strict")
+
+    def pin(self):
+        git = shutil.which("git")
+        if not git:
+            raise ValueError("GIT_REQUIRED")
+        def run(*args):
+            return self.invoke([git, "-C", str(self.cfg.engine), *args]).strip()
+        if (run("rev-parse", "HEAD") != PIN or run("rev-parse", "HEAD^{tree}") != TREE
+                or run("status", "--porcelain", "--untracked-files=all")):
+            raise ValueError("ENGINE_PIN_OR_CLEANNESS")
+        native = shutil.which("agy")
+        if not native or Path(native).resolve() != self.cfg.agy.resolve():
+            raise ValueError("AGY_PATH_MISMATCH")
+
+    def cli(self, *args, timeout=30):
+        self.pin()
+        # Isolated imports from the selected worktree. No untrusted PYTHONPATH.
+        entry = ("import sys;sys.path.insert(0,sys.argv.pop(1));"
+                 "from runpy import run_module;run_module('ytresearch',run_name='__main__')")
+        result = json.loads(self.invoke([str(self.cfg.python), "-I", "-B", "-X", "utf8",
+                        "-c", entry, str(self.cfg.engine), *args], timeout=timeout))
+        if result["status"] in ("BLOCKED", "LOCAL_STOPPED_OR_BLOCKED"):
+            raise ValueError("ENGINE_BLOCKED")
+        return result
+
+    def inspect(self, key):
+        if not HEX.fullmatch(key):
+            raise ValueError("INVALID_JOB_ID")
+        self.pin()
+        return json.loads(self.invoke([str(self.cfg.python), "-I", "-B", "-X", "utf8",
+                    "-c", INSPECT, str(self.cfg.engine), str(self.cfg.root),
+                    str(self.cfg.source), key], timeout=120))
+
+    def existing(self, video):
+        # Never create a second identity to evade an existing attempt.
+        base = b.safe_path(self.cfg.root, "av-manual")
+        matches = []
+        if base.exists():
+            for folder in base.iterdir():
+                if not HEX.fullmatch(folder.name):
+                    raise ValueError("UNEXPECTED_JOB_PATH")
+                p = b.safe_path(self.cfg.root, folder.relative_to(self.cfg.root) / "job.json")
+                raw = b.read_bytes(p)
+                doc = b.parse_json(raw)
+                if b.digest(raw) != folder.name:
+                    raise ValueError("EXISTING_JOB_IDENTITY_CHANGED")
+                if doc["source"]["video_id"] == video:
+                    matches.append(folder)
+        if not matches:
+            return None
+        # Reuse exactly one already verified ordinary export. Other old jobs
+        # stay blocked; do not silently generate an export or replay them.
+        candidates = []
+        for folder in matches:
+            exports = b.safe_path(self.cfg.root, folder.relative_to(self.cfg.root) / "exports")
+            if exports.exists():
+                for d in exports.iterdir():
+                    if not re.fullmatch(r"[0-9a-f]{20}", d.name):
+                        raise ValueError("UNEXPECTED_EXPORT_PATH")
+                    try:
+                        archive.verify(self.cfg.root, d, folder.name)
+                    except (ValueError, KeyError, OSError):
+                        continue
+                    candidates.append((folder.name, d))
+        if len(candidates) != 1:
+            raise ValueError("EXISTING_JOB_REVIEW_REQUIRED")
+        return candidates[0]
+
+    def prepare(self, video, url):
+        if normalize(url) != (video, url):
+            raise ValueError("URL_CHANGED")
+        prior = self.existing(video)
+        if prior:
+            return {"existing": prior}
+        self.cfg.require_live()
+        self.pin()
+        # Gate 0 must accept the host. Explicit user URL submission authorizes
+        # metadata query and download only; no AGY dispatch here.
+        metadata = json.loads(self.invoke([str(self.cfg.python), "-I", "-B", "-m", "yt_dlp",
+            "--ignore-config", "--no-cache-dir", "--no-playlist", "--skip-download",
+            "--dump-single-json", "--no-warnings", "--socket-timeout", "30", url], timeout=90))
+        duration = metadata.get("duration")
+        if (metadata.get("id") != video or metadata.get("extractor_key") != "Youtube"
+                or metadata.get("live_status") != "not_live"
+                or metadata.get("_type", "video") != "video"
+                or type(duration) not in (int, float) or not math.isfinite(duration)
+                or not 0 < duration <= self.cfg.max_duration_s):
+            raise ValueError("VIDEO_METADATA_BLOCKED")
+        # Check both source and result filesystems independently.
+        for root in (self.cfg.root, self.cfg.source, self.cfg.archives):
+            if shutil.disk_usage(root).free < 20 * 1024**3:
+                raise ValueError("DISK_SPACE_BLOCKED")
+        args = ["extract-video", url, "--agy-manual", "--root", str(self.cfg.root),
+                "--source-root", str(self.cfg.source)]
+        result = self.cli(*args, timeout=14400)
+        if result["status"] == "ACQUISITION_PLANNED_NO_NETWORK":
+            key = result["acquisition_key"]
+            if not HEX.fullmatch(key) or result["plan"]["video_id"] != video:
+                raise ValueError("ACQUISITION_PLAN_CHANGED")
+            result = self.cli(*args, "--acquisition-key", key, "--confirm-download", timeout=14400)
+        key = result["job_id"]
+        if key in HELD:
+            raise ValueError("HISTORICAL_JOB_HOLD")
+        plan = self.plan(key, video)
+        return {"plan": plan, "plan_sha256": b.digest(b.json_bytes(plan))}
+
+    def plan(self, key, video):
+        if key in HELD:
+            raise ValueError("HISTORICAL_JOB_HOLD")
+        checked = self.inspect(key)
+        state = checked["state"]
+        chunks = state["chunks"]
+        if (checked["video_id"] != video or state["status"] == "MANUAL_PAUSED"
+                or not 0 < state["duration_ms"] <= self.cfg.max_duration_s * 1000
+                or not 1 <= len(chunks) <= self.cfg.max_attempts
+                or any(c["state"] != "MISSING" or c["acp_attempt_exists"]
+                       or c["format_recovery"] for c in chunks)):
+            raise ValueError("PREPARED_JOB_REVIEW_REQUIRED")
+        return {"job_id": key, "video_id": video, "source_sha256": checked["source_sha256"],
+                "pin": PIN, "tree": TREE, "duration_ms": state["duration_ms"],
+                "model_requested": "Carbon", "effort_requested": "High",
+                "paid_credits_off_required": True,
+                "indices": [c["index"] for c in chunks],
+                "chunks": [self.binding(c) for c in chunks]}
+
+    @staticmethod
+    def binding(c):
+        return {k: c[k] for k in ("index","start_ms","end_ms","media_sha256",
+                                  "media_size_bytes","prompt_sha256","acp_request_upper_bytes")}
+
+    def check_next(self, plan, index, completed):
+        self.cfg.require_live()
+        checked = self.inspect(plan["job_id"])
+        state = checked["state"]
+        if (checked["source_sha256"] != plan["source_sha256"] or checked["video_id"] != plan["video_id"]
+                or state["status"] == "MANUAL_PAUSED"
+                or state["duration_ms"] != plan["duration_ms"]
+                or [self.binding(c) for c in state["chunks"]] != plan["chunks"]
+                or plan["pin"] != PIN or plan["tree"] != TREE):
+            raise ValueError("APPROVED_PLAN_CHANGED")
+        for c in state["chunks"]:
+            if c["index"] in completed:
+                if not self.captured(plan["job_id"], c):
+                    raise ValueError("CAPTURE_CHANGED")
+            elif c["state"] != "MISSING" or c["acp_attempt_exists"] or c["format_recovery"]:
+                raise ValueError("ATTEMPT_EXISTS_OR_INVALID")
+        if index not in plan["indices"] or index in completed:
+            raise ValueError("CHUNK_NOT_APPROVED")
+
+    def captured(self, key, c):
+        if (c["state"] not in ("PARTIAL","COMPLETE") or not c["acp_attempt_exists"]
+                or c["format_recovery"] or not c["response_sha256"]):
+            return False
+        path = b.safe_path(self.cfg.root, Path("av-manual") / key / "acp"
+                           / ("%04d" % c["index"]) / "capture.json")
+        cap = b.parse_json(b.read_bytes(path))
+        return (cap["status"] == "CAPTURED" and cap["response_state"] == c["state"]
+                and cap["response_sha256"] == c["response_sha256"]
+                and cap["prompt_frame_written"] is True and cap["owned_child_stopped"] is True
+                and cap.get("format_recovery") is None)
+
+    def run(self, plan, index, completed, *, quota_guard):
+        self.check_next(plan, index, completed)
+        quota_guard()
+        result = self.cli("extract-resume", plan["job_id"], "--root", str(self.cfg.root),
+                          "--source-root", str(self.cfg.source), "--agy-auto",
+                          "--chunk-index", str(index), "--max-chunks", "1", timeout=2100)
+        c = next(x for x in result["chunks"] if x["index"] == index)
+        if (len(result["acp_attempts"]) != 1 or result["program_prompt_send_attempts"] != 1
+                or result["program_prompt_frames_written"] != 1 or not self.captured(plan["job_id"], c)):
+            raise ValueError("CAPTURE_REVIEW_REQUIRED")
+        return 1
+
+    def export(self, key, completed):
+        self.cfg.require_live()
+        state = self.inspect(key)["state"]
+        if (not completed or any(
+                not self.captured(key,c) if c["index"] in completed else
+                (c["state"]!="MISSING" or c["acp_attempt_exists"])
+                for c in state["chunks"])):
+            raise ValueError("NO_VALID_CAPTURE_OR_UNCERTAIN_ATTEMPT")
+        result = self.cli("extract-export", key, "--root", str(self.cfg.root),
+                          "--source-root", str(self.cfg.source), timeout=3600)
+        if result["job_id"] != key:
+            raise ValueError("EXPORT_JOB_CHANGED")
+        out = Path(result["output_path"])
+        expected = b.safe_path(self.cfg.root, Path("av-manual") / key / "exports" / out.name)
+        if out.resolve() != expected.resolve():
+            raise ValueError("EXPORT_PATH_CHANGED")
+        return expected

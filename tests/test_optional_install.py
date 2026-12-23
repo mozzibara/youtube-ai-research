@@ -1,0 +1,35 @@
+import ast
+from pathlib import Path
+import shutil
+import subprocess
+import unittest
+
+ROOT=Path(__file__).resolve().parents[1]
+
+class OptionalInstallTests(unittest.TestCase):
+    def test_default_has_no_optional_dependencies(self):
+        base=(ROOT/"requirements-multimodal.txt").read_text()
+        self.assertFalse(any(x in base.lower() for x in ("paddle","whisper","fastapi","uvicorn","jinja2")))
+        web=(ROOT/"requirements-web.txt").read_text()
+        self.assertNotIn("requirements-multimodal",web)
+        self.assertNotIn("whisper",web)
+        self.assertNotIn("paddle",web)
+
+    def test_wrappers_static_and_embedded_python(self):
+        script=(ROOT/"scripts/install-ytr.ps1").read_text()
+        self.assertIn("[switch]$Web, [switch]$ASR, [switch]$OCR",script)
+        self.assertIn("PLAN_ONLY_NO_INSTALL",script)
+        self.assertIn("Read-Host",script)
+        asr=(ROOT/"scripts/setup-asr.ps1").read_text()
+        self.assertIn("3c1e4d471b94d2caed6e1a4ac847fd9649e348646106e9530f8aae730c3eae8b",asr)
+        ocr=(ROOT/"scripts/setup-ocr.ps1").read_text()
+        ast.parse(ocr.split("$Prepare=@'\\n".replace("\\n","\n"),1)[1].split("\n'@",1)[0])
+        self.assertIn("--require-hashes",ocr)
+        self.assertIn("--no-index",ocr)
+        if shutil.which("pwsh"):
+            # Parse scripts only; do not execute installers.
+            cmd="$e=$null;$t=$null;[System.Management.Automation.Language.Parser]::ParseFile($args[0],[ref]$t,[ref]$e)|Out-Null;if($e.Count){exit 1}"
+            for name in ("install-ytr.ps1","setup-asr.ps1","setup-ocr.ps1"):
+                # No invocation of user scripts. Avoid host-specific CLI quoting.
+                code=cmd.replace("$args[0]","'"+str(ROOT/"scripts"/name).replace("'","''")+"'")
+                subprocess.run(["pwsh","-NoProfile","-NonInteractive","-Command",code],check=True,timeout=30)
