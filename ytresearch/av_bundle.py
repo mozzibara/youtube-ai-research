@@ -446,6 +446,24 @@ def manual_gap_supplement(root,base,local_root,local_job,doc,results,source_root
             "gap_evidence":selection,"raw_outputs":raw_outputs},new_predictions
 
 
+class _SequentialArtifacts:
+    """Ordinary export sink: immutable bytes on disk, only metadata retained."""
+    def __init__(self,root,target):
+        self.root,self.target=root,target
+        self.entries={}
+
+    def __setitem__(self,name,raw):
+        s.need(name not in self.entries,"AV_LOW_MEMORY_DUPLICATE_ARTIFACT")
+        try:
+            b.write_once(self.root,self.target/name,raw)
+        except OSError as exc:
+            raise b.BatchError("AV_LOW_MEMORY_ARTIFACT_WRITE_FAILED") from exc
+        self.entries[name]={"sha256":b.digest(raw),"size_bytes":len(raw)}
+
+    def update(self,values):
+        for name,raw in values.items():
+            self[name]=raw
+
 def build_manual(root,base,key,job,results,*,supplement=None):
     import shutil
     import subprocess
@@ -493,7 +511,12 @@ def build_manual(root,base,key,job,results,*,supplement=None):
                 "output_path":str(b.safe_path(root,target)),
                 "quality":manifest["quality"],"model_requests":0,
                 "provider_usage":"UNKNOWN","release":"HOLD"}
-    timeline=[];speech=[];visual=[];limitations=[];images=[];files={}
+    low=job.get("runtime_profile")=="low_memory_v1"
+    if low:
+        s.need(supplement is None,"AV_LOW_MEMORY_SUPPLEMENT_DISABLED")
+        s.need(not b.safe_path(root,target).exists(),"AV_LOW_MEMORY_UNSEALED_EXPORT")
+    timeline=[];speech=[];visual=[];limitations=[];images=[]
+    files=_SequentialArtifacts(root,target) if low else {}
     visual_gaps=[];chart_label_candidates=[]
     ffmpeg=None if cached_only else shutil.which("ffmpeg")
     for chunk,state,raw,obj,error,recovery in results:
@@ -582,6 +605,8 @@ def build_manual(root,base,key,job,results,*,supplement=None):
                         images.append({"path":name,"sha256":b.digest(cp.stdout),
                                        "requested_time_ms":row["start_ms"],
                                        "actual_frame_time_verified":False})
+                    if low:
+                        del cp
                 except (OSError,subprocess.SubprocessError):
                     pass
             if row["image"] is None:
@@ -710,10 +735,18 @@ def build_manual(root,base,key,job,results,*,supplement=None):
         files[kind+".json"]=b.json_bytes([{"start_ms":r["start_ms"],"end_ms":r["end_ms"],
              "chunk":r["chunk"],"values":r["expected"][kind]} for r in visual
              if r["expected"].get(kind)])
-    for name,raw in files.items():b.write_once(root,target/name,raw)
+    if low:
+        artifacts=files.entries
+        for name,meta in artifacts.items():
+            path=b.safe_path(root,target/name)
+            s.need(path.stat().st_size==meta["size_bytes"] and b.sha(path)==meta["sha256"],
+                   "AV_LOW_MEMORY_ARTIFACT_CHANGED")
+    else:
+        for name,raw in files.items():b.write_once(root,target/name,raw)
+        artifacts={name:{"sha256":b.digest(raw),"size_bytes":len(raw)}
+                   for name,raw in files.items()}
     manifest={"schema":"av_manual_bundle_v1","export_sha256":export_key,"status":status,
-              "quality":quality,"artifacts":{name:{"sha256":b.digest(raw),"size_bytes":len(raw)}
-                                             for name,raw in files.items()}}
+              "quality":quality,"artifacts":artifacts}
     b.write_once(root,target/"manifest.json",b.json_bytes(manifest))
     return {"status":status,"job_id":key,"output_path":str(b.safe_path(root,target)),
             "quality":quality,"model_requests":0,"provider_usage":"UNKNOWN","release":"HOLD"}

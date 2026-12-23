@@ -115,9 +115,16 @@ def manual_prepare(root,source_root,doc):
     """Prepare native-size clips and prompts. No OCR, network or AGY call."""
     import shutil
     import subprocess
+    import os
     from . import av_speech as m, transcript_workflow as w
     root,source_root=b.safe_root(root),b.safe_root(source_root)
+    low=os.environ.get("YTR_ENGINE_PROFILE")=="low_memory_v1"
     s.recheck(source_root,doc)
+    if low:
+        s.need(doc["kind"]=="ACQUIRED_YOUTUBE" and doc["duration_ms"]<=300000
+               and doc["visual"]["metadata"]["height"]<=1080
+               and doc["visual"]["size_bytes"]<=512*1024**2,
+               "AV_LOW_MEMORY_SOURCE_SCOPE")
     s.need(doc["audio_status"] in ("EMBEDDED_AUDIO","NO_AUDIO_STREAM",
                                    "NO_EMBEDDED_AUDIO_OR_UNSUPPORTED_SIDECAR"),
            "AV_MANUAL_EMBEDDED_AUDIO_REQUIRED")
@@ -131,6 +138,8 @@ def manual_prepare(root,source_root,doc):
                                     "media_limit_bytes":50*1024**2}))
     job["media_policy"]=MANUAL_MEDIA_POLICY
     job["media_limit_bytes"]=MANUAL_MEDIA_LIMIT
+    if low:
+        job["runtime_profile"]="low_memory_v1"
     key=b.digest(b.json_bytes(job))
     base=manual_base(key)
     b.write_once(root,base/"job.json",b.json_bytes(job))
@@ -138,7 +147,7 @@ def manual_prepare(root,source_root,doc):
         return manual_status(root,key)
     source=b.safe_path(source_root,doc["visual"]["path"])
     old_chunks={}
-    for prior in (prior_key,old_key):
+    for prior in (() if low else (prior_key,old_key)):
         if manual_exists(root,prior) and b.safe_path(root,manual_base(prior)/"chunks.json").exists():
             _,_,_,previous=manual_load(root,prior)
             for row in previous:
@@ -168,6 +177,10 @@ def manual_prepare(root,source_root,doc):
                     "-t",str(length/1000),"-map","0:v:0","-map","0:a:0?",
                     "-c:v","libx264","-preset","fast",
                     "-fps_mode","passthrough","-c:a","aac","-b:a","192k"]
+            if low:
+                common[common.index("-i"):common.index("-i")]=["-threads","1","-filter_threads","1"]
+                pos=common.index("-c:v")+2
+                common[pos:pos]=["-threads:v","2"]
             try:
                 # Already-known oversized clips go straight to a bounded
                 # encode. Otherwise retain the original CRF15 quality if it fits.
@@ -663,6 +676,11 @@ def manual_export(root,key,*,local_visual_root=None,local_visual_job=None,
                   local_asr_model_dir=None,local_asr_evidence=None,local_asr_recovery=None,
                   local_asr_reproject=False):
     root,base,job,chunks=manual_load(root,key)
+    if job.get("runtime_profile")=="low_memory_v1":
+        s.need(not any((local_visual_root,local_visual_job,paddle_root,gap_ocr,
+                        gap_ocr_cached_only,local_asr_model_dir,local_asr_evidence,
+                        local_asr_recovery,local_asr_reproject)),
+               "AV_LOW_MEMORY_SUPPLEMENT_DISABLED")
     if (local_asr_model_dir is not None or local_asr_evidence is not None or
             local_asr_recovery is not None or local_asr_reproject is not False):
         s.need(not any((local_visual_root,local_visual_job,paddle_root,gap_ocr,gap_ocr_cached_only)),

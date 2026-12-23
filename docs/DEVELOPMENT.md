@@ -10791,3 +10791,7 @@ Decision: CI459_EXACT_OFFLINE_ACCEPTED; PR40_MAIN_MERGED;
 VPS_INSTALL_LAUNCHER_OFFLINE_BASELINE_FROZEN;
 TARGET_VPS_GATE0_PENDING; ACTUAL_PUBLIC_DEPLOYMENT_UNVERIFIED;
 LIVE_EXECUTION_NOT_AUTHORIZED; RELEASE_HOLD.
+
+### 2026-12-23 — owner approval of low-memory VPS and export-only retention
+
+Owner approved both policies. Implement on separate branch from frozen CI459 Main. No live operations authorized. See scope amendment for quality and retention gates.

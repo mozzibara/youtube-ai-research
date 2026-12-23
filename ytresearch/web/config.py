@@ -29,6 +29,22 @@ class Config:
     queue_limit: int = 10
     access_mode: str = "tailscale"
     acceptance_video_id: str = ""
+    runtime_profile: str = "standard"
+    media_retention: str = "retain"
+    engine_pin: str = ""
+    engine_tree: str = ""
+
+    @property
+    def low_memory(self):
+        return self.runtime_profile=="low_memory_v1"
+
+    @property
+    def execution_pin(self):
+        return self.engine_pin if self.low_memory else PIN
+
+    @property
+    def execution_tree(self):
+        return self.engine_tree if self.low_memory else TREE
 
     @property
     def root(self):
@@ -100,6 +116,16 @@ def load(path=None):
     if cfg.acceptance_video_id and (not re.fullmatch(r"[A-Za-z0-9_-]{11}", cfg.acceptance_video_id)
                                     or cfg.max_attempts != 1 or cfg.max_duration_s > 300):
         raise ValueError("INVALID_ACCEPTANCE_BOUND")
+    if cfg.low_memory:
+        if (os.name!="posix" or cfg.access_mode!="public_domain"
+                or cfg.media_retention!="export_only" or cfg.max_attempts!=1
+                or cfg.max_duration_s>300 or cfg.queue_limit!=1
+                or not all(re.fullmatch(r"[0-9a-f]{40}",v) for v in (cfg.engine_pin,cfg.engine_tree))
+                or cfg.engine_pin==PIN):
+            raise ValueError("INVALID_LOW_MEMORY_PROFILE")
+    elif (cfg.runtime_profile!="standard" or cfg.media_retention!="retain"
+          or cfg.engine_pin or cfg.engine_tree):
+        raise ValueError("INVALID_STANDARD_PROFILE")
     for p in (cfg.data, cfg.root, cfg.source, cfg.archives):
         b.safe_root(p)
     if not cfg.engine.is_dir() or not cfg.python.is_file() or not cfg.agy.is_file():

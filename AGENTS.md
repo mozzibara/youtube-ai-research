@@ -73,3 +73,52 @@ config/ytr.Caddyfile.example, config/ytr-fail2ban-filter.conf,
 config/ytr-fail2ban-jail.conf. Exact allowlist additions only; existing
 engine, usage, queue, worker and archive code unchanged.
 Implementation on branch, separate Main acceptance after CI.
+
+
+## Owner-approved YTR-LOW-MEMORY-PROFILE-V1 / MEDIA_RETENTION_EXPORT_ONLY_V1 (2026-12-23 KST)
+
+Optional Linux VPS profile only; 2 vCPU, OS-visible RAM >=1.5 GiB,
+configured swap >=4 GiB, existing 20 GiB free-space floor, Ubuntu 24.04
+amd64/systemd. These are admission candidates, not measured minima.
+Initial and subsequent normal low-memory operation limited to one job,
+one chunk, <=300 seconds; no implicit promotion to 30 minutes.
+1080p maximum height, 512 MiB source budget (reject, no quality downgrade),
+existing H264 fast/CRF15/VBV/two-pass, AAC 192k, prompt/model/ACP and
+image settings unchanged. Decoder 1, encoder 2, filter threads 1 only
+for low-memory preparation. Ordinary low-memory export stores each
+artifact immediately and retains metadata rather than accumulated PNGs;
+identical projection/schema, seal manifest last, preserve unsealed
+failures; no OCR/ASR supplements for low-memory job. General path unchanged.
+
+General Web/installer remains on CI429 engine pin; low-memory engine is
+a separate detached worktree of the exact independently accepted Web
+commit/tree (no self-referential pin), recorded in root-owned config and
+approved plan. CI429/445/456/459 pins, releases, old launcher, prior
+artifacts and logs immutable. Low-memory job identity includes profile.
+Do not reuse old acquisitions for low-memory deletion: require newly
+created direct acquisition and manual job under exclusive single worker,
+no cache/recovery fallback. Bind ownership to exact acquisition receipt,
+job, plan and source/chunk paths, hashes and sizes. Only after captured
+attempts stopped, all chunks valid, ordinary Export/ZIP verified and DB
+result committed, remove only newly owned direct source.mp4 and exact
+chunk MP4; check no other job reference, regular single-link service-owned
+files, no symlink/traversal, validate all before delete; immutable deletion
+intent and outcome outside export. Failed/uncertain or interrupted
+cleanup preserves evidence, never auto-replays; no historical media,
+external local files, raw evidence, PNG, Export or ZIP deletion. After
+retirement use existing archive path only; no media revalidation, fresh
+ASR/OCR, automatic download or new AGY replay. Backup excludes already
+retired MP4 but preserves all ledgers. No storage migration or automatic
+research-result deletion.
+
+Before target activation measure cgroup v2 memory/peak/swap/events,
+MemAvailable, disk and existing-service headroom; no arbitrary OOM cap.
+Explicit separate bounded live approval only after target no-inference
+quality/resource tests. Existing public HTTPS/auth/approval/quota/holds
+unchanged. Allowed modifications: AGENTS.md, docs/FINAL_SCOPE.md,
+docs/DEVELOPMENT.md, README.md, av_product.py, av_bundle.py,
+web/config.py, web/engine.py, web/worker.py, web/app.py if necessary,
+web/media_retention.py (new), scripts/ytr-vps-admin.py,
+scripts/ytr-web-worker.service, config/web.example.toml, relevant tests
+under tests/. No actual deployment, download, inference or deletion
+authorized by development approval. New branch and CI before Main merge.

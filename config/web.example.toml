@@ -18,3 +18,9 @@ queue_limit = 10
 # VPS mode: set public_domain, actual HTTPS domain and owner username.
 # The private proxy secret is injected from a restricted service environment file.
 access_mode = "tailscale"
+
+# Low-memory VPS is installed explicitly; normal defaults retain media.
+runtime_profile = "standard"
+media_retention = "retain"
+engine_pin = ""
+engine_tree = ""
