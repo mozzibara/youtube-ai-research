@@ -1,5 +1,6 @@
 """Observed AGY 1.6.0 usage envelope. No prompt or invented quota values."""
 import json
+import hashlib
 import math
 import os
 import subprocess
@@ -59,7 +60,8 @@ def parse(raw, captured_at):
             rows.append(dict(group=name, window=window, remaining_fraction=fraction,
                              reset_time=reset))
     # Never retain conversation ID, credentials, account data or arbitrary strings.
-    return dict(status="OBSERVED", captured_at=captured_at, buckets=rows)
+    return dict(status="OBSERVED", captured_at=captured_at, buckets=rows,
+                raw_sha256=hashlib.sha256(raw).hexdigest(), raw_bytes=len(raw))
 
 def query(cfg):
     # Read-only network query, separate from inference authorization.

@@ -10464,3 +10464,42 @@ Linux native capture or private PC/mobile access proof. No server
 deployment/installation or new actual model operations authorized.
 Owner requested offline WP01-WP03 implementation in same repository.
 Keep frozen extraction engine and optional runtime inputs unchanged.
+
+### 2026-12-23 — integrated Web V1 offline implementation candidate
+
+Gate 0 reference observation committed separately on Main. Implemented
+optional ytresearch/web package with config, CLI adapter, SQLite five-table
+queue and immutable approval, one independent worker, observed quota
+parser, ordinary manual-export/ZIP validation and three HTML views,
+twelve REST endpoints, same-origin/owner access and safe text previews.
+Engine CI429 pin/tree verified at use; no extraction source modification.
+Exact per-chunk media/prompt binding, separate download/AGY consent,
+metadata duration checks, held/existing job detection, no replay,
+quota refresh and guard before dispatch. No precise quota-cost forecast;
+positive quota does not guarantee completion. Global hold after uncertain
+interruption or dispatch; no web reset. Valid completed chunks may be
+exported when quota blocks subsequent unattempted chunks. Existing
+validated ordinary export reused without new engine execution; no ASR
+projection or OCR in Web. Manifest/registered bytes/response binding/CRC
+and separate ZIP no-clobber publication. Raw usage not stored in public
+Git; runtime retains normalized fields, raw digest and size only.
+Comparison requires same-account attestation, group/window/reset match;
+missing reset, noncomparable or unavailable observations UNKNOWN.
+
+Implemented Windows install-ytr.ps1 base default with independent Web,
+ASR, OCR and PlanOnly; isolated Web dependencies, ASR exact previously
+distributed script wrapper (actual local file SHA-256 independently
+matched README, wrapper needs that file), OCR exact R01 assets/wheels
+and locked no-index venv reconstruction wrapper. No model inference or
+service start. Optional OCR assets not supplied/verified, actual clean
+Windows installation and target Linux deployment untested. ASR explicit
+preparation may load model for compatibility, not transcribe. Web
+dependency top-level versions selected from locally available compatible
+package versions; full resolver/CI validation pending. No optional OCR/ASR
+dependencies in base or CI. Existing launcher archive retained byte for
+byte. Narrow public source allowlist and existing CI optional Web tests;
+historical PR31 checker unchanged. New unit tests for usage, queue,
+engine gate, archive, worker, API and installer static/embedded syntax.
+No new actual provider or media operation; CI results pending independent
+verification. GATE_0_HOST_AND_WORKER_PENDING; LIVE_EXECUTION_DISABLED;
+IMPLEMENTATION_CANDIDATE_PENDING_CI; RELEASE_HOLD.

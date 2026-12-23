@@ -14,6 +14,12 @@ MAX_MANIFEST = 16 * 1024 * 1024
 def verify(root, directory, key):
     root = b.safe_root(root)
     directory = b.safe_path(root, Path(directory).relative_to(root))
+    if not HEX.fullmatch(key) or directory.parent != b.safe_path(root,Path("av-manual")/key/"exports"):
+        raise ValueError("EXPORT_JOB_PATH")
+    job_raw=b.read_bytes(b.safe_path(root,Path("av-manual")/key/"job.json"))
+    if b.digest(job_raw)!=key:
+        raise ValueError("JOB_IDENTITY_CHANGED")
+    job=b.parse_json(job_raw)
     raw = b.read_bytes(b.safe_path(root, directory.relative_to(root) / "manifest.json"), MAX_MANIFEST)
     manifest = b.parse_json(raw)
     if manifest["schema"] != "av_manual_bundle_v1" or b.json_bytes(manifest) != raw:
@@ -49,6 +55,22 @@ def verify(root, directory, key):
             actual.add(p.relative_to(directory).as_posix())
     if actual != set(entries) | {"manifest.json"}:
         raise ValueError("UNREGISTERED_OR_MISSING_ARTIFACT")
+    if ((directory/"source.json").read_bytes()!=b.json_bytes(job["source"])
+            or (directory/"quality.json").read_bytes()!=b.json_bytes(manifest["quality"])
+            or manifest["quality"]["status"]!=manifest["status"]):
+        raise ValueError("EXPORT_SOURCE_OR_QUALITY_CHANGED")
+    expected_responses={}
+    seen=set()
+    for row in manifest["quality"]["chunks"]:
+        index=row["index"]
+        if type(index) is not int or index<=0 or index in seen:
+            raise ValueError("INVALID_RESPONSE_INDEX")
+        seen.add(index)
+        if row["response_sha256"] is not None:
+            expected_responses["responses/%04d.json"%index]=row["response_sha256"]
+    if ({n:entries[n]["sha256"] for n in entries if n.startswith("responses/")}
+            !=expected_responses):
+        raise ValueError("RESPONSE_BINDING_CHANGED")
     return manifest, b.digest(raw)
 
 def verify_zip(path, manifest, manifest_sha):

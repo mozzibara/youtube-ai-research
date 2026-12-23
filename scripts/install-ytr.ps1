@@ -5,7 +5,7 @@ param(
     [string]$BasePython = '',
     [string]$RuntimeRoot = (Join-Path $env:LOCALAPPDATA 'YTR-Runtimes'),
     [switch]$Web, [switch]$ASR, [switch]$OCR, [switch]$PlanOnly,
-    [string]$AsrPrepareScript = '',
+    [string]$AsrPrepareScript = (Join-Path $HOME 'Downloads\ytr-ci438-asr-prepare-v3.ps1'),
     [string]$OcrAssetsRoot = '',
     [string]$OcrWheelhouse = '',
     [string]$OcrRoot = (Join-Path $env:LOCALAPPDATA 'YTR-OCR'),
@@ -76,11 +76,11 @@ if (Test-Path -LiteralPath $existingBase -PathType Leaf) {
     Checked $existingBase @('-I','-B','-c','import av,PIL,yt_dlp,youtube_transcript_api')
     $enginePython = $existingBase
 } else {
-    $enginePython = Install-Env (Join-Path $RuntimeRoot 'engine') (Join-Path $Repo 'requirements-multimodal.txt') 'import av,PIL,yt_dlp,youtube_transcript_api'
+    $enginePython = Install-Env (Join-Path $Repo '.venv') (Join-Path $Repo 'requirements-multimodal.txt') 'import av,PIL,yt_dlp,youtube_transcript_api'
 }
 Write-Host "BASE_VERIFIED: $enginePython"
 if ($Web) {
-    $webPython = Install-Env (Join-Path $RuntimeRoot 'web') (Join-Path $Repo 'requirements-web.txt') 'import fastapi,uvicorn,jinja2'
+    $webPython = Install-Env (Join-Path $RuntimeRoot 'web') (Join-Path $Repo 'requirements-web.txt') 'import fastapi,uvicorn,jinja2; from importlib.metadata import version; assert version("fastapi")=="0.128.2" and version("uvicorn")=="0.48.0" and version("jinja2")=="3.1.6"'
     Write-Host "WEB_PACKAGES_VERIFIED: $webPython"
 }
 $blocked = $false

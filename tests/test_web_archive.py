@@ -9,16 +9,22 @@ class ArchiveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)/"root";root.mkdir()
             archives=Path(tmp)/"archives";archives.mkdir()
-            key="a"*64
+            job={"source":{}}
+            key=b.digest(b.json_bytes(job))
+            base=root/"av-manual"/key
+            base.mkdir(parents=True)
+            (base/"job.json").write_bytes(b.json_bytes(job))
             identity={"job_id":key,"responses":[],"projection":"all_response_gaps_planned_windows_v3"}
             eid=b.digest(b.json_bytes(identity))
-            directory=root/eid[:20];directory.mkdir()
-            files={"source.json":b"{}","quality.json":b"{}","timeline.json":b'{"events":[]}',
-                   "report.md":b"report","transcript.txt":b"transcript"}
+            directory=base/"exports"/eid[:20];directory.mkdir(parents=True)
+            status="MANUAL_EXPORT_PARTIAL_OR_REVIEW_REQUIRED"
+            quality={"chunks":[],"duration_ms":1000,"frame_images":0,"status":status}
+            files={"source.json":b.json_bytes(job["source"]),"quality.json":b.json_bytes(quality),
+                   "timeline.json":b'{"events":[]}',"report.md":b"report","transcript.txt":b"transcript"}
             for name,data in files.items(): (directory/name).write_bytes(data)
             manifest={"schema":"av_manual_bundle_v1","export_sha256":eid,
-                      "status":"MANUAL_EXPORT_PARTIAL_OR_REVIEW_REQUIRED",
-                      "quality":{"chunks":[],"duration_ms":1000,"frame_images":0},
+                      "status":status,
+                      "quality":quality,
                       "artifacts":{name:{"size_bytes":len(raw),"sha256":b.digest(raw)} for name,raw in files.items()}}
             (directory/"manifest.json").write_bytes(b.json_bytes(manifest))
             out=archive.package(root,directory,key,archives)

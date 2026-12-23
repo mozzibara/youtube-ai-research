@@ -108,7 +108,9 @@ def create_app(cfg=None, store=None, query=usage.query):
     @app.get("/api/v1/usage")
     def get_usage():
         value = store.latest_usage()
-        return {"snapshot":value, "status":"OBSERVED" if value else "UNKNOWN"}
+        age=None if not value else (usage.timestamp(usage.now())-usage.timestamp(value["captured_at"])).total_seconds()
+        return {"snapshot":value, "status":"UNKNOWN" if value is None else
+                "OBSERVED" if 0<=age<=60 else "STALE", "age_seconds":age}
 
     @app.post("/api/v1/usage/refresh")
     def refresh():

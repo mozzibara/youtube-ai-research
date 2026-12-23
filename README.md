@@ -1,5 +1,62 @@
 # YouTube AI Research
 
+
+## Optional Web V1 development candidate (not deployed)
+
+The integrated Web service lives in `ytresearch/web/` in this same repository.
+The existing extraction engine and CI429/CI445 historical execution pins remain
+unchanged. Gate 0 Windows reference usage JSON was observed; target HomeLab
+host/worker, account-to-model mapping, credits-off setting and Tailscale
+reachability remain unaccepted. Do not start the real worker or submit any
+new job until separate operating acceptance. Example config keeps every
+execution gate OFF. No public hosting.
+
+Windows selection plan (no installation):
+
+```powershell
+.\scripts\install-ytr.ps1 -PlanOnly
+.\scripts\install-ytr.ps1 -Web -PlanOnly
+.\scripts\install-ytr.ps1 -Web -ASR -OCR -PlanOnly
+```
+
+After separate installation approval, remove PlanOnly and confirm INSTALL.
+Base is always selected; Web/ASR/OCR are independent opt-ins. Base .venv
+is reused or created; Web is isolated under LOCALAPPDATA/YTR-Runtimes/web.
+ASR requires the exact previously distributed preparation script in Downloads
+(or -AsrPrepareScript), SHA-256
+3c1e4d471b94d2caed6e1a4ac847fd9649e348646106e9530f8aae730c3eae8b.
+Its explicit model preparation can perform a local model-load compatibility
+check but no transcription. OCR requires -OcrAssetsRoot and -OcrWheelhouse
+with the verified original R01 files and locked wheels; it reconstructs
+an isolated Windows Python 3.12.10 runtime, never downloads substitute
+models. Missing optional material is a blocked profile, not a claim of
+success. No optional dependency or service is started by base installation.
+Actual fresh-PC installation has not yet been tested.
+
+After Gate 0 and separate owner acceptance: use one Git clone and an
+independent detached worktree of the CI429 pin as the engine. Set private
+absolute paths and verified owner/origin in a copy of config/web.example.toml
+outside all Git worktrees; create the private data/local/source/archives
+directories and keep them out of Git. Use the existing base interpreter for
+the engine, the optional Web interpreter for the server. Future process
+entrypoints (not deployment authorization):
+`python -m uvicorn ytresearch.web.app:create_app --factory --host 127.0.0.1 --port 8000 --no-proxy-headers`
+and `python -m ytresearch.web.worker` with YTR_WEB_CONFIG set. The worker
+refuses to start while Gate 0 and operation attestations are false.
+Require Tailscale Serve owner identity and actual PC/mobile reachability;
+do not expose port 8000 publicly. No concurrent CLI/Web operation against
+the same runtime roots or provider account. Never switch a running Web
+checkout to a historical launcher pin.
+
+The dashboard, history and job-detail views support bounded explicit
+approval, quota snapshots, verified ZIP download and text previews.
+An uncertain interrupted/dispatch attempt creates a review-required global
+hold; no automatic reset/replay. Quota display is observed account-level
+remaining fraction; missing reset or unverified comparison is UNKNOWN.
+Actual per-job provider consumption, internal model calls and content
+accuracy are not inferred. Web V1 OCR/ASR execution is OFF.
+
+---
 ## 최종 사용자 운영 매뉴얼 V1.1 — 2026-12-23 KST
 
 이 절은 아래의 과거 운영 안내보다 우선한다. 기존 안내, Launcher 원문 및
