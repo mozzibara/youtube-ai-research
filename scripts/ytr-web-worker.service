@@ -12,6 +12,11 @@ Environment=PATH=/var/lib/ytr/.local/bin:/var/lib/ytr/.deno/bin:/usr/local/bin:/
 Environment=PYTHONDONTWRITEBYTECODE=1
 Environment=AGY_CLI_DISABLE_AUTO_UPDATE=true
 Environment=YTR_WEB_CONFIG=/etc/ytr/web.toml
+Environment=GIT_CONFIG_COUNT=2
+Environment=GIT_CONFIG_KEY_0=safe.directory
+Environment=GIT_CONFIG_VALUE_0=/srv/ytr/app
+Environment=GIT_CONFIG_KEY_1=safe.directory
+Environment=GIT_CONFIG_VALUE_1=/srv/ytr/engine
 ExecStart=/srv/ytr/environments/web/bin/python -B -m ytresearch.web.worker
 NoNewPrivileges=true
 PrivateTmp=true

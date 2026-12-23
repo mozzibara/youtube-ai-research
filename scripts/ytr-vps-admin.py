@@ -59,7 +59,9 @@ def run(*args, capture=False, input_text=None, timeout=None, cwd=None, check=Tru
 def user(*args, capture=False, input_text=None, timeout=None):
     return run("runuser","-u","ytr","--","env","-i","HOME="+str(HOME),
                "PATH="+PATH,"PYTHONDONTWRITEBYTECODE=1","AGY_CLI_DISABLE_AUTO_UPDATE=true",
-               "YTR_WEB_CONFIG="+str(CONF),"LANG=C.UTF-8",*args,
+               "YTR_WEB_CONFIG="+str(CONF),"LANG=C.UTF-8",
+               "GIT_CONFIG_COUNT=2","GIT_CONFIG_KEY_0=safe.directory","GIT_CONFIG_VALUE_0="+str(APP),
+               "GIT_CONFIG_KEY_1=safe.directory","GIT_CONFIG_VALUE_1="+str(ENGINE),*args,
                capture=capture,input_text=input_text,timeout=timeout,cwd=APP)
 
 def confirm(phrase):
@@ -168,6 +170,9 @@ def verify_installed():
     pin(APP,st["web_pin"],st["web_tree"])
     pin(ENGINE,PIN,TREE)
     require(st["schema"]=="ytr_vps_install_v1","INSTALLATION_STATE_INVALID")
+    if st.get("agy_path"):
+        exe=Path(st["agy_path"])
+        require(exe.is_file() and hashlib.sha256(exe.read_bytes()).hexdigest()==st["agy_sha256"],"AGY_BINARY_CHANGED")
     return st
 
 def install(a):
@@ -182,7 +187,7 @@ def install(a):
     require(not any(p.exists() or p.is_symlink() for p in (ROOT,ETC,HOME))
             and run("id","ytr",capture=True,check=False).returncode!=0
             and not any(Path("/etc/systemd/system",n).exists() for n in UNITS)
-            and not shutil.which("caddy"),"FRESH_VPS_REQUIRED_OR_PARTIAL_INSTALL_PRESERVED")
+            and not shutil.which("caddy") and not shutil.which("fail2ban-client"),"FRESH_VPS_REQUIRED_OR_PARTIAL_INSTALL_PRESERVED")
     require(not any(service(n) for n in ("nginx","apache2","caddy")),"EXISTING_PROXY")
     for port in (80,443):
         with socket.socket() as s:
@@ -195,12 +200,15 @@ def install(a):
     run("apt-get","update",timeout=600)
     # Mask the distro's default proxy before package installation. The YTR
     # proxy will only be exposed by the separately approved domain phase.
-    run("systemctl","mask","caddy.service")
+    run("systemctl","mask","caddy.service","fail2ban.service")
     run("apt-get","install","-y","--no-install-recommends","git","python3.12",
         "python3.12-venv","ffmpeg","curl","ca-certificates","dnsutils","unzip",
         "caddy","fail2ban","nftables",timeout=1800)
     run("useradd","--system","--create-home","--home-dir",HOME,"--shell","/usr/sbin/nologin","--user-group","ytr")
     os.chmod(HOME,0o700)
+    # Public-to-local-users code/runtime directories must be traversable;
+    # private data and configuration still receive explicit restrictive modes.
+    os.umask(0o022)
     ROOT.mkdir(mode=0o755)
     ETC.mkdir(mode=0o750)
     # ytr needs config; Caddy uses a separate root:caddy child directory.
@@ -251,7 +259,7 @@ def tool_install(name,url,sha):
 
 def login(a):
     verify_installed()
-    require(not service("ytr-web-worker.service"),"STOP_WORKER_FIRST")
+    require(not service("ytr-web-worker.service") and (not CONF.exists() or not cfg()["live_enabled"]),"STOP_WORKER_AND_DISABLE_LIVE_FIRST")
     agy=tool_install("agy","https://antigravity.google/cli/install.sh",a.agy_installer_sha)
     deno=tool_install("deno","https://deno.land/install.sh",a.deno_installer_sha)
     require(agy.name=="agy" and agy.is_file() and deno.is_file(),"NATIVE_RUNTIME_REQUIRED")
@@ -326,6 +334,7 @@ def configure(a):
         write(Path("/etc/fail2ban",dest,"ytr-http-auth.conf"),
               (APP/("config/ytr-fail2ban-"+source+".conf")).read_text(),mode=0o644)
     run("fail2ban-client","-t",capture=True,timeout=30)
+    run("systemctl","unmask","fail2ban.service")
     run("systemctl","enable","--now","fail2ban.service")
     run("fail2ban-client","reload",capture=True,timeout=30)
     run("fail2ban-client","status","ytr-http-auth",capture=True,timeout=30)
@@ -464,9 +473,13 @@ def activate(a):
         save(REPORT/"activation.json",{"web_pin":st["web_pin"],"video_id":a.video_id,
              "max_program_attempts":1,"separate_web_approval_required":True})
         values=dict(acceptance_video_id=a.video_id,max_attempts=1,max_duration_s=300,queue_limit=1)
+    # Stop the ingress and socket before final queue check; no pre-activation
+    # requests can race the single-video acceptance limit.
+    run("systemctl","stop","ytr-caddy.service","ytr-web.service","ytr-web.socket")
+    require(not any(r["state"] in PENDING for r in dbrows()),"QUEUE_CHANGED_BEFORE_ACTIVATION")
     set_cfg(dict(values,live_enabled=True,gate0_accepted=True,paid_credits_off_verified=True,
                  exclusive_account_verified=True,quota_group=a.quota_group))
-    run("systemctl","restart","ytr-web.service")
+    run("systemctl","start","ytr-web.socket","ytr-caddy.service")
     run("systemctl","enable","--now","ytr-web-worker.service")
     print("WORKER_ENABLED; submit only authorized URL and approve exact prepared plan in Web")
 
@@ -480,10 +493,21 @@ def accept():
     j=rows[0];result=json.loads(j["result"])
     require(result["export"]["integrity_verified"] and result["usage"]["before"] and
             result["usage"]["after"],"ACCEPTANCE_EVIDENCE_INCOMPLETE")
+    headers=auth()
+    prefix="/api/v1/jobs/"+j["id"]
+    require(json.loads(request(prefix+"/result",200,headers))==result,"RESULT_CHANGED")
+    conn,response=https(prefix+"/download",headers=headers)
+    try:
+        require(response.status==200,"DOWNLOAD_FAILED")
+        h=hashlib.sha256();n=0
+        while block:=response.read(1024*1024): h.update(block);n+=len(block)
+        require(h.hexdigest()==result["export"]["zip_sha256"] and n==result["export"]["size_bytes"],"DOWNLOAD_HASH_CHANGED")
+    finally: conn.close()
     confirm("OWNER-REVIEWED-ALL-15-AC-AND-EXTERNAL-DOWNLOAD")
     run("systemctl","disable","--now","ytr-web-worker.service")
+    run("systemctl","stop","ytr-caddy.service","ytr-web.service","ytr-web.socket")
     set_cfg({"live_enabled":False})
-    run("systemctl","restart","ytr-web.service")
+    run("systemctl","start","ytr-web.socket","ytr-caddy.service")
     save(REPORT/"operation.json",{"schema":"ytr_vps_operation_v1","web_pin":st["web_pin"],
          "video_id":slot["video_id"],"program_attempts":1,"operational_acceptance":True,
          "zip_sha256":result["export"]["zip_sha256"],"actual_accuracy_verified":False,
@@ -523,6 +547,7 @@ def main(argv=None):
               "base_web_only":True,"actual_operations":0,"live_execution_authorized":False},indent=2))
         return
     require(os.geteuid()==0,"ROOT_INSTALL_ADMIN_REQUIRED")
+    os.environ["PATH"]="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
     target()
     if a.mode=="status":
         print(json.dumps({"installed":STATE.exists(),"services":{n:service(n) for n in UNITS},
