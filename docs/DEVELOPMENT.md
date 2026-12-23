@@ -10434,3 +10434,33 @@ Decision: WEB_V1_INTEGRATED_SCOPE_APPROVED; SAME_REPOSITORY;
 ENGINE_STATIC_REUSE_INVENTORY_COMPLETE; OPTIONAL_INSTALL_DESIGN_DEFINED;
 OPTIONAL_INSTALLER_IMPLEMENTATION_PENDING; GATE_0_PENDING;
 FROZEN_ENGINE_PRESERVED; LIVE_EXECUTION_NOT_AUTHORIZED; RELEASE_HOLD.
+
+### 2026-12-23 — Gate 0 Windows reference observation (partial)
+
+Operator supplied ytr_web_gate0_readonly_v1, role reference, started
+04:41:22 UTC, finished 04:41:35 UTC. Reported Windows AMD64, Python
+3.12.10 x64 venv, i5-1335U, 10 physical/12 logical cores, 15.745 GiB
+visible/2.98 GiB available, 243.826 GiB free on selected disk. Git,
+FFmpeg/FFprobe 9.0.2, libx264/AAC and yt-dlp 2026.12.12 observed.
+CI429 exact checkout/tree clean; both historical pins available and
+trees match. Existing base interpreter contains faster-whisper and
+CTranslate2 (not required by fresh base install), no Web/Paddle
+packages. Tailscale running, Serve not configured, reachability untested.
+AGY 1.6.0: official usage JSON query once, exit 0, 5.063 s, 1862 bytes.
+Observed envelope status SUCCESS, num_turns=0, input/output/total
+tokens=0, command.data.groups[].buckets[] with name, window,
+remaining_fraction [0,1], optional reset_time. Two model groups,
+weekly and 5h buckets; second group lacked reset_time. IDs and account
+data redacted; do not infer Carbon group mapping, account identity,
+credit setting, actual per-job consumption or reset semantics.
+Do not store real account quota values/raw output in public Git;
+use synthetic fixture with same shape. Actual quota JSON available
+for parser development, not verified target-worker authorization.
+Reference report states zero prompts/ACP/OCR/ASR/downloads/encodes/
+frames/exports/installs/config changes. Original raw stdout not
+available for independent hash verification; observed report only.
+HomeLab host and target service-user Gate 0 remain pending. No
+Linux native capture or private PC/mobile access proof. No server
+deployment/installation or new actual model operations authorized.
+Owner requested offline WP01-WP03 implementation in same repository.
+Keep frozen extraction engine and optional runtime inputs unchanged.
