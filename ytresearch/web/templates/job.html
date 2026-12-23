@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block body %}
+<h1>작업 상세</h1><section id="detail" data-job="{{ job_id }}"><p id="state">조회 중</p><pre id="plan"></pre>
+<label class="check" id="approval-label" hidden><input id="agy-consent" type="checkbox">정확한 청크 범위, 영상 전송 권한 및 추가 유료 크레딧 OFF 확인</label>
+<button id="approve" type="button" hidden>AGY 실행 승인</button> <button id="cancel" type="button" hidden>미시도 작업 취소</button></section>
+<section id="result" hidden><h2>결과 및 사용량</h2><pre id="metrics"></pre><a id="download" class="button">전체 ZIP 다운로드</a>
+<h2>보고서</h2><pre id="report"></pre><h2>음성 후보</h2><pre id="transcript"></pre></section>
+{% endblock %}

@@ -1,0 +1,209 @@
+"""Owner-only Web UI and REST API. No long-running extraction in HTTP."""
+from pathlib import Path
+from urllib.parse import urlsplit
+import hmac
+
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr
+from ytresearch import research_batch as b
+from . import archive, usage
+from .config import load
+from .db import Store, Conflict
+from .engine import normalize
+
+class Submit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    url: StrictStr
+    confirm_download: StrictBool
+
+class Approve(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    plan_sha256: StrictStr
+    chunk_indices: list[StrictInt]
+    max_new_attempts: StrictInt
+    confirm_agy_execution: StrictBool
+
+def fail(status, code):
+    raise HTTPException(status, detail={"code": code})
+
+def create_app(cfg=None, store=None, query=usage.query):
+    cfg = cfg or load()
+    store = store or Store(cfg.db)
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    here = Path(__file__).parent
+    templates = Jinja2Templates(directory=str(here / "templates"))
+    app.mount("/static", StaticFiles(directory=str(here / "static")), name="static")
+
+    @app.middleware("http")
+    async def access(request, call_next):
+        # Tailscale Serve must be the only reachable proxy; local host
+        # administrators/processes are trusted. No forwarded-client override.
+        if (not request.client or request.client.host not in ("127.0.0.1", "::1")
+                or request.headers.get("host") != urlsplit(cfg.origin).netloc
+                or not hmac.compare_digest(request.headers.get("tailscale-user-login", "").encode(),
+                                           cfg.owner.encode())):
+            return JSONResponse({"detail":{"code":"ACCESS_DENIED"}}, status_code=403)
+        if request.method not in ("GET","HEAD") and (
+                request.headers.get("origin") != cfg.origin
+                or request.headers.get("x-ytr-action") != "1"):
+            return JSONResponse({"detail":{"code":"CSRF_REJECTED"}}, status_code=403)
+        result = await call_next(request)
+        result.headers["Cache-Control"] = "no-store"
+        result.headers["X-Content-Type-Options"] = "nosniff"
+        result.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self'; "
+            "object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+        return result
+
+    @app.exception_handler(Conflict)
+    async def conflict(request, exc):
+        code = str(exc)
+        return JSONResponse({"detail":{"code":code}}, status_code=429 if code=="QUEUE_FULL" else 409)
+
+    def job(key):
+        j = store.get(key)
+        if j is None:
+            fail(404,"JOB_NOT_FOUND")
+        return j
+
+    def result_for(key):
+        j = job(key)
+        if j["result"] is None:
+            fail(409,"RESULT_NOT_AVAILABLE")
+        return j
+
+    def public(j):
+        # Plan contains hashes, indices and duration, not filesystem paths.
+        return {**j, "download_available": j["result"] is not None,
+                "provider_model_requests": None,
+                "reserved_dispatches": j["attempts"],
+                "verified_prompt_frames": j["frames"]}
+
+    @app.get("/", response_class=HTMLResponse)
+    def dashboard(request: Request):
+        return templates.TemplateResponse(request=request, name="dashboard.html", context={})
+
+    @app.get("/jobs", response_class=HTMLResponse)
+    def history(request: Request):
+        return templates.TemplateResponse(request=request, name="jobs.html", context={})
+
+    @app.get("/jobs/{key}", response_class=HTMLResponse)
+    def detail(request: Request, key: str):
+        job(key)
+        return templates.TemplateResponse(request=request, name="job.html", context={"job_id":key})
+
+    @app.get("/api/v1/health")
+    def health():
+        try:
+            cfg.require_live()
+            enabled = True
+        except ValueError:
+            enabled = False
+        return {"status":"OBSERVED_CONFIG_ONLY", "live_config_enabled":enabled,
+                "actual_server_compatibility_verified":cfg.gate0_accepted}
+
+    @app.get("/api/v1/usage")
+    def get_usage():
+        value = store.latest_usage()
+        return {"snapshot":value, "status":"OBSERVED" if value else "UNKNOWN"}
+
+    @app.post("/api/v1/usage/refresh")
+    def refresh():
+        try:
+            cfg.require_live()
+            value = query(cfg)
+            store.snapshot(None,"MANUAL_REFRESH",value)
+        except Exception:
+            fail(503,"USAGE_UNAVAILABLE")
+        return value
+
+    @app.post("/api/v1/jobs", status_code=202)
+    def submit(body: Submit, response: Response):
+        if not body.confirm_download:
+            fail(400,"DOWNLOAD_CONSENT_REQUIRED")
+        try:
+            vid,url = normalize(body.url)
+        except (ValueError, TypeError):
+            fail(400,"UNSUPPORTED_URL")
+        j,reused = store.submit(vid,url,cfg.queue_limit)
+        if reused:
+            response.status_code=200
+        return {"id":j["id"],"state":j["state"],"reused":reused,
+                "agy_execution_authorized":False}
+
+    @app.get("/api/v1/jobs")
+    def jobs(limit: int=50, offset: int=0):
+        if not 1 <= limit <= 100 or not 0 <= offset <= 100000:
+            fail(400,"INVALID_PAGE")
+        return [public(j) for j in store.list(limit,offset)]
+
+    @app.get("/api/v1/jobs/{key}")
+    def status(key: str):
+        return public(job(key))
+
+    @app.post("/api/v1/jobs/{key}/approve")
+    def approve(key: str, body: Approve):
+        job(key)
+        if not body.confirm_agy_execution or not 1 <= body.max_new_attempts <= cfg.max_attempts:
+            fail(400,"AGY_CONSENT_REQUIRED")
+        try:
+            cfg.require_live()
+        except ValueError:
+            fail(503,"GATE0_OR_OPERATION_DISABLED")
+        store.approve(key,body.plan_sha256,body.chunk_indices,body.max_new_attempts)
+        return {"id":key,"state":store.get(key)["state"]}
+
+    @app.post("/api/v1/jobs/{key}/cancel")
+    def cancel(key: str):
+        job(key)
+        store.cancel(key)
+        return {"state":"CANCELLED"}
+
+    @app.get("/api/v1/jobs/{key}/result")
+    def result(key: str):
+        return result_for(key)["result"]
+
+    def checked_export(key):
+        j = result_for(key)
+        a = j["result"]["export"]
+        try:
+            directory = b.safe_path(cfg.root, Path("av-manual") / j["ytr_job_id"] / "exports" / a["export_id"])
+            m,digest = archive.verify(cfg.root,directory,j["ytr_job_id"])
+            if digest != a["manifest_sha256"]:
+                raise ValueError("MANIFEST_CHANGED")
+            return j,directory,m,digest
+        except Exception:
+            fail(409,"EXPORT_INTEGRITY_BLOCKED")
+
+    def preview(key,name):
+        _,directory,m,_ = checked_export(key)
+        if name not in m["artifacts"]:
+            fail(404,"ARTIFACT_MISSING")
+        return PlainTextResponse(b.read_bytes(b.safe_path(cfg.root,directory.relative_to(cfg.root)/name),
+                                             limit=16*1024*1024).decode("utf-8"))
+
+    @app.get("/api/v1/jobs/{key}/report")
+    def report(key: str):
+        return preview(key,"report.md")
+
+    @app.get("/api/v1/jobs/{key}/transcript")
+    def transcript(key: str):
+        return preview(key,"transcript.txt")
+
+    @app.get("/api/v1/jobs/{key}/download")
+    def download(key: str):
+        j,_,m,digest = checked_export(key)
+        a = j["result"]["export"]
+        try:
+            target = b.safe_path(cfg.archives,a["export_id"]+".zip")
+            if target.stat().st_size != a["size_bytes"] or b.sha(target)!=a["zip_sha256"]:
+                raise ValueError("ZIP_CHANGED")
+            archive.verify_zip(target,m,digest)
+        except Exception:
+            fail(409,"ZIP_INTEGRITY_BLOCKED")
+        return FileResponse(target,media_type="application/zip",filename=target.name)
+
+    return app

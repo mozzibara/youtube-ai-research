@@ -1,0 +1,16 @@
+# Copy outside the repository and edit absolute private paths.
+# No real server deployment or AGY authorization is implied.
+data = "/srv/ytr/data"
+engine = "/srv/ytr/engine"
+python = "/srv/ytr/environments/engine/bin/python"
+agy = "/usr/local/bin/agy"
+owner = "owner@example.com"
+origin = "https://ytr.example.ts.net"
+live_enabled = false
+gate0_accepted = false
+paid_credits_off_verified = false
+exclusive_account_verified = false
+quota_group = ""
+max_duration_s = 1800
+max_attempts = 6
+queue_limit = 10
