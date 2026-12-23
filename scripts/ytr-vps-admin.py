@@ -531,6 +531,13 @@ def activate(a):
                  exclusive_account_verified=True,quota_group=a.quota_group))
     run("systemctl","start","ytr-web.socket","ytr-caddy.service")
     run("systemctl","enable","--now","ytr-web-worker.service")
+    if st.get("runtime_profile")=="low_memory_v1" and not a.production:
+        invocation=run("systemctl","show","-p","InvocationID","--value",
+                       "ytr-web-worker.service",capture=True).stdout.strip()
+        require(re.fullmatch(r"[0-9a-f]{32}",invocation) and invocation!="0"*32,
+                "WORKER_INVOCATION_UNAVAILABLE")
+        save(REPORT/"activation-runtime.json",{"invocation_id":invocation,
+             "memory_observation":memory_sample(),"resources":resources()})
     print("WORKER_ENABLED; submit only authorized URL and approve exact prepared plan in Web")
 
 def accept():
@@ -561,9 +568,16 @@ def accept():
         receipt=json.loads((root/"retention-result.json").read_text())
         require(receipt["status"]=="MEDIA_RETIRED_EXPORT_PRESERVED","RETIREMENT_NOT_VERIFIED")
         memory=memory_sample()
-        events=(memory.get("ytr-web-worker.service") or {}).get("memory.events")
-        require(events and all(int(v)==0 for k,v in (x.split() for x in events.splitlines())
-                               if k in ("oom","oom_kill","oom_group_kill")),"WORKER_OOM_OBSERVED")
+        worker=memory.get("ytr-web-worker.service") or {}
+        events=dict(x.split() for x in (worker.get("memory.events") or "").splitlines())
+        require("oom" in events and "oom_kill" in events and
+                all(int(events.get(k,"0"))==0 for k in ("oom","oom_kill","oom_group_kill")) and
+                str(worker.get("memory.peak")).isdecimal() and
+                str(worker.get("memory.swap.current")).isdecimal(),"WORKER_OOM_OR_MEMORY_UNVERIFIED")
+        activation=json.loads((REPORT/"activation-runtime.json").read_text())
+        invocation=run("systemctl","show","-p","InvocationID","--value",
+                       "ytr-web-worker.service",capture=True).stdout.strip()
+        require(activation["invocation_id"]==invocation,"WORKER_RESTARTED_DURING_ACCEPTANCE")
         confirm("LOW-MEMORY-PEAK-SWAP-QUALITY-AND-RETIREMENT-REVIEWED")
     confirm("OWNER-REVIEWED-ALL-15-AC-AND-EXTERNAL-DOWNLOAD")
     run("systemctl","disable","--now","ytr-web-worker.service")

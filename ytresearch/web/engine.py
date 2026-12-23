@@ -143,6 +143,19 @@ class Engine:
             raise ValueError("EXISTING_JOB_REVIEW_REQUIRED")
         return candidates[0]
 
+    def low_resource_guard(self):
+        if not self.cfg.low_memory:
+            return
+        mem={}
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith(("MemAvailable:","SwapFree:","SwapTotal:")):
+                mem[line.split(":")[0]]=int(line.split()[1])*1024
+        # Conservative admission checks, not measured runtime minima.
+        if (mem.get("MemAvailable",0)<256*1024**2
+                or mem.get("SwapFree",0)<1024**3
+                or mem.get("SwapTotal",0)<4*1024**3-1024**2):
+            raise ValueError("LOW_MEMORY_HEADROOM_BLOCKED")
+
     def prepare(self, video, url):
         if normalize(url) != (video, url):
             raise ValueError("URL_CHANGED")
@@ -150,6 +163,7 @@ class Engine:
         if prior:
             return {"existing": prior}
         self.cfg.require_live()
+        self.low_resource_guard()
         self.pin()
         # Gate 0 must accept the host. Explicit user URL submission authorizes
         # metadata query and download only; no AGY dispatch here.
@@ -217,6 +231,7 @@ class Engine:
 
     def check_next(self, plan, index, completed):
         self.cfg.require_live()
+        self.low_resource_guard()
         checked = self.inspect(plan["job_id"])
         state = checked["state"]
         if (checked["source_sha256"] != plan["source_sha256"] or checked["video_id"] != plan["video_id"]

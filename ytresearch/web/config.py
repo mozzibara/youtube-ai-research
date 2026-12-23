@@ -4,6 +4,7 @@ from pathlib import Path
 import os
 import re
 import ipaddress
+import sys
 import tomllib
 from urllib.parse import urlsplit
 from ytresearch import research_batch as b
@@ -117,7 +118,7 @@ def load(path=None):
                                     or cfg.max_attempts != 1 or cfg.max_duration_s > 300):
         raise ValueError("INVALID_ACCEPTANCE_BOUND")
     if cfg.low_memory:
-        if (os.name!="posix" or cfg.access_mode!="public_domain"
+        if (sys.platform!="linux" or cfg.access_mode!="public_domain"
                 or cfg.media_retention!="export_only" or cfg.max_attempts!=1
                 or cfg.max_duration_s>300 or cfg.queue_limit!=1
                 or not all(re.fullmatch(r"[0-9a-f]{40}",v) for v in (cfg.engine_pin,cfg.engine_tree))
