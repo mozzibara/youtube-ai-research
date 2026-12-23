@@ -1,0 +1,10 @@
+[Unit]
+Description=Private YTR Web socket
+[Socket]
+ListenStream=/run/ytr-web.sock
+SocketUser=ytr
+SocketGroup=caddy
+SocketMode=0660
+RemoveOnStop=true
+[Install]
+WantedBy=sockets.target

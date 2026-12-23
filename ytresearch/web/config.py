@@ -28,6 +28,7 @@ class Config:
     max_attempts: int = 6
     queue_limit: int = 10
     access_mode: str = "tailscale"
+    acceptance_video_id: str = ""
 
     @property
     def root(self):
@@ -96,6 +97,9 @@ def load(path=None):
             and type(cfg.max_attempts) is int and 1 <= cfg.max_attempts <= 6
             and type(cfg.queue_limit) is int and 1 <= cfg.queue_limit <= 10):
         raise ValueError("INVALID_LIMITS")
+    if cfg.acceptance_video_id and (not re.fullmatch(r"[A-Za-z0-9_-]{11}", cfg.acceptance_video_id)
+                                    or cfg.max_attempts != 1 or cfg.max_duration_s > 300):
+        raise ValueError("INVALID_ACCEPTANCE_BOUND")
     for p in (cfg.data, cfg.root, cfg.source, cfg.archives):
         b.safe_root(p)
     if not cfg.engine.is_dir() or not cfg.python.is_file() or not cfg.agy.is_file():

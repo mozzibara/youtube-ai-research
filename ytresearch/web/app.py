@@ -146,6 +146,8 @@ def create_app(cfg=None, store=None, query=usage.query):
             vid,url = normalize(body.url)
         except (ValueError, TypeError):
             fail(400,"UNSUPPORTED_URL")
+        if cfg.acceptance_video_id and vid != cfg.acceptance_video_id:
+            fail(409,"ACCEPTANCE_VIDEO_ONLY")
         j,reused = store.submit(vid,url,cfg.queue_limit)
         if reused:
             response.status_code=200

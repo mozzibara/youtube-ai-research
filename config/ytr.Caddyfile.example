@@ -1,0 +1,36 @@
+{
+    admin off
+}
+@DOMAIN@ {
+    @AUTH_DIRECTIVE@ {
+        @OWNER@ @PASSWORD_HASH@
+    }
+    log {
+        output file /var/log/ytr-caddy/access.log {
+            mode 0640
+        }
+        format filter {
+            wrap json
+            fields {
+                request>headers delete
+                request>uri delete
+                resp_headers delete
+            }
+        }
+    }
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        Cache-Control "no-store"
+        X-Content-Type-Options "nosniff"
+    }
+    request_body {
+        max_size 64KB
+    }
+    reverse_proxy unix//run/ytr-web.sock {
+        header_up Host @DOMAIN@
+        header_up -Authorization
+        header_up -Tailscale-User-Login
+        header_up X-YTR-Owner {http.auth.user.id}
+        header_up X-YTR-Proxy-Secret @PROXY_SECRET@
+    }
+}
