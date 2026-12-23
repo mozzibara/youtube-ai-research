@@ -10503,3 +10503,10 @@ engine gate, archive, worker, API and installer static/embedded syntax.
 No new actual provider or media operation; CI results pending independent
 verification. GATE_0_HOST_AND_WORKER_PENDING; LIVE_EXECUTION_DISABLED;
 IMPLEMENTATION_CANDIDATE_PENDING_CI; RELEASE_HOLD.
+
+CI453 run 51251991834: public-source-audit failed before unit tests;
+one NON_EXAMPLE_EMAIL in the new negative test fixture itself.
+Construct the synthetic forbidden email at test runtime (as existing
+negative tests do). Do not weaken the public checker or change the
+expected rejection. No engine/runtime code change for this correction.
+Full replacement CI pending.
