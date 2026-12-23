@@ -10510,3 +10510,35 @@ Construct the synthetic forbidden email at test runtime (as existing
 negative tests do). Do not weaken the public checker or change the
 expected rejection. No engine/runtime code change for this correction.
 Full replacement CI pending.
+
+### 2026-12-23 — CI454 independent regression review and minimal Windows path correction
+
+CI454 run 51252406196 attempt 1, PR39 head
+b2730574e43f0973cf314ade86925f3af9a8420a; actual checkout
+26b34cb8f0d59ddf62127ac4f3419168f9c46b77, identical tree
+d5c8c2ea83b41248f8d28c2ff8f69d80ff6a74e5. Overall FAILURE.
+Public audit job 158314698667 PASS, 229 files, 0 violations;
+historical PR31 conditional skipped (not counted as pass).
+Windows job 158314936043: 994 tests, 1 error, 0 failures/skips,
+1029.044 s, all other tests successful; native structural checks 9/9,
+11 evidence groups, raw unit_suite null, FAILED_OR_UNKNOWN.
+Ubuntu job 158314936131: 984 passed, 10 expected skips of 994,
+228.719 s, no errors/failures, all WP4/WP5/5E/5F/5D steps passed.
+Raw Acceptance JSON SHA-256 independently recalculated, exact log matches:
+Windows d4e97c28e0de3446a361e9f087ca457dbf87398a870ec3afdb4fdac65f0fa54b
+Ubuntu 5ccf6b5d5162fc4cc0fa79cc1315ebb2e209c7e1f6ed29b18344fd0793828525.
+Both run/attempt/head/checkout bindings match, platform evidence complete,
+model_requests=0, live authorization false, provider UNKNOWN, release HOLD.
+No full-CI acceptance on a failing workflow, no Main merge.
+
+Single error: test_web_archive exact_manifest_and_no_clobber,
+archive.verify relative_to(root) mixed Windows short TEMP ancestor and
+canonical long root. Canonicalize both paths using existing safe_root
+(which rejects traversal, links/reparse points and Git runtime paths
+before resolution), then enforce containment with safe_path. Apply same
+canonical paths throughout package including ZIP writes and timeline read.
+Preserve manifest/CRC/digest and atomic no-clobber checks. Extend regression
+for both mixed spellings, outside root, traversal and link rejection
+(mock reparse predicate only when directory symlink creation unavailable).
+No core engine, launcher, dependency, policy, API or unrelated changes.
+Replacement CI pending; no actual server operation or model inference.

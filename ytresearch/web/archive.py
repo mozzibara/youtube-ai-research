@@ -11,9 +11,16 @@ from ytresearch import research_batch as b
 HEX = re.compile(r"[0-9a-f]{64}\Z")
 MAX_MANIFEST = 16 * 1024 * 1024
 
-def verify(root, directory, key):
+def _export_paths(root, directory):
+    # Validate both original spellings before canonicalizing. In particular,
+    # Windows TEMP can use a short (8.3) name for the same private directory.
+    # Never resolve an unchecked symlink/junction into an allowed root.
     root = b.safe_root(root)
-    directory = b.safe_path(root, Path(directory).relative_to(root))
+    directory = b.safe_root(directory)
+    return root, b.safe_path(root, directory.relative_to(root))
+
+def verify(root, directory, key):
+    root, directory = _export_paths(root, directory)
     if not HEX.fullmatch(key) or directory.parent != b.safe_path(root,Path("av-manual")/key/"exports"):
         raise ValueError("EXPORT_JOB_PATH")
     job_raw=b.read_bytes(b.safe_path(root,Path("av-manual")/key/"job.json"))
@@ -94,6 +101,8 @@ def verify_zip(path, manifest, manifest_sha):
                 raise ValueError("ZIP_ARTIFACT_CHANGED")
 
 def package(root, directory, key, archives):
+    root, directory = _export_paths(root, directory)
+    archives = b.safe_root(archives)
     manifest, digest = verify(root, directory, key)
     target = b.safe_path(archives, manifest["export_sha256"][:20] + ".zip")
     if not target.exists():
@@ -102,7 +111,7 @@ def package(root, directory, key, archives):
         try:
             with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED) as z:
                 for name in sorted(set(manifest["artifacts"]) | {"manifest.json"}):
-                    z.write(b.safe_path(root, Path(directory).relative_to(root) / name), name)
+                    z.write(b.safe_path(root, directory.relative_to(root) / name), name)
             verify_zip(temp, manifest, digest)
             verify(root, directory, key)
             # Atomic no-clobber publication, same filesystem. No overwrite fallback.
@@ -110,7 +119,7 @@ def package(root, directory, key, archives):
         finally:
             Path(temp).unlink(missing_ok=True)
     verify_zip(target, manifest, digest)
-    timeline = b.parse_json((Path(directory) / "timeline.json").read_bytes())["events"]
+    timeline = b.parse_json(b.safe_path(root, directory.relative_to(root) / "timeline.json").read_bytes())["events"]
     return dict(export_id=manifest["export_sha256"][:20], manifest_sha256=digest,
                 zip_sha256=b.sha(target), size_bytes=target.stat().st_size,
                 artifact_count=len(manifest["artifacts"]), integrity_verified=True,

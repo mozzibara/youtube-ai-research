@@ -31,8 +31,36 @@ class ArchiveTests(unittest.TestCase):
             target=archives/(eid[:20]+".zip")
             frozen=target.read_bytes()
             self.assertEqual(archive.package(root,directory,key,archives),out)
+            # Mixed original and canonical path spellings must also work.
+            # Windows CI TEMP may contain a short-name ancestor.
+            self.assertEqual(archive.package(root.resolve(),directory,key,archives),out)
+            self.assertEqual(archive.package(root,directory.resolve(),key,archives.resolve()),out)
             self.assertEqual(target.read_bytes(),frozen)
+            with self.assertRaises(ValueError):
+                archive.verify(archives,directory,key)
+            with self.assertRaises(ValueError):
+                archive.verify(root,directory/".."/directory.name,key)
             (directory/"report.md").write_bytes(b"change")
             with self.assertRaises(ValueError):
                 archive.package(root,directory,key,archives)
             self.assertEqual(target.read_bytes(),frozen)
+
+    def test_export_path_alias_must_not_bypass_link_rejection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            parent=Path(tmp)
+            root=parent/"root";root.mkdir()
+            directory=root/"export";directory.mkdir()
+            alias=parent/"alias"
+            try:
+                alias.symlink_to(directory,target_is_directory=True)
+            except (OSError,NotImplementedError):
+                # Windows CI may lack symlink creation privilege. Exercise
+                # the same rejection using a mocked reparse predicate.
+                from unittest.mock import patch
+                with patch.object(b,"_is_symlink_or_junction",
+                                  side_effect=lambda path: path==directory.absolute()):
+                    with self.assertRaises(ValueError):
+                        archive._export_paths(root,directory)
+            else:
+                with self.assertRaises(ValueError):
+                    archive._export_paths(root,alias)
