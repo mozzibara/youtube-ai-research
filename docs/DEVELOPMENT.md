@@ -9978,3 +9978,247 @@ LIMITED_PERSONAL_OPERATIONAL_EXIT_CRITERIA_MET;
 DEVELOPMENT_BASELINE_FROZEN; FEATURE_DEVELOPMENT_COMPLETE;
 ADDITIONAL_ASR_AUTHORIZED_ZERO; ACTUAL_FIDELITY_UNVERIFIED;
 RELEASE_HOLD.
+
+### 2026-12-23 — new-PC optional runtime audit and YTR-PERSONAL-WEB-SERVICE-V1 specification
+
+Owner requested verification of optional OCR/ASR installation and formal
+recording of the previously defined personal web service specification.
+This is an administrative design record, NOT reopening frozen extraction
+engine development or authorizing any real operation.
+
+#### New-PC installation audit
+
+At Main 6f99a5e58b028c4d4c2aabc5fe79ded19820cf50, requirements.txt
+contains only youtube-transcript-api>=1.2,<2; requirements-multimodal.txt
+includes it plus av>=14,<18, Pillow>=10,<13, yt-dlp[default]>=2025.1.
+requirements-dev.txt includes multimodal requirements; optional Windows
+legacy TUI requirements-agy-media.txt contains pyautogui, pyperclip and
+pygetwindow, not the native ACP or OCR/ASR runtime.
+The ordinary new-PC README install and CI429 launcher require no PaddleOCR,
+PaddlePaddle, faster-whisper, CTranslate2 or corresponding model download.
+OCR and ASR default OFF. Ordinary native ACP does not need legacy TUI setup.
+This is a static dependency and source audit, not an actual clean-PC install.
+
+ASR is a separate optional prepared environment documented in README:
+ytr-ci438-asr-prepare-v3.ps1, SHA-256
+3c1e4d471b94d2caed6e1a4ac847fd9649e348646106e9530f8aae730c3eae8b
+(as recorded in README, not re-hashed from a local script in this audit).
+Independent venv, pinned Systran/faster-whisper-large-v3 revision
+edaa852ec7e145841d8ffdb056a99866b5f0a478, exact five-file model and manifest,
+CPU INT8. The preparation script is separately distributed, not tracked
+in Git or a Release asset. Reuse only a verified prepared installation.
+OCR is separately optional via an exact prepared R01 environment and
+explicit existing --paddle-root / gap OCR contracts. Historical R01
+development pins: CPU PaddlePaddle 3.2.0, PaddleOCR[doc-parser] 3.3.2,
+PaddleX 3.3.12; PP-StructureV3/Korean PP-OCRv5, pinned local model inventory.
+This is not a generally accepted production OCR stack. Public tree has no
+complete fresh-PC OCR installer or OCR requirements file. Installing the
+three packages alone is insufficient to satisfy the local model and
+manifest contracts. Both optional runtimes are excluded by default;
+a self-contained Git-only installer for both is NOT implemented.
+No new installer, dependencies, inference, download or code changes
+authorized. Web V1 needs neither optional runtime.
+
+#### YTR-PERSONAL-WEB-SERVICE-V1 — recorded development contract
+
+Status SPECIFICATION_DEFINED / GATE_0_PENDING / LIVE_EXECUTION_NOT_AUTHORIZED.
+Purpose: private owner-only always-on web service accepting one YouTube
+video URL, preparing media, explicitly authorizing a bounded AGY job,
+showing progress and usage, returning a verified complete Export ZIP
+and persistent history. No Telegram, public hosting, multiuser or billing.
+Separate prospective repository mozzibara/youtube-ai-research-web
+(private recommended); repository name/layout are design decisions,
+not an assertion that the repository exists or has been created.
+Existing youtube-ai-research remains immutable as an engine dependency:
+general CI429 pin aacff41b1383ab7e87249fefcc03006ac9e3d407,
+tree d717de79df5bbc67c11fff640dbf3eb6c02f27d3;
+ASR CI445 pin a97cf96212dcb8e9f4a142a479193ee5ecdbe6e7,
+tree 06e3ab50a65f81d2f1936777f03b4941584f7ed7.
+Preserve FINAL_SCOPE_V9, AGENTS.md, all historical ledgers, evidence,
+prior exports, prompts, tests, README launcher archive and v0.1.0 HOLD.
+No modifications to engine modules, CLI, dependencies, policies or pins.
+Separate app uses exact verified CLI JSON contracts in subprocess
+argument arrays, not shell interpolation or automated YES/RUN keystrokes.
+Web approval is a proposed explicit per-operation owner interface,
+not a new standing authorization or permission bypass.
+
+P0 requirements (FR-01..18 in order): URL validation; authorized capped
+download; bounded chunk preparation; duplicate reuse; explicit AGY
+approval; durable single-worker queue; actual stage/chunk progress;
+existing native ACP extraction; official usage query; before/after
+usage reporting; existing Export; complete ZIP; manifest/CRC/digest
+verification; direct download; persistent history; report/transcript
+preview; restart reconciliation; private owner-only access.
+P1 deferred: image gallery, tables/charts preview, search/filter,
+notifications, ASR integration and fully automatic URL-only approval.
+OUT: new extraction engine, auto OCR, provider fallback, paid credits,
+public registration, additional AI summary/RAG, streaming, React SPA,
+Redis/Celery/Kubernetes, enterprise-scale architecture.
+
+Screens: / dashboard (URL and download consent, usage snapshot/time,
+server health, active/queued jobs, prepared plan/approval button);
+/jobs persistent history (status, date, duration, size, result link);
+/jobs/{id} detail (quality, limitations, before/after quota, program
+attempt count, report/transcript, validated ZIP). Responsive HTML/CSS,
+Jinja2 and vanilla JS; active-state polling every 3 seconds.
+No fabricated model progress or ETA; display PARTIAL as review-required,
+not a crash, and distinguish candidate coverage from accuracy.
+
+Stack: Python 3.12, FastAPI/Uvicorn, Jinja2, SQLite3, one independent
+Worker, subprocess, zipfile, hashlib, systemd on Linux if accepted,
+Tailscale Serve private HTTPS; no React, distributed queue or DB service.
+Bind backend to loopback, require trusted owner identity for every
+request, deny direct/untrusted proxy header access; CSRF protection
+for mutations, same-origin UI, URL allowlist/redirect validation,
+no arbitrary URL fetch/commands/filesystem paths; escape extracted
+text, avoid active HTML rendering. No credentials or runtime artifacts
+in Git/logs. No external/public exposure or Funnel.
+
+Initial proposed deployment limits (subject to real Gate 0 validation,
+not guaranteed hardware minima): existing HomeLab Linux VM, 4 vCPU,
+4 GiB RAM, >=100 GiB persistent disk, free >=20 GiB plus measured
+working space. Windows Worker only if explicitly selected after
+Linux assessment, no automatic platform fallback. One active job,
+ten pending jobs, <=1800 seconds, <=6 new chunk attempts per job,
+download <=1080p, existing 14800000-byte clip and 20000000-byte
+ACP request limits. Check duration/availability before media download,
+block unknown/over-limit/live/playlist input; recheck actual duration
+and chunk count after preparation. No truncation to hide excess.
+No automatic retries, reset-window resumption, deletion, OCR, ASR,
+Gold or extra paid credits. URL entry plus explicit download consent
+authorizes preparation only; separate visible approval for exact
+prepared chunks is required. Any additional actual test separately
+authorized by owner. Gate 0 itself does not send an inference prompt.
+
+Job states: QUEUED_PREPARE -> PREPARING -> WAITING_APPROVAL ->
+QUEUED_RUN -> RUNNING_AGY -> EXPORTING -> PACKAGING -> RESULT_READY
+or REVIEW_REQUIRED; BLOCKED and CANCELLED for other terminal conditions.
+Existing validated result can be reused without any new dispatch.
+Separate state and download_available: review-required can have an
+intact ZIP; an uncertain attempt is not equivalent to an available
+result. Store actual stage and chunk counters. Reconcile on restart
+against existing acquisition/job/ACP ledgers, never clear attempts or
+repeat an uncertain/consumed operation; only proven unstarted work may
+return to queue. No forced in-flight cancellation/replay; cancel
+unstarted jobs only. Preserve partial output and stop on uncertain
+capture, INVALID, recovery or pause. Normal sealed PARTIAL permits
+next separately covered unattempted chunk, matching existing launcher.
+Use existing extract-video --agy-manual for preparation, extract-status,
+extract-resume --agy-auto --chunk-index N --max-chunks 1 for each
+approved unattempted chunk, and extract-export for existing results.
+Verify selected media, source, pin/tree, chunk index, plan and quota
+at point of use. Existing per-chunk attempt evidence authoritative.
+Record worker claim/lease in transaction and hold single-worker lock;
+duplicate requests/approval do not increase authority. Do not create
+a new source/job identity to bypass prior attempt limits.
+
+REST /api/v1:
+GET /health (readiness, no credentials);
+GET /usage (latest snapshot, freshness), POST /usage/refresh;
+POST /jobs (url, confirm_download), GET /jobs (bounded pagination);
+GET /jobs/{id} (state, progress, attempts, download_available);
+POST /jobs/{id}/approve (plan_sha256, chunk_indices,
+max_new_attempts, confirm_agy_execution);
+POST /jobs/{id}/cancel (unstarted only);
+GET /jobs/{id}/result (quality, usage, export metadata);
+GET /jobs/{id}/report, /transcript (safe text), /download (validated ZIP).
+JSON API with stable error code; 202 queued, 200 existing/idempotent
+result, 400 unsupported URL/request, 401/403 access denied, 404 missing,
+409 state/plan conflict, 422 schema invalid, 429 queue full, 503 blocked
+dependency. Plan digest binds web/YTR job, source/chunk/prompt hashes,
+exact selected indices, engine pin/tree, attempt limit, requested
+Carbon/High, paid credits off. Recheck before dispatch. Repeated
+approval never extends plan. Validate normalized video ID and actual
+engine identity; duplicate active/existing jobs return prior reference,
+not hidden retry; failed/uncertain prior jobs remain review-required.
+Download no arbitrary filesystem names; manifest-registered path only.
+
+Usage contract: candidate official agy usage --json to be verified
+on actual authenticated target server in Gate 0. Do NOT invent provider
+fields or claim successful query. Retain bounded sanitized raw response
+privately, timestamp, account/model-group/window identifiers if actually
+available, remaining amount/unit/reset time; record pre/post snapshots.
+Refresh before dispatch, recheck at each chunk and after run; no AGY
+dispatch on unavailable, stale, unknown-required or insufficient quota.
+Use only verified comparable snapshots from same group/account/window
+and units; delta in percentage points only for percentage values,
+unknown/null on reset, mismatch, absent fields or invalid data.
+Account-level observed change is not exact per-job consumption.
+Other devices or delayed accounting may alter it. Report program
+prompt attempts and frames written separately from provider internal
+requests, token counts, charges and effective model, UNKNOWN unless
+actually established. Post-query failure must not discard valid ZIP.
+No polling loop that opens model sessions or consumes extra credit.
+
+SQLite minimal tables jobs, approvals, usage_snapshots, job_events,
+artifacts. Include immutable plan digest, bounded approved indices,
+attempt counters, claim/state timestamps, raw/sanitized usage and
+verified archive metadata; never duplicate or replace authoritative
+engine raw response/attempt ledger. Persist outside Git. Original
+media/source receipts, local job/evidence, exports and archives stay
+separate. ZIP includes exact manifest plus all registered artifacts,
+no unregistered or web-usage file inside original Export; verify names,
+size/digests, CRC and archive SHA-256, then atomically publish separate
+ZIP without replacing an existing valid archive. Allow download only
+of verified results; preserve source/evidence and both historical
+ASR slots. No automatic retention deletion.
+
+#### Separate repository development layout (prospective)
+
+README.md — user setup, scope, deployment and usage
+AGENTS.md — web-only scope, frozen engine and no live calls in development
+docs/SPECIFICATION.md — this recorded V1 contract
+docs/DEVELOPMENT.md — append-only web implementation/acceptance log
+requirements.txt — web-only FastAPI/Uvicorn/Jinja2 dependencies
+requirements-dev.txt — minimal test dependencies, only if needed
+config.example.toml — no secrets; engine pins, paths, limits, owner policy
+ytr_web/__init__.py
+ytr_web/config.py — settings/paths/limits
+ytr_web/app.py — FastAPI routes, HTML views, auth and input validation
+ytr_web/db.py — schema, transactions, claims and history
+ytr_web/worker.py — queue, reconciliation, explicit approval execution
+ytr_web/engine.py — pinned CLI adapter and exact job/plan validation
+ytr_web/usage.py — actual verified usage schema, snapshots and comparison
+ytr_web/archive.py — manifest validation, immutable ZIP and download metadata
+ytr_web/templates/{base,dashboard,jobs,job}.html
+ytr_web/static/{app.css,app.js}
+tests/ — offline unit/integration fixtures (synthetic, no real research)
+deploy/ — only accepted platform service configuration and setup guide
+.gitignore — runtime roots, env/secrets, DB, model/media/output and logs
+No nested engine copy/submodule required: use independently checked-out
+read-only pinned engine path and separate venv. Runtime outside repo
+(e.g. /srv/ytr/data/{source,local,archives,usage,logs}, web.sqlite3).
+Do not scaffold unused features or create a new public repository
+without owner visibility decision. No actual repository creation in
+this documentation-only operation.
+
+#### Delivery sequence and exit criteria
+
+GATE 0: inspect actual server resources, OS/architecture, native AGY
+installation/auth/ordinary permission and credit settings, actual
+usage JSON, FFmpeg/yt-dlp and private Tailscale reachability;
+metadata-only ACP capability check if authorized, no inference.
+Linux native actual capture is NOT proven by Ubuntu offline CI;
+record unresolved capability and separately select real platform.
+WP01 exact CLI adapter; WP02 SQLite queue/approval/reconciliation;
+WP03 usage/ZIP; WP04 three web screens; WP05 deployment; WP06 acceptance.
+Offline work uses synthetic/mock fixtures, no new real model calls.
+No repeated exhaustive unrelated engine audits.
+
+AC-01 frozen engine pin/tree; AC-02 private PC/mobile access;
+AC-03 actual authorized URL preparation; AC-04 no unapproved dispatch;
+AC-05 single worker/duplicate rejection; AC-06 normal PARTIAL preservation;
+AC-07 actual quota/time; AC-08 valid delta/UNKNOWN handling;
+AC-09 complete verified ZIP; AC-10 >=100 MB download verified (may
+reuse existing authorized fixture, no extra AGY call for size);
+AC-11 browser close does not terminate job; AC-12 restart preserves
+history/ledgers; AC-13 no replay of uncertain attempt; AC-14 separate
+engine/web records; AC-15 one separately authorized bounded new video
+end-to-end actual acceptance. All 15 required before limited web
+operational acceptance, then stop feature development. Actual quality
+not inferred; existing engine release HOLD unaffected.
+
+Decision: WEB_V1_SPECIFICATION_RECORDED; SEPARATE_PRIVATE_REPO_LAYOUT_DEFINED;
+GATE_0_PENDING; OPTIONAL_OCR_ASR_DEFAULT_OFF;
+FRESH_PC_OPTIONAL_INSTALLER_NOT_SELF_CONTAINED;
+EXISTING_ENGINE_BASELINE_FROZEN; NO_LIVE_EXECUTION_AUTHORIZED.
