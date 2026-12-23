@@ -10723,3 +10723,71 @@ phases. Keep proxy secret out of AGY child environment. Local independent
 Uvicorn 0.48.0 synthetic inherited Unix fd probe confirmed ASGI client=None;
 added actual Linux socket Web regression to verify owner/secret contract.
 This local probe did not run YTR product code or actual Caddy/systemd.
+
+### 2026-12-23 — CI459 exact offline acceptance and public-domain VPS launcher freeze
+
+CI459 run 51271044920 attempt 1, PR40 head
+12a92d480889e7c16dd01ca37c471b586c3a26b4, actual checkout
+f2aee49aac82dd622540f35168fb0c6012686946, identical tree
+1e82522d3cbe42dd98a05d353946a514bc1b5a84. Overall SUCCESS.
+Public audit job 158375676004: 238 files, zero violations.
+Historical PR31 conditional scope check skipped, not counted as pass.
+Windows job 158375939264: 1000 passed of 1001, one expected
+Linux-only Unix socket skip, 1070.556 s, no errors/failures.
+Ubuntu job 158375939238: 991 passed of 1001, ten expected
+Windows-only skips, 231.544 s, no errors/failures.
+All applicable Web and installation tests passed: 20 Windows,
+21 Ubuntu, including actual inherited Unix socket HTTP connection on
+Linux, public-domain owner/secret/Host/CSRF checks, configuration
+validation, installer plan and exact deployment allowlist.
+All WP4/WP5/5D/5E/5F standalone steps successful.
+Raw Acceptance JSON SHA-256 independently recomputed, exact matches:
+Windows 571cee66bb1c51dff210446a3a18c6006c632b5f804562dcb008683837f86b5b
+Ubuntu 9d1a02960a86b288a41f638911ff7016717dfd32a001404cb3d904f6e95944be.
+Exact run/head/checkout/attempt bindings verified; required platform
+evidence complete, Windows 9 checks/11 groups, Ubuntu journal kill.
+Raw UNIT_SUITE_PASS_ONLY / PENDING_EXACT_FULL_CI reconciled externally
+against exact successful full workflow. No actual regression defect
+identified; no product-code change needed. Model requests 0,
+provider UNKNOWN, actual transport BLOCKED, live false, release HOLD.
+
+Owner explicitly authorized Main merge after CI acceptance. PR40 merged
+at 89e833477af05e5edb54e43aab38f9965b7e2266, verified Main at merge,
+tree 1e82522d3cbe42dd98a05d353946a514bc1b5a84 identical to tested
+head and checkout, zero file differences from PR head. Scope checked:
+20 approved paths, +1188/-10 against preceding Main; core engine,
+CI429/CI445/CI456 historical baselines, old launcher bytes and base
+requirements preserved; DEVELOPMENT.md history append-only.
+
+Freeze public-domain VPS execution baseline at this merge commit/tree
+and CI run, not a moving Main or this documentation commit.
+Exact merged ASCII/LF launcher content independently SHA-256 checked:
+scripts/install-ytr-vps.sh (153 bytes)
+f4bb0520be1660852b31b26db562ba0e6202b1a72bab5a868b66daf70870a4df
+scripts/ytr-vps-admin.py (31034 bytes)
+36f048968d7b2029403893b82679b623ed4e59eb8fc50db63ddfbabbbdcae50f.
+Use the two files from the same accepted repository checkout; the Bash
+entrypoint alone is not a standalone installer. Official install
+arguments: --web-pin 89e833477af05e5edb54e43aab38f9965b7e2266
+--web-tree 1e82522d3cbe42dd98a05d353946a514bc1b5a84
+--ci-run 51271044920. Default --plan is read-only. Owner must supply
+actual domain and approve installation separately on a fresh Ubuntu
+24.04 amd64 VPS. Main push CI is follow-up evidence; not claimed passed
+by this record. No installation or public exposure performed.
+
+Scope of acceptance: offline only, not full VPS installation or
+Internet operation. Actual package resolution on Ubuntu 24.04,
+Caddy/TLS, Fail2ban, systemd activation and restart, server-side Google
+login, quota group and credits-off attestations, data-center IP YouTube
+availability, actual native Linux ACP, external PC/mobile access and
+existing large ZIP reuse still require target Gate 0 and operator
+acceptance. CI verifies the static installer and Linux read-only plan,
+not execution of privileged installation stages. No automatic retries,
+new inference, video downloads or server configuration changes here.
+Separate bounded one-video/one-chunk approval before first live run.
+No new release; v0.1.0 and historical execution pins unchanged.
+
+Decision: CI459_EXACT_OFFLINE_ACCEPTED; PR40_MAIN_MERGED;
+VPS_INSTALL_LAUNCHER_OFFLINE_BASELINE_FROZEN;
+TARGET_VPS_GATE0_PENDING; ACTUAL_PUBLIC_DEPLOYMENT_UNVERIFIED;
+LIVE_EXECUTION_NOT_AUTHORIZED; RELEASE_HOLD.
