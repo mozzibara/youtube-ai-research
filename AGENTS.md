@@ -32,3 +32,44 @@ does not authorize inference. No live operations during development.
 Web V1 OCR/ASR OFF; no automatic retries, permission bypass, paid credits,
 or provider quota fabrication. Append DEVELOPMENT.md; separate acceptance
 required for implementation Main merge, real deployment and live execution.
+
+## Owner-approved YTR-PUBLIC-DOMAIN-DEPLOYMENT-V1 / YTR-VPS-INSTALL-LAUNCHER-V1 (2026-12-23 KST)
+
+Supersede only the Tailscale-only deployment restriction in the integrated
+Web amendment. Same repository; Internet HTTPS domain, owner-only access,
+external Ubuntu 24.04 amd64 VPS preferred. No anonymous/public user access,
+registration, new extraction features, or actual deployment authorization.
+Preserve CI429/CI445 and CI456 offline Web baseline, release HOLD.
+Allow public-domain config mode with exact HTTPS host, Caddy Basic Auth
+(high-entropy generated password, hashed), private Unix socket and independent
+random proxy secret, overwritten identity headers, duplicate header rejection,
+existing Origin/CSRF checks, no forwarded-client trust. Legacy Tailscale mode
+remains backward compatible but is not installed on VPS. No public backend
+TCP port. Caddy admin disabled; separate non-root proxy/engine service users,
+restricted socket/config permissions; login abuse control via Fail2ban.
+Fresh VPS only; do not overwrite existing services/firewall/SSH config or
+existing data; explicit owner approval for every installation/exposure/live
+phase. DNS and Google OAuth require operator interaction. Secrets outside
+Git and reports, do not persist raw auth outputs or put secrets in argv.
+One Bash launcher with read-only default plan, approved pin/tree checks,
+base/Web isolated runtimes, official AGY and Deno setup under service user,
+quota observation and manual attestations, domain validation, systemd units,
+existing-export no-inference verification, bounded first live acceptance
+(single video/single chunk, separate in-Web approval), status/resume and
+private backup. No automatic AGY update, retry, fallback or inference;
+existing queue/attempt/evidence semantics immutable. Actual server and
+provider behavior require target Gate 0; no claim from mocked CI.
+AC02 superseded by authenticated Internet PC/mobile HTTPS access;
+other ACs preserved. Deployment activation requires independent offline
+acceptance of the new exact Web pin and explicit operator consent.
+Allowed modifications: AGENTS.md, docs/FINAL_SCOPE.md, docs/DEVELOPMENT.md,
+README.md, config/web.example.toml, ytresearch/web/config.py, app.py,
+tests/test_web_app.py, tests/test_optional_install.py,
+tools/check_public_snapshot.py, tests/test_public_snapshot_guard.py.
+Allowed new paths: scripts/install-ytr-vps.sh, scripts/ytr-vps-admin.py,
+scripts/ytr-web.service, scripts/ytr-web.socket,
+scripts/ytr-web-worker.service, scripts/ytr-caddy.service,
+config/ytr.Caddyfile.example, config/ytr-fail2ban-filter.conf,
+config/ytr-fail2ban-jail.conf. Exact allowlist additions only; existing
+engine, usage, queue, worker and archive code unchanged.
+Implementation on branch, separate Main acceptance after CI.

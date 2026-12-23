@@ -2,6 +2,8 @@
 from pathlib import Path
 from urllib.parse import urlsplit
 import hmac
+import os
+import re
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
@@ -31,6 +33,11 @@ def fail(status, code):
 
 def create_app(cfg=None, store=None, query=usage.query):
     cfg = cfg or load()
+    proxy_secret = None
+    if cfg.access_mode == "public_domain":
+        proxy_secret = os.environ.get("YTR_PROXY_SECRET", "")
+        if not re.fullmatch(r"[0-9a-f]{64}", proxy_secret):
+            raise ValueError("PRIVATE_PROXY_SECRET_REQUIRED")
     store = store or Store(cfg.db)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     here = Path(__file__).parent
@@ -39,16 +46,25 @@ def create_app(cfg=None, store=None, query=usage.query):
 
     @app.middleware("http")
     async def access(request, call_next):
-        # Tailscale Serve must be the only reachable proxy; local host
-        # administrators/processes are trusted. No forwarded-client override.
-        if (not request.client or request.client.host not in ("127.0.0.1", "::1")
-                or request.headers.get("host") != urlsplit(cfg.origin).netloc
-                or not hmac.compare_digest(request.headers.get("tailscale-user-login", "").encode(),
-                                           cfg.owner.encode())):
+        # Uvicorn with --fd on a Unix socket has no IP peer in ASGI scope.
+        # A private proxy secret is required in addition to socket permissions.
+        def one(name, expected):
+            values = request.headers.getlist(name)
+            return len(values) == 1 and hmac.compare_digest(values[0].encode(), expected.encode())
+        if cfg.access_mode == "public_domain":
+            trusted = (request.scope.get("client") is None
+                       and not request.headers.getlist("tailscale-user-login")
+                       and one("x-ytr-owner", cfg.owner)
+                       and one("x-ytr-proxy-secret", proxy_secret))
+        else:
+            trusted = (cfg.access_mode == "tailscale" and request.client is not None
+                       and request.client.host in ("127.0.0.1", "::1")
+                       and one("tailscale-user-login", cfg.owner))
+        if not trusted or not one("host", urlsplit(cfg.origin).netloc):
             return JSONResponse({"detail":{"code":"ACCESS_DENIED"}}, status_code=403)
         if request.method not in ("GET","HEAD") and (
-                request.headers.get("origin") != cfg.origin
-                or request.headers.get("x-ytr-action") != "1"):
+                not one("origin", cfg.origin)
+                or not one("x-ytr-action", "1")):
             return JSONResponse({"detail":{"code":"CSRF_REJECTED"}}, status_code=403)
         result = await call_next(request)
         result.headers["Cache-Control"] = "no-store"

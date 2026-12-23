@@ -10680,3 +10680,12 @@ Decision: CI456_EXACT_OFFLINE_ACCEPTED; PR39_MAIN_MERGED;
 WEB_V1_OFFLINE_BASELINE_FROZEN; VPS_PUBLIC_DOMAIN_DESIGN_PENDING;
 PUBLIC_DEPLOYMENT_BLOCKED; TARGET_GATE0_PENDING;
 LIVE_EXECUTION_NOT_AUTHORIZED; RELEASE_HOLD.
+
+### 2026-12-23 — owner approval of public-domain VPS extension
+
+Owner approved YTR-PUBLIC-DOMAIN-DEPLOYMENT-V1 and
+YTR-VPS-INSTALL-LAUNCHER-V1. Exact scope amendment recorded.
+CI456 baseline remains frozen. Implement only public-domain authentication
+and minimal fresh Ubuntu VPS installation/acceptance tooling in a new branch.
+No real server, packages, credentials, models or provider operations
+authorized during development. Main merge requires new CI acceptance.
