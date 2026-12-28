@@ -51,8 +51,7 @@ async function detail(){
    }
    for(const x of u.observed_delta)lines.push(x.group+" / "+x.window+" 관측 감소: "+(x.observed_delta_pp===null?"UNKNOWN":x.observed_delta_pp.toFixed(2)+"%p"));
    lines.push("후보 시간은 정확도가 아닙니다. 정확한 작업별 소비량은 미확인입니다.");
-   $("metrics").textContent=lines.join("
-");$("download").href=api+"/jobs/"+key+"/download";
+   $("metrics").textContent=lines.join("\n");$("download").href=api+"/jobs/"+key+"/download";
    for(const name of ["report","transcript"]){const r=await fetch(api+"/jobs/"+key+"/"+name);$(name).textContent=r.ok?await r.text():"열람 불가";}
    shown=j.result.export.zip_sha256;
  }

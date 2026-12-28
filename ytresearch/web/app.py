@@ -102,7 +102,7 @@ def create_app(cfg=None, store=None, query=usage.query):
 
     @app.get("/", response_class=HTMLResponse)
     def dashboard(request: Request):
-        return templates.TemplateResponse(request=request, name="dashboard.html", context={})
+        return templates.TemplateResponse(request=request, name="dashboard.html", context={"max_duration_s":cfg.max_duration_s, "max_attempts":cfg.max_attempts, "low_memory":cfg.low_memory})
 
     @app.get("/jobs", response_class=HTMLResponse)
     def history(request: Request):

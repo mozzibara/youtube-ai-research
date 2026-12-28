@@ -12,6 +12,26 @@ from ytresearch.web.db import Store
 
 @unittest.skipUnless(WEB_AVAILABLE,"optional Web test dependencies not installed")
 class WebTests(unittest.TestCase):
+    def test_dashboard_displays_actual_configured_limits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            for profile, duration, attempts, expected in (
+                ("standard", 1800, 6, "30분 · 신규 청크 최대 6개"),
+                ("low_memory_v1", 300, 1, "5분 · 신규 청크 최대 1개"),
+            ):
+                with self.subTest(profile=profile):
+                    cfg = Config(p,p,p,p,"owner@example.com","https://ytr.example.ts.net",
+                                 runtime_profile=profile, max_duration_s=duration,
+                                 max_attempts=attempts)
+                    app = create_app(cfg, Store(p/"web.sqlite3"))
+                    with TestClient(app,base_url=cfg.origin,client=("127.0.0.1",50000)) as c:
+                        response = c.get("/",headers={"tailscale-user-login":cfg.owner})
+                        self.assertEqual(response.status_code,200)
+                        self.assertIn(expected,response.text)
+                        if profile == "low_memory_v1":
+                            self.assertIn("저메모리 프로파일 · 영상 비보존", response.text)
+                            self.assertNotIn("30분", response.text)
+
     def test_owner_origin_and_no_dispatch(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp);cfg=Config(p,p,p,p,"owner@example.com","https://ytr.example.ts.net")

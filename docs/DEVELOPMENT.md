@@ -11227,3 +11227,22 @@ WEB_PASSWORD_CHANGE_V2_TARGET_ACCEPTED_BOUNDED.
 Actual Carbon/High and credits-off owner checks, fresh quota and
 single new authorized video operation acceptance still pending.
 No production activation authorized.
+
+### 2026-12-29 — Browser bootstrap defect, bounded fix candidate
+
+Target owner screenshot showed health stuck at initial text, empty recent
+jobs and no action from prepare button. Target read-only Deno parse failed
+with SyntaxError; installed Git blob 5e9228b3f89c26a657c1736e5e1c919909ba09f4
+matches frozen CI462. Raw LF inside quoted lines.join argument confirmed
+(one occurrence; escaped form absent). Existing API-only CI missed JS parse.
+Target DB showed only historical REVIEW_REQUIRED job, zero attempts/frames;
+worker active with NRestarts=0 and peak 24371200 bytes. No new acceptance
+job observed, not an independent verification of every attempt ledger.
+Candidate fixes only literal LF, displays configured limits from existing
+Config, adds rendered limit test and mandatory Node syntax check to existing
+Windows/Ubuntu workflow (CI only, not VPS runtime). Existing API, engine,
+queue, media, model and authorization contracts unchanged. UI redesign,
+self-hosted Pretendard assets and browser interaction coverage require a
+separate bounded scope decision. Existing CI462 installation and activation
+must remain unchanged pending reviewed deployment/migration contract; no
+new inference, restart, reactivation or live deployment here.
