@@ -10903,3 +10903,126 @@ LOW_MEMORY_VPS_OFFLINE_BASELINE_FROZEN;
 MEDIA_RETENTION_EXPORT_ONLY_OFFLINE_ACCEPTED;
 TARGET_VPS_GATE0_PENDING; ACTUAL_LOW_MEMORY_OPERATION_UNVERIFIED;
 LIVE_EXECUTION_NOT_AUTHORIZED; RELEASE_HOLD.
+
+### 2026-12-28 — CI462 target VPS measured no-inference acceptance
+
+Owner supplied actual target bootstrap, installation, transfer, failed
+attempt diagnostics and successful acceptance.json. Fresh Alibaba VPS
+Ubuntu 24.04.5 amd64, Python 3.12.3, FFmpeg 6.1.1-3ubuntu5,
+2 vCPU, 1691455488 bytes visible RAM, 4294963200 bytes usable swap,
+40 GB system disk, cgroup v2. Post-reboot sudo and persistent swap
+verified; swappiness changed from 0 to 20 with backup, cloud-init hold
+preserved. ModemManager disabled only after no modem check. Base
+installation completed; Web proxy and worker not started. No AGY
+login or live submission. Source for host observations: owner terminal
+logs, not direct remote inspection.
+
+First benchmark stopped at input, Git exit 128, before encoding or
+export. Owner read-only root/nonroot/sandbox diagnostics isolated
+.git/index mode 0600 root:root; status and ls-files returned Permission
+denied for the unprivileged user, while HEAD/tree/ls-tree succeeded.
+No product defect identified. Recovery used an independent local
+no-hardlink benchmark checkout at the same commit/tree with readable
+index, preserving the original installer and failed workspace.
+Successful report paths identify second workspace ci462-acceptance-02.
+No global safe.directory relaxation, product patch or automatic replay.
+
+Official evidence identifier: CI462-TARGET-VPS-NO-INFERENCE-20261228.
+Owner-provided acceptance.json, 68033 bytes, independently parsed and
+SHA-256 recomputed over the exact uploaded bytes:
+f0d75068c10e360836c6cf8ed85bb5c498aeb7b0616a283f53b33e06868ee820.
+Schema ytr_ci462_no_inference_acceptance_v1; status
+OFFLINE_TARGET_MEASURED_REVIEW_REQUIRED. Report pin
+07f849a22a0f657b5fb56cff38bc60c115220e1d, tree
+0c1cc855c5ec8df6c72851b636748faf5bb74e69 match the frozen CI462
+execution baseline. Benchmark launcher (36294 bytes) verified on
+target from owner log, SHA-256
+c083660717fdbfc8b4339c1013d0502de0fa3c8f4566737839f073cf915a9661.
+Raw private report, videos, response content, images, credentials
+and host addressing are not uploaded to this public repository.
+This document records the evidence digest and bounded findings.
+
+All seven reported phases PASS, no phase errors; final input unchanged.
+Input 177 files, original 156 registered artifacts, 126 PNGs,
+289722 ms video, 127968715-byte source. Historical manifest digest
+33125b675485ef9d989cdf16d0ff826c0384b2b40c10eeeb0de5c3644e5821ce.
+Source SHA-256 ff6c008b562bee6ea0b191d17fb1ca44d2b98cc355c64a84e2c350971db34bfd;
+historical chunk f1c54d91782ecb91a8333b775509bf16bff0c0b01f977682cf0b9f1a2c6257e7;
+captured response e7cbdc6c0ac812f87861f07cb33efc0414d90162133b89ab408992b585babb0c.
+New ordinary/low-memory encodes are separate test outputs, neither
+has a historical response attached. Export comparison uses the
+original submitted chunk and sealed response only.
+
+Measured cgroup memory.peak (bytes) and elapsed seconds:
+input 493793280 / 4.753; standard encode 607862784 / 250.801;
+low encode 508071936 / 250.306; quality 119140352 / 469.749;
+standard export 368480256 / 64.827; low export 306769920 / 66.177;
+retention 508268544 / 29.006; final 282521600 / 4.065.
+Independent arithmetic: encode reduction 99790848 bytes (16.417%);
+export reduction 61710336 bytes (16.747%); sampled anonymous export
+peak 257224704 -> 123543552 bytes (51.970573% reduction).
+Encode decoder/encoder/filter thread limits 1/2/1 confirmed.
+Encode plus export 315.628 -> 316.483 seconds (+0.271%); sum of
+all measured phases 1139.684 seconds, not a production E2E latency.
+Memory includes charged file cache; anonymous peak is sampled,
+not an RSS or exact instantaneous maximum. Minimum system
+MemAvailable 773132288 bytes, min SwapFree 4294426624 bytes,
+all phase cgroup swap peaks zero, system swapout 4 pages, swapin
+zero, OOM/kill/system OOM-kill deltas all zero. Final disk free
+30882025472 bytes. Headroom review flag false in the report.
+Single sequential workload on this target only, not a universal
+memory bound or proof of actual AGY memory.
+
+Both encodes 1920x1080, 8683 frames, 30000/1001 fps, H.264/AAC,
+44100 Hz stereo, video duration 289.722767 s, audio 289.721995 s.
+Output bytes standard 14029588, low 14094911. Source-to-standard
+SSIM 0.873384, PSNR 26.851142 dB; source-to-low SSIM 0.873873,
+PSNR 26.996388 dB. Deltas +0.000489 and +0.145246 dB satisfy
+provisional -0.005/-0.5 guards. Both decoded PCM 51109888 bytes,
+same SHA-256 f0ef9a199944c8369185aa99844339241d39c026e5a34135582940f526ca9d9b.
+Not lossless relative to source; human visual/audio review still
+required, no new AI content accuracy measurement.
+
+Independent comparison of both reported file dictionaries: all
+157 path/size/digest entries identical (156 artifacts plus manifest),
+126 PNGs totaling 158120320 bytes. Common regenerated manifest
+c26e434af8ba080d0691e0c46230697833e41f34b467466aece0800e64e88ef3.
+Historical Windows manifest differs and remains unchanged; parity
+is same-target Ubuntu ordinary vs streamed output, not cross-OS
+byte parity. Actual remote binaries were not independently retrieved.
+
+Retention: 9 regression tests passed; actual copied input bytes,
+synthetic acquisition/approval, committed sandbox DB/verified ZIP,
+two sandbox MP4s removed (141215981 bytes), exact export parity
+and reuse without MP4 true. Original inputs deleted zero; production
+media deletions zero. Receipt SHA-256
+ed437b50d3cd67ad55dec3839205539b0429d603c04cb1d2f1fb739933960d89;
+test ZIP SHA-256
+6e781c27d7a983f8711ff471143a5704bd1a341604735ec3ceda369a634b80db.
+All phases and top-level report record zero new AGY prompts/sessions,
+OCR/ASR inference and video downloads. This is cached AGY response
+projection, not a Gemini run or server-side model installation.
+
+Decision: CI462_TARGET_VPS_OFFLINE_MEASUREMENT_ACCEPTED_BOUNDED;
+LOW_MEMORY_ENCODING_AND_EXPORT_MEASURED_PASS;
+SAME_TARGET_EXPORT_BYTE_PARITY_PASS;
+MEDIA_RETENTION_SANDBOX_PASS; ORIGINAL_INPUTS_PRESERVED.
+Retain 2 vCPU/2GB-class RAM/4GiB swap, swappiness 20 trial setting,
+20GiB free disk floor, 1080p/512MiB/300s/one chunk/one job limits,
+OCR/ASR off and no automatic retry. No evidence-based need for
+additional product changes or immediate VPS upgrade at this stage.
+Raw report independently checked internally, not a signature or
+independent remote cgroup/binary attestation.
+
+Human sample review, actual AGY/Deno install/login/quota and Linux
+native ACP, HTTPS and existing large ZIP Web reuse, real AGY peak
+memory and live one-video acceptance remain open. Installer
+--verify creates preflight.json only after external access/reuse
+and explicit owner LOW-MEMORY-OFFLINE-QUALITY-AND-RESOURCES-VERIFIED
+confirmation; do not synthesize it or bypass it here. Report
+installer_attestation_automatically_written=false and
+actual_agy_memory_verified=false. This documentation acceptance
+does not authorize --activate, production deletion or live execution.
+CI462 product pin/tree and historical releases unchanged; no new
+product code, model calls, server changes or private asset upload.
+LIVE_EXECUTION_NOT_AUTHORIZED; RELEASE_HOLD.
