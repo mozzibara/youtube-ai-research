@@ -11204,3 +11204,26 @@ before normal operation. Any activation is separate explicit
 owner approval; no new prompts, no VPS changes by this record.
 ACTUAL_AGY_MEMORY_UNVERIFIED; OPERATION_ACCEPTANCE_PENDING;
 LIVE_EXECUTION_NOT_AUTHORIZED; RELEASE_HOLD.
+
+### 2026-12-28 — Web password rotation V2 target acceptance
+
+Owner reported successful execution of the operator-only V2 helper:
+8–64 printable ASCII characters, matching confirmation and no edge
+spaces, bcrypt hash only, private root backup, Caddy validation and
+restart, new password HTTPS health status 200, protected proxy.env,
+web.toml and preflight.json byte parity, external browser login success.
+No new AGY prompts, live authorization remains false. The earlier
+16-character floor rejection did not change the original configuration.
+Recommend unique random 16+ character password, not eight as a target.
+Official maintenance runbook: [VPS-MAINTENANCE.md](VPS-MAINTENANCE.md),
+including the V2 launcher (private domain literal replaced by reading
+installation.json; this portability substitution not separately tested).
+Observed normal path only; rollback paths not exercised on target.
+No passwords, credential hashes, proxy secrets or private backup
+contents committed. No repeat rotation needed. No product/Scope Lock
+changes or server actions by this documentation update.
+CI462 execution pin/tree and official preflight retained.
+WEB_PASSWORD_CHANGE_V2_TARGET_ACCEPTED_BOUNDED.
+Actual Carbon/High and credits-off owner checks, fresh quota and
+single new authorized video operation acceptance still pending.
+No production activation authorized.
