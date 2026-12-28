@@ -11026,3 +11026,181 @@ does not authorize --activate, production deletion or live execution.
 CI462 product pin/tree and historical releases unchanged; no new
 product code, model calls, server changes or private asset upload.
 LIVE_EXECUTION_NOT_AUTHORIZED; RELEASE_HOLD.
+
+### 2026-12-28 — CI462 target VPS authenticated Web no-inference preflight freeze
+
+Evidence identifier: CI462-TARGET-VPS-WEB-PREFLIGHT-20261228.
+Continuation of CI462-TARGET-VPS-NO-INFERENCE-20261228 above.
+Source: owner-supplied terminal logs, cached quota observation, job
+database read-only output and printed official preflight/status JSON.
+Prior measured acceptance digest and all earlier records preserved.
+The owner reported PC/mobile/firewall and low-memory quality review
+via the installer confirmation contracts. No independent remote
+inspection or independent human audio/visual accuracy certification.
+Public repository records bounded findings and digests only; no
+account address, domain/IP, credentials, raw provider response,
+private video content or authentication configuration uploaded.
+
+Frozen execution commit 07f849a22a0f657b5fb56cff38bc60c115220e1d,
+tree 0c1cc855c5ec8df6c72851b636748faf5bb74e69 remain unchanged.
+The preceding document-only CI465 (run 52239058307) completed
+successfully as observed through GitHub workflow metadata; no
+replacement execution pin or fresh product regression claim.
+
+**Installation and provider authentication.** Existing low_memory_v1
+base installation and --resume integrity checks passed. Dedicated
+nologin service account ytr, home /var/lib/ytr mode 0700.
+Official AGY installer HTTPS 200/TLS verification result 0, 7866
+bytes, 244 lines, syntax passed, observed SHA-256
+588bcc376fb7c3ba60f3720bccb3c431644e1e19aebffb32db2be857dcbd15d5.
+Reviewed source uses platform-specific release manifest, SHA-512
+payload check, stages and installs native binary and invokes native
+install setup. This trusts provider distribution, not independently
+signed binary attestation; script hash does not pin mutable release
+manifest. Deno official script redirected to install@v0.3.3, 3002
+bytes/116 lines, observed SHA-256
+83f19ea13f6d7884f4dc0e2f92e7e08e7589204138d9b6edfcd53c3f07b3273b.
+It does not verify binary checksum and can invoke JSR shell setup
+with all permissions. Owner executed reviewed alternative direct
+official release installation, no shell setup; ZIP and checksum
+verification and unzip test passed. Deno 2.9.10, Linux x86_64 GNU,
+installed binary SHA-256
+33a65bff89cc744cdd766078f37b5076e0b1f3b1b3b0c18d1ef1c0025c0638c2.
+AGY installed via frozen --login, version 1.6.4 (minimum 1.5.27),
+observed binary SHA-256
+043f28fec0cb2dcf11e48e3789bef1c3588ed820a852bb0f02ddcd666132c9b9.
+Google AI Pro sign-in as service user and login status succeeded.
+AGY_CLI_DISABLE_AUTO_UPDATE=true observed; this is the environment
+setting, not proof of long-term update suppression. Account identity
+and subscription observed; Carbon/High availability in actual Linux
+ACP, overage/extra paid credits OFF and exclusive use still require
+owner confirmation. No new model prompts during login/quota checks.
+
+Cached provider quota snapshot captured 2026-12-28T07:09:38.788120Z,
+status OBSERVED, raw SHA-256
+6b303f1f9cdadfde0be93cb598a98c3b6d27f34a3d159e4ac842ba9270c2c71b.
+Gemini weekly and 5h remaining fractions both 1.0 at that time;
+reset 2026-12-29T08:26:50Z and 2026-12-28T12:09:38Z.
+Claude/GPT group fractions 1.0 with no reset timestamps; no claim
+of entitlement. Cached read generated zero new requests. Subsequent
+official verify quota requests succeeded; historical 100% is not a
+current quota reading nor evidence of provider internal billing.
+
+**Authenticated public HTTPS and partial deployment recovery.**
+Owner DNS A matched intended public IPv4, AAAA absent, TCP 80/443
+free, cloud security group permits 80/443, SSH 22 and ICMP.
+SSH password and keyboard-interactive authentication off, public
+key on; root SSH permitted in observed config; no SSH policy changes.
+Restrict SSH ingress and review root login separately, without
+risking administrative access. Caddy 2.6.2 and Fail2ban 1.0.2.
+Initial --configure-domain stopped with ValueError after Fail2ban
+enable --now; original precise failed command/stderr not recorded.
+Subsequent read-only diagnostics found healthy service, ping pong,
+config test exit 0, ytr-http-auth jail, access-log polling and
+iptables nf_tables backend. Startup service at 15:25:45 CST, jail
+ready 15:25:46.159 CST. Missing bounded readiness wait before reload
+is a plausible startup race, not a proven exact root cause.
+No persistent Fail2ban failure. Existing Caddyfile/proxy.env/web.toml
+and filter/jail preserved. Original generated Web password not
+displayed before stop. First separate recovery helper stopped at
+open('/dev/tty','r+') with io.UnsupportedOperation (non-seekable
+terminal), before config replacement; root-only original backup
+retained. V2 separate read/write streams succeeded, owner saved
+new password, validated Caddy config, replaced only bcrypt owner
+hash, verified protected files unchanged, enabled Web socket and
+custom Caddy only. No CI462 product patch, no provider re-login.
+External Windows HTTPS returned HTTP 401 without authentication;
+owner confirmed authenticated Web UI access. Worker stayed inactive.
+Do not replay --configure-domain or discard existing configuration.
+
+**Historical Export canonical ZIP import and recovery.** Original
+Windows ZIP 103900875 bytes, observed SHA-256
+c36980f6f0a26c5c5899d29ed9132cfa2296ab3874ff04ab1cfadadfc67d34dc.
+Initial import verified job and export directory but verify_zip
+rejected ZIP_ENTRY_MISMATCH. Actual ZIP 161 entries (4 directory
+entries), all under export-ID prefix, no duplicates; expected flat
+relative paths 157 (156 artifacts plus manifest), all 157 absent
+under exact expected names. Packaging format difference, not a
+reason to weaken validation. Original ZIP retained. Product
+archive.package in new stage produced verified standard ZIP,
+103890957 bytes, SHA-256
+a0e776f7dce02cf63c725469a9397c8a3e26ffb8814ae95a02856ff6dea4fdba,
+manifest SHA-256
+33125b675485ef9d989cdf16d0ff826c0384b2b40c10eeeb0de5c3644e5821ce.
+First publish stopped at mv because destination av-manual parent
+missing (separate import helper omission, not product archive defect).
+Preserved staged data and earlier failed staging; recovery verified
+job/manifest/ZIP again, created only missing parent with ytr ownership,
+moved existing artifacts without overwrite or repack, reverified
+final export and ZIP. No source MP4 or chunk imported into Web
+operating job. Original benchmark inputs remain protected.
+Historical export 156 artifacts, 126 PNGs, 289722 ms duration,
+speech_missing_ms=0, visual_unobserved_ms=18900; coverage not accuracy.
+Final job DB read-only report: REVIEW_REQUIRED, error null, attempts
+0, frames 0, result integrity_verified=true, manifest and ZIP digest
+and size above; product status MANUAL_EXPORT_PARTIAL_OR_REVIEW_REQUIRED.
+No new download, encode, frame extraction, AGY/OCR/ASR inference.
+
+**Official --verify.** Early invocation before successful import
+stopped with ValueError; exact failing check unknown (no stderr).
+After publishing, --verify reached PC/mobile/firewall confirmation
+then OWNER_CANCELLED, not a technical failure. Source order verified:
+TLS, unauthenticated and spoofed headers 401, authenticated health
+200/live off, wrong-origin POST 403, direct socket without secret
+403, no backend TCP 8000 listener, Fail2ban real log regex match,
+quota, exact existing result reuse, result API, HTTPS streaming
+download matching expected size/digest, Web service restart and
+result persistence, quota again, then owner confirmations. Existing
+DB job reused on explicit repeat, no automatic replay or model
+submission. Owner subsequently entered both
+PC-MOBILE-HTTPS-AND-FIREWALL-VERIFIED and
+LOW-MEMORY-OFFLINE-QUALITY-AND-RESOURCES-VERIFIED.
+Final message NO_INFERENCE_PREFLIGHT_VERIFIED; separate activation
+required. Official preflight.json printed and status confirms exists.
+
+**Official preflight evidence and bounded resource measurement.**
+Schema ytr_vps_preflight_v1, exact frozen commit/tree, domain matches
+configured target, ZIP bytes/digest above; quota_observed=true,
+owner_external_access_attested=true, login_abuse_filter_matched=true,
+low_memory_offline_attested=true, live_execution_authorized=false.
+Server-reported preflight.json SHA-256
+b029ecd89dbbd06e51a05319bea7ebae4ac2143c96d4ff626228ec2a9c58e839.
+Raw file not supplied; hash not independently recomputed from bytes.
+Preflight resource bytes: RAM 1691455488, available 1226227712,
+swap total 4294963200/free 4245385216, disk free 29842620416,
+2 CPU, Ubuntu 24.04 amd64/systemd. Caddy current 10096640, peak
+13950976; Web current 47259648, peak 47955968; both swap current 0
+and all memory.events counters zero. Worker null (inactive).
+Later status: available 1235423232, disk free 29842591744,
+Caddy current 9928704, Web current 47259648; same reported peaks.
+Socket/Web/Caddy active, Worker inactive, preflight_exists=true,
+operation_exists=false, live_enabled=false. Peaks are per-cgroup,
+not a simultaneous aggregate peak or a live AGY bound.
+Owner later attempted Web password change; separate helper stopped
+at USE_16_TO_64_PRINTABLE_ASCII_CHARACTERS before hashing, backup,
+configuration replacement or service restart. This was a helper
+policy constraint, not a Caddy failure; original password expected
+unchanged by execution order. No successful password rotation
+reported. No password or hash of the Web password recorded here.
+
+**Decision and freeze.** CI462_TARGET_VPS_WEB_PREFLIGHT_ACCEPTED_BOUNDED;
+AUTHENTICATED_HTTPS_PASS; EXISTING_EXPORT_WEB_REUSE_PASS;
+LARGE_ZIP_HTTPS_INTEGRITY_PASS; WEB_RESTART_PERSISTENCE_PASS;
+OFFICIAL_PREFLIGHT_EXISTS; OWNER_ATTESTATIONS_RECORDED.
+Keep original CI462 execution pin/tree, low_memory_v1 profile,
+2 vCPU/2GB-class RAM/4GiB swap/swappiness 20, 20GiB disk floor,
+1080p/512MiB/300s/one chunk/one job, OCR/ASR off, export-only
+retention and no automatic retry. No further offline benchmark
+or broad product development needed for this bounded acceptance.
+Deployment helper errors and likely readiness gap documented;
+no claim of corrective product code or regression tests here.
+Preserve previous failure evidence and original exports; no
+automatic cleanup, no private data published. Existing releases
+and Scope Lock unchanged. Remaining: confirm correct account,
+Carbon/High, extra credits OFF and exclusive usage, verify actual
+Linux ACP one authorized new video with memory/quota observations,
+real production media retention and final operation acceptance
+before normal operation. Any activation is separate explicit
+owner approval; no new prompts, no VPS changes by this record.
+ACTUAL_AGY_MEMORY_UNVERIFIED; OPERATION_ACCEPTANCE_PENDING;
+LIVE_EXECUTION_NOT_AUTHORIZED; RELEASE_HOLD.
