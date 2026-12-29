@@ -140,9 +140,14 @@ def main():
     # Never activate a real worker during offline development.
     cfg.require_live()
     with worker_lock(cfg.data):
+        engine = Engine(cfg)
+        if cfg.low_memory:
+            engine.pin()
+        if cfg.youtube_auth_mode == "owner_cookie":
+            acquisition.read_service_credential()
         store = Store(cfg.db)
         store.reconcile()
-        worker = Worker(cfg, store, Engine(cfg))
+        worker = Worker(cfg, store, engine)
         while True:
             if not worker.once():
                 time.sleep(2)
