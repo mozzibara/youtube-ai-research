@@ -11676,3 +11676,69 @@ review and official --accept settlement remain pending. Normal
 operation/production activation and release remain HOLD.
 W07_SERVER_ACCEPTED_BOUNDED; W07_BROWSER_PENDING;
 DUAL_PIN_OPERATIONAL_BASELINE_FROZEN; W08_HOLD; RELEASE_HOLD.
+
+### 2026-12-29 — W07 owner browser acceptance and bounded closure
+
+Decision: W07_BROWSER_ACCEPTED_BOUNDED; W07_CLOSED_BOUNDED.
+Following the frozen W07 server acceptance above, the owner returned
+all 20/20 PASS on the actual existing YTR browser checklist:
+
+- Dashboard 4/4: new YTR Studio dashboard; Pretendard and layout;
+  help/preferences; Light/Dark/System theme switching.
+- History 3/3: one existing job; search/state filter/sort; detail
+  navigation.
+- Research output 5/5: all six overview/speech/visual/structure/
+  report/files tabs; speech candidate search and report viewing;
+  PNG viewing/enlargement; file search/preview; existing ZIP download.
+- Accessibility/responsive 4/4: visible Tab focus; arrow-key result
+  tabs; usable narrower window; distinguishable text and primary
+  controls in dark theme.
+- Browser behavior 4/4: no repeated JavaScript console errors;
+  no failed essential API requests; no observed automatic provider
+  refresh or new job request; hidden-tab automatic polling stopped.
+
+Evidence origin OWNER_REPORTED_TARGET_BROWSER_CHECKLIST, not an
+independent instrumented browser session. No screenshot, HAR,
+precise viewport/contrast measurement, timed request-count trace,
+or separately computed client ZIP digest supplied. Existing server
+full ZIP hash/size and CI479 browser test evidence remain applicable;
+do not represent these as newly collected client-side measurements.
+No new product defect reported. No additional product development,
+VPS deployment or rollback needed for the bounded W07 scope.
+
+UX-AC17 now PASS_BOUNDED on actual owner keyboard/focus/responsive/
+dark-theme observation plus existing CI479 core contrast and keyboard
+tests; not exhaustive WCAG 2.2 AA certification. AC18 remains PARTIAL:
+target authenticated HTTPS, security headers, browser operation and
+offline Host/Origin/CSRF tests available, no target negative CSRF
+POST or full CSP violation audit. AC19 remains PARTIAL: hidden pause
+and no observed automatic refresh/new-job requests now owner-attested;
+exact timed counts, overlap and active/waiting polling not newly
+measured. Observe active/waiting behavior only during separately
+authorized W08; no artificial live jobs or mutation probes solely
+to inflate acceptance. Retain bounded AC01..17 and AC20..22 PASS
+(20), AC18..19 PARTIAL (2), zero pending UX-AC inventory items.
+Partial evidence is not a confirmed defect or full certification.
+
+W07 server and browser scope accepted bounded and closed; no new
+server snapshot after the browser report, so latest independent
+server asset/slot parity remains the V2 acceptance evidence above.
+Keep frozen CI479 Web and CI462 APP/Worker/Engine pins, guard,
+drop-in and original V1/V2 consumed markers unchanged. Preserve
+all historical operational evidence and existing unconsumed-observed
+acceptance slot; revalidate the actual state before any W08 work.
+No new activation, Worker restart, provider refresh, AGY/OCR/ASR,
+acquisition/encoding or release authorized by this record.
+
+Prior governance Main 75f090564d9ed4332d57abdc3f663ffe6b1e3c1f
+/ tree d8a4df8052568b8dbdf8b4617f5fdd56245b2f3a. CI481 run
+52449266790 was in_progress, conclusion null, on metadata review
+before this append; do not claim success. This append is new owner
+browser evidence only, not a product pin change or a reason to
+repeat deployment. W08 remains HOLD pending separate bounded
+single-video approval, fresh pre-execution verification of the
+original activation/slot/worker and actual account/model/credits
+conditions, and the original official operation acceptance contract.
+No new slot or retry. Normal operation and release HOLD.
+W07_CLOSED_BOUNDED; DUAL_PIN_OPERATIONAL_BASELINE_FROZEN;
+W08_APPROVAL_PENDING; RELEASE_HOLD.
