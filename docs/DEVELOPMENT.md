@@ -13252,3 +13252,128 @@ W03 acceptance does not imply W04 ready for immediate stock activate.
 W03-D/E/F plan frozen; helper implementation and offline tests
 pending; actual execution not authorized. Scope Lock unchanged;
 CI502 product/test unchanged; Main/release HOLD.
+
+#### W03-D/E/F T01-T10 implementation and bounded offline acceptance
+
+Owner approves YTR-W03-DEF-INTEGRATED-TRANSITION-V1 and offline
+implementation/testing only. Actual transition, provider, YouTube,
+AGY, Usage, OCR/ASR, credential enrollment, Main merge and release
+remain prohibited. CI502 exact implementation stays frozen:
+73088adbd209d3356d87283a6afc6712c12e55d6,
+tree ff0160c16be56b604d5724f28b903c27e1c98966.
+No product, product test or Scope Lock edits.
+
+Ops branch ops/w07-readonly-diagnostic-v1 adds two files only:
+commit 16b40b9314cfdcd1016c1c5f4ea79423fb976e44,
+tree 2bfd43a0c4424aacfe21056e51216e5bcd0dac79,
+parent a82b76c586ba89121cd882a038da839e09f0167a.
+scripts/ytr-v2-w03-def-v1.py (309 lines, 26649 bytes)
+blob dd888e48a0203d2d0ca1c72d8496251c099c865a;
+SHA-256 4e8f1b1810a271efe239fa2781f52f7985893126c6fd1cfa7050424c883fbb8a.
+scripts/test_def.py (85 lines, 9593 bytes)
+blob beef43eb0743781ee9cbfe5978784a92963f34ed;
+SHA-256 f154565e38009f69ff50cbe5a1beb362374f64cc3aaf0cc8224ce34a0f6d7929.
+Both retrieved GitHub API/Raw contents equal, blob hashes equal to
+local test files, exact two additions confirmed by compare.
+Source delivered with fixed SHA-256 and independent Python AST
+parse; outer and inner PuTTY Bash launcher syntax PASS locally.
+
+Implemented T01-T10 as one operator helper plus offline tests.
+--plan: fresh no-network read-only A report under original mount
+and net namespace; verify exact C6 report and A pre/post digests,
+both staging pins and probe, old evidence and Unit state parity.
+No production write or service action. --apply-live-off: separate
+future approval, exclusive flock, exact TTY confirmation
+W03-DEF-CI502-LIVE-OFF, existing Web password read privately
+via getpass and never logged, one loopback authenticated health
+request before preparation, one bounded transition. Fresh A
+parity rechecked immediately before closing admission. No automatic
+replay. A/B/resume helpers reused by hash; original V1 and credential
+diagnostic loaded from preserved CI496 staging with fixed digests.
+Do not run --apply-live-off on this offline approval alone.
+
+Prepare independent CI502 shallow local repository from accepted
+CI502 staging via explicit file URI; fsck and no alternates or
+hardlinked object files. No GitHub source fetch required on target.
+Retain old CI496/CI502 staging unchanged. Before service changes,
+back up original config/installation/Caddy/known W07 drop-in with
+digest and original metadata; adapt candidate Caddyfile and require
+exact GET/HEAD matcher on sole reverse proxy. Actual installed Caddy
+adapt/validate remains a target gate. D: disable/stop Caddy then
+socket and stop Web, recheck idle DB/ledger/research/export and
+worker invocation/PID/cgroup, disable and stop only verified idle
+Worker; set live off and clear activation-related config. Take
+read-only stopped-state evidence and verified SQLite backup under
+root-only history; no automatic DB overwrite; require old rollback
+journal mode and no sidecars as known A contract. Move acceptance
+into w08-closed/acceptance without overwrite; preserve all old
+records including failed W08 slot; new empty acceptance namespace.
+E: archive old APP/Engine pair preserving original linked metadata,
+repair moved Worktree binding and verify old pins; promote new
+APP, create linked Engine and exact root:ytr 0640 Index; update
+only approved installation/config fields. Archive/remove known
+W07 drop-in, apply Caddy GET/HEAD method fence (nonread requests
+405), reload systemd, validate Caddy as caddy account, verify
+no active old override and canonical CWD, actual ytr Index read/
+no-write and clean, import path, config, dependencies, resources.
+F: start socket and Caddy only, Worker inactive/disabled; actual
+Web socket activation via loopback TLS GET, auth/no-auth checks,
+harmless POST /health denied, existing history/result/ZIP hash,
+direct socket without proxy secret denied, actual UID/GID,
+unit properties/socket owner and mode, no port 8000, Fail2ban
+status. Compare original DB physical/logical hashes, row counts,
+ledger/research/export, normalized moved acceptance and original
+control files, historical report hashes, protected config metadata
+except approved changed files, dependency and TLS metadata.
+F01-F12 marked only on full gated pass. No new slot/preflight/
+operation or real credential directory. Record final before/after
+evidence hashes in root-only transition manifest and return
+V2_W03_TARGET_OFFLINE_COLLECTED_REVIEW_REQUIRED, not auto-accept.
+
+Checkpoint intents/completions fsynced, same-FS non-overwrite
+moves, atomic config writes preserving owner/mode. Failure closes
+ingress if closure begun, maintains live off when Worker stop is
+verified. Before idle/stop is proven, do not force-stop a possibly
+active Worker or falsify physical closure; keep ingress closed
+and report review required. SIGTERM/ordinary exceptions handled;
+abrupt kill/power loss requires journal/path inspection. No auto
+rollback to live=true, no auto rerun and no automatic database restore.
+Stage-aware manual recovery only after explicit review: inspect
+journal and current paths/units, use exact private backup and
+archive, restore old source/link relationship only if safe and
+authorized, reconstruct live-off config; do not restore old
+activation entitlement or reopen W08.
+
+Offline 15/15 PASS under Python 3.13.5, Git 2.47.3:
+- real shallow/alternate source transfer, source hidden afterward
+  proves independent destination; both original fixture inventories
+  unchanged; wrong tree refused before destination creation;
+- real archived Linked Worktree move/repair and reverse move/repair,
+  preserved original index digest and engine .git bytes;
+- new Index ownership/mode; config TOML roundtrip and Live OFF;
+  atomic replacement and symlink rejection; preservation mismatch;
+- Caddy source fence and adapted JSON matcher using fixture only,
+  stop-ingress order, GET-only Web acceptance request sequence,
+  invalid scope and read-only plan dispatch;
+- three mocked orchestration failure paths: prepare failure
+  never stops services, final idle drift stops ingress only (no
+  Worker stop), post-Worker-stop failure leaves live off and
+  verifies ingress cleanup. No successful full target orchestration
+  was executed; no real Caddy/systemd/production SQLite/HTTPS
+  on this test host. No provider/AGY, no actual VPS operations.
+  Local unit test command: python3 -m unittest -v test_def
+  from scripts in an isolated root-owned Linux test environment.
+  Actual F gates and permissions/resource observations remain
+  unverified until separate target approval. This is limited offline
+  helper acceptance, not a promise of target success.
+
+Fixed launcher uses raw GitHub at ops commit above, downloads new
+Helper only if prior A/B/resume files are reused by verified SHA,
+or retrieves missing auxiliaries at same pin; parses all scripts.
+Default MODE=--plan; only after separate owner approval may set
+MODE=--apply-live-off and enter exact TTY phrase/password.
+Return safe RESULT/SHA256/JSON/LAUNCHER_EXIT; do not disclose
+private backup, Caddyfile or credentials. No execution performed.
+CI502 frozen, later docs-only CI results separate. W03-D/E/F
+HELPER_OFFLINE_ACCEPTED_BOUNDED; TARGET_TRANSITION_NOT_AUTHORIZED;
+W04 HOLD; MAIN_MERGE_PROHIBITED; RELEASE_HOLD.
