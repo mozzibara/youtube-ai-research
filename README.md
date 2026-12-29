@@ -3916,3 +3916,17 @@ try {
 }
 ```
 <!-- END YTR_LEAN_FINAL_CI429_PS1 -->
+
+## YTR Studio — Frontend UX V2 (candidate)
+
+The optional Web interface uses the same engine and two explicit approvals:
+prepare a video, review its exact plan, then approve AGY. The dashboard
+shows observed quota and configured limits; history supports server-side
+search and filters; result tabs expose verified Export metadata, original
+text, PNG, structured data and individual files. Pretendard is self-hosted.
+Theme, density and time zone are browser preferences only. No automatic
+provider refresh or inference. See [Frontend UX V2](docs/FRONTEND-UX-V2.md)
+and [VPS maintenance](docs/VPS-MAINTENANCE.md). This candidate is not a
+server upgrade instruction: retain the CI462 engine and issued acceptance
+slot until separately accepted deployment. Browser testing dependencies are
+CI/development only, not VPS installation requirements.

@@ -72,6 +72,46 @@ class Store:
                 "SELECT * FROM jobs ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",
                 (limit, offset))]
 
+    def search(self, limit=50, offset=0, q="", state="", sort="created_desc"):
+        """Read-only filtered history; never change queue or approval state."""
+        allowed = {"created_desc":"created_at DESC,id DESC",
+                   "created_asc":"created_at ASC,id ASC",
+                   "updated_desc":"updated_at DESC,id DESC",
+                   "updated_asc":"updated_at ASC,id ASC"}
+        states = set(ACTIVE + PENDING + ("REVIEW_REQUIRED","BLOCKED","CANCELLED"))
+        if (not 1 <= limit <= 100 or not 0 <= offset <= 100000
+                or len(q)>200 or state not in states | {"","OPEN"} or sort not in allowed):
+            raise ValueError("INVALID_HISTORY_FILTER")
+        clauses, args = [], []
+        if q:
+            clauses.append("(instr(lower(video_id),lower(?))>0 OR instr(lower(url),lower(?))>0 OR instr(lower(id),lower(?))>0)")
+            args.extend([q]*3)
+        if state=="OPEN":
+            clauses.append("state IN ("+",".join("?" for _ in ACTIVE+PENDING)+")")
+            args.extend(ACTIVE+PENDING)
+        elif state:
+            clauses.append("state=?")
+            args.append(state)
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        from contextlib import closing
+        with closing(sqlite3.connect(self.path,timeout=10)) as c:
+            c.row_factory=sqlite3.Row
+            c.execute("PRAGMA query_only=ON")
+            return [self.row(r) for r in c.execute(
+                "SELECT * FROM jobs"+where+" ORDER BY "+allowed[sort]+" LIMIT ? OFFSET ?",
+                (*args,limit,offset))]
+
+    def events(self, key, limit=100, offset=0):
+        from contextlib import closing
+        if not 1 <= limit <= 100 or not 0 <= offset <= 100000:
+            raise ValueError("INVALID_PAGE")
+        with closing(sqlite3.connect(self.path,timeout=10)) as c:
+            c.row_factory=sqlite3.Row
+            c.execute("PRAGMA query_only=ON")
+            return [dict(r) for r in c.execute(
+                "SELECT id,stage,event_code,created_at FROM job_events WHERE job_id=? ORDER BY id DESC LIMIT ? OFFSET ?",
+                (key,limit,offset))]
+
     def event(self, c, key, state, code):
         c.execute("INSERT INTO job_events(job_id,stage,event_code,created_at) VALUES(?,?,?,?)",
                   (key, state, code, now()))

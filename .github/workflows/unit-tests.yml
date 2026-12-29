@@ -65,6 +65,12 @@ jobs:
         run: python -m pip install -r requirements-dev.txt
       - name: Install optional Web test dependencies
         run: python -m pip install -r requirements-web-dev.txt
+      - name: Install Chromium for offline browser interaction tests (Ubuntu)
+        if: runner.os == 'Linux'
+        run: python -m playwright install --with-deps chromium
+      - name: Install Chromium for offline browser interaction tests (Windows)
+        if: runner.os == 'Windows'
+        run: python -m playwright install chromium
       - name: Ensure FFmpeg is available (Ubuntu)
         if: runner.os == 'Linux'
         shell: bash
@@ -87,11 +93,14 @@ jobs:
       - name: Verify FFmpeg executable and required encoders
         run: |
           python -c "import re, shutil, subprocess; ff = shutil.which('ffmpeg'); assert ff, 'FFMPEG_NOT_FOUND'; v = subprocess.run([ff, '-version'], capture_output=True, text=True, check=True); print(v.stdout.splitlines()[0]); enc = subprocess.run([ff, '-hide_banner', '-encoders'], capture_output=True, text=True, check=True).stdout; missing = [e for e in ('libx264', 'aac') if not re.search(rf'^\s*[VA][A-Za-z.]{{5}}\s+{e}\b', enc, re.M)]; assert not missing, f'MISSING_ENCODERS: {missing}'; print(f'FFMPEG_VERIFIED path={ff} encoders=libx264,aac')"
+      - name: Parse browser JavaScript (no execution)
+        run: node --check ytresearch/web/static/app.js
       - name: Compile source and tests
         run: python -m compileall -q ytresearch tests tools
       - name: Run full isolated unit suite
         env:
           WP5_CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          YTR_BROWSER_REQUIRED: "1"
         run: python -m ytresearch.wp5_ci_acceptance
       - name: WP4 shared ledger standalone synthetic preflight
         run: python -m ytresearch.transcript_controller validate

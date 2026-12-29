@@ -1,6 +1,6 @@
 """Owner-only Web UI and REST API. No long-running extraction in HTTP."""
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, quote
 import hmac
 import os
 import re
@@ -102,16 +102,24 @@ def create_app(cfg=None, store=None, query=usage.query):
 
     @app.get("/", response_class=HTMLResponse)
     def dashboard(request: Request):
-        return templates.TemplateResponse(request=request, name="dashboard.html", context={})
+        return templates.TemplateResponse(request=request, name="dashboard.html", context={**limits(), "page":"dashboard", "low_memory":cfg.low_memory})
 
     @app.get("/jobs", response_class=HTMLResponse)
     def history(request: Request):
-        return templates.TemplateResponse(request=request, name="jobs.html", context={})
+        return templates.TemplateResponse(request=request, name="jobs.html", context={"page":"history"})
 
     @app.get("/jobs/{key}", response_class=HTMLResponse)
     def detail(request: Request, key: str):
         job(key)
-        return templates.TemplateResponse(request=request, name="job.html", context={"job_id":key})
+        return templates.TemplateResponse(request=request, name="job.html", context={"job_id":key,"page":"detail"})
+
+    def limits():
+        return dict(runtime_profile=cfg.runtime_profile,max_duration_s=cfg.max_duration_s,
+                    max_attempts=cfg.max_attempts,queue_limit=cfg.queue_limit,
+                    max_height=1080,source_limit_bytes=512*1024**2 if cfg.low_memory else None,
+                    acceptance_video_id=cfg.acceptance_video_id,media_retention=cfg.media_retention,
+                    paid_credits_off_attested=cfg.paid_credits_off_verified,quota_group=cfg.quota_group,
+                    model_requested="Carbon",effort_requested="High",ocr=False,asr=False)
 
     @app.get("/api/v1/health")
     def health():
@@ -121,7 +129,7 @@ def create_app(cfg=None, store=None, query=usage.query):
         except ValueError:
             enabled = False
         return {"status":"OBSERVED_CONFIG_ONLY", "live_config_enabled":enabled,
-                "operator_gate0_attestation":cfg.gate0_accepted}
+                "operator_gate0_attestation":cfg.gate0_accepted, "limits":limits()}
 
     @app.get("/api/v1/usage")
     def get_usage():
@@ -157,10 +165,14 @@ def create_app(cfg=None, store=None, query=usage.query):
                 "agy_execution_authorized":False}
 
     @app.get("/api/v1/jobs")
-    def jobs(limit: int=50, offset: int=0):
+    def jobs(limit: int=50, offset: int=0, q: str="", state: str="", sort: str="created_desc"):
         if not 1 <= limit <= 100 or not 0 <= offset <= 100000:
             fail(400,"INVALID_PAGE")
-        return [public(j) for j in store.list(limit,offset)]
+        try:
+            rows=store.search(limit,offset,q,state,sort) if q or state or sort!="created_desc" else store.list(limit,offset)
+        except ValueError:
+            fail(400,"INVALID_HISTORY_FILTER")
+        return [public(j) for j in rows]
 
     @app.get("/api/v1/jobs/{key}")
     def status(key: str):
@@ -214,6 +226,57 @@ def create_app(cfg=None, store=None, query=usage.query):
     @app.get("/api/v1/jobs/{key}/transcript")
     def transcript(key: str):
         return preview(key,"transcript.txt")
+
+    @app.get("/api/v1/jobs/{key}/events")
+    def events(key: str, limit: int=100, offset: int=0):
+        job(key)
+        try:
+            return store.events(key,limit,offset)
+        except ValueError:
+            fail(400,"INVALID_PAGE")
+
+    def artifact_context(key):
+        j=result_for(key)
+        a=j["result"]["export"]
+        directory=b.safe_path(cfg.root,Path("av-manual")/j["ytr_job_id"]/"exports"/a["export_id"])
+        return j,directory,a["manifest_sha256"]
+
+    @app.get("/api/v1/jobs/{key}/artifacts")
+    def artifacts(key: str):
+        try:
+            j,directory,digest=artifact_context(key)
+            return archive.artifact_listing(cfg.root,directory,j["ytr_job_id"],digest)
+        except HTTPException:
+            raise
+        except Exception:
+            fail(409,"EXPORT_INTEGRITY_BLOCKED")
+
+    @app.get("/api/v1/jobs/{key}/artifacts/{identifier}")
+    def artifact(key: str, identifier: str, download: bool=False):
+        try:
+            j,directory,digest=artifact_context(key)
+            name,raw=archive.read_artifact(cfg.root,directory,j["ytr_job_id"],digest,identifier)
+        except HTTPException:
+            raise
+        except KeyError:
+            fail(404,"ARTIFACT_MISSING")
+        except OverflowError:
+            fail(413,"ARTIFACT_TOO_LARGE")
+        except Exception:
+            fail(409,"EXPORT_INTEGRITY_BLOCKED")
+        if not download:
+            if name.startswith("images/") and name.endswith(".png"):
+                if not archive.png_valid(raw):
+                    fail(409,"INVALID_PNG")
+                return Response(raw,media_type="image/png")
+            if name.endswith((".json",".csv",".txt",".md")):
+                try:
+                    return PlainTextResponse(raw.decode("utf-8"))
+                except UnicodeError:
+                    fail(409,"INVALID_TEXT")
+            fail(415,"PREVIEW_UNSUPPORTED")
+        return Response(raw,media_type="application/octet-stream",
+                        headers={"Content-Disposition":"attachment; filename*=UTF-8''"+quote(Path(name).name,safe="")})
 
     @app.get("/api/v1/jobs/{key}/download")
     def download(key: str):

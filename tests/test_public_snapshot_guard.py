@@ -54,6 +54,16 @@ class PublicSnapshotAuditTests(unittest.TestCase):
         self.assertIn("NON_EXAMPLE_EMAIL",scan_record("ytresearch/web/templates/job.html","x"+"@"+"notexample.invalid"))
         self.assertEqual(scan_record("scripts/install-ytr.ps1","Write-Host 'Plan'"),[])
 
+    def test_font_binary_exception_is_exact(self):
+        from tools.check_public_snapshot import FONT_PATH, FONT_SHA256, FONT_SIZE
+        import hashlib
+        from pathlib import Path
+        raw=(Path(__file__).resolve().parents[1]/FONT_PATH).read_bytes()
+        self.assertEqual(len(raw),FONT_SIZE)
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),FONT_SHA256)
+        self.assertIn("NON_ALLOWLISTED_FILE",scan_record("ytresearch/web/static/fonts/other.woff2","binary"))
+        self.assertEqual(scan_record("docs/VPS-MAINTENANCE.md","maintenance"),[])
+
     def test_vps_exact_deployment_paths(self):
         self.assertEqual(scan_record("scripts/install-ytr-vps.sh","#!/bin/bash"),[])
         self.assertEqual(scan_record("config/ytr.Caddyfile.example","admin off"),[])

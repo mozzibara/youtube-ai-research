@@ -122,3 +122,52 @@ web/media_retention.py (new), scripts/ytr-vps-admin.py,
 scripts/ytr-web-worker.service, config/web.example.toml, relevant tests
 under tests/. No actual deployment, download, inference or deletion
 authorized by development approval. New branch and CI before Main merge.
+
+## Owner-approved YTR-FRONTEND-UX-V2 (2026-12-29 KST)
+
+Approved W01-W05 on existing draft PR #42; W06 Main acceptance, W07
+deployment and W08 real operation are separate. Fix actual browser LF
+parse defect and incorrect limit display. YTR Studio, Korean, Indigo/
+Slate, no pure black/white UI tokens, Pretendard Variable v1.3.9 official
+self-hosted WOFF2+OFL, Light/Dark/System, responsive 360/768/1440,
+keyboard/focus/contrast WCAG 2.2 AA target, no external runtime assets.
+Retain three pages, shared help/settings; local storage display preferences
+only. P0-01..14: bootstrap, design, font, responsive, themes, dashboard,
+actual limits, exact explicit approval, states/errors, quota, result
+summary, help, bounded polling, browser regression. P1-01..12: full DB
+search, filters/sort, event timeline, text search/copy, lazy PNG gallery,
+structured data view, individual registered downloads, manifest hashes,
+retention events, display settings, existing metadata, copy tools.
+No invented titles, progress, quota, worker health, quality or billing.
+Use existing APIs and schemas; additive health fields and jobs q/state/sort;
+three read-only GET routes jobs/{id}/events, /artifacts, /artifacts/{artifact_id}.
+Bound pagination, literal parameterized search, fixed sort list, no DB
+migration; existing queue writes and approve contract unchanged. Artifact
+list uses full archive verification; each file binds exact job/manifest
+and registered target hash/size, safe path, max 16MiB; inline PNG validated,
+text safe, no executable render, existing ZIP full verification unchanged.
+Existing CSP, owner authentication, Host and Origin/action guards remain.
+No automatic provider refresh; visible active 3s, waiting 5s, recent 10s,
+cached usage 60s, terminal on demand, no overlapping polls, pause hidden.
+Gallery 12/page, at most 2 image requests at a time; no new runtime process,
+framework, DB, OCR/ASR, AI summary, notifications or automatic replay.
+Allowed modified paths: AGENTS.md, docs/FINAL_SCOPE.md, docs/DEVELOPMENT.md,
+README.md, ytresearch/web/templates/{base,dashboard,jobs,job}.html,
+ytresearch/web/static/{app.css,app.js}, ytresearch/web/{app,db,archive}.py
+(read-only extensions only), tests/{test_web_app,test_web_db,test_web_archive,
+test_public_snapshot_guard}.py, .github/workflows/unit-tests.yml,
+requirements-web-dev.txt, tools/check_public_snapshot.py.
+New exact paths: docs/FRONTEND-UX-V2.md, tests/test_web_browser.py,
+ytresearch/web/static/fonts/PretendardVariable.woff2 and LICENSE.txt.
+Exact font binary audit exception only, bind upstream identity and bytes;
+no broad binary allowance. Existing VPS-MAINTENANCE.md documentation
+must remain covered by public audit. All historical records retained.
+CI node --check, Playwright Chromium synthetic local browser, Windows/
+Ubuntu full regression, source audit. UX-AC01..22 per FRONTEND-UX-V2.md;
+browser tests no actual provider calls/downloads/inference.
+CI429/445/462 pins and release immutable. No changes to engine, worker,
+usage, media_retention, extraction, prompts, DB schema or deployment units.
+No VPS changes or AGY/OCR/ASR, actual media downloads/encoding during
+development. Preserve current activation slot, runtime invocation and
+preflight. W07 requires separately authorized UI pin/service-path contract;
+no git pull or worker restart. No Main merge or live deployment here.
