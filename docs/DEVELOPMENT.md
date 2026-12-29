@@ -11277,3 +11277,102 @@ no skip or fallback of browser regression. Also expose outstanding jobs
 using additive OPEN history filter so a long-lived job is not hidden by
 recent completed jobs; result/retirement labels remain distinct. Exact
 updated candidate requires fresh full CI; actual target unchanged.
+
+### 2026-12-29 — CI477 Frontend UX V2 independent bounded offline acceptance
+
+Decision: CI477_FRONTEND_OFFLINE_ACCEPTED_BOUNDED. Owner explicitly
+approved W06 documentation, PR42 Main merge and offline baseline freeze.
+This approval does not authorize W07 deployment or W08 live execution.
+
+Evidence: GitHub Actions Public offline regression CI #477, run
+52422453532, attempt 1, completed success at 2026-12-29T01:28:02Z.
+All three jobs succeeded. Exact reviewed PR42 head
+9ce0d6eb88b64ee7458beec52ea59c9751526a7c, tree
+c67fddd28000c607d4311f02b454214063daf8b2; base Main
+429471fb59baf75ac0fc9794c1bfdb5d20d91bd9. CI checkout
+a8bb4471ba1f65dac5209e04411fca10bd6f9cec has those two parents
+and exactly the reviewed tree. Source audit job 162161588689:
+PUBLIC_SNAPSHOT_PASS files=245 violations=0. The PR31-only scope
+checker was conditionally skipped; independent PR42 path review
+used the owner-approved UX V2 allowlist, not a claim of PR31 gate success.
+
+Windows job 162161705772: 1022 collected, 1012 passed, 10 platform
+skips, 0 failures/errors, 1102.931 seconds.
+Ubuntu job 162161705784: 1022 collected, 1012 passed, 10 platform
+skips, 0 failures/errors, 187.246 seconds. Windows skips are Linux
+Unix socket (1) and service-owned media retention (9); Ubuntu skips
+are Windows native API (9) and file handles (1). No browser skip.
+Node syntax, Python compile, FFmpeg/encoders, Chromium installation,
+full isolated suite and every standalone regression step succeeded.
+Phase5E 16/16, Phase5F 7/7 on each OS. Phase5D per OS: 12 workers,
+3 rounds, 36 claims, 3 granted leases, 33 denied, 3 checkpoint
+crashes and 3 idempotent replays, actual_agy_calls=0, violations=0.
+
+Actual headless Chromium five tests on each OS (10/10): dashboard,
+theme/font/responsive/consent, exact changed plan and approval,
+visible failed submit without replay, history/result tabs and artifact
+download, core theme contrast. CI YTR_BROWSER_REQUIRED=1 prevents
+missing browser/dependency skips. Real FastAPI ASGI and disposable
+SQLite with synthetic fixtures, trusted test identity, external requests
+blocked, no provider query, no actual YouTube download or model call.
+Tested 360/768/1440 widths on dashboard, persisted dark theme,
+actual font load, 6 core contrast pairs per theme and keyboard result
+tab navigation; not a whole-product accessibility certification.
+
+Original WP5_OFFLINE_ACCEPTANCE JSON log payloads independently
+SHA-256 recomputed, exactly matching emitted digests:
+Windows ca4a7e8631bb7670395868d408de4b55c752a3471a221d9681ff9a4feea1ab3b
+Ubuntu 645e4656da4709d07c87f94e48b6ef03e0479036799a190ec7e00b922a47f064.
+Run/attempt/head/checkout bindings, suite counts and required platform
+evidence consistent; model_requests=0; live execution unauthorized.
+Evidence origin CI_JOB_LOG_STRUCTURAL_EVIDENCE; no uploaded artifact.
+This is log integrity/consistency, not external signature, actual
+provider delivery/model/effort, billing, or live operation proof.
+Preserve original WP5 release HOLD and unknown predicates.
+
+UX-AC01..16 and AC20..21: bounded offline PASS (18).
+AC17 PARTIAL: core contrast and keyboard tab evidence, not exhaustive
+focus/AA coverage. AC18 PARTIAL: authenticated ASGI, Host/Origin/CSRF,
+spoof/duplicate headers, new GET route access and Linux socket checks;
+new UI real target HTTPS/Caddy and complete CSP behavior not attested.
+AC19 PARTIAL: reviewed 3s/5s/10s/60s scheduling, in-flight dedupe,
+hidden/terminal behavior in source; no automatic provider refresh in
+browser test; no dedicated timed request-count regression. AC22
+PENDING: separately authorized target upgrade and preservation checks.
+These limitations are not confirmed product failures; do not widen
+scope or claim all 22 passed. No additional code fix needed based
+on reviewed CI evidence.
+
+Exact recursive Git tree comparison against frozen execution CI462
+commit 07f849a22a0f657b5fb56cff38bc60c115220e1d, tree
+0c1cc855c5ec8df6c72851b636748faf5bb74e69: 240 to 245 files,
+220 identical blobs/modes, 25 changed or added paths, of which 24
+are PR42 and the other is earlier VPS-MAINTENANCE.md. All 24 PR
+paths within authorized 20 modified and 4 added paths. Protected
+engine, worker, usage, retention, config, av_product, av_bundle,
+av_speech, installer/admin, Web/socket/worker/Caddy units and base
+requirements unchanged (15/15). Font exact declared upstream blob
+49c54b5152a184a243e85f7281ed338b6569987e, 2057688 bytes, license
+c0592ca0072da4537bdc064eb935d88e9bb4361d; CI exact binary audit
+and both Chromium font checks passed. JS 36781 bytes and CSS
+12516 bytes, total 49297 bytes (<150 KiB target), font excluded.
+Target Web resource usage after upgrade still unmeasured.
+
+W05 accepted bounded; W06 independent review complete. Owner
+authorizes merge preserving reviewed commit history. Record-only
+append to this file must be compared to the exact reviewed tree;
+do not describe new documentation or Main workflow as CI477-tested
+bytes. Main freeze is bounded to the reviewed source plus this
+append if the merged tree is verified identical to that candidate.
+Any new Main CI run is separate evidence and must not be called
+successful before completion. No new Release or runtime pin change.
+Preserve existing CI462 execution pin, operation/preflight, job
+database, existing activation slot, InvocationID, configuration,
+worker, all historical evidence and exports. W07 requires a separate
+reviewed Web pin/service-path and rollback contract, read-only target
+verification and explicit deployment authorization. No git pull,
+worker restart, repeated --activate, provider calls, new AGY/OCR/ASR
+inference, actual media download/encoding/deletion or VPS changes
+authorized here. W08 remains the original bounded single-video
+operation acceptance; no additional slot or retry.
+RELEASE_HOLD; VPS_DEPLOYMENT_NOT_AUTHORIZED.
