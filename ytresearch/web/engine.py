@@ -74,7 +74,7 @@ def prepare_stage(code):
         if value in ("AV_DOWNLOAD_FAILED_NO_REPLAY", "AV_DOWNLOAD_UNSEALED_NO_REPLAY"):
             code = "SOURCE_DOWNLOAD_FAILED"
         elif value in ("AV_DOWNLOAD_ID", "AV_DOWNLOAD_DURATION", "AV_DOWNLOAD_STREAM_OR_RESOLUTION",
-                       "AV_DOWNLOAD_TIMELINE_MISMATCH", "AV_SOURCE_SIZE_LIMIT"):
+                       "AV_DOWNLOAD_TIMELINE_MISMATCH", "AV_SOURCE_SIZE", "AV_SOURCE_RESOLUTION_LIMIT", "AV_STREAM_SELECTION_REQUIRED"):
             code = "SOURCE_VERIFY_FAILED"
         elif value == "AV_MANUAL_MEDIA_LIMIT_UNSATISFIED":
             code = "CHUNK_PREPARE_FAILED"
@@ -129,7 +129,7 @@ class Engine:
                 if code in ("AV_DOWNLOAD_FAILED_NO_REPLAY","AV_DOWNLOAD_UNSEALED_NO_REPLAY"):
                     raise acquisition.YouTubeInputError("SOURCE_DOWNLOAD_FAILED")
                 if code in ("AV_DOWNLOAD_ID","AV_DOWNLOAD_DURATION","AV_DOWNLOAD_STREAM_OR_RESOLUTION",
-                            "AV_DOWNLOAD_TIMELINE_MISMATCH","AV_SOURCE_SIZE_LIMIT"):
+                            "AV_DOWNLOAD_TIMELINE_MISMATCH","AV_SOURCE_SIZE","AV_SOURCE_RESOLUTION_LIMIT","AV_STREAM_SELECTION_REQUIRED"):
                     raise acquisition.YouTubeInputError("SOURCE_VERIFY_FAILED")
                 if code == "AV_MANUAL_MEDIA_LIMIT_UNSATISFIED":
                     raise acquisition.YouTubeInputError("CHUNK_PREPARE_FAILED")
@@ -269,9 +269,10 @@ class Engine:
         if duration > self.cfg.max_duration_s:
             raise acquisition.YouTubeInputError("VIDEO_DURATION_LIMIT")
         # Check both source and result filesystems independently.
-        for root in (self.cfg.root, self.cfg.source, self.cfg.archives):
-            if shutil.disk_usage(root).free < 20 * 1024**3:
-                raise ValueError("DISK_SPACE_BLOCKED")
+        with prepare_stage("PRECHECK_FAILED"):
+            for root in (self.cfg.root, self.cfg.source, self.cfg.archives):
+                if shutil.disk_usage(root).free < 20 * 1024**3:
+                    raise ValueError("DISK_SPACE_BLOCKED")
         with prepare_stage("ACQUISITION_PLAN_FAILED"):
             args = ["extract-video", url, "--agy-manual", "--root", str(self.cfg.root),
                     "--source-root", str(self.cfg.source)]
