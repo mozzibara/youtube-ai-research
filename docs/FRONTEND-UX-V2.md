@@ -59,3 +59,13 @@ auth; 14 theme persistence; 15 font load; 16 360/768/1440 responsive;
 22 separately accepted deployment and original slot/InvocationID preservation.
 All are acceptance requirements, not claims of success at implementation.
 W01-W05 offline only. W06-W08 separately authorized. Release HOLD.
+
+## Font provenance
+
+Upstream orioncactus/pretendard tag v1.3.9, packages/pretendard/dist/web/
+variable/woff2/PretendardVariable.woff2, exact Git blob
+49c54b5152a184a243e85f7281ed338b6569987e, 2057688 bytes, SHA-256
+9599f12fd42fc0bce1cd50b47a0c022e108d7aa64dd0d1bb0ed44f3282d900b4.
+OFL license exact upstream root LICENSE blob
+c0592ca0072da4537bdc064eb935d88e9bb4361d. No font modification.
+Public audit validates exact binary identity (and exact license blob).

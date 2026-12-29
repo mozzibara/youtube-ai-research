@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
@@ -44,6 +45,9 @@ ALLOW_EXACT = {
     "docs/PUBLIC_MIGRATION.md",
     "docs/LICENSING_AND_REDISTRIBUTION_AUDIT.md",
     "docs/DEVELOPMENT.md",
+    "docs/VPS-MAINTENANCE.md",
+    "docs/FRONTEND-UX-V2.md",
+    "ytresearch/web/static/fonts/LICENSE.txt",
     "docs/PUBLIC_RUNTIME_BOUNDARY.md",
     "docs/PHASE5_WORKER_SAFETY.md",
     "docs/PHASE5F_OFFLINE_ADAPTER.md",
@@ -69,6 +73,12 @@ ALLOW_EXACT = {
     "requirements-agy-media.txt",
     "docs/AGY_MEDIA_EXPERIMENT.md",
 }
+FONT_PATH = "ytresearch/web/static/fonts/PretendardVariable.woff2"
+FONT_SHA256 = "9599f12fd42fc0bce1cd50b47a0c022e108d7aa64dd0d1bb0ed44f3282d900b4"
+FONT_SIZE = 2057688
+LICENSE_PATH = "ytresearch/web/static/fonts/LICENSE.txt"
+LICENSE_GIT_SHA = "c0592ca0072da4537bdc064eb935d88e9bb4361d"
+
 ALLOW_PREFIX = {
     "ytresearch/": (".py",),
     "tests/": (".py",),
@@ -143,6 +153,19 @@ def audit_tracked_files(root: Path) -> tuple[int, list[tuple[str, str]]]:
         candidate = root / path
         if candidate.is_symlink() or not candidate.is_file():
             issues.append((path, "INVALID_TRACKED_FILE"))
+            continue
+        # Exact upstream font asset only; never general binary exemption.
+        if path in (FONT_PATH,LICENSE_PATH):
+            try:
+                raw=candidate.read_bytes()
+                if path==FONT_PATH:
+                    good=(len(raw)==FONT_SIZE and raw[:4]==b"wOF2" and hashlib.sha256(raw).hexdigest()==FONT_SHA256)
+                else:
+                    good=hashlib.sha1(("blob %d"%len(raw)).encode()+b"\0"+raw).hexdigest()==LICENSE_GIT_SHA
+                if not good:
+                    issues.append((path,"FONT_ASSET_IDENTITY_CHANGED"))
+            except OSError:
+                issues.append((path,"FONT_ASSET_UNREADABLE"))
             continue
         try:
             content = candidate.read_text(encoding="utf-8")
