@@ -171,3 +171,6 @@ No VPS changes or AGY/OCR/ASR, actual media downloads/encoding during
 development. Preserve current activation slot, runtime invocation and
 preflight. W07 requires separately authorized UI pin/service-path contract;
 no git pull or worker restart. No Main merge or live deployment here.
+
+## Draft YTR-YOUTUBE-URL-P0-V2
+See draft candidate in FINAL_SCOPE.md. URL is mandatory P0, local MP4 supplemental. Candidate branch only; no live, Main merge or deployment authorization.
