@@ -27,7 +27,10 @@ AUTH_ERRORS = frozenset({
     "YOUTUBE_AUTH_CREDENTIAL_INVALID", "YOUTUBE_METADATA_NETWORK_FAILED",
     "YOUTUBE_METADATA_TIMEOUT", "YOUTUBE_METADATA_COMMAND_FAILED",
     "YOUTUBE_METADATA_RESPONSE_INVALID", "YOUTUBE_METADATA_CONTRACT_FAILED",
-    "VIDEO_DURATION_LIMIT"
+    "VIDEO_DURATION_LIMIT", "ENGINE_INDEX_PERMISSION", "PRECHECK_PIN_FAILED",
+    "PRECHECK_FAILED", "ACQUISITION_PLAN_FAILED", "SOURCE_DOWNLOAD_FAILED",
+    "SOURCE_DOWNLOAD_AUTH_REQUIRED", "SOURCE_DOWNLOAD_TIMEOUT",
+    "SOURCE_VERIFY_FAILED", "CHUNK_PREPARE_FAILED", "PLAN_REGISTER_FAILED"
 })
 
 
@@ -49,33 +52,11 @@ def metadata_error(stderr):
 
 
 def validate_cookie_bytes(raw):
-    # Reject all-site exports. Do not inspect, record or expose cookie values.
-    if not 0 < len(raw) <= 1024**2 or b"\x00" in raw:
-        raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_INVALID")
+    from .web.credential_files import validate_bytes
     try:
-        lines = raw.decode("utf-8", "strict").splitlines()
-    except UnicodeError:
+        validate_bytes(raw)
+    except ValueError:
         raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_INVALID") from None
-    if not lines or lines[0] not in ("# Netscape HTTP Cookie File", "# HTTP Cookie File"):
-        raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_INVALID")
-    count = 0
-    for line in lines[1:]:
-        if line.startswith("#HttpOnly_"):
-            line = line[len("#HttpOnly_"):]
-        elif not line or line.startswith("#"):
-            continue
-        fields = line.split("\t")
-        if len(fields) != 7:
-            raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_INVALID")
-        domain = fields[0].lstrip(".").lower()
-        if (domain != "youtube.com" and not domain.endswith(".youtube.com")) or (
-                fields[1] not in ("TRUE", "FALSE") or fields[3] not in ("TRUE", "FALSE")
-                or not fields[2].startswith("/") or not fields[4].isdigit()
-                or not fields[5]):
-            raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_INVALID")
-        count += 1
-    if not count:
-        raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_INVALID")
 
 
 def read_service_credential():
@@ -384,6 +365,8 @@ def download_once(root, base, obj, key, ffmpeg, *, recovery=False):
                 status,code = "EXITED",proc.returncode
             except subprocess.TimeoutExpired:
                 status = "TIMEOUT"
+                if os.environ.get(AUTH_PATH_ENV) is not None:
+                    raise YouTubeInputError("SOURCE_DOWNLOAD_TIMEOUT") from None
                 raise
             except OSError:
                 status = "SPAWN_OR_IO_ERROR"
@@ -401,6 +384,11 @@ def download_once(root, base, obj, key, ffmpeg, *, recovery=False):
                 "schema":"av_download_result_v1","status":status,"returncode":code,
                 "stderr_sha256":b.sha(err_path),"stderr_bytes":err_path.stat().st_size,
                 "stdout_sha256":b.sha(out_path),"stdout_bytes":out_path.stat().st_size}))
+    if code and os.environ.get(AUTH_PATH_ENV) is not None:
+        safe = err_path.read_bytes()[:65536]
+        if safe == b"YOUTUBE_AUTH_REQUIRED\n":
+            raise YouTubeInputError("SOURCE_DOWNLOAD_AUTH_REQUIRED")
+        raise YouTubeInputError("SOURCE_DOWNLOAD_FAILED")
     s.need(code==0,"AV_DOWNLOAD_FAILED_NO_REPLAY")
     s.need({p.name for p in cwd.iterdir()}==before | {
         "intent.json","download-id.txt","download-stderr.txt","download-result.json","source.mp4"},
