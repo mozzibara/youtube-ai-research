@@ -12345,3 +12345,118 @@ RELEASE_HOLD.
 Owner authorizes offline W02 implementation, not live actions or Main merge. Extend explicit credential enrollment/rotation/revocation admin commands with live-off/fully stopped admission gate; worker-start verification; exact Index permission checks, backup exclusion, stage-limited failure propagation and synthetic authenticated acquisition tests. No real credentials, URLs, downloads or model calls performed. Final CI and target systemd/termination checks remain required; old W08 failure and pins preserved. 
 
 W02 follow-up review: credential lifecycle helper exact Git blob 9757088238faca3c162889b8a1e79c87acf242b2 independently copied into an isolated temporary Linux filesystem and Git blob digest rechecked. Ten local groups passed: directory, permissions, registration, no-clobber, foreign-domain refusal, rotation, symlink and hardlink refusal, exact-path revocation, invalid formats. This is actual helper execution with synthetic bytes only, not target systemd or full authenticated downloader execution. Added offline integration test uses local FFmpeg fixture and substitutes an actual local child for yt-dlp; success receipt, sanitized errors, timeout and no replay tested by pending CI. Stage boundary for combined CLI distinguishes acquisition, source verification and chunk preparation in Web-only context. Existing standalone CLI behavior retained. Credential operation pending marker blocks activation on interrupted configuration. Revoke exact live and staged files only; backup excludes credential directory. Admin lifecycle requires all units inactive and live disabled; no automatic service stop/start. Current W02 source candidate remains unaccepted until full follow-on CI and U1 target evidence.
+
+### 2026-12-29 — CI496 final independent acceptance / V2-W02 baseline freeze
+
+Owner explicitly requests the official W02 offline acceptance record
+and baseline freeze on existing draft PR #43. This is a governance
+append only; no product correction, Scope Lock change, merge, release,
+VPS change or actual credential/provider operation authorized.
+
+Frozen tested implementation:
+- Branch: dev/ytr-youtube-url-p0-v2, PR #43 (draft, unmerged).
+- Candidate commit: 717208b9ae189e40749a9dd058bc0797d73b4230.
+- Candidate tree: f2b3d989b31b8dea359fc1b9f8b77f29465f77f7.
+- Main/base: dfdbc81df5eb59dc77485b8fd49488bbb9be477c.
+- CI496 run 52486760183, attempt 1, COMPLETED/SUCCESS.
+- Actual PR CI checkout: 0b09654d6cb3181ef3c8c943d20a409f070ef86a.
+  Its parents are the above Main and candidate; its tree equals the
+  tested candidate tree exactly. Tested implementation pin is not
+  replaced by the subsequent documentation-only commit.
+
+Independent final review of all three raw job logs, final run/job/step
+metadata, test declarations and platform skip reasons:
+- Windows Python 3.12 job 162374905527: 1044 total, 1020 passed,
+  24 skipped, 0 failures, 0 errors; 1067.967 seconds.
+- Ubuntu Python 3.12 job 162374905443: 1044 total, 1034 passed,
+  10 skipped, 0 failures, 0 errors; 230.939 seconds.
+- Combined platform executions: 2088 total, 2054 passed, 34 skipped,
+  0 failures/errors. These are executions, not unique test cases.
+- Chromium browser 5/5 each. Phase 5E 16/16 and Phase 5F 7/7 each,
+  zero failed scenarios. WP4/WP5 and Phase 5D 12x3 synthetic stress,
+  FFmpeg encoder checks, JS parse and Python compile succeeded.
+- Public audit job 162374756422: 247 tracked files, 0 violations.
+  PR31-only locked-scope enforcement step skipped, not credited as
+  a pass. Platform-specific dependency setup skips expected.
+
+W02 new test file tests/test_web_url_lifecycle.py: 15 distinct
+test functions. Ubuntu 15/15 pass; Windows 3 pass, 12 deliberate
+Linux-only skips. Prior YouTubeAuthCandidateTests: Ubuntu 7/7,
+Windows 5 pass, 2 Linux-only skips. Windows total 24 skips:
+1 inherited Unix socket, 2 prior authentication, 9 service-owned
+media retention, 7 new credential lifecycle, 4 new owner-cookie
+acquisition, 1 new Index permission. Ubuntu total 10 skips:
+Windows native APIs/file handle. Verified individual skip messages;
+no regression failure was observed in the executed tests.
+
+New W02 evidence (synthetic only):
+- Credential lifecycle: seven tests cover registration, rotation,
+  revocation, invalid rotation preservation, no-clobber/permissions,
+  symlink/hardlink refusal, invalid-content revocation, exceptional
+  temporary-jar cleanup and stopped-service admission (the seven
+  test functions collectively cover these conditions).
+- Authenticated download: four tests run real acquisition control
+  paths with synthetic credentials and a local child in place of
+  the yt-dlp network downloader; actual local FFmpeg fixture/receipt,
+  sanitized auth failure and no replay, missing credential before
+  download, timeout/intent preservation. All pass on Linux.
+- Combined preparation stage boundary: one test distinguishes source
+  verification from chunk preparation failure.
+- Three preparation-error tests: allowlisted CLI error propagation,
+  Linux Index permission predicates, Worker safe error persistence
+  and no approval/retry. The three cross-platform W02 tests execute
+  on both platforms. Actual target systemd/Worker integration is
+  not established by these tests.
+
+Acceptance original compact JSON from job logs, independently
+recomputed SHA-256 (no appended LF):
+Windows:
+6c6b93c994f940c55824aaf5dd932685a563bb6c4f8c13aa11ec530f3c976296
+Ubuntu:
+69cad82d99f83a8fa12c2d5983fa4c345391073e059f4a5cfbffb6673d719d80
+Both match the logged digests. Run ID, attempt, candidate head and
+checkout SHA match; unit counts and required_platform_evidence_complete
+=true match. Windows nine required native/synthetic checks true
+(anonymous pipe, bounded parent handles, disposable production
+ledger, job attribute failure, job lifecycle, journal process kill,
+native faults, native journal, native success); Ubuntu required
+journal process kill true. Model requests 0, live authorization
+false, actual transport BLOCKED, release HOLD, RELEASE_READY false.
+No separately uploaded artifacts; evidence is the CI log JSON and
+associated final metadata. The embedded offline_scope_exit
+PENDING_EXACT_FULL_CI and FULL_WORKFLOW_CONCLUSION VERIFY_EXTERNALLY
+are preserved verbatim; final workflow outcome independently
+verified after all jobs completed. No rewriting of raw evidence.
+
+Disposition: V2_W02_OFFLINE_ACCEPTED_BOUNDED.
+All observed CI regression failures/errors = 0. No corrective product
+changes required or made by the final review. Freeze the exact
+CI496 tested implementation commit/tree for future W03 planning;
+documentation-only follow-up does not constitute a new tested code
+revision. If a new docs-only CI is triggered, its result is separate
+and is not assumed successful. No code edits to the frozen candidate
+without a newly authorized scope or a demonstrated defect.
+
+Boundaries remain: U1 target-specific evidence is still outstanding
+(actual systemd LoadCredential, Worker UID/GID and mount-namespace
+Index readability/non-writability, process termination and stale
+credential cleanup). Offline acceptance is not complete U1 target
+acceptance, U2 deployment authorization or U3 actual URL acceptance.
+No real credential enrollment/rotation/revocation, provider lookup,
+video download, AGY/OCR/ASR, usage query, new slot, old job replay,
+service change, Main merge or release performed or authorized here.
+Actual YouTube URL access and direct Source acquisition remain
+UNVERIFIED; URL is still mandatory P0 and MP4 only supplemental.
+W08 terminal FAILED_BOUNDED_NO_AGY_CONSUMPTION remains immutable;
+old CI462 APP/Engine/Worker and CI479 Web remain last recorded
+runtime pins, not reverified on target in this review. Preserve
+historical evidence, failed Job, slot and execution markers; no
+transfer of unconsumed AGY allowance. W03 READY_FOR_PLANNING only,
+separate operational approval required. Release HOLD.
+
+V2_W02_OFFLINE_ACCEPTED_BOUNDED;
+V2_W02_TESTED_IMPLEMENTATION_FROZEN_CI496;
+V2_W03_READY_FOR_PLANNING_NOT_AUTHORIZED;
+URL_P0_ACTUAL_ACQUISITION_UNVERIFIED;
+MAIN_MERGE_PROHIBITED;
+RELEASE_HOLD.
