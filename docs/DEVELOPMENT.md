@@ -12460,3 +12460,72 @@ V2_W03_READY_FOR_PLANNING_NOT_AUTHORIZED;
 URL_P0_ACTUAL_ACQUISITION_UNVERIFIED;
 MAIN_MERGE_PROHIBITED;
 RELEASE_HOLD.
+
+### 2026-12-29 — W03-A target read-only acceptance and W03-B/C authorization
+
+Owner approved YTR-V2-W03-PRESERVED-RUNTIME-TRANSITION-V1.
+CI496 tested implementation remains 717208b9ae189e40749a9dd058bc0797d73b4230,
+tree f2b3d989b31b8dea359fc1b9f8b77f29465f77f7. No Main merge.
+W03-A delivery branch ops/w07-readonly-diagnostic-v1:
+V1 commit c726323616c370aaa79c67349aeb6bcb2507e1f6, tree
+47db820b47aff444103a3c0831cf864c6a6ccf0b, source SHA-256
+6c4912230b0851e60dd71afefc5852afbee6e0f2f8e843f1ef15a762e304ae73.
+Actual V1 report 38544 bytes, SHA-256
+2820be3a0f6bdf9273005a8f5133473cbd95e34d2fc0425a08c85768bfda4c48,
+exit2, 15/17 readiness, 5/5 preservation. Worker probe failed.
+Unprivileged child dereferenced /proc/1/ns/net after UID drop,
+which can fail EACCES (reproduced locally; exact target V1 stderr
+not available). V1 also used truthiness of formatted LoadCredential
+property, resulting in false registration indication. Web expected
+display compared CI479 against CI462. Corrected only diagnostic:
+privileged isolated net inode binding passed to child, typed D-Bus
+a(ss) counts for LoadCredential/LoadCredentialEncrypted, correct
+Web pin display, bounded error hints. No permission weakening.
+V2 commit 7afaccb2f79860421ad23fa462bc86b63cc56ffa, tree
+f5d716179257d21f5a234bb488494221637d42e0, SHA-256
+3261f98a2b3de2996bcfa0b58e0dff12c2634533922b403eb2597c8e06016406.
+Shared base SHA-256 101f3b70a19448b8e7329c874bfc6ed7fd2291e088fe1a99df2970e1455a9b04.
+V2 actual target 2026-12-29T12:46:48.804045Z, exit0,
+W03_A_COLLECTED_REVIEW_REQUIRED. Returned JSON independently
+reconstructed 39181 bytes, SHA-256
+5a78d24dbc15eaae1e36f75f9ccdda6420102d8d0dceaace368c30bc5e885f6c.
+17/17 checks, 5/5 stability, errors0. DB, ledger, protected and
+process snapshots equal before/after; all 11 historical reports MATCH.
+APP/Engine CI462, Web CI479 clean, prior installation binding intact.
+Worker PID14651, same invocation, no restarts, no observed provider
+children, OOM counters0. UID/GID and supplementary groups match;
+linked Index root:ytr 0640, single regular link, readable not writable,
+SHA-256 768c207961f86a0fceed51dfbf101c70d618133649a71d2a0348fb005c131e94;
+HEAD/tree/status all rc0. systemd255, LoadCredential and encrypted
+reference counts both0; actual delivery untested. No credential dir.
+DB logical digest e46fb64b0d6dd1054dec6eb4b5234bccbf6200ab39e4ae37e3ef619581cdd038,
+file SHA-256 cb886a0ff8ebf73ad3b3835e3d7c4d8b157753ce3761b25c604c1adc6b36fa32.
+Counts jobs2 approvals0 usage8 events10 artifacts1, blocked slot
+attempts/frames0, active/unknown/hold0, FK0 quick_check true.
+Ledger SHA-256 343fc2a9dc83ef900a719eb18e468da56069c8bf3d52230fe8f13e9f6dd12148.
+Research inventory 167 entries, 208706330 bytes, digest
+fd52e0b0ad7f0ca597ea77711c903fa743ca5b8ba1914d80cd8929cfc5a4b3f9;
+acceptance inventory 10 entries 7700 bytes, digest
+35ef24290d310f1617f2ad32d7e4970f6277cd556c717c69aff3175dad4ca060.
+Historical ZIP 103890957 bytes, 156 artifacts/126 PNG, registered
+hashes and DB binding match. No raw evidence or credential published.
+Ubuntu24.04 x86_64, CPU2, RAM1691455488 available1207599104,
+swap4294963200 free4235411456, disk29814259712, cgroup v2.
+Python3.12.3 both, engine yt-dlp2026.12.12 EJS0.9.0 PyAV17.1.0
+Pillow12.3.0, web FastAPI0.128.2 Uvicorn0.48.0 Jinja2 3.1.6,
+pip check both pass, Deno2.9.10, FFmpeg6.1.1-3ubuntu5 libx264/AAC/PNG,
+AGY1.6.4 recorded binary verified without execution. No demonstrated
+dependency upgrade requirement. Inventory is not provider compatibility.
+Actual live_enabled remains true on old runtime; no new operation
+authorized. No actual Credential delivery, active firewall rules,
+TLS private-key content or provider billing verification. Preserve
+old W08 terminal FAILED_BOUNDED_NO_AGY_CONSUMPTION; no slot replay.
+W03-A final V2_W03_A_READONLY_ACCEPTED_BOUNDED.
+Owner authorizes W03-B/C launcher development and offline verification
+only. Prepare independent pinned CI496 staging, reuse existing venvs,
+test synthetic credential delivery/cleanup, local fixture acquisition,
+chunk/plan and temporary DB under isolated target transient units.
+No actual target execution in this task; existing services, data,
+credentials, provider calls, Main and release unchanged. Actual
+staging and temporary synthetic systemd units require distinct owner
+approval; D/E/F transition still prohibited. Release HOLD.
