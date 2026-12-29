@@ -247,3 +247,32 @@ class PreparationErrorTests(unittest.TestCase):
             with patch("ytresearch.web.engine.os.access",return_value=True):
                 with self.assertRaisesRegex(a.YouTubeInputError,"ENGINE_INDEX_PERMISSION"):
                     check_index(path)
+
+
+class CliStageTests(unittest.TestCase):
+    def test_combined_preparation_does_not_mislabel_chunk_failure(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from ytresearch import av_cli, av_product
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve()
+            key=a.plan(root,VID)["acquisition_key"]
+            argv=["extract-video","https://www.youtube.com/watch?v="+VID,
+                  "--root",str(root),"--source-root",str(root),"--agy-manual",
+                  "--acquisition-key",key,"--confirm-download"]
+            for source_error,chunk_error,expected in (
+                (RuntimeError("fixture source"),None,"SOURCE_VERIFY_FAILED"),
+                (None,RuntimeError("fixture chunk"),"CHUNK_PREPARE_FAILED")):
+                buf=StringIO()
+                with patch.dict(os.environ,{"YTR_WEB_PREPARATION":"1"}), \
+                     patch.object(a,"acquire",return_value={}) as download, \
+                     patch.object(a,"resolve",return_value={},side_effect=source_error), \
+                     patch.object(av_product,"manual_prepare",side_effect=chunk_error) as chunk, \
+                     redirect_stdout(buf):
+                    self.assertEqual(av_cli.main(argv),1)
+                    self.assertEqual(json.loads(buf.getvalue())["failure_code"],expected)
+                    download.assert_called_once()
+                    if source_error:
+                        chunk.assert_not_called()
+                    else:
+                        chunk.assert_called_once()
