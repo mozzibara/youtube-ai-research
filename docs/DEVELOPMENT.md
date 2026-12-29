@@ -12340,3 +12340,6 @@ CI485_OFFLINE_CANDIDATE_ACCEPTED_BOUNDED;
 URL_P0_ACTUAL_ACQUISITION_UNVERIFIED;
 URL_FIRST_V2_DESIGN_FROZEN;
 RELEASE_HOLD.
+
+### 2026-12-29 — owner-approved V2-W02 implementation
+Owner authorizes offline W02 implementation, not live actions or Main merge. Extend explicit credential enrollment/rotation/revocation admin commands with live-off/fully stopped admission gate; worker-start verification; exact Index permission checks, backup exclusion, stage-limited failure propagation and synthetic authenticated acquisition tests. No real credentials, URLs, downloads or model calls performed. Final CI and target systemd/termination checks remain required; old W08 failure and pins preserved. 
