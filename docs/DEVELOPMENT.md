@@ -13377,3 +13377,41 @@ private backup, Caddyfile or credentials. No execution performed.
 CI502 frozen, later docs-only CI results separate. W03-D/E/F
 HELPER_OFFLINE_ACCEPTED_BOUNDED; TARGET_TRANSITION_NOT_AUTHORIZED;
 W04 HOLD; MAIN_MERGE_PROHIBITED; RELEASE_HOLD.
+
+#### W03-D/E/F initial read-only plan blocked; bounded failure diagnosis
+
+Owner returned actual --plan launcher output (2026-12-30 KST).
+Launcher /tmp/ytr-v2-w03-def.TrWo8Vas; all four source SHA checks
+and Python syntax PASS; W03_DEF_BLOCKED:ValueError; exit 2.
+No transition report or specific predicate code returned. Source
+review confirms --plan calls sources/preflight and returns before
+transition; no D/E/F or actual provider call in this branch.
+Current production parity not independently re-established.
+Actual blocking predicate remains UNKNOWN; do not weaken guards,
+change CI502 product or attempt --apply-live-off.
+
+Confirmed observability defect: top-level handler reports exception
+class only; nested V1 snapshot may also discard command failure
+details. New ops-only read-only diagnostic wrapper:
+scripts/ytr-v2-w03-def-plan-diagnostic-v1.py
+commit cb1bf7a7f2f154374b8c0ee825de0b59094c46eb
+tree d858c6f89609dbf4a37f2add409db023021e7b75
+blob 503df0bec1869263788faccce9cda63da0f68b9a
+4984 bytes, SHA-256
+07422b1bf4ee3c564bdd44980432f7e07035e94ac01ce8b3c2a21ea5efa264be.
+Exact original four downloaded files are reused and rehashed,
+no modification or re-download of existing helpers. Invoke original
+main('--plan') directly once, guard transition and request functions
+against invocation, capture bounded failure code, safe frame names
+and line numbers, known file basename, parity difference field names
+and A-report failed checks/errors where a fresh report exists.
+Do not emit raw messages or locals, secrets, full DB or config.
+Write private /tmp result with digest. AST and three local diagnostic
+fixture tests PASS (known code/unit, redaction of free-form message,
+parity section mismatch). No actual target run or full integration
+test by assistant. GitHub API/Raw content and local blob match;
+only one ops file added. V1 transition helper unchanged.
+Return RESULT, SHA256, JSON and exit. One read-only diagnosis
+requested, no auto retry or further synthetic tests.
+CI502 stays frozen; W03-D/E/F PLAN_BLOCKED_REVIEW_REQUIRED;
+actual transition not authorized. W04/Main/release remain HOLD.
