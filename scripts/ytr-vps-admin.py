@@ -659,6 +659,9 @@ def credential_admin(action):
     # No activation, stop, restart, requeue or provider call is performed
     # here. The owner must separately close admission and stop units.
     require(not any(service(name) for name in UNITS),"AUTH_REQUIRES_ALL_YTR_UNITS_STOPPED")
+    for name in UNITS:
+        state=run("systemctl","show","-p","ActiveState","--value",name,capture=True).stdout.strip()
+        require(state=="inactive","AUTH_REQUIRES_ALL_YTR_UNITS_STOPPED")
     for row in dbrows():
         require(row["state"] in ("BLOCKED","CANCELLED","REVIEW_REQUIRED")
                 and not (row["state"]=="REVIEW_REQUIRED" and
