@@ -47,6 +47,8 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(self.store.search(q="%"),[])
         self.assertEqual(self.store.search(q="' OR 1=1 --"),[])
         self.assertEqual(len(self.store.search(state="QUEUED_PREPARE",limit=100)),60)
+        self.store.cancel(keys[0])
+        self.assertEqual(len(self.store.search(state="OPEN",limit=100)),59)
         self.assertEqual(self.store.search(sort="created_asc")[0]["id"],keys[0])
         with self.assertRaises(ValueError): self.store.search(sort="id; DROP TABLE jobs")
         with self.assertRaises(ValueError): self.store.search(q="x"*201)

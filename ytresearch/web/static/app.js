@@ -61,7 +61,7 @@ function renderHealth(){
  set("connection",healthFailed?"연결 확인 필요":health?"API 연결 정상":"연결 확인 중");
  if(!health)return;
  const l=health.limits||{};
- set("health",health.live_config_enabled?"실행 설정 허용":"실행 설정 차단");
+ set("health",healthFailed?"설정 재확인 필요":health.live_config_enabled?"실행 설정 허용":"실행 설정 차단");
  fact($("runtime-facts"),[["운영 프로파일",l.runtime_profile||"미확인"],["요청 모델",(l.model_requested||"미확인")+" / "+(l.effort_requested||"미확인")],["추가 크레딧",l.paid_credits_off_attested?"OFF 사용자 확인 기록":"OFF 확인 필요"],["영상 보존",l.media_retention==="export_only"?"검증 후 영상 비보존":l.media_retention==="retain"?"영상 보존":"미확인"],["대기열 한도",l.queue_limit??"미확인"],["동시 Worker","단일 Worker 정책"],["자동 재시도","OFF"],["OCR / ASR","OFF"]]);
  if($("limits")&&typeof l.max_duration_s==="number"){
   const min=Math.floor(l.max_duration_s/60),sec=l.max_duration_s%60;
@@ -95,6 +95,7 @@ function renderJobs(rows){
  for(const j of rows){const row=el("div",undefined,"job-row"),left=el("div",undefined,"job-main"),right=el("div",undefined,"job-actions");
   const path="/jobs/"+encodeURIComponent(j.id),ex=j.result?.export;
   left.append(anchor(j.video_id,path,"job-title-link"),el("p",stateLabel(j)+" · "+date(j.created_at)),el("p",ex?duration(ex.duration_ms)+" · "+mb(ex.size_bytes):"결과 없음"));
+  if(ex&&j.attempts===0&&j.frames===0)left.append(el("p","기존 Export 재사용 · 신규 시도 0회"));
   if(j.error)left.append(el("p",errorNames[j.error]||j.error,"bad"));
   right.append(buttonNode("URL 복사",()=>copy(j.url)),anchor("상세",path));
   if(ex?.integrity_verified)right.append(anchor("ZIP",API+path+"/download"));
@@ -102,7 +103,7 @@ function renderJobs(rows){
  }
  if(page==="history"){disable("previous",offset===0);disable("next",rows.length<50);set("page-label",Math.floor(offset/50)+1+" 페이지");}
 }
-async function readJobs(){if(!$("jobs"))return;return once("jobs",async()=>{const params=page==="history"?new URLSearchParams({...filterState,limit:"50",offset:String(offset)}):new URLSearchParams({limit:"5",offset:"0"});try{const rows=await request("/jobs?"+params);lastJobs=rows;renderJobs(rows);}catch(e){message(e);if(!lastJobs)$("jobs").replaceChildren(el("p","작업 목록을 불러오지 못했습니다. 새로고침하세요.","empty"));}});}
+async function readJobs(){if(!$("jobs"))return;return once("jobs",async()=>{const params=page==="history"?new URLSearchParams({...filterState,limit:"50",offset:String(offset)}):new URLSearchParams({limit:"5",offset:"0"});try{const recent=await request("/jobs?"+params);let rows=recent;if(page==="dashboard"){const open=await request("/jobs?state=OPEN&limit=100&offset=0&sort=updated_desc");rows=[...open,...recent.filter(r=>!open.some(j=>j.id===r.id))];}if(JSON.stringify(rows)!==JSON.stringify(lastJobs)||page==="history"){lastJobs=rows;renderJobs(rows);}}catch(e){message(e);if(!lastJobs)$("jobs").replaceChildren(el("p","작업 목록을 불러오지 못했습니다. 새로고침하세요.","empty"));}});}
 async function resetHistory(){await (inFlight.get("jobs")||Promise.resolve());offset=0;filterState={q:$("search").value.trim(),state:$("state-filter").value,sort:$("sort").value};await readJobs();}
 $("history-filter")?.addEventListener("submit",async e=>{e.preventDefault();clearMessage();try{await resetHistory();}catch(x){message(x);}});
 action("previous",async()=>{await (inFlight.get("jobs")||Promise.resolve());offset=Math.max(0,offset-50);await readJobs();});
@@ -121,7 +122,7 @@ $("submit")?.addEventListener("submit",async e=>{
 action("refresh",async()=>{try{await request("/usage/refresh",{});await readQuota();}catch(e){quotaFailed=true;renderQuota();throw e;}});
 function renderStepper(j){
  const host=$("stepper");if(!host)return;host.replaceChildren();
- const names=["작업 등록","영상 다운로드 및 준비","AGY 실행 승인","시청각 정보 추출","Export 생성","ZIP 검증 및 영상 처리"];
+ const names=["작업 등록","영상 다운로드 및 준비","AGY 실행 승인","시청각 정보 추출","Export 생성","ZIP 생성 및 무결성 검증"];
  const at={QUEUED_PREPARE:0,PREPARING:1,WAITING_APPROVAL:2,QUEUED_RUN:3,RUNNING_AGY:3,EXPORTING:4,PACKAGING:5}[j.state];
  const observed=new Set(eventsData.map(e=>e.stage));
  for(let i=0;i<names.length;i++){
@@ -138,7 +139,7 @@ function renderStepper(j){
 function renderDetail(j){
  if(!$("detail"))return;
  set("job-title",listing?.title&&listDigest===j.result?.export?.zip_sha256?listing.title+" · "+j.video_id:j.video_id);set("job-meta","등록 "+date(j.created_at)+" · 변경 "+date(j.updated_at));
- set("state",stateLabel(j));set("state-description",j.error?(errorNames[j.error]||j.error):stateHelp[j.state]||"상태를 확인하세요.");
+ set("state",stateLabel(j));set("state-description",j.error?(errorNames[j.error]||j.error):j.download_available&&j.attempts===0&&j.frames===0?"기존 Export 재사용 · 신규 시도 0회. 내용 정확도 검토가 필요합니다.":stateHelp[j.state]||"상태를 확인하세요.");
  set("state-error",j.error?(errorNames[j.error]||j.error):"");hide("state-error",!j.error);
  fact($("job-facts"),[["신규 프로그램 시도 예약",j.reserved_dispatches??j.attempts??0],["확인된 전송 프레임",j.verified_prompt_frames??j.frames??0],["현재 Chunk",j.current_chunk??"없음"],["공급자 내부 호출","미확인"]]);
  renderStepper(j);

@@ -80,13 +80,16 @@ class Store:
                    "updated_asc":"updated_at ASC,id ASC"}
         states = set(ACTIVE + PENDING + ("REVIEW_REQUIRED","BLOCKED","CANCELLED"))
         if (not 1 <= limit <= 100 or not 0 <= offset <= 100000
-                or len(q)>200 or state not in states | {""} or sort not in allowed):
+                or len(q)>200 or state not in states | {"","OPEN"} or sort not in allowed):
             raise ValueError("INVALID_HISTORY_FILTER")
         clauses, args = [], []
         if q:
             clauses.append("(instr(lower(video_id),lower(?))>0 OR instr(lower(url),lower(?))>0 OR instr(lower(id),lower(?))>0)")
             args.extend([q]*3)
-        if state:
+        if state=="OPEN":
+            clauses.append("state IN ("+",".join("?" for _ in ACTIVE+PENDING)+")")
+            args.extend(ACTIVE+PENDING)
+        elif state:
             clauses.append("state=?")
             args.append(state)
         where = " WHERE " + " AND ".join(clauses) if clauses else ""

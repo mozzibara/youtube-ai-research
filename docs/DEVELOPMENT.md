@@ -11268,3 +11268,12 @@ no real requests to AGY/YouTube. Node syntax and full Windows/Ubuntu
 CI are required; do not claim PASS until exact workflow evidence exists.
 No VPS deployment, no new inference, no new activation slot or worker
 restart. W06-W08 pending; original CI462 pin and release HOLD retained.
+
+CI475 source audit succeeded. Ubuntu runner 26.04.1 rejected Playwright
+1.51 browser dependency installation before tests (unsupported platform).
+Pinned CI-only Playwright 1.66.1; upstream v1.66.1 hostPlatform and
+nativeDeps explicitly support ubuntu26.04-x64. No OS matrix reduction,
+no skip or fallback of browser regression. Also expose outstanding jobs
+using additive OPEN history filter so a long-lived job is not hidden by
+recent completed jobs; result/retirement labels remain distinct. Exact
+updated candidate requires fresh full CI; actual target unchanged.

@@ -69,3 +69,8 @@ variable/woff2/PretendardVariable.woff2, exact Git blob
 OFL license exact upstream root LICENSE blob
 c0592ca0072da4537bdc064eb935d88e9bb4361d. No font modification.
 Public audit validates exact binary identity (and exact license blob).
+
+Dashboard OPEN filter is the bounded union of existing ACTIVE/PENDING
+states (no new persisted state). CI uses Playwright 1.66.1: upstream
+platform and native-dependency tables explicitly support Ubuntu 26.04
+used by ubuntu-latest. Keep existing Windows/Ubuntu matrix.
