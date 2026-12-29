@@ -1,5 +1,7 @@
 """Adapter for the frozen CI429 CLI. No direct provider transport."""
 import json
+from contextlib import contextmanager
+import stat
 import math
 import os
 from pathlib import Path
@@ -59,16 +61,50 @@ print(json.dumps({"state":state,"source_sha256":job["source"]["visual"]["sha256"
                   "video_id":job["source"]["video_id"]},ensure_ascii=True))
 """
 
+@contextmanager
+def prepare_stage(code):
+    """No raw exceptions in Web preparation error records."""
+    try:
+        yield
+    except acquisition.YouTubeInputError:
+        raise
+    except Exception as exc:
+        # Only exact, stable existing codes; never echo exception text.
+        value = str(exc)
+        if value in ("AV_DOWNLOAD_FAILED_NO_REPLAY", "AV_DOWNLOAD_UNSEALED_NO_REPLAY"):
+            code = "SOURCE_DOWNLOAD_FAILED"
+        elif value in ("AV_DOWNLOAD_ID", "AV_DOWNLOAD_DURATION", "AV_DOWNLOAD_STREAM_OR_RESOLUTION",
+                       "AV_DOWNLOAD_TIMELINE_MISMATCH", "AV_SOURCE_SIZE_LIMIT"):
+            code = "SOURCE_VERIFY_FAILED"
+        elif value == "AV_MANUAL_MEDIA_LIMIT_UNSATISFIED":
+            code = "CHUNK_PREPARE_FAILED"
+        raise acquisition.YouTubeInputError(code) from None
+
+
+def check_index(path):
+    """Worker account must read, but never write, root-owned Index."""
+    p = Path(path)
+    try:
+        st = p.lstat()
+        if (not p.is_absolute() or p.resolve() != p or not stat.S_ISREG(st.st_mode)
+                or st.st_uid != 0 or st.st_nlink != 1 or st.st_mode & 0o022
+                or not os.access(p, os.R_OK) or os.access(p, os.W_OK)):
+            raise acquisition.YouTubeInputError("ENGINE_INDEX_PERMISSION")
+    except OSError:
+        raise acquisition.YouTubeInputError("ENGINE_INDEX_PERMISSION") from None
+
+
 class Engine:
     def __init__(self, cfg):
         self.cfg = cfg
 
-    def invoke(self, args, *, timeout=30, auth_file=None, metadata=False):
+    def invoke(self, args, *, timeout=30, auth_file=None, metadata=False, preparation_cli=False):
         # No shell, no user-supplied flags. Do not log raw provider output.
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1",
                    AGY_CLI_DISABLE_AUTO_UPDATE="true", GIT_OPTIONAL_LOCKS="0")
         env.pop("YTR_ENGINE_PROFILE",None)
         env.pop(acquisition.AUTH_PATH_ENV,None)
+        env.pop("CREDENTIALS_DIRECTORY",None)
         if auth_file is not None:
             acquisition.auth_arguments(auth_file)
             env[acquisition.AUTH_PATH_ENV]=auth_file
@@ -82,6 +118,21 @@ class Engine:
                 raise acquisition.YouTubeInputError("YOUTUBE_METADATA_TIMEOUT") from None
             raise
         if cp.returncode or len(cp.stdout) > 16 * 1024 * 1024:
+            if preparation_cli and cp.returncode and len(cp.stdout) <= 65536:
+                try:
+                    report = json.loads(cp.stdout)
+                    code = report.get("failure_code") if isinstance(report,dict) else None
+                except (ValueError,UnicodeError):
+                    code = None
+                if isinstance(code,str) and code in acquisition.AUTH_ERRORS:
+                    raise acquisition.YouTubeInputError(code)
+                if code in ("AV_DOWNLOAD_FAILED_NO_REPLAY","AV_DOWNLOAD_UNSEALED_NO_REPLAY"):
+                    raise acquisition.YouTubeInputError("SOURCE_DOWNLOAD_FAILED")
+                if code in ("AV_DOWNLOAD_ID","AV_DOWNLOAD_DURATION","AV_DOWNLOAD_STREAM_OR_RESOLUTION",
+                            "AV_DOWNLOAD_TIMELINE_MISMATCH","AV_SOURCE_SIZE_LIMIT"):
+                    raise acquisition.YouTubeInputError("SOURCE_VERIFY_FAILED")
+                if code == "AV_MANUAL_MEDIA_LIMIT_UNSATISFIED":
+                    raise acquisition.YouTubeInputError("CHUNK_PREPARE_FAILED")
             if metadata:
                 code = (acquisition.metadata_error(cp.stderr) if cp.returncode
                         else "YOUTUBE_METADATA_RESPONSE_INVALID")
@@ -100,6 +151,8 @@ class Engine:
             raise ValueError("GIT_REQUIRED")
         def run(*args):
             return self.invoke([git, "-C", str(self.cfg.engine), *args]).strip()
+        if self.cfg.low_memory:
+            check_index(run("rev-parse","--path-format=absolute","--git-path","index"))
         if (run("rev-parse", "HEAD") != self.cfg.execution_pin or run("rev-parse", "HEAD^{tree}") != self.cfg.execution_tree
                 or run("status", "--porcelain", "--untracked-files=all")):
             raise ValueError("ENGINE_PIN_OR_CLEANNESS")
@@ -107,14 +160,15 @@ class Engine:
         if not native or Path(native).resolve() != self.cfg.agy.resolve():
             raise ValueError("AGY_PATH_MISMATCH")
 
-    def cli(self, *args, timeout=30, auth_file=None):
+    def cli(self, *args, timeout=30, auth_file=None, preparation_cli=False):
         self.pin()
         # Isolated imports from the selected worktree. No untrusted PYTHONPATH.
         entry = ("import sys;sys.path.insert(0,sys.argv.pop(1));"
                  "from runpy import run_module;run_module('ytresearch',run_name='__main__')")
         result = json.loads(self.invoke([str(self.cfg.python), "-I", "-B", "-X", "utf8",
                         "-c", entry, str(self.cfg.engine), *args], timeout=timeout,
-                        **({"auth_file":auth_file} if auth_file is not None else {})))
+                        **({"auth_file":auth_file} if auth_file is not None else {}),
+                        **({"preparation_cli":True} if preparation_cli else {})))
         if result["status"] in ("BLOCKED", "LOCAL_STOPPED_OR_BLOCKED"):
             raise ValueError("ENGINE_BLOCKED")
         return result
@@ -178,12 +232,15 @@ class Engine:
     def prepare(self, video, url):
         if normalize(url) != (video, url):
             raise ValueError("URL_CHANGED")
-        prior = self.existing(video)
+        with prepare_stage("PRECHECK_FAILED"):
+            prior = self.existing(video)
         if prior:
             return {"existing": prior}
         self.cfg.require_live()
-        self.low_resource_guard()
-        self.pin()
+        with prepare_stage("PRECHECK_FAILED"):
+            self.low_resource_guard()
+        with prepare_stage("PRECHECK_PIN_FAILED"):
+            self.pin()
         # One explicit source mode for the entire preparation. No retry,
         # browser login or credential fallback on failure.
         with acquisition.youtube_auth_session(self.cfg.youtube_auth_mode) as auth_file:
@@ -215,30 +272,35 @@ class Engine:
         for root in (self.cfg.root, self.cfg.source, self.cfg.archives):
             if shutil.disk_usage(root).free < 20 * 1024**3:
                 raise ValueError("DISK_SPACE_BLOCKED")
-        args = ["extract-video", url, "--agy-manual", "--root", str(self.cfg.root),
-                "--source-root", str(self.cfg.source)]
-        if self.cfg.low_memory:
-            from . import media_retention as retention
-            old_acquisitions,old_jobs=retention.before_prepare(self.cfg,video)
-            args.extend(["--max-height","1080","--max-bytes",str(512*1024**2)])
-        result = self.cli(*args, timeout=14400)
-        if self.cfg.low_memory and result["status"]!="ACQUISITION_PLANNED_NO_NETWORK":
-            raise ValueError("LOW_MEMORY_FRESH_ACQUISITION_REQUIRED")
-        if result["status"] == "ACQUISITION_PLANNED_NO_NETWORK":
-            key = result["acquisition_key"]
-            if not HEX.fullmatch(key) or result["plan"]["video_id"] != video:
-                raise ValueError("ACQUISITION_PLAN_CHANGED")
+        with prepare_stage("ACQUISITION_PLAN_FAILED"):
+            args = ["extract-video", url, "--agy-manual", "--root", str(self.cfg.root),
+                    "--source-root", str(self.cfg.source)]
             if self.cfg.low_memory:
-                retention.check_new_acquisition(self.cfg,key,old_acquisitions)
-            result = self.cli(*args, "--acquisition-key", key, "--confirm-download", timeout=14400,
-                              **({"auth_file":auth_file} if auth_file is not None else {}))
-        key = result["job_id"]
-        if key in HELD:
-            raise ValueError("HISTORICAL_JOB_HOLD")
-        plan = self.plan(key, video)
-        if self.cfg.low_memory:
-            retention.register(self.cfg,plan,old_jobs,old_acquisitions)
-        return {"plan": plan, "plan_sha256": b.digest(b.json_bytes(plan))}
+                from . import media_retention as retention
+                old_acquisitions,old_jobs=retention.before_prepare(self.cfg,video)
+                args.extend(["--max-height","1080","--max-bytes",str(512*1024**2)])
+            result = self.cli(*args, timeout=14400, preparation_cli=True)
+            if self.cfg.low_memory and result["status"]!="ACQUISITION_PLANNED_NO_NETWORK":
+                raise ValueError("LOW_MEMORY_FRESH_ACQUISITION_REQUIRED")
+            if result["status"] == "ACQUISITION_PLANNED_NO_NETWORK":
+                key = result["acquisition_key"]
+                if not HEX.fullmatch(key) or result["plan"]["video_id"] != video:
+                    raise ValueError("ACQUISITION_PLAN_CHANGED")
+                if self.cfg.low_memory:
+                    retention.check_new_acquisition(self.cfg,key,old_acquisitions)
+        if result["status"] == "ACQUISITION_PLANNED_NO_NETWORK":
+            with prepare_stage("SOURCE_DOWNLOAD_FAILED"):
+                result = self.cli(*args, "--acquisition-key", key, "--confirm-download", timeout=14400,
+                                  preparation_cli=True,
+                                  **({"auth_file":auth_file} if auth_file is not None else {}))
+        with prepare_stage("PLAN_REGISTER_FAILED"):
+            key = result["job_id"]
+            if key in HELD:
+                raise ValueError("HISTORICAL_JOB_HOLD")
+            plan = self.plan(key, video)
+            if self.cfg.low_memory:
+                retention.register(self.cfg,plan,old_jobs,old_acquisitions)
+            return {"plan": plan, "plan_sha256": b.digest(b.json_bytes(plan))}
 
     def plan(self, key, video):
         if key in HELD:
