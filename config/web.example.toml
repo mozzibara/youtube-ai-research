@@ -24,3 +24,7 @@ runtime_profile = "standard"
 media_retention = "retain"
 engine_pin = ""
 engine_tree = ""
+
+# Candidate owner_cookie requires a separately approved systemd credential.
+# Anonymous remains the default; no automatic authentication or retries.
+youtube_auth_mode = "anonymous"
