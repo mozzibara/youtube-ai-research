@@ -67,12 +67,15 @@ def apply(root,action,*,uid):
     need(action in ("register","rotate","revoke"))
     exists=live.exists() or live.is_symlink()
     if action=="revoke":
-        if exists:
-            # Revocation must work even if credential content expired or invalid.
-            s=live.lstat()
+        # Revoke only the two exact owned paths, including staged replacement.
+        # Validate both before deleting either; invalid content is immaterial.
+        owned=[p for p in (live,incoming) if p.exists() or p.is_symlink()]
+        for p in owned:
+            s=p.lstat()
             need(stat.S_ISREG(s.st_mode) and s.st_uid==uid and s.st_nlink==1
                  and stat.S_IMODE(s.st_mode)==0o600)
-            live.unlink()
+        for p in owned:
+            p.unlink()
     else:
         need(exists==(action=="rotate"))
         if exists:
