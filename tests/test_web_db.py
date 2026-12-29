@@ -36,3 +36,20 @@ class QueueTests(unittest.TestCase):
         self.store.cancel(j["id"])
         self.assertEqual(self.store.get(j["id"])["state"],"CANCELLED")
         self.assertIsNone(self.store.claim())
+
+    def test_full_history_literal_search_sort_and_events(self):
+        keys=[]
+        for i in range(60):
+            j,_=self.store.submit("Tst%08d"%i,"synthetic %d"%i,100)
+            keys.append(j["id"])
+        self.assertEqual(len(self.store.search(limit=50)),50)
+        self.assertEqual(self.store.search(q="Tst00000000")[0]["id"],keys[0])
+        self.assertEqual(self.store.search(q="%"),[])
+        self.assertEqual(self.store.search(q="' OR 1=1 --"),[])
+        self.assertEqual(len(self.store.search(state="QUEUED_PREPARE",limit=100)),60)
+        self.assertEqual(self.store.search(sort="created_asc")[0]["id"],keys[0])
+        with self.assertRaises(ValueError): self.store.search(sort="id; DROP TABLE jobs")
+        with self.assertRaises(ValueError): self.store.search(q="x"*201)
+        self.assertEqual(self.store.events(keys[0])[0]["event_code"],"SUBMITTED")
+        self.assertEqual(self.store.events(keys[0],offset=1),[])
+        self.assertEqual(len(self.store.list(100)),60)

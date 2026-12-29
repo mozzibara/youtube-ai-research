@@ -123,6 +123,24 @@ class WebTests(unittest.TestCase):
                 self.assertEqual(result.json()["usage"]["program_prompt_attempts"],0)
                 self.assertEqual(client.get(prefix+"/report").text,"synthetic report")
                 self.assertEqual(client.get(prefix+"/transcript").text,"synthetic transcript")
+                listing=client.get(prefix+"/artifacts")
+                self.assertEqual(listing.status_code,200)
+                items=listing.json()["items"]
+                self.assertEqual(len(items),len(files)+1)
+                self.assertEqual(listing.json()["manifest_sha256"],result.json()["export"]["manifest_sha256"])
+                tx=next(x for x in items if x["name"]=="transcript.txt")
+                artifact=prefix+"/artifacts/"+tx["artifact_id"]
+                self.assertEqual(client.get(artifact).text,"synthetic transcript")
+                self.assertEqual(client.get(artifact+"?download=true").content,files["transcript.txt"])
+                self.assertIn("attachment",client.get(artifact+"?download=true").headers["content-disposition"])
+                self.assertEqual(client.get(prefix+"/artifacts/"+"0"*64).status_code,404)
+                self.assertEqual(client.get(prefix+"/artifacts/unregistered").status_code,404)
+                self.assertEqual(client.get(prefix+"/events").status_code,200)
+                self.assertEqual(client.get(prefix+"/events?limit=101").status_code,400)
+                self.assertEqual(len(client.get("/api/v1/jobs?q=Tst00000001").json()),1)
+                self.assertEqual(client.get("/api/v1/jobs?q=absent").json(),[])
+                self.assertEqual(client.get("/api/v1/jobs?sort=invalid").status_code,400)
+                self.assertEqual(client.get("/api/v1/health").json()["limits"]["max_height"],1080)
                 download=client.get(prefix+"/download")
                 self.assertEqual(download.status_code,200)
                 self.assertEqual(b.digest(download.content),result.json()["export"]["zip_sha256"])
@@ -130,6 +148,14 @@ class WebTests(unittest.TestCase):
                 (directory/"report.md").write_bytes(b"changed")
                 self.assertEqual(client.get(prefix+"/report").status_code,409)
                 self.assertEqual(client.get(prefix+"/download").status_code,409)
+                self.assertEqual(client.get(prefix+"/artifacts").status_code,409)
+                report_item=next(x for x in items if x["name"]=="report.md")
+                self.assertEqual(client.get(prefix+"/artifacts/"+report_item["artifact_id"]).status_code,409)
+                # Unrelated artifact corruption does not make a valid target
+                # byte/hash binding false; full ZIP and listing still block.
+                self.assertEqual(client.get(artifact).status_code,200)
+                (directory/"manifest.json").write_bytes(b"{}")
+                self.assertEqual(client.get(artifact).status_code,409)
 
 @unittest.skipUnless(WEB_AVAILABLE,"optional Web test dependencies not installed")
 class PublicDomainTests(unittest.IsolatedAsyncioTestCase):
@@ -151,7 +177,8 @@ class PublicDomainTests(unittest.IsolatedAsyncioTestCase):
                 app=create_app(cfg,store,query)
             good={"x-ytr-owner":"owner","x-ytr-proxy-secret":secret}
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app,client=None),base_url=cfg.origin) as c:
-                for route in ("/","/static/app.js","/api/v1/usage","/api/v1/jobs","/api/v1/jobs/missing/download"):
+                for route in ("/","/static/app.js","/api/v1/usage","/api/v1/jobs","/api/v1/jobs/missing/download","/api/v1/jobs/missing/events",
+                              "/api/v1/jobs/missing/artifacts","/api/v1/jobs/missing/artifacts/"+"a"*64):
                     self.assertEqual((await c.get(route)).status_code,403)
                     self.assertEqual((await c.get(route,headers={"tailscale-user-login":"owner"})).status_code,403)
                 self.assertEqual((await c.get("/api/v1/health",headers=good)).status_code,200)

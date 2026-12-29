@@ -65,6 +65,12 @@ jobs:
         run: python -m pip install -r requirements-dev.txt
       - name: Install optional Web test dependencies
         run: python -m pip install -r requirements-web-dev.txt
+      - name: Install Chromium for offline browser interaction tests (Ubuntu)
+        if: runner.os == 'Linux'
+        run: python -m playwright install --with-deps chromium
+      - name: Install Chromium for offline browser interaction tests (Windows)
+        if: runner.os == 'Windows'
+        run: python -m playwright install chromium
       - name: Ensure FFmpeg is available (Ubuntu)
         if: runner.os == 'Linux'
         shell: bash
@@ -94,6 +100,7 @@ jobs:
       - name: Run full isolated unit suite
         env:
           WP5_CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          YTR_BROWSER_REQUIRED: "1"
         run: python -m ytresearch.wp5_ci_acceptance
       - name: WP4 shared ledger standalone synthetic preflight
         run: python -m ytresearch.transcript_controller validate

@@ -64,3 +64,13 @@ class ArchiveTests(unittest.TestCase):
             else:
                 with self.assertRaises(ValueError):
                     archive._export_paths(root,alias)
+
+    def test_png_framing_validation(self):
+        import struct,zlib
+        def chunk(kind,data):
+            return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data))
+        png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(b"\0\0\0\0"))+chunk(b"IEND",b"")
+        self.assertTrue(archive.png_valid(png))
+        self.assertFalse(archive.png_valid(png[:-1]))
+        self.assertFalse(archive.png_valid(png+b"<html>"))
+        self.assertFalse(archive.png_valid(b"<svg/>"))

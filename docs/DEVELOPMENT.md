@@ -11246,3 +11246,25 @@ self-hosted Pretendard assets and browser interaction coverage require a
 separate bounded scope decision. Existing CI462 installation and activation
 must remain unchanged pending reviewed deployment/migration contract; no
 new inference, restart, reactivation or live deployment here.
+
+### 2026-12-29 — Owner-approved Frontend UX V2 W01-W05 implementation candidate
+
+Owner approved YTR-FRONTEND-UX-V2, scope commit 0d8f838d10e0231d93cd9af83073fceb67be30ee.
+PR #42 only. Existing target syntax error, stale limit display and
+activation observation recorded above. Added exact official Pretendard
+Variable v1.3.9 WOFF2 and OFL license; font SHA-256
+9599f12fd42fc0bce1cd50b47a0c022e108d7aa64dd0d1bb0ed44f3282d900b4,
+2057688 bytes; exact binary public audit exception, no broad allowance.
+Added previously missing exact VPS-MAINTENANCE.md allowlist entry to
+retain existing public maintenance documentation. See FRONTEND-UX-V2.md
+for approved requirements. Redesigned existing three pages with shared
+help/preferences, responsive theme, observed quota, two-stage consent,
+status/error/event views and research result tabs. Read-only history and
+events extensions, manifest-bound bounded artifact list/access; original
+ZIP checks, DB schema, engine/worker/usage/retention contracts unchanged.
+No extra live runtime package/process. Browser regression uses real
+Chromium and synthetic in-process ASGI responses; provider query stub,
+no real requests to AGY/YouTube. Node syntax and full Windows/Ubuntu
+CI are required; do not claim PASS until exact workflow evidence exists.
+No VPS deployment, no new inference, no new activation slot or worker
+restart. W06-W08 pending; original CI462 pin and release HOLD retained.

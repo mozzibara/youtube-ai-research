@@ -43,7 +43,7 @@ async function request(path,body,text=false){
 const inFlight=new Map();
 function once(key,fn){if(inFlight.has(key))return inFlight.get(key);const p=Promise.resolve().then(fn).finally(()=>inFlight.delete(key));inFlight.set(key,p);return p;}
 const actions=new Set();
-function action(id,fn){const node=$(id);if(!node)return;node.addEventListener("click",async()=>{if(actions.has(id))return;actions.add(id);node.disabled=true;clearMessage();try{await fn();}catch(e){message(e);}finally{actions.delete(id);node.disabled=false;controls();}});}
+function action(id,fn){const node=$(id);if(!node)return;node.addEventListener("click",async()=>{if(actions.has(id))return;actions.add(id);node.disabled=true;clearMessage();try{await fn();}catch(e){message(e);}finally{actions.delete(id);node.disabled=false;controls();if(id==="previous"||id==="next"){disable("previous",offset===0);disable("next",(lastJobs?.length||0)<50);}for(const kind of Object.keys(texts))if(id===kind+"-prev"||id===kind+"-next")showText(kind);if(id==="gallery-prev"||id==="gallery-next"){const n=listing?.items.filter(x=>x.category==="visual").length||0;disable("gallery-prev",galleryPage===0);disable("gallery-next",galleryPage+1>=Math.max(1,Math.ceil(n/12)));}if(id==="files-prev"||id==="files-next"){const n=listing?.items.filter(x=>x.name.toLowerCase().includes($("file-search").value.toLowerCase())).length||0;disable("files-prev",filePage===0);disable("files-next",filePage+1>=Math.max(1,Math.ceil(n/20)));}}});}
 function fact(host,items){if(!host)return;host.replaceChildren();for(const [k,v] of items)host.append(el("dt",k),el("dd",v??"미확인"));}
 function buttonNode(text,fn,cls="secondary"){const b=el("button",text,cls);b.type="button";b.addEventListener("click",async()=>{if(b.disabled)return;b.disabled=true;try{await fn();}catch(e){message(e);}finally{b.disabled=false;}});return b;}
 function anchor(text,url,cls="button secondary"){const a=el("a",text,cls);a.href=url;return a;}
@@ -137,7 +137,7 @@ function renderStepper(j){
 }
 function renderDetail(j){
  if(!$("detail"))return;
- set("job-title",j.video_id);set("job-meta","등록 "+date(j.created_at)+" · 변경 "+date(j.updated_at));
+ set("job-title",listing?.title&&listDigest===j.result?.export?.zip_sha256?listing.title+" · "+j.video_id:j.video_id);set("job-meta","등록 "+date(j.created_at)+" · 변경 "+date(j.updated_at));
  set("state",stateLabel(j));set("state-description",j.error?(errorNames[j.error]||j.error):stateHelp[j.state]||"상태를 확인하세요.");
  set("state-error",j.error?(errorNames[j.error]||j.error):"");hide("state-error",!j.error);
  fact($("job-facts"),[["신규 프로그램 시도 예약",j.reserved_dispatches??j.attempts??0],["확인된 전송 프레임",j.verified_prompt_frames??j.frames??0],["현재 Chunk",j.current_chunk??"없음"],["공급자 내부 호출","미확인"]]);
@@ -244,8 +244,8 @@ function renderGallery(){if(!listing)return;const host=$("gallery");host.replace
  const images=listing.items.filter(x=>x.category==="visual").sort((a,b)=>(a.requested_time_ms??Infinity)-(b.requested_time_ms??Infinity)||a.name.localeCompare(b.name));
  const pages=Math.max(1,Math.ceil(images.length/12));galleryPage=Math.min(galleryPage,pages-1);set("gallery-page",(galleryPage+1)+"/"+pages+" · "+images.length+"개");disable("gallery-prev",galleryPage===0);disable("gallery-next",galleryPage+1>=pages);
  if(!images.length)host.append(el("p","등록된 이미지 없음.","empty"));
- const items=new Map();const schedule=slot=>{const item=items.get(slot);if(!item||slot.dataset.queued)return;slot.dataset.queued="1";imageQueue.push({slot,item,gen:imageGeneration});pumpImages();};
- if("IntersectionObserver" in window)imageObserver=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){imageObserver.unobserve(e.target);schedule(e.target);}},{rootMargin:"100px"});
+ const gen=imageGeneration,items=new Map();const schedule=slot=>{const item=items.get(slot);if(gen!==imageGeneration||!item||slot.dataset.queued)return;slot.dataset.queued="1";imageQueue.push({slot,item,gen});pumpImages();};
+ if("IntersectionObserver" in window){const observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){observer.unobserve(e.target);schedule(e.target);}},{rootMargin:"100px"});imageObserver=observer;}
  for(const item of images.slice(galleryPage*12,galleryPage*12+12)){const card=el("div",undefined,"gallery-card"),slot=el("div",undefined,"image-slot");slot.append(el("span",item.preview_supported?"이미지 대기":"개별 열람 한도 초과","muted"));card.append(slot,el("small","요청 "+timecode(item.requested_time_ms)),el("small",item.name));if(item.download_supported)card.append(anchor("PNG 저장",fileURL(item,true)));host.append(card);if(item.preview_supported){items.set(slot,item);if(imageObserver)imageObserver.observe(slot);else schedule(slot);}}
 }
 action("gallery-prev",()=>{galleryPage=Math.max(0,galleryPage-1);renderGallery();});
@@ -284,7 +284,7 @@ const tabs=[...document.querySelectorAll("[data-tab]")];
 tabs.forEach((b,i)=>{b.onclick=()=>selectTab(b.dataset.tab);b.addEventListener("keydown",e=>{let j;if(e.key==="ArrowRight")j=(i+1)%tabs.length;else if(e.key==="ArrowLeft")j=(i+tabs.length-1)%tabs.length;else if(e.key==="Home")j=0;else if(e.key==="End")j=tabs.length-1;else return;e.preventDefault();tabs[j].focus();void selectTab(tabs[j].dataset.tab);});});
 const timers=new Map();
 function stopPoll(){for(const id of timers.values())clearTimeout(id);timers.clear();}
-function schedule(name,delay,fn){if(timers.has(name))clearTimeout(timers.get(name));timers.delete(name);if(document.hidden||delay===null)return;timers.set(name,setTimeout(async()=>{timers.delete(name);if(document.hidden)return;try{await fn();}finally{schedule(name,delayFor(name),fn);}},delay));}
+function schedule(name,delay,fn){if(timers.has(name))clearTimeout(timers.get(name));timers.delete(name);if(document.hidden||delay===null)return;const epoch=pollEpoch;timers.set(name,setTimeout(async()=>{timers.delete(name);if(document.hidden||epoch!==pollEpoch)return;try{await fn();}finally{if(epoch===pollEpoch)schedule(name,delayFor(name),fn);}},delay));}
 function delayFor(name){if(name==="quota")return 60000;if(name==="health")return 10000;if(name==="jobs")return page==="dashboard"?10000:null;if(name==="detail")return !current?5000:activeStates.has(current.state)?3000:waitingStates.has(current.state)?5000:null;return null;}
 let pollEpoch=0;
 async function startPoll(){const epoch=++pollEpoch;stopPoll();if(document.hidden)return;await Promise.all([readHealth(),readQuota(),readJobs(),readDetail()]);if(epoch!==pollEpoch||document.hidden)return;for(const [name,fn] of [["health",readHealth],["quota",readQuota],["jobs",readJobs],["detail",readDetail]]){if(name==="quota"&&!$("quota")||name==="jobs"&&!$("jobs")||name==="detail"&&!detailKey)continue;schedule(name,delayFor(name),fn);}}
