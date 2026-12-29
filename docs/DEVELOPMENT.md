@@ -11742,3 +11742,207 @@ conditions, and the original official operation acceptance contract.
 No new slot or retry. Normal operation and release HOLD.
 W07_CLOSED_BOUNDED; DUAL_PIN_OPERATIONAL_BASELINE_FROZEN;
 W08_APPROVAL_PENDING; RELEASE_HOLD.
+
+### 2026-12-29 — W08 approved single-slot preflight, preparation block, and future low-memory multichunk candidate
+
+Governance baseline CI482 / run 52450004039, commit
+23b67f1ed1ad2ae5c5eefce91709e0707b24055c, tree
+02d3daad2115de2e743ccb216aa78c6d2d4ccc16. CI481 (run 52449266790)
+cancelled while Windows regression incomplete; Ubuntu 1012 PASS,
+10 platform skips. Cancellation consistent with workflow
+cancel-in-progress, not evidence of a product test failure.
+CI482 completed SUCCESS, Windows and Ubuntu each 1012 PASS,
+10 skips, Chromium 5/5 each, Phase 5E 16/16, 5F 7/7;
+public audit 245 files, zero violations. Acceptance JSON hashes
+independently recomputed from logs: Windows
+0254d5f385287e01c39dbc89f2d530a70d3febda5c316757f337c58f41438ab7;
+Ubuntu a0268433e293d72fa0c66ee2ffa84532ac0c26f427ebf4a7abb0e5fd07982fbc.
+No separately uploaded Acceptance artifact. CI479-to-CI482 recursive
+tree differs only in DEVELOPMENT.md. No new runtime pin.
+
+Owner approved YTR-W08-SINGLE-VIDEO-FINAL-ACCEPTANCE-V1: original
+CI462 APP/Worker/Engine and CI479 Web, original Activation and slot,
+one existing approved video submission/preparation, separate exact
+Web plan approval, maximum one Chunk/Attempt, normal Export and ZIP,
+conditional fresh-owned Source and Chunk retirement. Existing
+BEFORE_CHUNK and AFTER_RUN observations and at most one optional
+manual refresh; no new slot/activation, retry, OCR/ASR, product
+changes, redeployment or production/release authorization. Official
+--accept requires actual result review and evidence; not yet allowed.
+
+W08-A V1 stopped PROTECTED_SNAPSHOT_CHANGED solely for DB parity;
+all four protected units and seven other assets passed. Failure
+JSON digest 883d98c3dbfc11f772ec5ac52d1ae33a735bb0b4cbbf8f3e0ab6fd67814a0ada.
+Read-only DB drift report digest
+c6c5c9e82364f834edff788e15dc67bf4fa4544292056f24699e1a833a534e0e:
+all four other table digests unchanged, original seven usage rows
+identical, exactly one unlinked MANUAL_REFRESH row appended
+(id 8, 2026-12-29T04:28:01.013222Z), no metadata changes,
+schema/foreign keys/quick_check PASS, zero attempts/frames/approvals.
+Owner subsequently confirmed the manual refresh was their action.
+This was after W07 deployment and before W08 approval; no retroactive
+authorization claim; conservatively debit the one optional refresh
+budget, zero additional manual refresh allowed.
+W08-A V2 fixes exact logical DB hash to
+5e20d6fa6400ad60bfa449f1bcf3f7058f9f314af882b21c59f4706810fa9d7c,
+retaining original W07 evidence and strict comparison for every
+other asset. No database mutation. Delivery commit
+695fa68ad4497c7baa3cdb40d60e57b3cbe7cc7d, tree
+6c66a8238c1190d32e84404cd31428fa1746e5ed,
+scripts/ytr-w08-a-readonly-v2.sh, SHA-256
+fe6a59fa0927819e118cf408d4436629b389afe357476c67b2b4c90ccbf734e5.
+Target 2026-12-29T05:41:22.868008Z exit 0, evidence digest
+bd7d9eb16e918011f030c8b892fdf284267e77637c9e599986f2b48592d05ec3.
+All nine pinned inputs, eight protected assets and four protected
+unit comparisons passed. Original Worker/Web invocation preserved;
+slot unconsumed observed; no operation.json; zero provider calls,
+service changes, video submissions or AGY attempts from precheck.
+Owner confirmed original account, Carbon/High request settings,
+paid credits OFF and exclusive use. This is owner attestation,
+not independent provider-side model/credit proof.
+
+W08-B owner submitted existing approved video once via CI479.
+Actual Web state sequence QUEUED_PREPARE / PREPARING / BLOCKED.
+Returned local diagnostic: one new slot DB row,
+OPERATION_STOPPED_NO_RETRY, no engine job or plan binding, no
+approval, attempts=frames=0, no result. jobs 1->2, job_events 4->7;
+usage_snapshots 8, approvals 0, artifacts 1 unchanged. Schema
+exact, foreign key violations 0, quick_check OK, no open/hold or
+unknown states. Existing ledger remains one historical job,
+slot engine jobs 0; evidence-set SHA-256
+343fc2a9dc83ef900a719eb18e468da56069c8bf3d52230fe8f13e9f6dd12148.
+No matching acquisition found, ledger shows no acquisition dirs;
+no observed child process at diagnostic sampling. These do not
+prove no past metadata request: no persistent download/plan or
+new media evidence, but initial metadata query is upstream.
+The slot's submission row exists; do not call this an unsubmitted
+slot even though the model Attempt is unconsumed. Store.submit
+returns the old row for the same video. No owner re-submit, delete,
+state reset, activation repeat, replacement video or automatic
+recovery permitted. W08_B_PREPARATION_BLOCKED; root cause unresolved.
+
+Source review of CI462 engine.py / worker.py / av_cli.py / av_acquire.py:
+before plan persistence the path includes normalization and historical
+job checks, require_live, instantaneous resource guard, Git/AGY path
+checks, yt-dlp metadata (90s wrapper timeout), ID/extractor/type/
+not_live/positive <=300s duration, each filesystem 20GiB floor,
+fresh-acquisition cache/other-root and identity guards, isolated
+Engine CLI and write-once acquisition plan. Engine.invoke captures
+stdout/stderr but loses exact reason on failure; Worker catches
+exceptions and stores only OPERATION_STOPPED_NO_RETRY. No durable
+initial metadata capture established. Therefore no-acquisition
+evidence localizes the boundary, not the precise failure or cause.
+Additional read-only retrospective launcher delivered separately:
+scripts/ytr-w08-b-preplan-diagnostic-v1.py, commit
+def8c444e4b61cf7ed591f4999c6381930c19250, tree
+80ad16a7a99fac79d66c7dfc01ecc34b0f5fdb6b,
+SHA-256 2252f7dc486a09f5049f7d38eea65f66d2906f59142bf23557ebe90d006f1573.
+Fixed raw source parity verified; target AST and execution pending.
+Reads exact existing failed row/event timing, bounded sanitized
+journal hints, protected evidence, current root/path/resource checks
+and non-network service-user package/path/access probes; no yt-dlp
+metadata requery, media download, model/provider invocation or
+service changes. Current DAC probe is not historical or systemd
+sandbox reproduction. No definitive retrospective reason promised.
+If evidence exhausted, require a separately approved one-shot
+metadata-only diagnostic before any recovery design; no re-submit
+or new Acquisition. Never publish raw private logs or video IDs.
+
+#### Future candidate: YTR-LOW-MEMORY-MULTICHUNK-V2 (DESIGN ONLY)
+
+Owner requested recording a future development candidate, including
+separate evaluation of increasing the Source cap to 1 or 2 GiB.
+Not an approved Scope Lock amendment, implementation, deployment or
+live operation. Prerequisite: resolve or formally close W08, then
+separate owner approval and offline acceptance. Original
+YTR-LOW-MEMORY-PROFILE-V1 / MEDIA_RETENTION_EXPORT_ONLY_V1 unchanged.
+
+Candidate low_memory_v2: retain 2 vCPU, >=1.5 GiB visible RAM,
+nominal 4 GiB swap, >=256 MiB MemAvailable, >=1 GiB SwapFree,
+>=20 GiB free floor; cgroup v2, Ubuntu 24.04. Maximum duration
+1800s, existing efficiency windows <=300s, <=6 chunks and <=6
+total reserved program attempts, <=1 per chunk; one open job,
+one Worker, one FFmpeg, one native AGY session at a time. 1080p
+height, 512 MiB Source baseline, 14800000-byte Chunk and
+20000000-byte ACP request caps; Carbon/High requested, credits OFF,
+OCR/ASR OFF, no automatic retry/downgrade. Preserve original
+H264 fast CRF15/VBV/two-pass, AAC192k, decoder1/encoder2/filter1.
+Reuse existing windows, sequential Worker loop, exact full plan
+digest/indices approval, one ACP invocation per Chunk, before-each
+quota check, after-run observation, existing projection and ZIP.
+No scheduler, parallelization or new protocol. Keep all original
+MP4s until the final sealed Export/ZIP and committed DB result.
+Early chunk deletion violates existing full-plan recheck and PNG
+projection. Preserve all failed/partial execution media and ledgers.
+All N chunks must have valid captured PARTIAL/COMPLETE responses
+under existing quality contract, attempts=frames=N, no uncertain
+or missing chunk, exact approval/ownership and verified export
+before retiring only fresh owned Source plus N Chunk MP4s.
+A partial response is not full accuracy certification.
+Quota stop after prior capture may produce existing partial Export;
+an uncertain ACP exception stops without automatic replay, and
+no retirement. Normal N+1 usage observations are distinct from
+provider-internal inference count or exact billing.
+
+Minimum candidate change surfaces: web/config.py, av_product.py,
+av_bundle.py, web/engine.py, web/worker.py, web/media_retention.py,
+web/db.py (enforce one open job atomically including active states),
+scripts/ytr-vps-admin.py (separate approved operational activation),
+config example, CI479 Web runtime labels, docs and targeted tests.
+Review each low_memory_v1 literal; retain V1 job identity and
+historical readers. Do not broaden V1 acceptance slot or --accept.
+General code, prompt, ACP and result schema unchanged unless a
+verified compatibility defect demands it. No DB migration assumed.
+Retain legacy full-plan integrity, exclusive ownership, file hashes,
+single-link and no-sharing checks, immutable retirement intent and
+result, fail-closed interrupted deletion. No glob delete.
+Boundaries 300/301/600/1800/1801s; exact indices, quota stop,
+uncertain attempt, duplicate approval, V1/standard regressions,
+wrong-owner/shared-path/partial retirement rejection. Verify
+no-inference fixtures for 2 and 6 chunks, memory/swap/OOM, disk,
+time, actual encoding/media limits and Export/ZIP parity. Longer
+response JSON/timelines can still grow despite sequential PNG
+write and streaming ZIP; 30-minute performance not established.
+First separately approved actual candidate <=600s, <=2 attempts
+only after offline/target resource and quality review. Higher
+limit requires explicit measured acceptance, not implicit promotion.
+
+#### Separate candidate: YTR-LOW-MEMORY-SOURCE-BUDGET-V2
+
+Evaluate 512 MiB baseline (536870912 bytes), 1 GiB (1073741824),
+2 GiB (2147483648). At 1800s approximate total average bitrates
+are 2.39/4.77/9.54 Mbps respectively, excluding container overhead.
+No change to Chunk/ACP limits, 1080p cap, window size or inference
+budget; no automatic resolution reduction. Larger original media
+does not increase the maximum provider media payload. Existing
+yt-dlp --max-filesize is not a guaranteed combined-transfer,
+temporary storage or merged-output cap; retain final source
+inspection and size bound. Explicit approved source budget must
+bind config, Acquisition plan, source inspection, job/plan,
+runtime health/UI and retention ownership; no silent fallback
+or altered historical job. Prefer 1 GiB as first candidate only
+if 512 MiB actually restricts expected use; 2 GiB conditional
+on measured resource/space headroom. Latest W08-A free disk
+29824532480 bytes (~27.78 GiB), ~7.78 GiB above existing 20 GiB
+floor. This is only a point observation, not an authorization or
+complete storage budget. Account per filesystem for native mux
+input streams plus combined Source, temporary encoding and
+pass logs, all <=88.8 MB prepared Chunk media, PNG/response
+artifacts, temporary/final ZIP and retained historical results.
+Use conservative peak-space admission/reservation estimate, verify
+free space before download, mux, preparation, export and package;
+if reserve not met, block. Avoid treating 2x Source allowance
+as proven worst case. No automatic historical file cleanup.
+Test exact cap boundaries and >cap, separate-stream merge,
+partial/temp failure, size metadata unknown, disk floor,
+source/Chunk fidelity and retention. Local/synthetic or existing
+authorized fixtures only during no-inference validation; no
+new network acquisition approved by design. Consider 2 GiB only
+after 1 GiB target results and realistic 1080p long-video storage
+tests. No VPS resize, configuration edits, new AGY attempt or
+W08 scope change from these candidate records.
+
+W08_A_ACCEPTED_BOUNDED; W08_B_PREPARATION_BLOCKED;
+W08_SUBMISSION_RECORDED_ATTEMPT_UNCONSUMED;
+W08_C_AND_SETTLEMENT_HOLD; FUTURE_MULTICHUNK_AND_SOURCE_BUDGET_DESIGN_ONLY;
+RELEASE_HOLD.
