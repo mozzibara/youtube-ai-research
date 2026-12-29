@@ -88,8 +88,10 @@ class LifecycleTests(unittest.TestCase):
     def test_revoke_invalid_content(self):
         self.live.write_bytes(b"expired-or-invalid")
         self.live.chmod(0o600)
+        self.stage()
         cf.apply(self.root,"revoke",uid=self.uid)
         self.assertFalse(self.live.exists())
+        self.assertFalse(self.incoming.exists())
 
     def test_ephemeral_cleanup_on_exception(self):
         with patch.object(a,"read_service_credential",return_value=COOKIE):
