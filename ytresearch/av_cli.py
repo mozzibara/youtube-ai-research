@@ -253,7 +253,8 @@ def dispatch(args):
                     "report_relative_path":(Path("av-jobs")/args.job_id/"report.md").as_posix(),
                     "model_requests":0,"release":"HOLD"}
     except (Exception,KeyboardInterrupt) as exc:
-        result={"status":"BLOCKED","failure_code":b.public_error_code(exc),
+        result={"status":"BLOCKED","failure_code":(str(exc) if isinstance(exc,a.YouTubeInputError)
+                and str(exc) in a.AUTH_ERRORS else b.public_error_code(exc)),
                 "model_requests":"UNKNOWN" if getattr(args,"agy_auto",False) else 0,
                 "provider_usage":"UNKNOWN","live_execution_authorized":False,"release":"HOLD"}
     print(json.dumps(result,ensure_ascii=True,sort_keys=True))
