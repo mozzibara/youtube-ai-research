@@ -11467,3 +11467,212 @@ under this documentation authorization. W08 only after separate
 target acceptance and owner approval under original bounded contract.
 No additional acceptance slots or retries.
 OFFLINE_DEVELOPMENT_CLOSED_BOUNDED; W07_W08_PENDING; RELEASE_HOLD.
+
+### 2026-12-29 — W07 Web-only target deployment, V1 failure/rollback, V2 recovery and bounded operational freeze
+
+Decision: W07_V2_SERVER_ACCEPTANCE_PASS_BROWSER_PENDING.
+Owner approved YTR-W07-WEB-ONLY-DEPLOYMENT-V1 and subsequently
+YTR-W07-WEB-ONLY-RECOVERY-V2 as separate single-transition contracts.
+This record accepts the completed server-side upgrade only, freezes
+the observed dual-pin operational baseline, and retains W07 browser
+acceptance and W08 as separate pending work. It supersedes the earlier
+W07 deployment-pending observation, not the original execution limits.
+No new live inference or normal-operation authorization follows from it.
+
+**Source and governance.** CI480 (run 52431250732, Main head
+876eacea62d18e0a3003133195994fb08d6df69a, tree
+20a3504812a18a9dd818a37fad06960acec3afd7) completed success;
+run metadata verified, not another independent log/artifact review.
+CI479 remains the exact reviewed and deployed Web source:
+2f047e5029431da899947859e02b29b59d04b7c4 / tree
+a43410d2cedd0306152dc19a130c1616d593c9e1. CI462 remains the
+original APP, Worker and Engine source:
+07f849a22a0f657b5fb56cff38bc60c115220e1d / tree
+0c1cc855c5ec8df6c72851b636748faf5bb74e69.
+Existing installer verify_installed binds APP and low-memory Engine
+to the original installation pin; do not rewrite that binding to
+pretend the whole installation was upgraded. CI462-to-CI479 protected
+runtime modules, DB schema, write/approval routes, units and Web
+requirements unchanged; use independent root-owned Web checkout
+/srv/ytr/web-releases/ci479-2f047e502943 and original Web venv.
+Only the Web service working directory and a start-time guard are
+added via /etc/systemd/system/ytr-web.service.d/90-w07-web-source.conf.
+Original ExecStart, user, Unix socket, authentication, environment,
+config, Worker, APP, Engine and provider installation preserved.
+Drop-in SHA-256 2202b4ef8abc302f3c1416e40caec079d1a8aada9ff49005111443968ca3212b.
+Guard checks exact commit/tree, clean tree, source ownership/write
+permissions, existing dependency versions and import paths; no app
+factory invocation in candidate import preflight.
+
+**Pinned operator delivery, not product Main.** Separate
+ops/w07-readonly-diagnostic-v1 branch; direct VPS HTTPS raw download,
+fixed commit and SHA-256, syntax check before execution; Windows SCP
+fallback only. No moving branch deployment or curl-to-shell.
+- scripts/ytr-w07-readonly-diagnostic-v1.py:
+  commit 891485be61b421c87fcfbb4f9c5e99bb2d862442,
+  tree f3664c62c4560f3887b376f3999b9cb3ea12181a,
+  blob 8c590db9715e2dba5080988a127605a2a71ed505,
+  SHA-256 101f3b70a19448b8e7329c874bfc6ed7fd2291e088fe1a99df2970e1455a9b04.
+- scripts/ytr-w07-web-deployment-v1.py:
+  commit 6f845eb177ee38d894bda9e8b63cc4c50bfbbe52,
+  tree afb39a2f7a8ff014efbdc56533fa551a5e431fd1,
+  blob ba773a48a7851a28addf65869cd67dad45ad0b41,
+  SHA-256 56e19f7973f9a7dbef75f9ddb04cd14a3219bfc67220c41a9d79c8848bb2649e.
+- scripts/ytr-w07-web-deployment-v2.py:
+  commit 648b96744ce2b7454c6901ff165f7e4236c5a9bf,
+  tree 829a475397cd2b56bdc3b192e8c8d1c7dda79d01,
+  blob bc1dd2d40752f09c2e0505e7f8fa917add8ca0af,
+  SHA-256 27efc1d1085eb918b0f185d89d1896eb950daf0795155c049599083ba997d455.
+Raw/content parity verified at delivery. Prior offline launcher tests
+reported V1 18/18 and V2 14/14, not a new product CI or target systemd
+test; not rerun for this documentation append. Do not merge these
+operator-only paths into Main or widen the public snapshot allowlist.
+Keep root-only server evidence, credentials, domain, IP, account and
+acceptance video identifiers out of Git; record digest references only.
+
+**W07-B read-only discovery.** Owner returned actual target evidence
+2026-12-29T02:43:37.166014Z, diagnostic exit 0, errors zero.
+DISCOVERY_COLLECTED_REVIEW_REQUIRED (not deployment authorization).
+JSON SHA-256 9176538df7889c30577df83d03f56852d29d0240e27ac215dec1aa31ac1ed82a.
+Ubuntu 24.04 amd64, Python 3.12.3, 2 vCPU, visible RAM 1691455488
+bytes, swap 4294963200 bytes (nominal 4GiB with existing tolerance),
+swappiness 20, cgroup v2, disk free 29836697600 bytes. Both original
+Git pins clean; original installation and AGY binary hash matched
+(installation record 1.6.4; no new invocation); Deno binary hash
+observed, recorded version null, no reinstall/update needed.
+All five services/socket active, no existing drop-ins, no observed
+stop propagation from Web to protected services. Original activation
+and preflight bindings valid, live_enabled true from historical
+activation, one pre-issued unconsumed slot; no operation.json.
+Original Worker invocation matched activation-runtime.json.
+One historical REVIEW_REQUIRED job, zero approvals, seven cached usage
+snapshots, four events, one registered ZIP; zero open/hold jobs,
+attempts/frames and slot rows. Schema, foreign keys and quick_check
+passed; journal mode DELETE. Before/after DB, ledger and unit snapshots
+identical. No provider calls/service changes reported.
+
+**V1 actual failure and recovery.** At 2026-12-29T03:49:02.179527Z,
+candidate preflight, actual CI479 start and all 11 authenticated HTTPS
+check groups passed, but snapshot failed PROTECTED_UNIT_CHANGED.
+Automatic rollback removed the owned drop-in, restored CI462 Web
+and passed original Health; final rollback snapshot hit the same
+comparison failure. Exit 2, BLOCKED_OR_REVIEW_REQUIRED, owned drop-in
+absent. Failure JSON SHA-256
+576190d1b2f5171c4bd081a8aceeffe033e5ec3beda326e6b803c5e814eb4436.
+Do not represent this as a successful V1 final deployment or a
+confirmed product regression. V1 one-shot marker consumed and retained.
+
+Follow-up read-only failure analysis JSON SHA-256
+2e46d7674e5fc3354d886df232373837efb205b7208e0fe5a0d52da6bf689366
+was verified on the target in the owner's terminal. Returned field
+observations: all eight protected assets identical, all four protected
+service identities and unit files preserved; dependencies had identical
+members but changed order. Socket/Caddy original raw hash reconstructed
+by restoring order. Worker also had ExecStart runtime metadata reset
+(start_time n/a, stop_time n/a, PID 0, code null, status 0/0) after
+daemon-reload, although actual process PID, InvocationID, executable
+arguments and working directory remained original. Static path/argv/
+ignore_errors matched; reconstructing original ExecStart using actual
+ExecMainStartTimestamp and original PID matched the initial digest.
+This confirmed the V1 comparison defect, not a Worker restart.
+Original CI462 Web runtime check passed, no drop-in, candidate pin/
+tree/clean and guard unchanged, original attempt marker intact.
+W07_V1_COMPARATOR_DEFECT_CONFIRMED_ROLLBACK_VERIFIED_BOUNDED.
+Full failure-analysis file not independently rehashed off-server;
+its target check and returned observations are the evidence boundary.
+
+**V2 correction and actual recovery.** SHA-pinned V1 adapter retained
+original start/guard/HTTPS/rollback contracts, and reconstructs only
+the proven unordered dependency lists and Worker ExecStart metadata;
+requires exact original complete effective-property digest afterward.
+Checks actual Worker argv/cwd/executable, PID/InvocationID, unit files,
+restart count and OOM events. Unrecognized static changes or unexpected
+metadata remain fail-closed; record per-unit failed checks.
+No relaxation of original protected asset hash comparison.
+Recovery binds original diagnostic, V1 failure, read-only analysis,
+V1 attempt marker and preserved candidate; distinct V2 marker,
+no V1 marker removal, no source redownload or package installation.
+Owner ran approved V2 once; exit 0, no rollback, status
+W07_WEB_DEPLOYED_SERVER_CHECKS_PASS_BROWSER_PENDING,
+timestamp 2026-12-29T04:20:44.801308Z. V1 marker byte parity
+reported PASS; V2 marker consumed and preserved, SHA-256
+f134a0eff07c8f192925322ca570451249356c793087abee49f349f45b8afb9d.
+Both markers under /srv/ytr/web-releases/w07-v1-control;
+guard.py and original deployment-attempt.json retained, separate
+deployment-attempt-v2.json. Do not repeat either deployment.
+
+**Independent evidence review.** Extracted LF JSON payloads from
+owner-returned terminal files and recomputed original diagnostic
+(28032 bytes), V1 failure (27448 bytes), and V2 recovery (46953 bytes)
+SHA-256; all match their emitted values. V2 result SHA-256
+5357921903c4813f286ede7a4a7a535b9c514246148343d8b9b228d6270973df.
+Recomputed canonical sorted compact JSON hashes from all eight initial
+protected objects (APP, Engine, installation, protected files,
+operational evidence, DB, ledger, exports) and compared to all three
+V2 snapshots: 24/24 exact matches; whole DB/ledger/exports and hash
+objects equal before/pre-switch/after. All 12/12 unit comparator checks
+reported original hash reconstruction success. Independently compared
+returned four protected units to original identities, active state,
+restart count, unit-file hashes and sorted dependency members; all
+equal. Raw effective-property strings are not returned; reconstructed
+raw digest pass is launcher evidence, not independently recreated here.
+No remote shell access or external signed attestation by the reviewer.
+
+**Actual server acceptance.** Web alone transitioned to CI479,
+one owned drop-in, original unit hash retained, NRestarts=0,
+single cgroup process, all observed OOM counters zero. Original Worker
+PID/InvocationID, Socket, Caddy and Fail2ban identities preserved;
+no Worker restart commands or provider calls reported. All eleven
+server checks passed: Health/limits, three HTML pages, CSS/JS/WOFF2
+byte hashes, history filter, result, events, cached usage, artifact
+index, text/PNG previews, full HTTPS ZIP size/hash, TLS and CSP/HSTS/
+no-store/nosniff. No actual browser rendering or active-job test in
+this server smoke. Historical ZIP 103890957 bytes, 156 artifacts,
+126 PNG, all registered hashes/manifest and DB binding retained.
+Final DB unchanged: one REVIEW_REQUIRED historical job, approvals 0,
+usage snapshots 7, events 4, artifacts 1, attempts 0, frames 0,
+slot rows 0, open/hold jobs 0, schema/foreign keys/quick_check PASS.
+Original acceptance slot remains unconsumed within observed evidence.
+V2 observed Web cgroup current 47448064 bytes, peak 51945472 bytes,
+swap 0; Worker current 24072192 bytes, peak 24596480 bytes, swap 0.
+MemAvailable 1222258688 bytes, disk free 29825069056 bytes, swap free
+4238032896 bytes, resource floor PASS. Per-cgroup observed peaks are
+not synchronized load benchmarks or live AGY resource guarantees.
+
+**Acceptance and operational freeze.** UX-AC01..16 and 20..21 retain
+CI479 bounded PASS; AC22 actual deployment/ledger preservation now
+PASS_BOUNDED. Total 19 bounded PASS, three PARTIAL, zero pending
+in the UX-AC inventory (partial does not mean complete). AC17
+actual keyboard/focus/contrast and responsive owner verification
+pending; AC18 actual target TLS/CSP headers and authenticated GET
+observed, complete browser behavior and target CSRF coverage partial;
+AC19 actual idle/cached and hidden polling observation pending,
+active/waiting polling deferred to the separately approved W08.
+No new product defect confirmed. Do not claim complete accessibility,
+security, timed polling, extraction accuracy, provider requests,
+billing or live operation acceptance. W07 browser acceptance remains
+pending; no new deployment or rollback required to collect it.
+Keep exact CI462 Engine and CI479 Web pins, frozen dual-pin service
+path, existing profile and private evidence. Preserve low_memory_v1,
+1080p, 512MiB, 300s, one chunk/job/attempt, export_only, OCR/ASR OFF,
+explicit separate preparation and approval, no automatic retry.
+No tag/release, Main product files, Scope Lock, public allowlist,
+runtime dependencies, VPS settings or operational evidence changes
+by this record. A new documentation commit/CI does not replace the
+deployed Web pin or original Engine pin.
+
+Next: owner read-only browser checks using existing HTTPS and old
+export, no Submit/Approve/Cancel/provider Refresh; keyboard/focus,
+themes/layout, history, six result tabs, external download, console/
+network and idle/hidden poll checks. Record actual findings without
+inventing browser results. W08 requires separate approval after
+bounded W07 review, reuse original activation and single pre-issued
+slot only; do not rerun --activate or restart Worker, issue another
+slot, run AGY/OCR/ASR, acquire/encode media or consume quota under
+this record. Existing live_enabled=true is a historical config
+attestation, not permission for new work. Actual provider behavior,
+single live result, memory/quota and media-retirement receipt, owner
+review and official --accept settlement remain pending. Normal
+operation/production activation and release remain HOLD.
+W07_SERVER_ACCEPTED_BOUNDED; W07_BROWSER_PENDING;
+DUAL_PIN_OPERATIONAL_BASELINE_FROZEN; W08_HOLD; RELEASE_HOLD.
