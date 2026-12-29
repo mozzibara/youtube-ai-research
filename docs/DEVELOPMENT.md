@@ -12267,3 +12267,23 @@ W08_TERMINAL=FAILED_BOUNDED_NO_AGY_CONSUMPTION;
 YTR_SOURCE_INPUT_V2=DESIGN_FROZEN_NOT_IMPLEMENTED;
 FUTURE_MULTICHUNK_SOURCE_BUDGET_DIAGNOSTICS=SEPARATE_APPROVAL_REQUIRED;
 RELEASE_HOLD.
+
+### 2026-12-29 — URL P0 priority and first offline candidate
+Owner explicitly requires YouTube URL as the central product function.
+Supersede the prior relative priority of local MP4; it remains supplemental.
+Implement candidate on a separate branch, no new actual W08 execution.
+Official references: https://github.com/yt-dlp/yt-dlp/wiki/FAQ
+https://github.com/yt-dlp/yt-dlp/wiki/EJS
+https://github.com/yt-dlp/yt-dlp/wiki/PO-Token-Guide
+Existing direct URL authentication failure does not imply every IP or
+video is blocked. Official supported owner authentication is a candidate,
+not a guarantee; credential rotation and account risk remain.
+First candidate adds optional owner_cookie to Linux low-memory profile,
+uses fixed systemd-supplied read-only credential and an ephemeral copy
+for both metadata and explicit download, with no default credential use
+or fallback. Adds safe public metadata error classes and sanitized
+authenticated download diagnostics, retains existing source and model
+budgets. Synthetic regression tests added. Offline CI not yet accepted.
+No real cookie, target network query, new slot, download, AGY, deployment
+or Main change authorized. Installation credential lifecycle and real
+URL acquisition must be independently accepted before production.
