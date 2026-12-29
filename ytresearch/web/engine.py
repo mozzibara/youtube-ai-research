@@ -105,6 +105,9 @@ class Engine:
         env.pop("YTR_ENGINE_PROFILE",None)
         env.pop(acquisition.AUTH_PATH_ENV,None)
         env.pop("CREDENTIALS_DIRECTORY",None)
+        env.pop("YTR_WEB_PREPARATION",None)
+        if preparation_cli:
+            env["YTR_WEB_PREPARATION"]="1"
         if auth_file is not None:
             acquisition.auth_arguments(auth_file)
             env[acquisition.AUTH_PATH_ENV]=auth_file
