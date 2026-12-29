@@ -13078,3 +13078,177 @@ research export, Main merge or release authorized by this record.
 Actual mandatory YouTube URL acquisition remains unverified;
 synthetic media/receipt/plan not interchangeable with provider
 evidence. W04 HOLD; MAIN_MERGE_PROHIBITED; RELEASE_HOLD.
+
+#### W03-D/E/F integrated transition plan (design freeze, not execution approval)
+
+YTR-W03-DEF-INTEGRATED-TRANSITION-V1 refines remaining U2 under
+YTR-V2-W03-PRESERVED-RUNTIME-TRANSITION-V1. Owner requests complete
+remaining-work review and minimal integrated plan, not implementation,
+actual transition, credential operation, provider/AGY or Main merge.
+Target V2_W03_TARGET_OFFLINE_ACCEPTED_LIVE_OFF; W03-D/E/F remain HOLD
+until separate scoped execution authorization and helper validation.
+CI502 implementation 73088adbd209d3356d87283a6afc6712c12e55d6,
+tree ff0160c16be56b604d5724f28b903c27e1c98966, frozen.
+Original CI496 staging and accepted CI502 staging
+/srv/ytr/v2-staging/ci502-1cd4f0f8832d remain intact.
+Existing production last observed CI462 APP/Engine/Worker,
+CI479 Web override; W08 FAILED_BOUNDED_NO_AGY_CONSUMPTION terminal,
+live_enabled=true not physically disabled.
+
+Source review at exact CI502: AGENTS, FINAL_SCOPE U0-U4/W01-W08,
+DEVELOPMENT, admin install/verify/activate/accept/backup/auth,
+config, app/db/worker/engine, Caddy template, units, A/C diagnostics.
+All four tracked systemd units, both dependency requirements and
+Caddy template byte-identical between CI462 and CI502 (Git blobs).
+SCHEMA literal identical in CI462, CI479, CI502; no DB migration.
+Actual installed files still require target check. Admin hardcodes
+/srv/ytr/app, /srv/ytr/engine and /srv/ytr/acceptance; verifies its
+own source, installation pin/tree, config and exact linked index.
+Existing CI479 90-w07-web-source.conf overrides Web cwd and guard;
+archive exact known drop-in after checking digest and effective
+unit properties, remove from active service path only on approval.
+Keep CI479 checkout and W07 control/attempt/guard evidence.
+No reinstall, git pull/reset, dependency update, recursive chmod,
+re-run old W03-C or actual provider tests.
+
+Critical gaps identified by source, not a new observed target defect:
+(1) install requires fresh paths and CI pin on Main; inappropriate
+for existing runtime and frozen unmerged candidate.
+(2) verify invokes quota twice, Store.submit and possibly Worker.once,
+writes preflight and restarts Web; forbidden here.
+(3) accept requires successful attempt/frame/export/usage and writes
+operation.json; cannot close failed W08. backup stops ingress and
+archives all data; no need to run it solely for a minimal transition.
+(4) activate reads exact preflight, rejects existing activation.json,
+queries quota and enables Worker; old preflight/slot cannot transfer.
+(5) app.py submit and cancel have no cfg.require_live guard; live-off
+blocks approve/usage refresh and Worker, but not all DB mutation.
+UI disable alone insufficient. Plan temporary method fence at existing
+Caddy ingress (GET/HEAD only, deny all other methods before proxy);
+no product patch, preserve original Caddyfile bytes privately,
+auth/hash, proxy header secret, TLS, Fail2ban and socket identity.
+Validate adapted config and actual safe negative request to harmless
+non-mutating path; never test a valid submit/cancel against production.
+If fence cannot be proved, keep public ingress off; no public read-only
+acceptance claim. Existing Unix socket remains restricted to ytr/caddy;
+no bypass or direct untrusted backend exposure. Method fence stays
+through W03 until separately approved W04 admission; never auto-remove.
+
+Minimum path: one future ops helper with read-only plan/precheck,
+one explicit operator-authorized invocation D->E->F and no replay.
+All preflight checks/prepare candidate before service interruption
+where possible. Use exact fresh A report and historical accepted
+digests (no provider), verify both staging trees and C6 evidence,
+capacity (CPU2, RAM>=1.5 GiB, swap>=4 GiB, available>=256 MiB,
+swap free>=1 GiB, disk>=20 GiB each relevant FS), no active/pending/
+uncertain job/reservation/child, no stale transition marker, no
+unexpected service/config/credential/DB drift, exclusive transition
+lock. Inspect all effective Unit properties and dependencies;
+if any divergence, return blocked before mutation. New isolated
+local APP Git repo prepared from accepted CI502 staging using
+bounded exact local fetch (no GitHub fetch required; file transport
+limited to verified source); must be self-contained, no alternates
+or hardlink dependency on historical staging, verify clean pin/tree.
+Offline test local shallow/alternate source transfer, canonical
+worktree creation and historical move/repair before authorization.
+
+D physical W08 closure: close ingress Caddy first then socket/Web,
+recheck DB/ledger/jobs/child idle, stop and disable Worker only
+when idle, prevent restart/boot (disable, verify no triggers;
+temporary runtime mask if needed within approval). No force kill
+of actual provider process; drift/active work blocks. Atomically
+write live_enabled=false and clear old activation-related config
+fields only after units stopped. Capture private root-only minimum
+rollback bundle (config/installation, changed unit/drop-in and
+Caddyfile, consistent small SQLite DB and relevant existing sidecars
+under stopped writers), hashes/ownership/modes, exact paths and
+checkpoint journal. Never log secrets. Keep failed row, original
+slot, preflight, activation/runtime, package records, raw evidence,
+W07 control and exports. Archive original W08 acceptance directory
+unchanged under /srv/ytr/runtime-history/w08-closed/acceptance,
+separate old configuration/evidence and transition manifest;
+no overwrites, exclusive path; no operation.json fabrication.
+Historical live=true bytes are evidence only, never restore to
+active config. Capture old configuration before mutation.
+No full research-data duplicate or deletion.
+
+E canonical runtime switch, still all YTR units stopped:
+archive original APP/Engine pair under w08-closed/app and engine
+on same FS, preserve tracked source and raw linked Git metadata
+backup; verify archived original pin/tree/clean and worktree
+relationship. If relocation needs git worktree repair, allow only
+exact archived link metadata, preserve original bytes separately
+and verify both old worktrees; test reversible rename/repair offline.
+Do not mutate CI496 or CI502 staging. Promote independent prepared
+CI502 APP to /srv/ytr/app, create new detached linked Engine at
+/srv/ytr/engine, root-owned exact Index root:ytr 0640, only targeted
+permission change. Verify new source, config and admin source
+binding. Update only installation web_pin/tree/ci_run=52542581517
+and minimal transition binding; preserve other factual installed
+domain/owner/AGY hashes/versions, do not claim fresh install.
+New /srv/ytr/acceptance namespace, distinct transition record; no
+old activation/operation/preflight reused. Preserve data paths and
+venvs, AGY home (no AGY binary invocation), proxy secret, domain,
+Caddy/TLS/Fail2ban config except method fence, firewall and accounts.
+Config exact engine pin/tree, live_enabled=false, gate0_accepted=false,
+paid_credits_off_verified=false, exclusive_account_verified=false,
+quota_group='', acceptance_video_id='', max_duration_s=300,
+max_attempts=1, queue_limit=1, low_memory_v1/export_only/public_domain,
+youtube_auth_mode=anonymous; no real credential directory/drop-in
+creation. Validate candidate TOML with frozen Config loader, update
+atomic writes and fsync. Archive only exact W07 override; verify
+effective Web/Worker cwd and import binding to canonical APP,
+no old guard/override active; daemon-reload once. Validate method
+fence; do not regenerate credentials or change base units if match.
+
+F no-inference acceptance (one bounded pass, Worker never start):
+F01 exact new APP/Engine/actual Web import pin/tree, clean;
+F02 historical CI462/CI479/CI496/CI502 source and evidence retained;
+F03 installation/config/admin binding, Live OFF and old slot cleared;
+F04 Worker inactive/disabled, no auto triggers/provider processes;
+F05 actual ytr UID/GID Index readable not writable and Git clean,
+using no-network service-equivalent probe (not worker main);
+F06 dependency/resource/cgroup inventory, no install or AGY command;
+F07 original DB 5-table schema/logical row hashes/counts/quick_check/
+FK and old job/attempt/frame/approval/usage/event parity, byte hash
+and sidecar parity separately (unexpected byte drift review, not
+automatic restore); compare old slot using archived activation,
+not new empty namespace; no DB row mutation, no Store.submit/reconcile;
+F08 ledger/research inventory exact, historical markers/digests and
+registered Export/ZIP hashes preserved;
+F09 effective units/socket/backend TCP absence and Caddy/Fail2ban
+auth, TLS, proxy headers and method fence;
+F10 start socket and Caddy only, Web socket-activated on authenticated
+GET, verify CI502 actual process and health false, existing history/
+result/registered ZIP GET-only access, no valid submit/approve/cancel/
+refresh request; external owner PC/mobile review if needed, no
+provider or new export. Store initialization may take DB write lock;
+exact schema unchanged, verify pre/post DB bytes and logical content;
+F11 no new activation, runtime slot, operation, actual credential,
+AGY/provider/usage/download/inference; transition journal no errors;
+F12 final preservation and safe rollback readiness; fresh final
+report with exact pin/tree and F01-F12, owner review. No full old A
+predicate reuse after transition since intentionally changed paths/
+unit identity/slot; reuse raw read-only inspection components and
+compare permitted-delta vs exact invariant sets. No fake quota or
+low-memory quality attestation. Any failure stop ingress and Worker,
+keep live off and preserve evidence; rollback exact owned paths/
+config/unit changes only after stage-aware check, restore historical
+runtime read-only only if safe and explicitly permitted, never
+reactivate W08; no automatic data restore/overwrite or repeat.
+Stop on interruption with durable stage state; manual recovery
+review, no auto retry. Verify final zero provider/AGY counters and
+record actual observed process state, not provider billing claims.
+
+W04 deferred: new approved credential enrollment (all YTR units
+inactive, queue/uncertain checks, owner-only private transfer),
+new preflight/activation contract bound to CI502 and separate new
+video/slot; stock --verify/--activate cannot be invoked as part of
+W03. Do not copy old preflight or set quota_observed=true or
+low_memory_offline_attested=true without actual required evidence;
+review minimal W04 adapter or separately authorized valid new
+preflight in W04 planning. Actual URL mandatory; no MP4 substitution.
+W03 acceptance does not imply W04 ready for immediate stock activate.
+W03-D/E/F plan frozen; helper implementation and offline tests
+pending; actual execution not authorized. Scope Lock unchanged;
+CI502 product/test unchanged; Main/release HOLD.
