@@ -7,7 +7,7 @@ import re
 import shutil
 import subprocess
 from urllib.parse import parse_qs, urlsplit
-from ytresearch import research_batch as b
+from ytresearch import research_batch as b, av_acquire as acquisition
 from .config import PIN, TREE
 from . import archive
 
@@ -63,18 +63,36 @@ class Engine:
     def __init__(self, cfg):
         self.cfg = cfg
 
-    def invoke(self, args, *, timeout=30):
+    def invoke(self, args, *, timeout=30, auth_file=None, metadata=False):
         # No shell, no user-supplied flags. Do not log raw provider output.
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1",
                    AGY_CLI_DISABLE_AUTO_UPDATE="true", GIT_OPTIONAL_LOCKS="0")
         env.pop("YTR_ENGINE_PROFILE",None)
+        env.pop(acquisition.AUTH_PATH_ENV,None)
+        if auth_file is not None:
+            acquisition.auth_arguments(auth_file)
+            env[acquisition.AUTH_PATH_ENV]=auth_file
         if self.cfg.low_memory:
             env["YTR_ENGINE_PROFILE"]="low_memory_v1"
-        cp = subprocess.run(args, cwd=self.cfg.engine, env=env, timeout=timeout,
-                            capture_output=True, check=False)
+        try:
+            cp = subprocess.run(args, cwd=self.cfg.engine, env=env, timeout=timeout,
+                                capture_output=True, check=False)
+        except subprocess.TimeoutExpired:
+            if metadata:
+                raise acquisition.YouTubeInputError("YOUTUBE_METADATA_TIMEOUT") from None
+            raise
         if cp.returncode or len(cp.stdout) > 16 * 1024 * 1024:
+            if metadata:
+                code = (acquisition.metadata_error(cp.stderr) if cp.returncode
+                        else "YOUTUBE_METADATA_RESPONSE_INVALID")
+                raise acquisition.YouTubeInputError(code)
             raise ValueError("ENGINE_COMMAND_FAILED")
-        return cp.stdout.decode("utf-8", "strict")
+        try:
+            return cp.stdout.decode("utf-8", "strict")
+        except UnicodeError:
+            if metadata:
+                raise acquisition.YouTubeInputError("YOUTUBE_METADATA_RESPONSE_INVALID") from None
+            raise
 
     def pin(self):
         git = shutil.which("git")
@@ -89,13 +107,14 @@ class Engine:
         if not native or Path(native).resolve() != self.cfg.agy.resolve():
             raise ValueError("AGY_PATH_MISMATCH")
 
-    def cli(self, *args, timeout=30):
+    def cli(self, *args, timeout=30, auth_file=None):
         self.pin()
         # Isolated imports from the selected worktree. No untrusted PYTHONPATH.
         entry = ("import sys;sys.path.insert(0,sys.argv.pop(1));"
                  "from runpy import run_module;run_module('ytresearch',run_name='__main__')")
         result = json.loads(self.invoke([str(self.cfg.python), "-I", "-B", "-X", "utf8",
-                        "-c", entry, str(self.cfg.engine), *args], timeout=timeout))
+                        "-c", entry, str(self.cfg.engine), *args], timeout=timeout,
+                        **({"auth_file":auth_file} if auth_file is not None else {})))
         if result["status"] in ("BLOCKED", "LOCAL_STOPPED_OR_BLOCKED"):
             raise ValueError("ENGINE_BLOCKED")
         return result
@@ -165,18 +184,33 @@ class Engine:
         self.cfg.require_live()
         self.low_resource_guard()
         self.pin()
-        # Gate 0 must accept the host. Explicit user URL submission authorizes
-        # metadata query and download only; no AGY dispatch here.
-        metadata = json.loads(self.invoke([str(self.cfg.python), "-I", "-B", "-m", "yt_dlp",
-            "--ignore-config", "--no-cache-dir", "--no-playlist", "--skip-download",
-            "--dump-single-json", "--no-warnings", "--socket-timeout", "30", url], timeout=90))
+        # One explicit source mode for the entire preparation. No retry,
+        # browser login or credential fallback on failure.
+        with acquisition.youtube_auth_session(self.cfg.youtube_auth_mode) as auth_file:
+            return self._prepare_url(video, url, auth_file)
+
+    def _prepare_url(self, video, url, auth_file):
+        # Source acquisition only; no model dispatch. Use the same private
+        # cookie jar for metadata and the one explicitly consented download.
+        args = [str(self.cfg.python), "-I", "-B", "-m", "yt_dlp",
+            "--ignore-config", "--no-plugin-dirs", "--no-cache-dir", "--no-playlist",
+            "--skip-download", "--dump-single-json", "--no-warnings", "--socket-timeout", "30",
+            *acquisition.auth_arguments(auth_file), url]
+        try:
+            metadata = json.loads(self.invoke(args, timeout=90, metadata=True))
+        except json.JSONDecodeError:
+            raise acquisition.YouTubeInputError("YOUTUBE_METADATA_RESPONSE_INVALID") from None
+        if not isinstance(metadata, dict):
+            raise acquisition.YouTubeInputError("YOUTUBE_METADATA_RESPONSE_INVALID")
         duration = metadata.get("duration")
         if (metadata.get("id") != video or metadata.get("extractor_key") != "Youtube"
                 or metadata.get("live_status") != "not_live"
                 or metadata.get("_type", "video") != "video"
                 or type(duration) not in (int, float) or not math.isfinite(duration)
-                or not 0 < duration <= self.cfg.max_duration_s):
-            raise ValueError("VIDEO_METADATA_BLOCKED")
+                or duration <= 0):
+            raise acquisition.YouTubeInputError("YOUTUBE_METADATA_CONTRACT_FAILED")
+        if duration > self.cfg.max_duration_s:
+            raise acquisition.YouTubeInputError("VIDEO_DURATION_LIMIT")
         # Check both source and result filesystems independently.
         for root in (self.cfg.root, self.cfg.source, self.cfg.archives):
             if shutil.disk_usage(root).free < 20 * 1024**3:
@@ -196,7 +230,8 @@ class Engine:
                 raise ValueError("ACQUISITION_PLAN_CHANGED")
             if self.cfg.low_memory:
                 retention.check_new_acquisition(self.cfg,key,old_acquisitions)
-            result = self.cli(*args, "--acquisition-key", key, "--confirm-download", timeout=14400)
+            result = self.cli(*args, "--acquisition-key", key, "--confirm-download", timeout=14400,
+                              **({"auth_file":auth_file} if auth_file is not None else {}))
         key = result["job_id"]
         if key in HELD:
             raise ValueError("HISTORICAL_JOB_HOLD")
