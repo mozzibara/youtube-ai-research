@@ -12902,3 +12902,100 @@ submissions, approvals, cancellation and usage refresh.
 Actual URL acquisition remains mandatory and unverified; synthetic
 receipt is not provider evidence. W03-D/E/F HOLD; W04 HOLD;
 MAIN_MERGE_PROHIBITED; RELEASE_HOLD.
+
+#### W03-C5: corrected-pin full synthetic resume helper; offline bounded acceptance
+
+Frozen implementation remains CI502 commit
+73088adbd209d3356d87283a6afc6712c12e55d6, tree
+ff0160c16be56b604d5724f28b903c27e1c98966. Do not use governance
+HEAD as the execution pin. Owner requested offline implementation
+and validation only, reusing CI496 staging and Git objects;
+no actual YouTube or AGY, no production changes or transition.
+
+Ops-only new helper scripts/ytr-v2-w03-bc-resume-v1.py:
+commit a82b76c586ba89121cd882a038da839e09f0167a,
+tree b0b1ba8910e0b033f48d03cf7e56de078a808dee,
+parent 668736e38cf438d0c26db9ccef62999bf895981b,
+blob af53704510b50e6c8deab65606dd04ec137be4a6,
+11377 bytes, SHA-256
+c566436e7bf62bc3d65e3bb20deb0298bc357a3f9e5994389116daf4061a4046.
+One added ops file, 214 lines; no existing ops files modified.
+GitHub API/Raw content parity and local Git blob independently
+matched. Source-only launcher downloads exact pinned helper;
+reuse A and W07 diagnostics from previous launcher directory
+when hashes match. Bash outer/inner syntax checked; Python compile
+PASS. No target launcher invocation in this task.
+
+Reuse exact original CI496 staging ci496-70ac957d8249, probe.py
+(V1 SHA-256 073c6f9a2666bd7d244e6e7c498e48720644a6e8878f81f229b4fda1b43e6362),
+and probe-init-e8d9e4f0e107.py (credential diagnostic SHA-256
+af4987ee3db4951b3aedb2fafaa5ad01a197f91fc5588b4cfd518491c1181c44)
+by digest and safe root-owned regular file. Reuse diagnostic old
+staging checks; verify ten historical report digests and prior
+test units inactive. A pre/post snapshots still use original
+accepted CI496 read-only contract; compare production assets,
+DB/ledger/export, pins, dependencies, units and worker parity.
+
+Corrected staging ci502-<fresh token> is exclusive and distinct.
+Initialize new local Git metadata and point new object's alternates
+to original CI496 app/.git/objects. Copy shallow boundary into
+new metadata if present; original refs/index/worktree registration
+are not changed. Check candidate commit availability locally;
+if absent, one exact shallow GitHub source fetch only (no tags,
+submodules, auto GC, file/ext transport); no source fetch when
+present. Verify exact candidate commit/tree and clean APP and
+new linked Engine worktree, Engine index root:ytr 0640, new work
+directory ytr 0700. The new staging depends on preserved old object
+store; it is not a standalone checkout and must not outlive or
+modify that store. Git object reuse does not guarantee reduced
+network bytes; no production repo access for fetching. Reuse
+installed engine/web interpreters, existing dependencies, new
+inert AGY stub and synthetic cookie only.
+
+Generate child-only probe from exact V1 bytes, remove old parent
+main, change exactly three anchors (pin, tree, child root pattern),
+retain Engine/Web/Kill child body and original sandbox contract.
+All four anchors confirmed unique in actual V1 source. Compile
+generated probe before target units. Engine/Web marker records
+bounded returncode, safe error code/type and child line instead of
+discarding diagnostics. Sequential single Engine, Web, Kill units;
+Engine checks delivered credential, read-only, cleanup, local
+FFmpeg fixture, fake downloader, receipt/chunk and three frozen
+failure paths; Web verifies pin/plan/ownership and temporary DB
+WAITING_APPROVAL, attempts/frames 0; Kill reuses exact owned unit
+SIGKILL/private jar cleanup. No network address families beyond
+AF_UNIX, private network, inaccessible production paths, strict
+filesystem, existing audit and resource bounds, no actual provider.
+Abort on first failure, no automatic retry; stop only new units,
+remove only own matching synthetic credential, reverify original
+and corrected trees and A parity. Preserve synthetic results,
+old failures and all evidence; seven checks required for collected
+review status, not an automatic operational acceptance.
+
+Offline tests: 10/10 PASS. Actual local shallow Git fixtures:
+candidate present/no fetch, candidate absent/exact fetch via local
+file fixture (explicit test-only transport override), wrong tree
+rejected before Engine creation; compare old file hashes/modes/owner
+before/after. Five contract methods: child-only probe generation
+using small V1-shaped fixture, scope and digest rejection, result
+validation, marker parse and old verification delegation. Two
+mocked parent orchestration methods: successful ordered stages
+and Engine failure preventing Web/Kill, both credential removal and
+pre/post parity invocation. Initial orchestration fixture lacked
+mock SHA string; corrected test fixture only and reran both PASS.
+Local Git and Python runtime used, not actual target systemd;
+PyAV and yt-dlp not installed in this test environment. No full
+target child/FFmpeg/credential integration performed. Existing
+V1 Kill contract reused, actual private tmp cleanup remains target
+evidence. No claim all future target integration failures resolved.
+
+W03-C5 SYNTHETIC_RESUME_HELPER_OFFLINE_ACCEPTED_BOUNDED.
+W03-C6 TARGET_SYNTHETIC_ACCEPTANCE_PENDING; separate owner approval
+required for one invocation --resume-ci502-synthetic-only, one
+bounded GitHub source fetch if needed, sequential synthetic units
+only. Return RESULT, SHA256, JSON, LAUNCHER_EXIT; do not retry
+automatically. CI502 remains frozen; CI503 not independently
+accepted by this task. W03-D/E/F and W04 HOLD; no production
+transition, Main merge, release, actual YouTube/download/AGY,
+Usage/OCR/ASR or research export. Existing W08 history remains
+terminal and runtime live_enabled=true unchanged.
