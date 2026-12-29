@@ -11376,3 +11376,94 @@ inference, actual media download/encoding/deletion or VPS changes
 authorized here. W08 remains the original bounded single-video
 operation acceptance; no additional slot or retry.
 RELEASE_HOLD; VPS_DEPLOYMENT_NOT_AUTHORIZED.
+
+### 2026-12-29 — CI479 final Main independent acceptance and offline development closure
+
+Decision: CI479_FRONTEND_FINAL_MAIN_ACCEPTED_BOUNDED.
+Owner explicitly requested this final record and offline development
+closure. W00-W06 complete within the approved bounded offline scope.
+No new product defect confirmed by the final regression review.
+W07 target upgrade and W08 original single-video operation acceptance
+remain separate, unexecuted and not newly authorized by this record.
+
+PR42 merged at 2026-12-29T01:38:10Z (10:38:10 KST), preserving
+commit history. Exact final tested Web source pin:
+commit 2f047e5029431da899947859e02b29b59d04b7c4,
+tree a43410d2cedd0306152dc19a130c1616d593c9e1.
+Merge parents 429471fb59baf75ac0fc9794c1bfdb5d20d91bd9
+and 964d2d0d6d12e31d7edd1fbb4564be9375037aeb.
+CI478 (run 52426549352, attempt 1) completed success; metadata
+verified, not a second independent log/hash review. CI477 historical
+independent evidence above remains intact.
+
+CI479 (run 52426651897, attempt 1, push/main) completed success
+at 2026-12-29T01:56:13Z (10:56:13 KST); elapsed 18 minutes.
+All three jobs succeeded. Exact head and checkout equal tested Main.
+Public audit job 162175728323: 245 files, zero violations.
+PR31-only checker conditionally skipped as designed; PR42 scope
+verified by earlier exact path review and current tree comparison.
+Windows job 162175831366: 1022 collected, 1012 passed, 10 platform
+skips, zero failures/errors, 896.063 seconds.
+Ubuntu job 162175831347: 1022 collected, 1012 passed, 10 platform
+skips, zero failures/errors, 189.210 seconds.
+Same platform skip reasons as CI477: Linux socket (1) and Linux
+retention (9) on Windows; Windows native API (9) and native file
+handle (1) on Ubuntu. No browser skip. All mandatory syntax,
+dependency, FFmpeg/encoder, isolated suite and standalone steps passed.
+Actual Chromium 5/5 per OS: dashboard/theme/font/responsive/consent,
+changed-plan approval, failed submit/no replay, history/result tabs
+and artifact download, core theme contrast. Synthetic ASGI/SQLite
+fixtures, no live provider or actual video acquisition.
+
+Independent SHA-256 recomputation of exact WP5_OFFLINE_ACCEPTANCE
+JSON log payloads matched emitted values:
+Windows e099180a83a0f96353af8d0313af6d54337eaeca0885e17ccec0d15b2ee16f48
+Ubuntu c6734d6557f1f1fec541683da57ba0965cd115e572ad42624e035f308cd879af.
+Run ID, attempt, head, checkout, suite counts and platform evidence
+consistent; required_platform_evidence_complete=true on both.
+Evidence origin CI_JOB_LOG_STRUCTURAL_EVIDENCE; no uploaded artifact.
+WP4/WP5 standalone checks succeeded; Phase5E 16/16 and Phase5F
+7/7 per OS. Phase5D per OS 12 workers, 3 rounds, 36 claims,
+3 granted, 33 denied, 3 checkpoint crashes, 3 idempotent replays,
+actual_agy_calls=0, violations=0. Model requests zero in acceptance.
+Preserve original structural/unknown predicates, actual provider
+delivery, model/effort and billing unknown, live authorization false,
+release HOLD. Log digest verification is not external attestation.
+
+Exact recursive tree comparisons: CI477 to CI479, 245 files,
+244 identical, only DEVELOPMENT.md changed. CI462 to CI479,
+240 to 245 files, 220 unchanged blobs/modes, 25 changed/added
+paths (24 PR42 and earlier VPS-MAINTENANCE.md). Protected execution
+engine, worker, usage, media retention, config, AV modules, installer,
+systemd units and base requirements unchanged. No scope expansion.
+UX-AC01..16 and AC20..21 bounded PASS (18); AC17 accessibility,
+AC18 target HTTPS/CSP, AC19 timed polling/request counts PARTIAL (3);
+AC22 target deployment and ledger preservation PENDING (1).
+No new regression defect observed; do not equate partial evidence
+with failure or full certification. W07 must check relevant residual
+acceptance requirements on target before W08.
+
+Freeze the CI479 tested commit/tree above as the Web source candidate
+for W07, not a moving Main ref. Existing CI462 actual execution pin:
+commit 07f849a22a0f657b5fb56cff38bc60c115220e1d,
+tree 0c1cc855c5ec8df6c72851b636748faf5bb74e69.
+The present closure is a documentation-only append; subsequent
+documentation head or automatic push CI does not replace either
+tested pin, and must not be represented as already tested by CI479.
+Do not require recursive record-only commits to advance the product pin.
+No tag/release, runtime pin, Scope Lock, dependency or product changes.
+
+Next: separately design and authorize W07 minimal Web-only upgrade,
+verify existing service paths and runtime identities read-only,
+preserve CI462 Worker and InvocationID, DB/schema, preflight,
+operation/activation ledger and original acceptance slot, provider
+login/credentials, configuration, Caddy, historical exports and ZIPs.
+Use exact reviewed Web pin, reversible service-path switch and
+post-upgrade HTTPS/UI/API, existing export integrity and resource
+verification, without new inference. Do not restart Worker, repeat
+--activate, run git pull on live code, reinstall, mutate existing
+operational evidence, download/encode/delete media, or call providers
+under this documentation authorization. W08 only after separate
+target acceptance and owner approval under original bounded contract.
+No additional acceptance slots or retries.
+OFFLINE_DEVELOPMENT_CLOSED_BOUNDED; W07_W08_PENDING; RELEASE_HOLD.
