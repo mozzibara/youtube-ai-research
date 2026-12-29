@@ -6,7 +6,7 @@ from .config import load
 from .db import Store
 from .engine import Engine
 from . import archive, usage
-from ytresearch import research_batch as b
+from ytresearch import research_batch as b, av_acquire as acquisition
 
 @contextmanager
 def worker_lock(data):
@@ -125,11 +125,14 @@ class Worker:
             self.store.update(key, phase, "EXPORTING", current_chunk=None)
             directory = self.engine.export(plan["job_id"], completed)
             self.finish(key, "EXPORTING", plan["job_id"], directory, before, after, attempts, frames, stop_reason)
-        except Exception:
-            # Do not expose credentials, provider stderr or local paths.
+        except Exception as exc:
+            # Never expose arbitrary exceptions or raw provider stderr.
             current = self.store.get(key)
+            code = (str(exc) if current["state"] == "PREPARING"
+                    and isinstance(exc, acquisition.YouTubeInputError)
+                    and str(exc) in acquisition.AUTH_ERRORS else "OPERATION_STOPPED_NO_RETRY")
             self.store.update(key, current["state"], "REVIEW_REQUIRED" if current["state"] != "PREPARING"
-                              else "BLOCKED", error="OPERATION_STOPPED_NO_RETRY")
+                              else "BLOCKED", error=code)
         return True
 
 def main():
