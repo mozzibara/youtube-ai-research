@@ -1,6 +1,25 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>YTR Research</title><link rel="stylesheet" href="/static/app.css"><script defer src="/static/app.js"></script></head>
-<body><header><a href="/" class="brand">YTR Research</a><nav><a href="/">대시보드</a><a href="/jobs">작업 이력</a></nav></header>
-<main>{% block body %}{% endblock %}<p id="message" role="status"></p></main>
-<footer>개인용 · 원문 정확도 미검증 · Release HOLD</footer></body></html>
+<html lang="ko" data-theme="system" data-density="comfortable">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}YTR Studio{% endblock %}</title>
+<link rel="stylesheet" href="/static/app.css"><script defer src="/static/app.js"></script></head>
+<body data-page="{{ page }}">
+<a class="skip" href="#main">본문으로 이동</a>
+<header class="topbar"><a href="/" class="brand"><span class="logo" aria-hidden="true">Y</span><span>YTR <strong>Studio</strong><small>개인 영상 연구</small></span></a>
+<div class="top-actions"><span id="connection" role="status" class="subtle">연결 확인 중</span><button type="button" class="ghost" id="help-open">사용 안내</button><button type="button" class="ghost" id="settings-open">환경설정</button></div></header>
+<div class="shell"><aside class="sidebar"><nav aria-label="주 메뉴">
+<a href="/" {% if page == "dashboard" %}aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>대시보드</a>
+<a href="/jobs" {% if page == "history" or page == "detail" %}aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-7M3 4v5h5M12 7v5l4 2"/></svg>작업 이력</a>
+</nav><div class="side-note"><strong>개인 연구 환경</strong><p>실행은 명시적으로 승인합니다. 추출 결과는 원문과 비교해 검토하세요.</p><span>Release HOLD</span></div></aside>
+<main id="main" tabindex="-1"><div id="message" class="notice error" role="alert" hidden></div><noscript><p class="notice error">이 서비스는 JavaScript가 필요합니다. 브라우저 설정을 확인하세요.</p></noscript>
+{% block body %}{% endblock %}
+<footer>YTR Studio · 원문 정확도 미검증 · 자동 재시도 없음</footer></main></div>
+<dialog id="help-dialog"><div class="dialog-head"><h2>사용 안내</h2><button type="button" data-close="help-dialog" class="ghost">닫기</button></div>
+<ol class="help-steps"><li><strong>영상 준비</strong><p>YouTube URL과 접근·다운로드 권한을 확인합니다. 준비에는 AGY 추론이 포함되지 않습니다.</p></li><li><strong>실행 승인</strong><p>실제 준비된 Chunk, 시간 범위, 모델 요청 및 시도 한도를 확인합니다. 영상이 AGY로 전송되므로 권한과 추가 크레딧 OFF를 확인하세요.</p></li><li><strong>연구 결과</strong><p>음성·화면 후보와 구조화 자료를 확인합니다. 결과 검토 필요는 인식 정확도 인증이 아닙니다. 중단된 실행은 재시도하지 않습니다.</p></li></ol>
+<p class="notice">할당량은 관측값이며 정확한 작업 비용을 나타내지 않습니다. 실제 운영 제한은 대시보드에서 확인합니다.</p></dialog>
+<dialog id="settings-dialog"><div class="dialog-head"><h2>화면 환경설정</h2><button type="button" data-close="settings-dialog" class="ghost">닫기</button></div><p class="muted">이 브라우저의 표시 옵션만 변경합니다. 서버 및 실행 정책은 변경되지 않습니다.</p>
+<label for="theme">테마</label><select id="theme"><option value="system">시스템 설정</option><option value="light">라이트</option><option value="dark">다크</option></select>
+<label for="density">표시 밀도</label><select id="density"><option value="comfortable">기본</option><option value="compact">간결</option></select>
+<label for="timezone">시간대</label><select id="timezone"><option value="Asia/Seoul">한국 시간 (KST)</option><option value="local">브라우저 현지 시간</option><option value="UTC">UTC</option></select></dialog>
+<dialog id="image-dialog"><div class="dialog-head"><h2>원본 추출 이미지</h2><button type="button" data-close="image-dialog" class="ghost">닫기</button></div><p id="image-caption" class="muted"></p><div id="image-full"></div></dialog>
+</body></html>
