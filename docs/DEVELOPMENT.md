@@ -12751,3 +12751,58 @@ TARGET_REJECTED_PREDICATE_UNCONFIRMED;
 ACL_COMPATIBILITY_DEFECT_REPRODUCED_LOCAL;
 W03_CREDENTIAL_DIAGNOSTIC_OFFLINE_BOUNDED;
 W03_D_E_F_HOLD; W04_HOLD; MAIN_MERGE_PROHIBITED; RELEASE_HOLD.
+
+#### W03-C: actual systemd ACL predicate confirmed; minimal candidate correction
+
+Owner-returned 2026-12-29 14:28 UTC credential-predicate report
+ytr-v2-w03-credential-20261229T142831Z-e8d9e4f0e107.json,
+2757 bytes, SHA-256
+34ae076a38870c4876af5ea68eba48dcae165503f1a1dd25359411c90dcfd73c.
+Exact reconstruction of returned JSON (including final newline)
+independently matched; raw VPS file not retrieved remotely.
+Reported A preflight 20261229T142831_746620Z SHA-256
+4273e6da9b6fa7b07177759eb1d952c2af86c108df4c1a89e37a31c94c752121;
+A postflight 20261229T142838_407581Z SHA-256
+b4554a51bdd856963cf298c944cdb122638fa72bcfcdeb16d1ea52731c6696a9.
+These two digests not independently rehashed. Existing staging
+ci496-70ac957d8249 preserved=true, errors=[], unique Engine unit
+created and inactive; no provider, AGY, production writes or
+transition. No media, Web or Kill test; command exit 2 and Journal
+2/INVALIDARGUMENT. Child line 158, product exception line 76,
+YOUTUBE_AUTH_CREDENTIAL_INVALID. Credential observation: root-owned
+regular file, mode 0440, nlink 1, 79 bytes, readonly mount, service
+read true/write false. ACL owner r, named service UID r, owning
+group none, mask r, other none. All eight reported predicates true
+except mode_no_group_other. The synthetic bytes and frozen cookie
+validator agree. Target evidence confirms the POSIX ACL mask causes
+the original st_mode & 0077 rejection. Not a systemd delivery fault,
+credential content fault, or FFmpeg/AV/dependency defect.
+
+Minimal correction on existing PR43 (not on Main): only
+ytresearch/av_acquire.py and existing tests/test_web_url_lifecycle.py
+plus this governance record. Legacy owner-only predicate unchanged;
+for group/other mode bits, accept only exact root-owned 0440 with
+nonroot service UID, readonly mount on same open FD, exact Linux
+POSIX access ACL v2 (owner r, this UID r, group none, mask r, other
+none), no additional entries. Missing, malformed or unreadable ACL,
+writable mount, broader permissions, different UID or owner fail
+closed. Other reader predicates, O_NOFOLLOW, size/length and cookie
+format unchanged. Source credential and ephemeral jar 0600 contract
+unchanged; no chmod, systemd config or dependency changes.
+Four new Linux unit methods cover legacy 0400/0600, observed ACL,
+13 negative ACL/permission subcases and existing metadata/content
+guards incl. symlink. Local isolated reader/validator fixture tests
+5/5 PASS (four new methods with mocked stat/ACL/mount as applicable,
+plus real Linux ACL and dropped UID: actual writable mount rejected,
+mocked readonly flag accepted with actual xattr). No full repository
+suite executed locally; CI required. New snippets matched local
+Git blob hashes before submission. Target actual systemd integration
+and full synthetic W03-C acceptance remain unverified.
+Preserve CI496 original staging, probe and all evidence; do not
+in-place update old worktrees or pretend CI496 is the fixed pin.
+After candidate CI independent acceptance, plan bounded new linked
+worktrees using existing local Git objects if available, exact new
+commit/tree and distinct probe/work directory; no production
+switch, no real credential or actual provider/AGY. W03-D/E/F HOLD.
+ROOT_CAUSE_CONFIRMED_SYSTEMD_ACL_MASK;
+PRODUCT_FIX_CANDIDATE_PENDING_CI_AND_TARGET; RELEASE_HOLD.

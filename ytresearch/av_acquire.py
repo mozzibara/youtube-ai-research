@@ -9,6 +9,7 @@ import importlib.util
 from contextlib import contextmanager
 import os
 import stat
+import struct
 import tempfile
 from pathlib import Path
 import re
@@ -59,6 +60,28 @@ def validate_cookie_bytes(raw):
         raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_INVALID") from None
 
 
+def _service_credential_permissions(fd, st):
+    # Legacy owner-only files remain valid. On systemd 254+, a root-owned
+    # credential may use a named-user ACL; its read mask appears as mode 0440.
+    if not st.st_mode & 0o077:
+        return True
+    uid = os.geteuid()
+    if st.st_uid != 0 or uid == 0 or stat.S_IMODE(st.st_mode) != 0o440:
+        return False
+    # Linux POSIX ACL xattr v2: owner r, this UID r, group none,
+    # mask r, other none. Reject missing, extra or broader ACL entries.
+    expected = struct.pack("<I", 2) + b"".join(
+        struct.pack("<HHI", tag, perm, ident)
+        for tag, perm, ident in ((1, 4, 0xffffffff), (2, 4, uid),
+                                 (4, 0, 0xffffffff), (16, 4, 0xffffffff),
+                                 (32, 0, 0xffffffff)))
+    try:
+        return (bool(os.fstatvfs(fd).f_flag & os.ST_RDONLY)
+                and os.getxattr(fd, "system.posix_acl_access") == expected)
+    except OSError:
+        return False
+
+
 def read_service_credential():
     # systemd LoadCredential supplies an owner-authorized read-only file.
     # Never search browser profiles, prompt for credentials or read a user URL.
@@ -71,7 +94,8 @@ def read_service_credential():
         with os.fdopen(fd, "rb") as handle:
             st = os.fstat(handle.fileno())
             if (not stat.S_ISREG(st.st_mode) or st.st_nlink != 1
-                    or st.st_uid not in (0, os.geteuid()) or st.st_mode & 0o077
+                    or st.st_uid not in (0, os.geteuid())
+                    or not _service_credential_permissions(handle.fileno(), st)
                     or not 0 < st.st_size <= 1024**2):
                 raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_INVALID")
             raw = handle.read(1024**2 + 1)

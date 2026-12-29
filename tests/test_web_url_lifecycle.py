@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -115,6 +116,84 @@ class LifecycleTests(unittest.TestCase):
                 admin.credential_admin("register")
             mutate.assert_not_called()
             run.assert_not_called()
+
+
+@unittest.skipUnless(sys.platform=="linux", "Linux systemd credential ACL")
+class ServiceCredentialAclTests(unittest.TestCase):
+    UID = 12345
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name).resolve()
+        self.path = self.root / "ytr-youtube-cookies"
+        self.path.write_bytes(COOKIE)
+        self.path.chmod(0o600)
+        env = patch.dict(os.environ, {"CREDENTIALS_DIRECTORY": str(self.root)})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def acl(self, uid=None, group=0, other=0, extra=()):
+        uid = self.UID if uid is None else uid
+        return struct.pack("<I", 2) + b"".join(
+            struct.pack("<HHI", *row) for row in (
+                (1, 4, 0xffffffff), (2, 4, uid), *extra,
+                (4, group, 0xffffffff), (16, 4, 0xffffffff),
+                (32, other, 0xffffffff)))
+
+    def read_acl(self, raw, *, mode=0o440, uid=None, owner=0,
+                 readonly=True, links=1, size=None):
+        uid = self.UID if uid is None else uid
+        st = SimpleNamespace(st_mode=stat.S_IFREG | mode, st_uid=owner,
+                             st_nlink=links, st_size=len(COOKIE) if size is None else size)
+        with patch.object(a.os, "fstat", return_value=st), \
+             patch.object(a.os, "geteuid", return_value=uid), \
+             patch.object(a.os, "fstatvfs", return_value=SimpleNamespace(
+                 f_flag=os.ST_RDONLY if readonly else 0)), \
+             patch.object(a.os, "getxattr", side_effect=raw if isinstance(raw, OSError) else None,
+                          return_value=raw):
+            return a.read_service_credential()
+
+    def test_legacy_owner_only_unchanged(self):
+        for mode in (0o400, 0o600):
+            self.path.chmod(mode)
+            with patch.object(a.os, "getxattr") as acl:
+                self.assertEqual(a.read_service_credential(), COOKIE)
+                acl.assert_not_called()
+
+    def test_exact_readonly_service_acl(self):
+        self.assertEqual(self.read_acl(self.acl()), COOKIE)
+
+    def test_reject_broader_or_unverified_acl(self):
+        cases = (
+            (OSError("no ACL"), {}), (b"", {}), (self.acl(), {"readonly": False}),
+            (self.acl(group=4), {}), (self.acl(other=4), {}),
+            (self.acl(uid=self.UID+1), {}),
+            (self.acl(extra=((2, 4, self.UID+1),)), {}),
+            (self.acl(extra=((8, 4, 123),)), {}),
+            (self.acl(), {"mode": 0o460}), (self.acl(), {"mode": 0o441}),
+            (self.acl(), {"owner": self.UID}), (self.acl(), {"uid": 0}),
+            (self.acl().replace(struct.pack("<HHI", 2, 4, self.UID),
+                                struct.pack("<HHI", 2, 6, self.UID)), {}),
+        )
+        for raw, kwargs in cases:
+            with self.subTest(kwargs=kwargs, raw_type=type(raw).__name__):
+                with self.assertRaisesRegex(a.YouTubeInputError, "^YOUTUBE_AUTH_CREDENTIAL_INVALID$"):
+                    self.read_acl(raw, **kwargs)
+
+    def test_existing_metadata_and_content_guards(self):
+        for kwargs in ({"links": 2}, {"owner": 999}, {"size": 0},
+                       {"size": 1024**2+1}, {"size": len(COOKIE)+1}):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaisesRegex(a.YouTubeInputError, "^YOUTUBE_AUTH_CREDENTIAL_INVALID$"):
+                    self.read_acl(self.acl(), **kwargs)
+        self.path.write_bytes(b"x" * len(COOKIE))
+        with self.assertRaisesRegex(a.YouTubeInputError, "^YOUTUBE_AUTH_CREDENTIAL_INVALID$"):
+            self.read_acl(self.acl())
+        self.path.unlink()
+        self.path.symlink_to(self.root / "missing")
+        with self.assertRaisesRegex(a.YouTubeInputError, "^YOUTUBE_AUTH_CREDENTIAL_UNAVAILABLE$"):
+            a.read_service_credential()
 
 
 @unittest.skipUnless(sys.platform=="linux","Linux owner-cookie acquisition")
