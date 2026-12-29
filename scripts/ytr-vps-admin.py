@@ -530,6 +530,8 @@ def dbrows():
 def activate(a):
     st=verify_installed()
     require(not cfg()["live_enabled"] and not service("ytr-web-worker.service"),"LIVE_ALREADY_ENABLED")
+    require(not (AUTH_DIR/"operation.pending").exists() and not (AUTH_DIR/"operation.pending").is_symlink(),
+            "AUTH_OPERATION_REVIEW_REQUIRED")
     if cfg().get("youtube_auth_mode")=="owner_cookie":
         sys.path.insert(0,str(APP))
         from ytresearch.web import credential_files as cf
@@ -677,8 +679,12 @@ def credential_admin(action):
         require(AUTH_DROP.is_file() and AUTH_DROP.read_text()==AUTH_TEXT
                 and AUTH_DROP.stat().st_uid==0 and not AUTH_DROP.stat().st_mode&0o022,
                 "AUTH_DROPIN_CHANGED")
-    # Fail closed before any credential mutation. Live remains off.
-    set_cfg({"youtube_auth_mode":"anonymous","live_enabled":False})
+    # A failed change must not silently switch to anonymous or enable live.
+    pending=AUTH_DIR/"operation.pending"
+    require(not pending.exists() and not pending.is_symlink(),"AUTH_OPERATION_REVIEW_REQUIRED")
+    if action in ("register","rotate"):
+        cf.validate_file(AUTH_DIR/"incoming.cookies",uid=0)
+    save(pending,{"action":action,"live_enabled":False})
     if action in ("register","rotate"):
         cf.apply(AUTH_DIR,action,uid=0)
         AUTH_DROP.parent.mkdir(mode=0o755,exist_ok=True)
@@ -690,11 +696,16 @@ def credential_admin(action):
     else:
         cf.apply(AUTH_DIR,"revoke",uid=0)
         AUTH_DROP.unlink(missing_ok=True)
+        set_cfg({"youtube_auth_mode":"anonymous"})
     run("systemctl","daemon-reload")
     save(REPORT/("youtube-auth-"+secrets.token_hex(16)+".json"),
          {"action":action,"timestamp_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),
           "mode":cfg()["youtube_auth_mode"],"live_enabled":False,
           "worker_started":False,"provider_requests":0,"credential_validity":"UNVERIFIED"})
+    pending.unlink()
+    fd=os.open(AUTH_DIR,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try: os.fsync(fd)
+    finally: os.close(fd)
     print("YOUTUBE_AUTH_CONFIGURATION_UPDATED_LIVE_OFF; separate target verification required")
 
 
