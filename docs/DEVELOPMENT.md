@@ -12999,3 +12999,82 @@ accepted by this task. W03-D/E/F and W04 HOLD; no production
 transition, Main merge, release, actual YouTube/download/AGY,
 Usage/OCR/ASR or research export. Existing W08 history remains
 terminal and runtime live_enabled=true unchanged.
+
+#### W03-C6: CI502 actual VPS full synthetic bounded acceptance
+
+Owner returned successful actual execution of W03-C resume V1,
+2026-12-29 15:23:51 UTC (2026-12-30 00:23:51 KST).
+Launcher /tmp/ytr-v2-w03-resume.Wc6qwJYs, source integrity and
+syntax PASS, A and W07 reused, LAUNCHER_EXIT=0.
+Result /tmp/ytr-v2-w03-resume-20261229T152351Z-1cd4f0f8832d.json,
+2263 bytes, SHA-256
+8b22c8c88e70d34e553c5dcf5d53435c8239934ffd85ce077a42e05702df0a7a.
+Independently reconstructed exact returned JSON (indent=2,
+ensure_ascii, final newline) and recomputed matching SHA-256.
+Schema/scope/7 checks/zero counters/child return and result contract
+reviewed. Owner-returned evidence, not direct VPS file retrieval.
+Independently retrieved exact frozen V1 and resume helper from
+ops commit a82b76c586ba89121cd882a038da839e09f0167a, rehashed
+both sources (matching recorded SHA-256), regenerated child probe
+by removing parent main and replacing the three unique anchors
+and appending the exact CHILD_TAIL. Expected probe 16066 bytes,
+SHA-256 1f6d65175e82727c92bbcb66f5d81fa08a6606d4bc592543933e1c83c01ba7a9
+matches actual reported probe digest. No target execution repeated.
+
+Implementation commit 73088adbd209d3356d87283a6afc6712c12e55d6,
+tree ff0160c16be56b604d5724f28b903c27e1c98966, CI502 frozen.
+Original /srv/ytr/v2-staging/ci496-70ac957d8249 retained.
+Corrected /srv/ytr/v2-staging/ci502-1cd4f0f8832d.
+old_objects_alternate=true, candidate_present_locally=false,
+github_fetch_performed=true (one fixed source fetch contract),
+app_engine_verified=true, index_mode=0640.
+Original object store remains a dependency; do not delete/prune it.
+No claim of measured network byte savings.
+All seven checks true: preflight, staging, engine, web, kill,
+staging_final, preserved. errors=[].
+New units ytr-w03bc-1cd4f0f8832d-{engine,web,kill}.service only.
+
+Engine returncode 0, entered=true: real target systemd synthetic
+credential delivered/read-only, normal and exception jar cleanup,
+receipt/chunk true; local synthetic 2000 ms, media 30138 bytes
+(<14800000 cap), wire upper 57033 bytes (<20000000 cap);
+synthetic_network_downloader_replaced=true, frozen failure path
+tests 3/3 passed. Prior ACL mask incompatibility no longer blocks
+credential read in actual sandbox. This is actual synthetic
+integration evidence, not real YouTube auth or provider access.
+Web returncode 0, entered=true: pin, plan, ownership and temporary
+DB WAITING_APPROVAL all true; attempts=0, frames=0.
+Kill forced_sigkill=true, private_jar_absent_after=true,
+unit_inactive=true. Owned synthetic unit only. Parent cleanup
+and final original/corrected tree checks passed per report.
+
+Reported A preflight /tmp/ytr-v2-w03-a-20261229T152351_934038Z.json
+733fdfa7ed774278088dfc92825c24435e01f405d74eaec0a701174ae8fa855a;
+postflight /tmp/ytr-v2-w03-a-20261229T152402_742081Z.json
+c04a7c3913290ed32384de585fcf4c1b68b862cbdb0b8dd9d0146b380f94ca8f.
+Raw A files not independently retrieved or rehashed in this review;
+preserved=true and errors=[] are helper-reported A parity and
+old staging/evidence checks, not independent remote inspection.
+provider_requests=actual_video_downloads=agy_executions=
+usage_queries=real_credentials=0, transition_authorized=false.
+Bounded acceptance of owner-returned actual synthetic result:
+W03_B_CORRECTED_STAGING_ACCEPTED_BOUNDED;
+W03_C_TARGET_SYNTHETIC_ACCEPTED_BOUNDED;
+ROOT_CAUSE_SYSTEMD_ACL_FIXED_TARGET_SYNTHETIC.
+No new defect reported or identified within this evidence. No retry
+or additional product/test edits. Preserve both staging directories
+and all historical W08/W03 reports. CI502 implementation stays
+frozen; governance updates are documentation only. CI504 last
+observed in progress, not independently accepted.
+
+W03-D/E/F still HOLD pending separate approved transition plan
+and fresh actual read-only state checks. W08 terminal
+FAILED_BOUNDED_NO_AGY_CONSUMPTION unchanged; physical production
+live_enabled=true remains unmodified. Do not submit, approve,
+cancel or refresh Usage through current Studio. No production
+switch, service stop, config/DB/ledger mutation, credential
+registration, actual URL acquisition, provider/AGY, OCR/ASR,
+research export, Main merge or release authorized by this record.
+Actual mandatory YouTube URL acquisition remains unverified;
+synthetic media/receipt/plan not interchangeable with provider
+evidence. W04 HOLD; MAIN_MERGE_PROHIBITED; RELEASE_HOLD.
