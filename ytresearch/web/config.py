@@ -34,6 +34,7 @@ class Config:
     media_retention: str = "retain"
     engine_pin: str = ""
     engine_tree: str = ""
+    youtube_auth_mode: str = "anonymous"
 
     @property
     def low_memory(self):
@@ -117,6 +118,9 @@ def load(path=None):
     if cfg.acceptance_video_id and (not re.fullmatch(r"[A-Za-z0-9_-]{11}", cfg.acceptance_video_id)
                                     or cfg.max_attempts != 1 or cfg.max_duration_s > 300):
         raise ValueError("INVALID_ACCEPTANCE_BOUND")
+    if cfg.youtube_auth_mode not in ("anonymous", "owner_cookie") or (
+            cfg.youtube_auth_mode == "owner_cookie" and (not cfg.low_memory or sys.platform != "linux")):
+        raise ValueError("INVALID_YOUTUBE_AUTH_MODE")
     if cfg.low_memory:
         if (sys.platform!="linux" or cfg.access_mode!="public_domain"
                 or cfg.media_retention!="export_only" or cfg.max_attempts!=1
