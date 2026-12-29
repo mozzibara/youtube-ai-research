@@ -12806,3 +12806,99 @@ commit/tree and distinct probe/work directory; no production
 switch, no real credential or actual provider/AGY. W03-D/E/F HOLD.
 ROOT_CAUSE_CONFIRMED_SYSTEMD_ACL_MASK;
 PRODUCT_FIX_CANDIDATE_PENDING_CI_AND_TARGET; RELEASE_HOLD.
+
+#### W03-C: CI502 independent acceptance and corrected implementation freeze
+
+Owner requests formal recording and freeze of the independently
+verified ACL correction; scope remains existing PR43 only.
+CI502 run 52542581517, pull_request, attempt 1, completed/success
+2026-12-29 14:55:42 UTC (created 14:34:33 UTC).
+https://github.com/mozzibara/youtube-ai-research/actions/runs/52542581517
+
+Freeze exact corrected implementation:
+- Candidate commit 73088adbd209d3356d87283a6afc6712c12e55d6.
+- Candidate tree ff0160c16be56b604d5724f28b903c27e1c98966.
+- Actual CI checkout 4cbc80f756f3ecdaef486f7b816f0d8e1efef946,
+  same tree; parents Main dfdbc81df5eb59dc77485b8fd49488bbb9be477c
+  and exact candidate above. GitHub Git commit data and job logs
+  independently confirm identity; not a Main merge.
+- Main unchanged; PR43 open/unmerged; ops delivery head
+  668736e38cf438d0c26db9ccef62999bf895981b.
+- Corrected av_acquire.py blob 87ff89e82bedc81c34a6a236dff9555228e96675;
+  test_web_url_lifecycle.py blob c5f48b732517d815587ed4018db58109090c47cf.
+  CI496 preserved; only these two non-document files differ from
+  CI496. Scope Lock unchanged. This subsequent documentation commit
+  is governance only, not the CI502-tested implementation SHA.
+
+Independent regression review from actual GitHub job logs and job
+metadata, not merely overall workflow conclusion:
+- Public audit job 162563966995: PUBLIC_SNAPSHOT_PASS files=247
+  violations=0. PR31-only scope guard skipped as expected for PR43.
+- Windows job 162564100495: 1048 tests, 1020 PASS, 28 skipped,
+  0 failures, 0 errors, 1124.326s.
+- Ubuntu job 162564100375: 1048 tests, 1038 PASS, 10 skipped,
+  0 failures, 0 errors, 195.108s.
+- CI496 comparison: both total +4; Windows PASS unchanged, skips
+  +4 due solely to Linux-only ServiceCredentialAclTests; Ubuntu
+  PASS +4, skips unchanged. All four new ACL test methods passed
+  on Ubuntu and were intentionally skipped on Windows. New methods:
+  test_exact_readonly_service_acl, test_existing_metadata_and_content_guards,
+  test_legacy_owner_only_unchanged, test_reject_broader_or_unverified_acl.
+  Existing and new test_web_url_lifecycle: Ubuntu 19 PASS;
+  Windows 3 PASS, 16 expected platform skips.
+- Both: Chromium browser tests 5/5; FFmpeg/required encoders,
+  JS parse and Python compile PASS; WP4 shared ledger PASS,
+  WP5 synthetic sequential 12/12 settled (no model request);
+  Phase 5E 16/16 PASS, Phase 5F 7/7 PASS.
+  Phase 5D 12 workers x 3 rounds, 36 claims, 3 grants, 33 denied,
+  3 crash checkpoints, 3 idempotent replays, 3 simulated 429 pauses,
+  3 blocked global claims, 3 reconciliations, 6 simulated jobs,
+  actual AGY calls 0, violations 0.
+
+Acceptance source is CI_JOB_LOG_STRUCTURAL_EVIDENCE; no uploaded ZIP
+artifact exists for CI502. Extract exactly one raw ASCII
+WP5_OFFLINE_ACCEPTANCE JSON and its recorded SHA-256 from each job,
+recompute SHA-256 independently over the exact serialized bytes
+(no newline), and parse for identity, count, checks and live fences.
+Windows 21122 bytes, recorded and recomputed equal:
+202957a1733f205c3016695f2d9bbc9e394180bda02827b50529b43068abefea.
+Ubuntu 2472 bytes, recorded and recomputed equal:
+db25a4db13d240e8968e44adb12c4b66eb2089157e43087ac9b6977c365cad24.
+Both match candidate head, actual checkout, run ID and attempt;
+unit suite totals reconcile with unittest summary. Required platform
+evidence complete=true, all 9 Windows checks and sole Linux check
+true. Native evidence remains structural/synthetic, not provider
+transport verification. model_requests=0, LIVE_EXECUTION_AUTHORIZED
+=false, RELEASE_READY=false, provider_usage=UNKNOWN, release=HOLD.
+The embedded report's PENDING_EXACT_FULL_CI and VERIFY_EXTERNALLY
+fields are intentional; external workflow/public-audit/identity/
+hash review performed here, not a claim of live readiness.
+CI500/501 cancelled; not accepted as successes.
+No new defect found in this bounded independent regression review.
+No additional product/test change, CI re-run or target execution
+needed to freeze this implementation. Governance follow-up CI,
+if triggered, is not yet verified at time of writing.
+
+Formal state:
+CI502_OFFLINE_ACCEPTED_BOUNDED; CORRECTED_IMPLEMENTATION_CI502_FROZEN.
+W03-A READONLY_ACCEPTED_BOUNDED; W03-B STAGING_INTEGRITY_PASS
+(original CI496 staging only); W03-C OFFLINE_FIX_VERIFIED,
+TARGET_SYNTHETIC_ACCEPTANCE_PENDING.
+Root cause confirmed; no further diagnosis required for the known
+ACL mismatch. Keep old CI496 staging, historical failures and all
+reports; do not mutate its APP/Engine worktrees. Next separately
+scoped work: minimal corrected-pin synthetic resume helper and
+offline validation; reuse local Git objects, venvs and dependencies
+where safe, distinct corrected linked worktrees/probe/work directory,
+exact CI502 commit/tree, preserve original evidence. No target unit
+execution authorized by this freeze. After separate actual approval,
+verify Engine then Web then Kill and before/after protected parity;
+only then consider W03-D/E/F separate transition approval.
+No production service/DB/credential changes, no actual YouTube,
+video download, AGY, usage, OCR/ASR or research export. Existing
+W08 FAILED_BOUNDED_NO_AGY_CONSUMPTION remains terminal; existing
+live_enabled=true runtime not physically deactivated; avoid Studio
+submissions, approvals, cancellation and usage refresh.
+Actual URL acquisition remains mandatory and unverified; synthetic
+receipt is not provider evidence. W03-D/E/F HOLD; W04 HOLD;
+MAIN_MERGE_PROHIBITED; RELEASE_HOLD.
