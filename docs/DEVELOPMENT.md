@@ -12570,3 +12570,107 @@ target GitHub fetch executed here. CI496 product remains frozen.
 W03_BC_LAUNCHER_IMPLEMENTED_OFFLINE_BOUNDED;
 W03_BC_TARGET_EXECUTION_NOT_AUTHORIZED;
 W03_D_E_F_HOLD; RELEASE_HOLD.
+
+#### W03-B/C first target execution and bounded initial failure investigation
+
+2026-12-29 UTC. Owner had authorized independent CI496 staging and
+synthetic credential/media transient units only, not transition.
+Returned first target report: ytr_v2_w03_bc_v1, STAGING_SYNTHETIC_ONLY,
+W03_BC_BLOCKED_REVIEW_REQUIRED, exit 2. Preflight, staging and
+preserved checks true; phase engine, parent ValueError COMMAND_FAILED.
+Engine did not complete; Web, Kill and final staging checks not run.
+No provider requests, actual video downloads, AGY, Usage queries or
+real credentials; transition_authorized=false. Existing production
+remains the old W08 runtime, live_enabled=true; no new submissions,
+approval, cancellation or Usage Refresh during investigation.
+
+Evidence (bytes, SHA-256; four reported independent digest matches):
+- W03-BC 20261229T133143Z-70ac957d8249, 995,
+  b17d8e3167de98153dc0b2027378df04c861af6493a5f10b4dc04e93a6b14ae5.
+- A preflight 20261229T133143_545973Z, 39181,
+  3dd11efd39626844e705ac90b573fadc44a3a7031ece07df81278da4426e10f1.
+- A postflight 20261229T133150_438441Z, 39182,
+  6531e23efd45945f8e7e40ac76b3d55da56f5cfd25948a4fbf6e01eeebc0acac.
+- Accepted A V2 20261229T124648Z, 39181,
+  5a78d24dbc15eaae1e36f75f9ccdda6420102d8d0dceaace368c30bc5e885f6c.
+Returned follow-up ytr_w03_bc_failure_diagnostic_v1:
+evidence 4/4; protected parity 11/11 (protected, DB, ledger, exports,
+APP, Engine, Web, installation, dependencies, Worker probe, systemd
+support); production unit parity 5/5 (web service, socket, worker,
+Caddy, fail2ban). Existing independent CI496 staging
+/srv/ytr/v2-staging/ci496-70ac957d8249: original probe digest matched,
+both APP/Engine HEAD and Tree matched and clean, synthetic credential
+absent. Work directory exists; local/source/archives, fixture MP4,
+synthetic job, temporary DB and kill-ready absent. All acquisition,
+receipt, source, manual job, chunk and media counts zero. Prior three
+test units inactive/not-found; Result=success on collected unit is
+not historical success. Engine journal 3 messages, process_exit,
+status=2/INVALIDARGUMENT only. Follow-up diagnostic unit starts/stops,
+provider requests and production writes zero. These are owner-returned
+target evidence summaries, not a new VPS execution or a raw report
+published to GitHub.
+
+Source investigation: exact delivery V1 file API/Raw parity (18634
+bytes, blob 19f901a6f42c3cfa6612de07a74c68e5872d8d17). unit_args
+supplies engine Python -I -B probe.py --child engine <staging-root>.
+Four argv elements including script match the explicit child branch;
+no argparse in the launcher. V1 catches any ordinary child exception,
+prints only the exception class and exits 2; parent run discards
+captured stderr and replaces nonzero return with COMMAND_FAILED.
+Thus 2/INVALIDARGUMENT is not proof of bad argv or a product defect.
+The first data creation is at V1 line 168; initial child starts at
+line 133. Root/UID, restricted socket, inaccessible paths, audit hook,
+frozen product imports, LoadCredential read/readonly check, Config,
+PyAV/Pillow and av_product imports precede that boundary.
+Root cause remains UNCONFIRMED; no evidence warrants FFmpeg, PyAV,
+yt-dlp, receipt, product code or dependency change. Prior failed
+stderr was not retained; prior chat evidence confirms no further
+exception detail. Do not rerun whole V1 or recreate staging.
+
+Minimal diagnostic correction, ops branch only:
+scripts/ytr-v2-w03-init-diagnostic-v1.py, delivery commit
+408028e1a3948ae71f619390fb3373c6335235c8, tree
+656be1487998b96f76ea48ae9b5366ef21d9423b, parent
+3654bd2d1f5fe7c9e9053ee76ea43951aab8022b, 13014 bytes,
+blob 075e14fec9e961ec624fc0974c8c0d2292bfc4e7, SHA-256
+fd84ffc3ea36a57053918b4b938fd3d70fbd0e4ff2d926e033670c7ba3c55022.
+Local tested Git blob, API blob and Raw bytes matched; ops comparison
+adds only this file. Reuse original pinned probe and its exact unit
+arguments/sandbox, verify old reports/digests, both Git pins and
+clean status, work layout, previous units inactive and no residual
+synthetic credential; repeat accepted read-only A pre/post parity.
+Use new random transient Engine name, new independent probe file and
+exclusive synthetic credential; no staging refetch or overwrite.
+Compile only the V1 child prefix preceding line 168, replacing the
+first data write and all following statements with a deliberate
+boundary exception; trace source line and fixed phase labels.
+Preserve real systemd-run return code, entry marker, allowlisted
+exception/code/module/errno and stderr categories, observed journal
+exit statuses and after-wait unit state without raw stderr or
+credential data. Remove only the created synthetic credential,
+clean up only the new transient unit, retain original evidence.
+No fixture generation, acquisition, Chunk, Web or Kill test, no
+production unit change, real provider or AGY. A boundary-reached
+result is diagnostic only, not W03-C acceptance and not proof
+of the historical cause if the failure does not reproduce.
+
+Offline executed: Python compilation; six unittest methods PASS
+with copied exact initial child prefix and local/mocked fixtures:
+normal boundary with no mkdir, credential error, missing av import,
+invalid root; exact child argv replacement, nonzero return and
+stderr allowlisting, collected unit state; exclusive creation and
+digest/no-clobber; error allowlist and exit status; existing-stage
+preconditions with mocked V1 tree verification, residue and active
+unit rejection; invalid CLI argument return 2. Actual VPS systemd
+and PyAV unavailable locally, no target Unit started. Direct Raw
+network in local container unavailable; GitHub connector Raw/API
+content equality and local Git blob match verified instead.
+New initial-only target execution requires bounded owner approval.
+Full synthetic resume helper and product changes only after confirmed
+cause and appropriate offline regression. Preserve existing CI496
+implementation and prior failure reports. CI499 GitHub status
+completed/success; public audit and Windows/Ubuntu jobs successful,
+individual Acceptance artifacts not independently rehashed here.
+W03_B_STAGING_INTEGRITY_PASS; W03_C_BLOCKED_REVIEW_REQUIRED;
+W03_INIT_DIAGNOSTIC_OFFLINE_BOUNDED; ROOT_CAUSE_UNCONFIRMED;
+W03_D_E_F_HOLD; W04_HOLD; MAIN_MERGE_PROHIBITED; RELEASE_HOLD.
