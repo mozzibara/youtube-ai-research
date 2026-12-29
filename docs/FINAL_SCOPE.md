@@ -1544,3 +1544,6 @@ AGY/OCR/ASR or provider requests in this design freeze.
 References: https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html
 https://github.com/yt-dlp/yt-dlp/wiki/FAQ
 https://github.com/yt-dlp/yt-dlp/wiki/EJS
+
+### Owner-approved V2-W02 implementation boundary
+Owner explicitly approves W02 offline implementation on PR43 only. In addition to the initial candidate paths, allow scripts/ytr-vps-admin.py, ytresearch/web/credential_files.py, ytresearch/av_cli.py, and tests/test_web_url_lifecycle.py. Registration/rotation/revocation commands require verified new low-memory installation, live off, all YTR units stopped and no active/pending/uncertain jobs; no automatic stop/start or provider access. A private fixed incoming file is validated before atomic replacement; backup excludes the credential directory. Actual deployment, credential handling, provider requests, W08 reopening, Main merge and release remain prohibited. Exact stage-specific errors use allowlisted codes only; preserve existing CLI and no-replay contracts. Verify actual Worker Index access on startup and fresh installation, no recursive permission changes. Candidate tests and follow-on CI required.
