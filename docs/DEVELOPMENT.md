@@ -12287,3 +12287,56 @@ budgets. Synthetic regression tests added. Offline CI not yet accepted.
 No real cookie, target network query, new slot, download, AGY, deployment
 or Main change authorized. Installation credential lifecycle and real
 URL acquisition must be independently accepted before production.
+
+### 2026-12-29 — CI485 independent offline review / URL-first V2 design freeze
+
+CI485 run 52480061956 attempt1 PR43 completed SUCCESS.
+Head fa6c2ab58aa8da4babc0ed53daabf16aa843bf85, tree
+2de6e8b676ecf1bc6dcc438b8b47e22b32511ba2. Actual CI checkout
+8d2afdd36745c1c368bd776090978b4a7f63c229 is the PR merge commit,
+parents Main dfdbc81df5eb59dc77485b8fd49488bbb9be477c and the
+candidate head; its tree is exactly the candidate tree. Checked
+run/job/step metadata and all three raw job logs. Public audit
+job162352142019 PASS 245 files, violations0; PR31-only scope
+step skipped (not a pass or new scope authorization).
+Windows job162352254354 Python3.12: total1029 pass1017 skip12,
+fail0 error0 706.159s. Linux job162352254415 Python3.12:
+total1029 pass1019 skip10 fail0 error0 189.187s.
+New YouTubeAuthCandidateTests: Windows5 pass/2 Linux-only skips,
+Ubuntu7 pass; browser5/5 both. Phase5E16/16 and 5F7/7 both,
+WP4/WP5/Phase5D and FFmpeg/JS/compile steps success.
+Acceptance JSON raw compact ASCII rehashed independently (no LF):
+Windows a76aaf76419b596ae3c0dfe4e1013a573e951809184220317f79db36fb2d6e52
+Linux 1464cafc67a29eb8cd5f51bbb21cd06ba9388b58e7738139fdc434f8676f1240
+Both equal printed digests, bind exact run/head/checkout, suite
+counts and required_platform_evidence_complete=true. Model requests0,
+live_execution_authorized=false, release HOLD, actual transport
+BLOCKED/unknown. No separately uploaded artifacts. CI confirms
+offline candidate only; actual YouTube access not verified.
+No observed CI failure and no product patch in this review.
+Source review: same-jar test mocks CLI, does not execute authenticated
+download_once or prove real systemd credential loading. Remaining
+integration/negative/secret-log tests and operational lifecycle
+implementation required before target acceptance; not passed by
+CI485. Metadata error differentiation is implemented; download
+failures still need stage-specific public error propagation in
+diagnostics work, existing no-replay fallback retained. Cookie
+registration and rotation are design only. Credential file presence
+does not establish login validity or provider acceptance.
+CI484 Main completed SUCCESS metadata checked earlier; no new
+detailed CI484 counts asserted here.
+
+Freeze URL-first design in FINAL_SCOPE.md on this draft branch.
+P0: direct URL access/download before local MP4 or resource expansion.
+Credential lifecycle U0-U4 with explicit registration, revocation,
+controlled idle-only reload/restart and actual new URL acceptance;
+official systemd LoadCredential source read at service start.
+V2-W01..08 ordering and resource gates documented. No historical
+W08 reopening; no old attempt transfer, no actual credentials,
+metadata query, download, inference, DB or VPS writes. Main remains
+dfdbc81df5eb59dc77485b8fd49488bbb9be477c. Exact implementation
+expansion, deployment and new live approval remain separate.
+CI485_OFFLINE_CANDIDATE_ACCEPTED_BOUNDED;
+URL_P0_ACTUAL_ACQUISITION_UNVERIFIED;
+URL_FIRST_V2_DESIGN_FROZEN;
+RELEASE_HOLD.
