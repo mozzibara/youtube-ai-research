@@ -12674,3 +12674,80 @@ individual Acceptance artifacts not independently rehashed here.
 W03_B_STAGING_INTEGRITY_PASS; W03_C_BLOCKED_REVIEW_REQUIRED;
 W03_INIT_DIAGNOSTIC_OFFLINE_BOUNDED; ROOT_CAUSE_UNCONFIRMED;
 W03_D_E_F_HOLD; W04_HOLD; MAIN_MERGE_PROHIBITED; RELEASE_HOLD.
+
+#### W03-C initial failure reproduced: service credential reader
+
+2026-12-29 14:17 UTC, owner-returned actual initial-only diagnostic:
+ytr-v2-w03-init-20261229T141721Z-a99635fe9898.json, 1596 bytes,
+SHA-256 7fb47c93580e97a3690068e7f9bc0e86353c3fc25688d8c8554fa5968c58d8d0.
+Independently reconstructed returned JSON with final newline and
+recomputed matching SHA-256; VPS file itself not remotely retrieved.
+A preflight 20261229T141722_091859Z,
+753ac3699bb6c63f08d4f6a2426ad307513bcb99500a317e41d41bf43688e008;
+A postflight 20261229T141728_672844Z,
+a04c19685a642da2703009d31a60e4aabacccf71c919857463a1e25027815e6e.
+These two SHA-256 values are reported, not independently rehashed.
+Source integrity and syntax PASS, accepted A parity preserved=true,
+errors=[], existing CI496 staging reused, new unit created and
+inactive after return, entry_marker=true, child_entered=true.
+Returncode 2 and journal 2/INVALIDARGUMENT reproduced. Failure at
+V1 line 158, CREDENTIAL_READ, YouTubeInputError
+YOUTUBE_AUTH_CREDENTIAL_INVALID; boundary_reached=false.
+This isolates the reproduced failure to read_service_credential();
+not malformed launcher argv, initial product import, FFmpeg, PyAV
+or acquisition. No provider requests, AGY, production writes or
+transition. W03-C full synthetic acceptance remains blocked.
+
+Pinned av_acquire.py reader rejects nonregular file, link count !=1,
+owner not root/service, st_mode & 0077, invalid size, changed length
+or invalid cookie syntax with the same public error code. A mere
+code/outer line cannot identify which predicate failed.
+Strong compatibility hypothesis: systemd 254+ may grant credential
+access using a named-user POSIX ACL; stat reports 0440 due to ACL
+mask even when owning group/other have no actual access. See upstream
+https://github.com/systemd/systemd/issues/29435 and
+https://systemd.io/CREDENTIALS/. Independently reproduced locally on
+Linux by setting a real ACL on a root-owned synthetic file and
+reading from a nonprivileged UID: mode 0440, allowed named UID read,
+no write, other reader metadata predicates satisfied, original
+0077 predicate rejects. This proves a compatibility defect for this
+ACL layout, not the actual target file layout. Target mode/ACL and
+format remain unobserved; do not weaken permission checks blindly.
+Do not change source credential 0600 or temporary jar 0600, systemd
+configuration, filesystem permissions or CI496 product before
+target predicate evidence and approved minimal fix.
+
+New ops-only credential predicate diagnostic:
+scripts/ytr-v2-w03-credential-diagnostic-v1.py
+commit 668736e38cf438d0c26db9ccef62999bf895981b,
+tree 2f3bc4d765e72e05eb772afcdfaab5e53301327d,
+parent 408028e1a3948ae71f619390fb3373c6335235c8,
+blob 7f0f2bc0d5a3a59c7ea4efae1666eab02f5e4041,
+16326 bytes, SHA-256
+af4987ee3db4951b3aedb2fafaa5ad01a197f91fc5588b4cfd518491c1181c44.
+API/Raw text equality and independently computed local Git blob
+match; only one new ops file. Reuse initial-only sandbox/prefix,
+verify prior seven report digests, original staging, all previous
+test units inactive and fresh A pre/post parity. New unique Engine
+unit, exact same synthetic credential, no data/media creation,
+no Web/Kill. Trace only pinned reader frame; capture same open FD
+metadata, ACL entries (named user identity classified only),
+readonly mount, effective read/write access, each original
+predicate, positional read length, synthetic byte match and frozen
+format validator outcome; record internal exception line. No raw
+credential, raw ACL bytes or real identifiers returned. Original
+reader unchanged and still decides pass/fail. Additional read
+uses pread and does not move original file offset.
+Offline Python compilation and eight unittest methods PASS:
+six previous initial diagnostic cases plus actual kernel POSIX
+ACL with dropped UID, and copied pinned reader trace failure
+0440/success 0400 with mocked surrounding imports/sandbox and
+fixture format validator. No actual target systemd or PyAV run.
+Require separately authorized one synthetic predicate-only unit;
+no full W03-C resume, real credential handling, production change,
+or provider. CI500 last observed in progress.
+W03_C_FAILURE_REPRODUCED_CREDENTIAL_READ;
+TARGET_REJECTED_PREDICATE_UNCONFIRMED;
+ACL_COMPATIBILITY_DEFECT_REPRODUCED_LOCAL;
+W03_CREDENTIAL_DIAGNOSTIC_OFFLINE_BOUNDED;
+W03_D_E_F_HOLD; W04_HOLD; MAIN_MERGE_PROHIBITED; RELEASE_HOLD.
