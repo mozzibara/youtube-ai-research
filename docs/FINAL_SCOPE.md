@@ -1349,3 +1349,32 @@ No VPS changes or AGY/OCR/ASR, actual media downloads/encoding during
 development. Preserve current activation slot, runtime invocation and
 preflight. W07 requires separately authorized UI pin/service-path contract;
 no git pull or worker restart. No Main merge or live deployment here.
+
+## Draft candidate: YTR-YOUTUBE-URL-P0-V2 (2026-12-29 KST)
+
+Owner directs that YouTube URL is the most important required product
+feature. Local MP4 is supplemental, never a replacement or URL acceptance
+waiver. This branch is an offline implementation candidate; the exact
+scope amendment, Main merge, real credentials, target deployment and
+new live acceptance require separate approval. W08 terminal failure and
+all old pins, slots, markers and media/usage ledgers remain immutable.
+P0: explicit authorized normal YouTube session support for URL metadata
+and one consented acquisition, one private ephemeral cookie jar, no
+browser credential harvesting, proxy/IP rotation, token bypass, fallback
+or automatic retries. Optional Linux low-memory owner_cookie mode, default
+anonymous; fixed systemd credential name and bounded YouTube-domain-only
+Netscape file, original read-only, temporary per-job copy, no raw
+authenticated downloader logs persisted. No credential material in Git,
+config, plan, DB or public reports. Separate credential provisioning and
+lifetime/revocation acceptance before deployment. Preserve existing
+acquisition identities, receipts, media limits, approval and AGY fences.
+No dependency update, live URL access or inference during development.
+Allow candidate edits only to av_acquire.py, web/{config,engine,worker}.py,
+config/web.example.toml, tests/test_web_engine.py, AGENTS.md,
+docs/FINAL_SCOPE.md, docs/DEVELOPMENT.md. URL metadata error codes are
+allowlisted and legacy failures readable. Candidate must pass full
+offline Windows/Ubuntu regression and credential lifecycle/logging tests;
+then separate owner-authorized new actual URL acceptance must obtain and
+verify actual Source, Chunk and plan on target. A cookie path alone or
+local MP4 success is not URL acceptance. Access may still be denied;
+stop and report, never fabricate success or bypass an access decision.
