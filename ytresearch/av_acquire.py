@@ -6,6 +6,10 @@ Download uses installed yt-dlp and its native FFmpeg stream-copy merge.
 from __future__ import annotations
 
 import importlib.util
+from contextlib import contextmanager
+import os
+import stat
+import tempfile
 from pathlib import Path
 import re
 import shutil
@@ -16,6 +20,126 @@ from . import av_source as s, research_batch as b
 
 SCHEMA = "av_acquisition_v2"
 BASE = Path("av-acq")
+
+AUTH_PATH_ENV = "YTR_YOUTUBE_AUTH_SESSION_PATH"
+AUTH_ERRORS = frozenset({
+    "YOUTUBE_AUTH_REQUIRED", "YOUTUBE_AUTH_CREDENTIAL_UNAVAILABLE",
+    "YOUTUBE_AUTH_CREDENTIAL_INVALID", "YOUTUBE_METADATA_NETWORK_FAILED",
+    "YOUTUBE_METADATA_TIMEOUT", "YOUTUBE_METADATA_COMMAND_FAILED",
+    "YOUTUBE_METADATA_RESPONSE_INVALID", "YOUTUBE_METADATA_CONTRACT_FAILED",
+    "VIDEO_DURATION_LIMIT"
+})
+
+
+class YouTubeInputError(ValueError):
+    """Only stable public codes, never credential values or raw output."""
+    def __init__(self, code):
+        super().__init__(code if code in AUTH_ERRORS else "YOUTUBE_METADATA_COMMAND_FAILED")
+
+
+def metadata_error(stderr):
+    s = stderr[:65536].decode("utf-8", "replace").lower()
+    if any(x in s for x in ("sign in to confirm", "not a bot", "login required",
+                            "cookies are no longer valid", "login is required")):
+        return "YOUTUBE_AUTH_REQUIRED"
+    if any(x in s for x in ("http error", "timed out", "connection reset",
+                            "temporary failure in name resolution")):
+        return "YOUTUBE_METADATA_NETWORK_FAILED"
+    return "YOUTUBE_METADATA_COMMAND_FAILED"
+
+
+def validate_cookie_bytes(raw):
+    # Reject all-site exports. Do not inspect, record or expose cookie values.
+    if not 0 < len(raw) <= 1024**2 or b"\x00" in raw:
+        raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_INVALID")
+    try:
+        lines = raw.decode("utf-8", "strict").splitlines()
+    except UnicodeError:
+        raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_INVALID") from None
+    if not lines or lines[0] not in ("# Netscape HTTP Cookie File", "# HTTP Cookie File"):
+        raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_INVALID")
+    count = 0
+    for line in lines[1:]:
+        if line.startswith("#HttpOnly_"):
+            line = line[len("#HttpOnly_"):]
+        elif not line or line.startswith("#"):
+            continue
+        fields = line.split("\t")
+        if len(fields) != 7:
+            raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_INVALID")
+        domain = fields[0].lstrip(".").lower()
+        if (domain != "youtube.com" and not domain.endswith(".youtube.com")) or (
+                fields[1] not in ("TRUE", "FALSE") or fields[3] not in ("TRUE", "FALSE")
+                or not fields[2].startswith("/") or not fields[4].isdigit()
+                or not fields[5]):
+            raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_INVALID")
+        count += 1
+    if not count:
+        raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_INVALID")
+
+
+def read_service_credential():
+    # systemd LoadCredential supplies an owner-authorized read-only file.
+    # Never search browser profiles, prompt for credentials or read a user URL.
+    root = os.environ.get("CREDENTIALS_DIRECTORY")
+    if sys.platform != "linux" or not root or not Path(root).is_absolute():
+        raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_UNAVAILABLE")
+    path = Path(root) / "ytr-youtube-cookies"
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as handle:
+            st = os.fstat(handle.fileno())
+            if (not stat.S_ISREG(st.st_mode) or st.st_nlink != 1
+                    or st.st_uid not in (0, os.geteuid()) or st.st_mode & 0o077
+                    or not 0 < st.st_size <= 1024**2):
+                raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_INVALID")
+            raw = handle.read(1024**2 + 1)
+            if len(raw) != st.st_size:
+                raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_INVALID")
+    except OSError:
+        raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_UNAVAILABLE") from None
+    validate_cookie_bytes(raw)
+    return raw
+
+
+@contextmanager
+def youtube_auth_session(mode):
+    if mode == "anonymous":
+        yield None
+        return
+    if mode != "owner_cookie":
+        raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_INVALID")
+    raw = read_service_credential()
+    # yt-dlp may update its cookie jar. Use one ephemeral writable copy
+    # for metadata and download; never modify the original credential.
+    with tempfile.TemporaryDirectory(prefix="ytr-auth-") as folder:
+        path = Path(folder) / "session.txt"
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(raw)
+        del raw
+        yield str(path)
+
+
+def auth_arguments(path):
+    if path is None:
+        return []
+    try:
+        p = Path(path)
+        st = p.lstat()
+        parent = p.parent.lstat()
+        if (sys.platform != "linux" or not p.is_absolute()
+                or p.resolve() != p or p.name != "session.txt"
+                or not p.parent.name.startswith("ytr-auth-")
+                or not stat.S_ISDIR(parent.st_mode)
+                or parent.st_uid != os.geteuid() or parent.st_mode & 0o077
+                or not stat.S_ISREG(st.st_mode) or st.st_nlink != 1
+                or st.st_uid != os.geteuid() or st.st_mode & 0o077
+                or not 0 < st.st_size <= 1024**2):
+            raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_INVALID")
+    except OSError:
+        raise YouTubeInputError("YOUTUBE_AUTH_CREDENTIAL_UNAVAILABLE") from None
+    return ["--cookies", str(p)]
 
 
 def plan(root, video, *, max_bytes=s.MAX_BYTES, max_height=s.NEW_YOUTUBE_MAX_HEIGHT,
@@ -72,7 +196,7 @@ def load(root, key):
     return root,base,obj
 
 
-def command(obj, ffmpeg):
+def command(obj, ffmpeg, *, auth_file=None):
     # A combined native MP4 is a declared format-selection alternative,
     # not a second download attempt or a re-encode. No arbitrary flags.
     h, low = obj["max_height"],obj["min_height"]
@@ -80,6 +204,7 @@ def command(obj, ffmpeg):
     fmt = "bv[ext=mp4]"+filt+"+ba[ext=m4a]/b[ext=mp4]"+filt
     return [sys.executable,"-I","-B","-m","yt_dlp",
             "--ignore-config","--no-plugin-dirs","--no-cache-dir","--no-playlist",
+            *auth_arguments(auth_file),
             "--no-overwrites","--no-continue","--no-progress","--quiet","--no-simulate",
             "--retries","0","--fragment-retries","0","--extractor-retries","0",
             "--file-access-retries","0","--abort-on-unavailable-fragments",
@@ -233,9 +358,29 @@ def download_once(root, base, obj, key, ffmpeg, *, recovery=False):
     try:
         with out_path.open("xb") as output, err_path.open("xb") as errors:
             try:
-                proc = subprocess.run(command(obj,ffmpeg),cwd=cwd,stdin=subprocess.DEVNULL,
-                                      stdout=output,stderr=errors,
-                                      timeout=obj["timeout_seconds"],check=False)
+                auth_file = os.environ.get(AUTH_PATH_ENV)
+                if auth_file is None:
+                    proc = subprocess.run(command(obj,ffmpeg),cwd=cwd,stdin=subprocess.DEVNULL,
+                                          stdout=output,stderr=errors,
+                                          timeout=obj["timeout_seconds"],check=False)
+                else:
+                    # In authenticated mode do not retain raw downloader logs.
+                    # Output receipt still requires exact ID and numeric duration.
+                    with tempfile.TemporaryFile() as private_out, tempfile.TemporaryFile() as private_err:
+                        try:
+                            proc = subprocess.run(command(obj,ffmpeg,auth_file=auth_file),
+                                cwd=cwd,stdin=subprocess.DEVNULL,stdout=private_out,
+                                stderr=private_err,timeout=obj["timeout_seconds"],check=False)
+                        finally:
+                            private_out.seek(0)
+                            lines = private_out.read(257).splitlines()
+                            if (len(lines)==2 and lines[0]==obj["video_id"].encode("ascii")
+                                    and re.fullmatch(rb"[0-9]{1,10}(?:\.[0-9]{1,9})?", lines[1])):
+                                output.write(b"\n".join(lines)+b"\n")
+                            private_err.seek(0)
+                            raw = private_err.read(65536)
+                            if raw:
+                                errors.write((metadata_error(raw)+"\n").encode("ascii"))
                 status,code = "EXITED",proc.returncode
             except subprocess.TimeoutExpired:
                 status = "TIMEOUT"
