@@ -1378,3 +1378,169 @@ then separate owner-authorized new actual URL acceptance must obtain and
 verify actual Source, Chunk and plan on target. A cookie path alone or
 local MP4 success is not URL acceptance. Access may still be denied;
 stop and report, never fabricate success or bypass an access decision.
+
+### YTR-YOUTUBE-URL-P0-V2 — frozen design / acceptance contract (2026-12-29 KST)
+
+Owner requests exact credential enrollment, rotation and actual URL
+acceptance contracts, and URL-first integrated V2 scope. This section
+freezes the design on draft PR43, superseding the prior local-first
+sequence, not authorizing Main merge, actual deployment, secrets,
+new live slot, provider calls or AGY. W08 remains terminal
+FAILED_BOUNDED_NO_AGY_CONSUMPTION, no transfer of old unused attempt.
+Keep CI462/CI479 deployed runtime, prior pins, slot, failed rows,
+raw media/export and all historical evidence unchanged until a new
+explicitly authorized operational transition.
+
+#### P0 credential lifecycle
+
+Anonymous default remains available for ordinary accessible URL.
+Owner_cookie is explicit, Linux low-memory only, normal owner-authorized
+YouTube access; no automatic switch from anonymous or MP4, no credential
+harvesting, proxy rotation, challenge/access-control bypass, arbitrary
+extractor flags or token scraping. Refuse restricted/unavailable media;
+only content owner has authority to obtain/analyze. No guarantee that
+valid login resolves an external denial. Check installed exact yt-dlp,
+yt-dlp-ejs, Deno/PATH, FFmpeg compatibility against official supported
+versions; inventory is read-only, package update a separately tested
+pinned candidate, not blind upgrade. No remote component auto-download
+or plugin install in live preparation.
+
+Enrollment candidate: one local owner-supplied YouTube-only Netscape
+credential, no all-site browser export or account password. Private
+administrator-only transfer, no chat, Web upload, shell argv/history,
+Git, data tree, backup, DB, plan, log or raw receipt contents. No real
+credential handled by this design task. Proposed fixed root-owned
+/etc/ytr/credentials/youtube.cookies under directory 0700, file 0600,
+regular single link no symlink, <=1 MiB, exact validated Netscape
+header/fields/domain. Never report values or credential digest.
+Install atomically from private same-filesystem staging with restrictive
+umask, verify before replace, fsync file and directory. Worker-only
+systemd LoadCredential=ytr-youtube-cookies:/etc/ytr/credentials/youtube.cookies
+and root-owned config youtube_auth_mode=owner_cookie; no SetCredential
+fallback. Web/proxy do not need credentials. systemd reads file at
+service invocation; changing the source does not refresh a running
+unit. Actual worker mount namespace UID/GID, read-only credential,
+non-writable root copy, private temp directory and correct file mode
+must be demonstrated on target with a synthetic file first. Candidate
+currently uses a per-prepare writable private jar (0700 directory,
+0600 file); same jar for metadata and one consented download, no
+cookie material in argv (only path), remove on normal/exceptional
+exit, verify after crash/stop and quarantine exact stale owned temp
+only with approved cleanup. Do not promise secure erase or isolation
+from every process with same UID; existing Worker credential exposure
+boundary includes trusted subprocesses, minimize inheritance and
+verify no secret spill to AGY, ffmpeg, logs and archive. No background
+refresh or unattended login.
+
+Rotation/revocation: first close admission and prove no active/pending
+job, child, capture, retirement or uncertain reservation; preserve DB,
+old slot and exports. Validate replacement locally before atomic
+replace, record only generation identifier, mode, timestamp and
+success booleans; don't retain plaintext old credential in regular
+backup or public report. Explicitly authorize a single controlled
+Worker stop/start (new InvocationID is expected for new V2 only)
+after config/unit check, no replay of old jobs, verify new read-only
+credential loaded with no provider request. Failed registration or
+renewal holds URL admission; no automatic rollback to old credential
+or requeue. Revocation closes admission, stops authorized credential
+consumer when idle or under separate incident authority, removes
+credential only by exact owned path and disables owner_cookie mode;
+owner may revoke at provider. Do not delete any research evidence.
+Expired or refused session displays action required; owner may
+explicitly register replacement, but an old failed job never retries
+automatically. Session validity cannot be inferred from file age,
+syntax or cookie expiration alone.
+
+#### URL acceptance gates
+
+U0 offline: exact tested candidate head/tree, public audit, full
+Windows/Ubuntu regression, new synthetic tests; no model, real URL
+or real cookie. U1 remaining implementation and target no-network
+checks: actual authenticated download branch (not only mocked
+Engine.cli), success/nonzero/timeout/missing credential, no-clobber
+intent, sanitized persisted logs and safe public failure phase,
+metadata/download same session, credential file permissions and
+cleanup on exception/termination; installer/worker pin actual UID
+and service credential lifecycle; no old job replay. Test local
+synthetic FFmpeg and no network, preserve media limits. Inspect
+existing source/admission/usage/retention invariants. No CI-only
+claim that systemd target integration or access works.
+U2 separate owner-approved V2 deployment/physical W08 deactivation
+transition: freeze exact accepted commit/tree, check old assets and
+rollback plan, preserve old DB and markers. No in-place modification
+of historical worktree; authorized Worker invocation change only
+after idle and explicit approval. Live disabled initially; no
+activation/slot reused. Credential enrollment/rotation separate
+actual approval. Record target versions, RAM/swap/disk, Git clean and
+read/no-write Index checks with real Worker account; no providers.
+U3 new bounded URL acquisition acceptance: new owner-approved video
+with authority to obtain/analyze, not W08 or another historical
+identity, canonical URL, mode and exact runtime bound; <=300s,
+<=512 MiB, <=1080p, one job/chunk. Reserve at most one Web submission,
+one metadata program invocation and one consented downloader invocation
+(no automatic replay; internal HTTP requests are not program counts).
+No implicit anonymous-to-authenticated retry, no fallback to MP4.
+Require correct metadata identity/type/live/duration and actual
+network-acquired Source, sealed intent/receipt, stream and timeline
+validation, byte count/hash, no OOM, sufficient disk reserve,
+valid one Chunk, exact prompt and ACP byte envelope, sealed
+retention ownership, WAITING_APPROVAL, no AGY approval/attempt/frame.
+Do not count cache or uploaded file as URL PASS. Start with explicit
+owner_cookie test to address observed auth-required failure.
+Anonymous compatibility offline and separate newly authorized public
+URL acceptance if needed, never expand the U3 budget. New live
+test needs explicit scope, cannot guarantee any arbitrary URL.
+Failure/timeout preserves evidence and stops; no automatic new
+slot, token/proxy/client bypass or package upgrade. Evaluate
+specific verified failure before separate authorized investigation.
+U4 separate exact Plan AGY approval only after U3 PASS; one
+Carbon/High, paid credits off, exclusive account and existing
+quota checks; one attempt/frame at most, no replay or fallback,
+verified capture, Export/ZIP and committed result. Retention only
+after all existing ownership and export gates. U3 alone proves
+bounded acquisition, not complete product or model fidelity.
+
+#### Integrated V2 scope and release gates
+
+V2-W01 freeze P0 URL scope, current CI485 offline candidate review.
+V2-W02 implement remaining credential registration/rotation,
+authenticated download regression, safe stage/error diagnostics
+and actual Worker index permission regression. Preserve existing
+public HTTPS owner auth, quota/AGY/receipt/no-replay fences. Reuse
+existing config, admin, service, source, engine and tests; exact
+additional changed path allowlist needs owner approval, no new
+general subsystem. V2-W03 U1/U2 target offline and controlled
+deployment (separate approvals). V2-W04 U3/U4 actual URL acceptance
+with existing bounded resource policy. No MP4 substitution.
+V2-W05 after bounded URL PASS, extend low_memory_v2 to <=1800s,
+<=6 sequential <=300s chunks, <=6 separately approved total
+attempts, one per chunk, one active job and one AGY/FFmpeg at
+a time, no automatic retry or quality downgrade, current 14.8 MB
+media / 20 MB wire caps, 1080p, original H264/AAC and prompt
+contracts, decoder1/encoder2/filter1, OCR/ASR off. Preserve old
+one-chunk runtime and receipt identity. Test 2/6 chunks, exact
+time ranges, partial/failed capture preservation, per-chunk quota
+checks and all-chunk ownership/retirement. No deletion until
+every approved capture verified and Export/ZIP committed.
+V2-W06 1 GiB source budget first, 2 GiB conditional on measured
+worst-case disk/temporary/mux/PNG/ZIP reserve and runtime headroom;
+retain 20 GiB free floor and measured low-memory guard. No claim
+that 1/2 GiB works without evidence. Source cap not raised by
+credential enrollment. V2-W07 supplementary LOCAL_MP4 streaming
+import (frozen typed identity and separate ownership design above)
+after primary URL gates; preserve URL default UI, no automatic
+fallback, no fake YouTube ID or acquisition receipt. Exact DB
+migration and allowed paths approved separately.
+V2-W08 final integrated offline regression, actual bounded VPS
+and separate extended URL acceptance (new authorization, exact
+duration/chunk/attempt budgets), export fidelity/retention review,
+owner Main/release approval. Local MP4 acceptance independent.
+No claim of URL functionality from mocked tests, credentials alone
+or local upload; no release until actual URL path passes.
+All V2-W02..08 implementation/deployment/actual calls beyond
+current candidate require explicit scoped approval. No new
+AGY/OCR/ASR or provider requests in this design freeze.
+
+References: https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html
+https://github.com/yt-dlp/yt-dlp/wiki/FAQ
+https://github.com/yt-dlp/yt-dlp/wiki/EJS
