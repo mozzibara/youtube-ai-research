@@ -11946,3 +11946,324 @@ W08_A_ACCEPTED_BOUNDED; W08_B_PREPARATION_BLOCKED;
 W08_SUBMISSION_RECORDED_ATTEMPT_UNCONSUMED;
 W08_C_AND_SETTLEMENT_HOLD; FUTURE_MULTICHUNK_AND_SOURCE_BUDGET_DESIGN_ONLY;
 RELEASE_HOLD.
+
+### 2026-12-29 — W08 terminal failed bounded closure and YTR-SOURCE-INPUT-V2 design
+
+Owner explicitly closes W08 as FAILED_BOUNDED_NO_AGY_CONSUMPTION.
+This is a governance closure, not successful product acceptance, not
+a runtime deactivation or new production authorization. Do not run
+--accept or fabricate operation.json. CI462 APP/Engine/Worker and
+CI479 Web remain the deployed pins; existing Activation, slot, failed
+Web job, permission repair, recovery and diagnostic markers remain.
+The unspent model attempt is not transferred to a new job, slot or
+future acceptance. No further W08 submissions, preparations, metadata
+queries, usage refresh, AGY dispatch, cleanup or retries authorized.
+Release HOLD. Runtime was not changed by this documentation update;
+the last observed live-enabled config and running services are not a
+new operating permission. Any physical deactivation requires a
+separately authorized, evidence-preserving operational action.
+
+CI483, run 52462299873, head
+2c3e52fad85316b0aa197dc0fa09b33878ec48c5, tree
+762179bbc6dbb9c6642f25f61bd83f27c5f788cb: run COMPLETED/SUCCESS.
+Re-read run and all three job/step metadata: public-source-audit and
+Windows/Ubuntu Python 3.12 offline jobs succeeded; unit suite,
+browser JavaScript parse, FFmpeg, WP4/WP5, Phase 5E/5F/5D and
+summary steps succeeded on both platforms. Platform-specific setup
+skips and PR-only scope enforcement skip are recorded as skips, not
+passes. No new detailed test count or acceptance JSON digest claimed
+without logs. Previous recursive tree comparison established only
+DEVELOPMENT.md changed from CI482. CI483 is governance only.
+
+#### Actual W08 evidence chain (private evidence remains on target)
+
+W08-A preflight and owner attestations remain ACCEPTED_BOUNDED as
+recorded above. Initial W08-B failure event CLAIMED at
+2026-12-29T05:46:39.896848Z, BLOCKED at 05:46:39.910766Z:
+0.013918s. Preplan retrospective diagnostic SHA-256
+79ce2762b41ad36265101d7fe0abc7149f51d29f5a2c1dea05e04a554d3a5452
+(target exit 0). Same Worker, no OOM, no acquisition or new Engine
+job, no journal hints, general service-account DAC checks passed.
+No original exception or metadata output retained.
+
+Network-isolated local-prefix diagnostic commit
+0456dd7507d4efc126bb1d36cdb6860cf8d4302b, tree
+76369cc7fdc6adb7b1d50f4dfbafe9b646f64125,
+scripts/ytr-w08-b-local-prefix-v1.py SHA-256
+a9372dab3a6195e02abfd6636b5a8fb4d45a2d392a8962bffa69ef47dadb90a8;
+target report digest
+4a43810bb9b1ff53ae046d13810fba99750223a702649f3129bd7993fcb2395a.
+Config, normalize, existing, require_live and resource guard passed;
+Engine.pin failed ENGINE_COMMAND_FAILED. HEAD/tree rc0, git status
+rc128 with PERMISSION. No metadata executed. Exact network-isolated
+read-only git stderr digest
+65551d9de963e54af2e2eb3aec40fcdc1782480ac49625661b6dec07706a9681:
+fatal: /srv/ytr/app/.git/worktrees/engine/index: index file open failed: Permission denied
+Index was root:root 0600, all relevant parent directories 0755.
+This reproduced a concrete defect in the initial preparation path.
+Original initial exception not persisted; permission defect itself
+confirmed and corrected. Root-only clean-tree checks missed it.
+Creation/recreation event that caused 0600 not proven.
+
+Owner approved YTR-W08-B-INDEX-PERMISSION-REPAIR-V1 only:
+root:root 0600 -> root:ytr 0640 for that one linked worktree index;
+no DB write or preparation retry. Delivery commit
+376c71052949418499683407b8c1c61a23df8974, tree
+e055550b2d8bf4360d2e5d89c1e9967c5576e120, source SHA-256
+bd75add21f236b494f87849698dafea3b11798c703f09535d4c733adf0276ef0.
+Target report digest
+48a9a29420b0f2a619840850b8c9b3483e5d8d02d7a517adb60fc868d29aac64,
+2026-12-29T07:05:14.163329Z exit 0,
+W08_B_INDEX_PERMISSION_REPAIR_PASS_BLOCKED_JOB_PRESERVED.
+Index size 23242 bytes, inode 139146, device 64771, mtime unchanged,
+one link, SHA-256 before/after
+768c207961f86a0fceed51dfbf101c70d618133649a71d2a0348fb005c131e94.
+After: uid0 gid987 (ytr), 0640, all six actual local prefix checks
+pass including clean git status rc0. Same Worker PID14651,
+InvocationID 66c0ef54ebc546c38438706390ace207, NRestarts0.
+Protected snapshot identical, blocked DB digest
+a7a8306d566454b43bb884e63b9aeb576a4990a835207a812da8d51036d7a60e.
+No provider/metadata/download/DB/service changes from repair.
+Repair accepted bounded; no repeat or broad permission change.
+
+Owner then explicitly approved YTR-W08-B-PREPARE-RECOVERY-V1 once,
+same failed job only, before any AGY execution. Delivery commit
+b2f10223d97846605330612b39b13f6fde4b8e49, tree
+3c4e98be64a5bf54ebded8f8df9d4b7b61c085bf, SHA-256
+c8b47d0eac8667a2d6a9f82a228c834e10fdef269fbd7874ef10e6613acaa492.
+Prior delivery review reported 12/12 offline groups; target result
+is separately established: exit0, report digest
+d65424c02fa6cec0458a3feb8c60388171433018d03aa5147e5f14abc74d9733,
+commit returned success, reservation created,
+W08_B_PREPARE_RECOVERY_QUEUED_ONCE.
+At 07:22:44.865726Z one existing job became QUEUED_PREPARE,
+error cleared after preserving original row and events in a root-only
+durable marker, updated_at changed, one OWNER_PREPARE_RECOVERY_V1
+event appended under BEGIN IMMEDIATE. No other row changed at commit.
+Counts jobs2 approvals0 usage8 events8 artifacts1.
+Original failed job digest
+6d116aaed2a9bab62a3adea31ec5d1dd490137d456099b9a3f647fd7a8a40937,
+failed events digest
+66a1389eab498ded61acb11e862f0fe245b629f7df896e3983e5b7986973955e,
+queued job digest
+0b88d33afa5e9072e3199bfccb4af99cffeafd7cf0aa88769a2193c6ffc85e1e.
+Committed jobs table digest
+d26896a42f51929e95ceaf2a2af522bfeb305f9bbe739694d7fc09328704dbd0,
+events digest
+7618fc6df79bd73f9af5e3ad71516aaf0981f1b9a2a71771711c9ba3fc825766.
+Original private rows retained on host, not published.
+Recovery commit accepted, but actual Worker preparation failed again.
+Second CLAIMED 07:22:45.962390Z, BLOCKED 07:22:48.434372Z:
+2.471982s, original first eight global events preserved.
+Read-only second-failure report SHA-256
+efe6052004052af1c7b1ecb4bc305361a8703f5cf3df3567024d45954ed162dc.
+Index 0640/hash unchanged; same Worker invocation, no restart or OOM.
+Worker cumulative peak 98181120 bytes vs prior 24866816; not a
+child-specific measurement. No acquisition, Engine job, plan,
+approval or result; attempts/frames zero. Journal no hints.
+Exact logical DB digest, recomputed from returned canonical snapshot:
+e46fb64b0d6dd1054dec6eb4b5234bccbf6200ab39e4ae37e3ef619581cdd038.
+Counts jobs2 approvals0 usage8 events10 artifacts1; schema exact,
+quick_check true, FK violations0, open/hold/unknown0.
+Jobs table digest
+1a59a08a0e39eb770ec6cef3ecadc9ee2ae5ce56ad6d9b823498724b1efe8a17,
+events
+09142c6e62d2ff74a056590fe6249c20c57a6cbd862c14dc5c5a46213120e427,
+approvals
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855,
+usage
+454505461fb28c6e4ef26f32569ca9edd171efdf5e4cf8e6f5bc2fe6f2111d14,
+artifacts
+b858e4a01b38a913525ce4894f74fa09e0671d1c7c5a5b03e4d35bf93305cff7.
+Existing ledger unchanged
+343fc2a9dc83ef900a719eb18e468da56069c8bf3d52230fe8f13e9f6dd12148.
+One historical job/export only, zero slot engine jobs. Recovery
+allowance 1/1 consumed. No further retry.
+
+Owner approved YTR-W08-B-METADATA-DIAGNOSTIC-V1 once, no download,
+no preparation, no model/usage request, no DB or service changes.
+Delivery commit 6f28d141dffbd7d54caf3e70f301b35a7519339c, tree
+f7d184b8a750abea05376ea002ed4b939854e707, SHA-256
+49ce87f15dccde2a100e01f7c9e877f2c7d5e2d13c245abaacd1170614fdef36.
+Prior delivery review reported 15/15 offline groups. Actual target
+2026-12-29T07:49:45.583454Z exit0 (collection success), result
+W08_B_METADATA_DIAGNOSTIC_COLLECTED_REVIEW_REQUIRED.
+Reconstructed returned JSON 1874 bytes, independently rehashed
+30dd2e72733a4847ba8cbad87090a25e50d82c680861d2ff27a14c492eb60ceb.
+All six local prefix checks pass, git status clean rc0, diagnostic
+reservation created, metadata launched once with original CI462
+yt-dlp argv and Worker mount/network namespace, same service UID.
+yt-dlp rc1 ENGINE_COMMAND_FAILED, elapsed 2.220839s, stdout5 bytes,
+stderr417 bytes, full bounded scan, hints BOT_OR_LOGIN_REQUIRED and
+OTHER_ERROR_TEXT, no remaining owned process group. No raw output
+returned. Protected snapshot identical. Pattern classification is
+not exact stderr reconstruction: login/bot/cookie-related failure
+reproduced, strongly consistent with second preparation failure,
+not definitive historical attribution or proof of IP-wide ban.
+Duration, video type and live status remain UNKNOWN; no normal
+metadata obtained. No verified length/size violation.
+Diagnosis allowance 1/1 consumed; no further probes.
+
+Final budget: video submission 1/1, explicit preparation recovery
+1/1, metadata diagnostic 1/1, conservative manual refresh debit 1/1,
+AGY approval 0, program attempts 0/1, confirmed prompt frames 0.
+NO_AGY_CONSUMPTION refers to observed program/approval/frame ledger;
+provider-internal counts and actual billing not independently
+observed. W08-A accepted bounded; W08-B failed twice, initial index
+defect repaired; W08-C/D/E not completed. Existing historical
+export preserved, no new Source/Chunk/Export/ZIP/retirement receipt.
+No production activation, no successful acceptance, no release.
+Terminal disposition FAILED_BOUNDED_NO_AGY_CONSUMPTION.
+
+#### Future candidate design decision: YTR-SOURCE-INPUT-V2
+
+Owner requested comparison and final design of alternative Source
+input. Design frozen, implementation and live operation not approved.
+Retain both URL and owner-supplied local MP4 input as explicit,
+independent paths. Prefer local MP4 when permitted source bytes
+are already available; no automatic URL-to-file fallback or retry.
+URL path continues existing explicit metadata/acquisition consent
+contract. Block with actionable normalized error if authentication
+required. Do not route around access restrictions by proxy/IP
+rotation, automated login or token harvesting. No embedded browser,
+Google credentials or default cookie storage on VPS. Existing
+yt-dlp --ignore-config means a generic config change is not enough.
+Official yt-dlp FAQ describes cookie authentication and risk of
+exporting all-site cookies; PO Token Guide describes changing
+client requirements and blocking risk. A pinned yt-dlp/EJS/JS
+runtime compatibility review is worthwhile but cannot guarantee
+access. Any authenticated URL support is separate optional work,
+only with owner-authorized access, minimal secret handling and
+distinct explicit approval, not V2 P0. Official permitted source
+options include original owner file and own-upload export via
+YouTube Studio or Takeout (Studio MP4 360p/720p may limit fidelity).
+References: https://github.com/yt-dlp/yt-dlp/wiki/FAQ
+https://github.com/yt-dlp/yt-dlp/wiki/PO-Token-Guide
+https://support.google.com/youtube/answer/56100
+No claim of official YouTube full-video download API for arbitrary
+videos. Use only files owner has authority to obtain and process.
+
+Actual CI462 source reuse: av_source.inspect reads local MP4 via
+PyAV file handle with external demux references disabled; resolve
+(local_media=...) returns av_source_v1 kind LOCAL_MP4, video_id None,
+visual/speech metadata, source SHA-256 and size; recheck supports
+LOCAL_MP4. av_cli.start already exposes --local-media and
+--agy-manual; direct manual_prepare has no inference/download.
+However local CLI currently calls resolve without args.max_bytes;
+low_memory_v1 manual_prepare allows ACQUIRED_YOUTUBE only.
+Web Engine.plan/check_next tie checked video_id to URL video_id;
+Store.jobs video_id TEXT NOT NULL UNIQUE and URL NOT NULL; retention
+identity/register/retire require actual fresh acquisition receipt
+and one chunk. These are explicit compatibility changes, not a
+working local-upload feature today. Do not call local upload a
+YouTube download, synthesize a YouTube video ID, or fabricate an
+acquisition receipt. Existing V1/legacy identities/readers preserved.
+
+P0 user flow: authenticated existing YTR Studio job form, choose
+YouTube URL or Local MP4 (original file selected on PC/mobile).
+One bounded raw MP4 streaming upload endpoint; reuse current
+authentication, TLS, origin and CSRF checks. Prefer raw request
+stream with file Content-Length over buffering multipart into RAM;
+reject absent/invalid/excess length, enforce actual received bytes
+and disk reserve throughout. Unique server-generated private
+staging id, .part file O_EXCL, no user path or filename used as
+filesystem path, reject symlinks/shared files, bounded time,
+incremental SHA-256, size and fsync before atomic publication.
+One upload/open job reservation at a time, serialized admission
+against URL jobs; no automatic resumable upload, parallel upload,
+public file server, object storage or separate scheduler.
+After receipt, explicit preparation confirmation (not AGY approval)
+creates or returns exact content-bound job. Stream failure never
+creates runnable job. Retain incomplete/failed evidence within a
+bounded staging budget, explicit owner cleanup only; no historical
+cleanup. Existing owner-authorized SFTP staging may be optional
+later but not a required second product input route.
+
+Source import contract (new versioned receipt, not acquisition
+receipt): origin LOCAL_MP4, exact owned staged file path,
+content SHA-256, byte count, import id, observed media metadata,
+receipt digest, requested caps and explicit owner consent;
+network_download_performed=false, source_faithfulness_verified=false
+unless separately evidenced. Local source URL/video association
+may be owner-supplied descriptive provenance, never used as proof
+or identity or a reason to access YouTube. Source identity typed:
+YOUTUBE:<canonical video id> or LOCAL_MP4:<content SHA-256>.
+Database design needs explicit compatible identity handling:
+versioned migration candidate with source_kind/source_key UNIQUE,
+video_id and URL nullable for local input; preserve existing job IDs,
+all field values and linked approvals/events/artifacts and usage.
+No fake video_id. Freeze exact migration after dependency audit;
+test transactional migration, FK check, rollback and historic
+downloads. No schema mutation in W08. Duplicate local bytes must
+return existing job/status, never silent new attempt; no cross-kind
+dedup based on user-claimed URL equivalence.
+
+Validate source byte cap and final file hash before engine handoff;
+pass max_bytes explicitly through local CLI, enforce <=1080 height,
+actual duration cap, one video stream and <=1 audio as existing
+inspect contract. No automatic transcoding of invalid input or
+silent quality downgrade. No network access in local-source probe
+and preparation. Existing LOCAL_MP4 source manifest, manual_prepare,
+efficiency windows, prompt, ACP, response schema and projection
+reused. Add explicit profile gate for local_source_v2 or combined
+low_memory_v2 (avoid duplicate execution engines); exact approved
+plan binds typed source identity, import receipt digest, media
+hash, caps, pin/tree, indices, prompt/chunk hashes and attempt cap.
+Separate owner Web AGY consent remains mandatory. Source recheck
+and check_next must use typed identity and original bytes.
+For local files no embedded audio must be represented accurately
+and never silently invent speech. Imported owned copy and chunks
+are eligible for export-only retention only with new import
+ownership binding, complete approved captures, sealed Export/ZIP
+and committed DB result. Never delete original user PC file,
+external source, shared media, failed or partial media or old
+V1 results. Existing fresh-download retention unchanged.
+
+Initial source-input offline acceptance baseline: <=300s,
+one Chunk/Attempt, <=512 MiB, 1080p, existing 14.8MB and 20MB caps,
+one active job and one encoder/AGY session, OCR/ASR off,
+no automatic retry. Source input does not itself increase budget.
+Multichunk and 1/2 GiB candidate policies recorded above remain
+separate gates; test 2 and 6 chunks and 1 GiB first only after
+source-input integrity, admission and retention contracts pass.
+2 GiB contingent on actual disk/temporary/export peak proof.
+No historical media or old slot reused for new acceptance.
+Separate new acceptance scope/approval required before live
+source preparation or AGY. No live execution authorized now.
+
+#### Mandatory future minimal operational fixes
+
+YTR-PREPARE-DIAGNOSTICS-V2: retain normalized failure stage and
+allowlisted error code for PRECHECK_PIN / METADATA_QUERY /
+METADATA_CONTRACT / ACQUISITION_PLAN / DOWNLOAD / SOURCE_VERIFY /
+CHUNK_PREPARE / PLAN_REGISTER. Preserve bounded sanitized stderr
+category, subprocess return code, elapsed time and retry prohibition;
+no raw URL, cookies, signed headers, full response or sensitive
+stderr in logs/UI/GitHub. Reuse existing jobs.error and event
+mechanism where compatible; old OPERATION_STOPPED_NO_RETRY remains
+readable. No global exception swallowing or inferred precise cause
+when only hints exist. Add user-facing actionable error explanation
+and safe failure preservation. No universal logging platform.
+Installer/operational gate: verify actual Worker UID/GID, Git
+index readable and not writable, root ownership, clean status
+in service mount environment, GIT_OPTIONAL_LOCKS=0 for admin read
+checks, revalidate after worktree recreation/update; reject drift,
+no broad chmod or weakened Git checks. Preserve no-replay policy.
+P0 source-input, error diagnostics and permission regression before
+optional authenticated URL expansion or larger resource caps.
+
+Minimum development sequence after this terminal W08: approved
+Scope Lock V2 amendment; typed source/receipt and upload admission;
+reuse local Engine and bounded retention; diagnostic/installer
+regressions; Windows/Ubuntu and target offline tests (including
+truncated upload, duplicate content, wrong hash, size/time/height
+bounds, disk reserve, legacy schema and retention preservation,
+no URL call in local mode, no AGY without exact approval); separate
+new actual acceptance approval only after these pass. No implementation,
+runtime changes, source acquisition, metadata or model calls made
+by this governance update. Design decision only.
+
+W08_TERMINAL=FAILED_BOUNDED_NO_AGY_CONSUMPTION;
+YTR_SOURCE_INPUT_V2=DESIGN_FROZEN_NOT_IMPLEMENTED;
+FUTURE_MULTICHUNK_SOURCE_BUDGET_DIAGNOSTICS=SEPARATE_APPROVAL_REQUIRED;
+RELEASE_HOLD.
