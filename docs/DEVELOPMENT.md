@@ -13496,3 +13496,91 @@ with explicit reviewed treatment of dynamic fields. Never rewrite
 W08 activation-runtime or reuse old entitlement. Actual D/E/F remains
 HOLD; no product/ops source modifications or VPS actions this turn.
 CI502 frozen, W04/Main/release HOLD.
+
+#### W03 reviewed Unit drift and bounded transition identity rebase V1
+
+Owner returned READONLY_UNIT_CONTRACT_ONLY focused review.
+Three source/report digests matched per returned result; no full
+raw VPS reports retrieved by assistant. All five units match
+historical declared file digests, static sanitized projection and
+dependency sets; ordering changed for all five. All five currently
+match both ExecStart and ExecStartPre declarations, no reload
+required, stable 5/5, provider_processes_observed={}. Last A-to-now
+identities, static projections, dependency ordering, ExecStart
+and effective digests unchanged. Historical Web/Worker/Fail2ban
+instances changed; ExecStart digest changed for these three only.
+Socket/Caddy identities and ExecStart digest unchanged.
+Boot time 2026-12-28T04:04:32+00:00; Worker started 06:46:56 CST,
+Web and Fail2ban 06:46:57 CST on 2026-12-30, consistent with service
+restarts and not host reboot; initiating cause not established.
+Historical raw effective properties cannot be reconstructed; do
+not assert that every unrecorded historical property is identical.
+Current contract reviewed sufficiently for bounded specific
+rebase, not blanket exemption for all subsequent changes.
+
+Reviewed identity tuples (PID, invocation, effective digest):
+Web 35187 / 1ccd3b0678be41ce847013f6a62b660c /
+5f70c7604646ffa1db257a50169258e9829ed2657f2f9f72c54a72a02409bcec;
+Socket null / f964a9a2fa2f48b785b5980517d6d54c /
+44720d682ee9b66a638aa9dd5f6f2d15695f26361d5ea2ae43a796ecf3c22dde;
+Worker 35152 / 58451a3802b646bd8c7b91a929695d57 /
+9c8003f45c510e89c2fc0c360bdd2aedfc1004c27c5c4e206a25e41b4e53e8ce;
+Caddy 14596 / d0e67bcf199845a9a8ee00e0daa660ea /
+408225506204e6ba1300182fafbeb45813e0efa86c9b8c321ab9a0cea9a65ad1;
+Fail2ban 35179 / 6b090f30d26647f2a0a9303e8a985364 /
+c989eee188317a3a6d77e92ec6f6abf943e1c48d5cd480b1ce19fdd676defc43.
+
+Ops-only implementation W03-TRANSITION-IDENTITY-REBASE-V1:
+commit fcf82c2ec9f94e9b92f36d12433f32fc5e9846ca,
+tree 3dfbd4a6615a6ba926f9c58b4d9f6ff69a6d96a1,
+parent cb1bf7a7f2f154374b8c0ee825de0b59094c46eb.
+scripts/ytr-v2-w03-def-rebase-v1.py, 105 lines, 7262 bytes,
+blob c03876ea60798b3f78766f157da58f9883b24570,
+SHA-256 ee37b23d1ca89064c66166c935cf01ff91949bce030aaaf35996bac3a6c7978e.
+scripts/test_rebase.py, 54 lines, 6231 bytes,
+blob f1caed6d1d43cc748280a79f72aa72ba77ddb301,
+SHA-256 17d0a86e1cb71bec0fdd22d78c97fb5f961c3d643505444b92ef6a275e2753b9.
+Both exact local tested Git blobs match API and Raw; two additions
+only. Original DEF V1, A, W07, CI502 implementation, old evidence
+unchanged. Rebase is a wrapper around exact pinned DEF V1 main.
+Bind the existing partial A report by exact reported SHA-256
+abefdb4dd8ec38384e0b1d38764e66ce595f01de3f1388a89b20ae6760c68112
+and the five reviewed identity/effective digest tuples. Validate
+original report schema/scope, exactly two known false checks
+and remaining 15 true, all five stability checks true, no errors,
+no provider observations, zero launcher side-effect counters.
+Accept original A exit 2 only if exact report contract passes;
+preserve the raw partial status, do not rewrite or fabricate
+A success. Historical comparison strips only invocation-binding
+boolean and probe PID, compares all static sections and protected
+evidence exactly; normalized unit dependency sets, other static
+fields, socket and cgroup limits/process counts must match.
+Historical runtime metadata/digest differences permitted only
+for the explicitly reviewed current instance/digest tuples.
+Original preflight checks including C6, old staging, enable state,
+base Unit and drop-in hashes, Live ON old state, no credential and
+no prior history path retained. Fresh A must match reviewed report
+through original exact v.parity and additional current projection
+checks. Original v.parity is not replaced globally; the V1
+second snapshot before ingress shutdown also uses the reviewed
+strict adapter. Unknown later restart, new digest or any other
+failure blocks, requires focused review rather than auto-rebase.
+No W08 invocation entitlement transfer or historical rewrite.
+No automatic weakening for future reboot/restart.
+
+Local Python 3.13.5: compile PASS; 15/15 unittest fixture tests
+PASS (reviewed acceptance, extra failed check, instability,
+unexpected identity/digest, protected/static/dependency/unit file/
+cgroup limit drift, input immutability, exact current comparator,
+provider guard, bound snapshot adapter, invalid scope).
+Tests use representative mocked A reports and adapter, not real
+VPS full report/systemd or actual D/E/F. No target execution.
+Fixed launcher should add new rebase script to existing intact
+/tmp/ytr-v2-w03-def.TrWo8Vas directory or verified copies;
+all four original helper digests rechecked. Default --plan only;
+original owner-gated --apply-live-off remains unapproved.
+Return safe plan output or bounded error code. One fresh read-only
+A scan required before actual transition; no repeat C6 synthetic
+or Git source fetch required. W03-D/E/F rebase offline accepted
+bounded, actual corrected plan pending. No actual transition,
+provider, YouTube, AGY, Usage, Main merge or release.
