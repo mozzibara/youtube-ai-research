@@ -23,7 +23,12 @@
         Cache-Control "no-store"
         X-Content-Type-Options "nosniff"
     }
-    request_body {
+    @ytr_upload path /api/v1/uploads
+    request_body @ytr_upload {
+        max_size 2100MB
+    }
+    @ytr_other not path /api/v1/uploads
+    request_body @ytr_other {
         max_size 64KB
     }
     reverse_proxy unix//run/ytr-web.sock {

@@ -35,6 +35,18 @@ PY=ROOT/"environments/engine/bin/python"
 STATE=ETC/"installation.json"
 CONF=ETC/"web.toml"
 REPORT=ROOT/"acceptance"
+UNIT_DIR=Path("/etc/systemd/system")
+LOG_DIR=Path("/var/log/ytr-caddy")
+FAIL2BAN=Path("/etc/fail2ban")
+SOCKET_PATH=Path("/run/ytr-web.sock")
+# GET/HEAD-only ingress. Byte-identical to the form already on the server
+# (ops commit 7d3fe2fe, scripts/ytr-v2-w03-def-v1.py).
+ANCHOR=b"    reverse_proxy unix//run/ytr-web.sock {"
+FENCED=(b"    @w03_read method GET HEAD\n    @w03_write {\n        not method GET HEAD\n    }\n"
+        b"    respond @w03_write 405\n    reverse_proxy @w03_read unix//run/ytr-web.sock {")
+BODY_OLD=b"    request_body {\n        max_size 64KB\n    }\n"
+BODY_NEW=(b"    @ytr_upload path /api/v1/uploads\n    request_body @ytr_upload {\n        max_size 2100MB\n    }\n"
+          b"    @ytr_other not path /api/v1/uploads\n    request_body @ytr_other {\n        max_size 64KB\n    }\n")
 REPO="mozzibara/youtube-ai-research"
 PIN="aacff41b1383ab7e87249fefcc03006ac9e3d407"
 TREE="d717de79df5bbc67c11fff640dbf3eb6c02f27d3"
@@ -79,8 +91,8 @@ def write(path, data, *, mode=0o600, owner="root", group="root", replace=False):
     require(replace or not path.exists(),"EXISTING_FILE_PRESERVED:"+path.name)
     fd,tmp=tempfile.mkstemp(dir=path.parent,prefix=".ytr-")
     try:
-        with os.fdopen(fd,"w",encoding="utf-8") as f:
-            f.write(data)
+        with os.fdopen(fd,"wb") as f:
+            f.write(data if isinstance(data,bytes) else data.encode("utf-8"))
             f.flush()
             os.fsync(f.fileno())
         os.chmod(tmp,mode)
@@ -114,6 +126,80 @@ def pin(path,commit,tree):
     require(git(path,"rev-parse","HEAD")==commit and
             git(path,"rev-parse","HEAD^{tree}")==tree and
             not git(path,"status","--porcelain","--untracked-files=all"),"PIN_OR_TREE_CHANGED")
+
+def fence_state(raw):
+    """True when fenced, False when open. Any other shape aborts."""
+    if raw.count(FENCED)==1:
+        rest=raw.replace(FENCED,b"")
+        if b"reverse_proxy" not in rest and b"@w03_" not in rest:
+            return True
+    elif raw.count(ANCHOR)==1 and b"@w03_" not in raw:
+        return False
+    raise ValueError("CADDY_FENCE_FORM_UNKNOWN")
+
+def fence_on(raw):
+    return raw if fence_state(raw) else raw.replace(ANCHOR,FENCED)
+
+def fence_off(raw):
+    return raw.replace(FENCED,ANCHOR) if fence_state(raw) else raw
+
+def adapted_fence(doc):
+    """Fence state as Caddy itself understands the adapted configuration."""
+    found=[]
+    def walk(x,match=None):
+        if isinstance(x,dict):
+            match=x.get("match",match)
+            if x.get("handler")=="reverse_proxy": found.append(match)
+            for k,v in x.items():
+                if k!="match": walk(v,match)
+        elif isinstance(x,list):
+            for v in x: walk(v,match)
+    walk(doc)
+    require(len(found)==1,"CADDY_ADAPT_UNEXPECTED")
+    if not any("method" in m for m in found[0] or []):
+        return False
+    require(found[0] in ([{"method":["GET","HEAD"]}],[{"method":["HEAD","GET"]}]),"CADDY_ADAPT_UNEXPECTED")
+    return True
+
+def body_limits(raw):
+    """Give an existing Caddyfile the large limit for the upload route only."""
+    if raw.count(BODY_NEW)==1 and raw.count(b"max_size")==2:
+        return raw
+    require(raw.count(BODY_OLD)==1 and raw.count(b"max_size")==1,"CADDY_BODY_LIMIT_FORM_UNKNOWN")
+    return raw.replace(BODY_OLD,BODY_NEW)
+
+def caddy(verb,config):
+    return run("runuser","-u","caddy","--","caddy",verb,"--config",config,
+               "--adapter","caddyfile",capture=True,timeout=30).stdout
+
+def check_caddyfile(config,fenced):
+    caddy("validate",config)
+    require(adapted_fence(json.loads(caddy("adapt",config)))==fenced,"CADDY_ADAPT_FENCE_MISMATCH")
+
+def install_caddyfile(new,fenced):
+    """Check a candidate, keep the old file, swap atomically, restart."""
+    path=private_path(ETC/"Caddyfile")
+    old=path.read_bytes()
+    candidate=ETC/"Caddyfile.candidate"
+    candidate.unlink(missing_ok=True)
+    try:
+        write(candidate,new,mode=0o640,group="caddy")
+        check_caddyfile(candidate,fenced)
+        if new!=old:
+            keep=ROOT/"backups"
+            keep.mkdir(mode=0o700,exist_ok=True)
+            copy=keep/("Caddyfile-"+hashlib.sha256(old).hexdigest()[:16])
+            if not copy.exists():
+                write(copy,old)
+            os.replace(candidate,path)
+    finally:
+        candidate.unlink(missing_ok=True)
+    # "admin off" in the Caddyfile rules out reload.
+    run("systemctl","restart","ytr-caddy.service")
+
+def apply_fence(on):
+    raw=(ETC/"Caddyfile").read_bytes()
+    install_caddyfile(fence_on(raw) if on else fence_off(raw),on)
 
 def engine_index(*, fresh=False):
     # Only the exact linked worktree Index. Never recursively chmod.
@@ -238,7 +324,7 @@ def install(a):
     # Deliberately fail closed on an interrupted fresh installation. No reset.
     require(not any(p.exists() or p.is_symlink() for p in (ROOT,ETC,HOME))
             and run("id","ytr",capture=True,check=False).returncode!=0
-            and not any(Path("/etc/systemd/system",n).exists() for n in UNITS)
+            and not any((UNIT_DIR/n).exists() for n in UNITS)
             and not shutil.which("caddy") and not shutil.which("fail2ban-client"),"FRESH_VPS_REQUIRED_OR_PARTIAL_INSTALL_PRESERVED")
     require(not any(service(n) for n in ("nginx","apache2","caddy")),"EXISTING_PROXY")
     for port in (80,443):
@@ -287,7 +373,7 @@ def install(a):
         run(py,"-m","pip","check")
         write(REPORT/(name+"-packages.txt"),run(py,"-m","pip","freeze",capture=True).stdout)
     for name in UNITS:
-        write(Path("/etc/systemd/system",name),(APP/"scripts"/name).read_text(),mode=0o644)
+        write(UNIT_DIR/name,(APP/"scripts"/name).read_text(),mode=0o644)
     run("systemctl","daemon-reload")
     save(STATE,{"schema":"ytr_vps_install_v1","web_pin":a.web_pin,"web_tree":a.web_tree,
                 "ci_run":a.ci_run,"domain":a.domain,"owner":a.owner,"base_web_installed":True,
@@ -366,7 +452,7 @@ def configure(a):
     require(not run("dig","+short","AAAA",st["domain"],capture=True,timeout=20).stdout.strip(),
             "REMOVE_UNVERIFIED_AAAA")
     require(not any(p.exists() for p in (ETC/"Caddyfile",ETC/"proxy.env",
-              Path("/etc/fail2ban/filter.d/ytr-http-auth.conf"),Path("/etc/fail2ban/jail.d/ytr-http-auth.conf"))),
+              FAIL2BAN/"filter.d/ytr-http-auth.conf",FAIL2BAN/"jail.d/ytr-http-auth.conf")),
             "EXISTING_PROXY_CONFIG_PRESERVED")
     confirm("EXPOSE-AUTHENTICATED-HTTPS")
     password=secrets.token_urlsafe(32)
@@ -377,20 +463,21 @@ def configure(a):
     m=re.search(r"v?(\d+)\.(\d+)\.(\d+)",version)
     require(m and tuple(map(int,m.groups()))>=(2,6,0),"CADDY_VERSION_UNSUPPORTED")
     directive="basic_auth" if tuple(map(int,m.groups()))>=(2,8,0) else "basicauth"
-    content=(APP/"config/ytr.Caddyfile.example").read_text()
+    content=(APP/"config/ytr.Caddyfile.example").read_bytes()
     for k,v in {"DOMAIN":st["domain"],"OWNER":st["owner"],"PASSWORD_HASH":hashed,
                 "PROXY_SECRET":secret,"AUTH_DIRECTIVE":directive}.items():
-        content=content.replace("@"+k+"@",v)
+        content=content.replace(("@"+k+"@").encode(),v.encode())
+    # A new exposure starts read-only; only activation opens it.
+    content=fence_on(content)
     write(ETC/"proxy.env","YTR_PROXY_SECRET="+secret+"\n")
     write(ETC/"Caddyfile",content,mode=0o640,group="caddy")
     # Logs are created before validation/start; no credential headers/URI.
-    log=private_path(Path("/var/log/ytr-caddy"))
+    log=private_path(LOG_DIR)
     log.mkdir(mode=0o750,exist_ok=True);shutil.chown(log,user="caddy",group="caddy")
     write(log/"access.log","",mode=0o640,owner="caddy",group="caddy")
-    run("runuser","-u","caddy","--","caddy","validate","--config",ETC/"Caddyfile",
-        "--adapter","caddyfile",capture=True,timeout=30)
+    check_caddyfile(ETC/"Caddyfile",True)
     for source,dest in (("filter","filter.d"),("jail","jail.d")):
-        write(Path("/etc/fail2ban",dest,"ytr-http-auth.conf"),
+        write(FAIL2BAN/dest/"ytr-http-auth.conf",
               (APP/("config/ytr-fail2ban-"+source+".conf")).read_text(),mode=0o644)
     run("fail2ban-client","-t",capture=True,timeout=30)
     run("systemctl","unmask","fail2ban.service")
