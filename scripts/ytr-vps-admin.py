@@ -574,6 +574,68 @@ def stored_export():
     require(best,"EXISTING_JOB_REQUIRED")
     return best
 
+# Runs inside the transient unit, so the peaks cover the whole measurement.
+MEASURE_WRAPPER="""
+import json,subprocess,sys
+from pathlib import Path
+cp=subprocess.run([sys.executable,'-B','-m','ytresearch.web.resource_check',*sys.argv[1:]],
+                  capture_output=True,text=True)
+own=Path('/proc/self/cgroup').read_text().split('::',1)[1].strip().lstrip('/')
+group=Path('/sys/fs/cgroup')/own
+def read(name):
+    return (group/name).read_text().strip() if (group/name).is_file() else None
+lines=cp.stdout.strip().splitlines()
+print(json.dumps({'exit':cp.returncode,'output':lines[-1] if lines else '',
+    'cgroup':{n:read(n) for n in ('memory.peak','memory.swap.peak','memory.events')}}))
+"""
+WORKER_LIMITS=("User","Group","Environment","NoNewPrivileges","MemoryAccounting","MemoryHigh",
+               "MemoryMax","MemorySwapMax","CPUQuota","PrivateTmp","ProtectSystem","ProtectHome",
+               "ReadWritePaths","UMask","KillMode")
+
+def measure(a):
+    """Synthetic offline encode/export on this host with the Worker's limits."""
+    st=verify_installed()
+    require_live_off("MEASURE_REQUIRES_LIVE_OFF")
+    require(1<=a.duration_s<=1800 and 1<=a.size_mib<=2048,"INVALID_MEASUREMENT_BOUNDS")
+    limits=[l.strip() for l in (UNIT_DIR/WORKER).read_text().splitlines()
+            if l.split("=",1)[0].strip() in WORKER_LIMITS]
+    require("User=ytr" in limits,"WORKER_UNIT_UNEXPECTED")
+    token=secrets.token_hex(8)
+    unit="ytr-measure-"+token+".service"
+    work=DATA/("measure-"+token)
+    properties=[*limits,"PrivateNetwork=true","OOMPolicy=continue","RuntimeMaxSec=21600",
+                "WorkingDirectory="+str(APP)]
+    work.mkdir(mode=0o700)
+    try:
+        shutil.chown(work,user="ytr",group="ytr")
+        try:
+            out=run("systemd-run","--wait","--pipe","--collect","--quiet","--unit="+unit,
+                    *(x for p in properties for x in ("-p",p)),
+                    PY,"-B","-c",MEASURE_WRAPPER,"--work",work,
+                    "--duration-s",a.duration_s,"--size-mib",a.size_mib,
+                    capture=True,timeout=21900).stdout
+        except BaseException:
+            run("systemctl","stop",unit,check=False)
+            raise
+    finally:
+        # Only the synthetic files this command created.
+        shutil.rmtree(work)
+    try:
+        wrapped=json.loads(out.strip().splitlines()[-1])
+        measurement=json.loads(wrapped["output"])
+        passed=wrapped["exit"]==0 and measurement["status"]=="PASS"
+        cgroup=wrapped["cgroup"]
+    except (IndexError,ValueError,KeyError,TypeError):
+        raise ValueError("MEASUREMENT_FAILED") from None
+    report={"schema":"ytr_resource_v1","web_pin":st["web_pin"],"web_tree":st["web_tree"],
+            "measured_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),
+            "duration_s":a.duration_s,"size_mib":a.size_mib,
+            "measurement":measurement,"cgroup":cgroup,"resources":resources()}
+    save(REPORT/"resource.json",report,replace=True)
+    print(json.dumps(report,indent=2))
+    require(passed and re.search(r"^oom_kill 0$",cgroup.get("memory.events") or "",re.M),
+            "MEASUREMENT_NOT_PASSED")
+
 def require_measurement(st):
     """A --measure run on this host, for this pin, without OOM kills."""
     try:
@@ -1131,7 +1193,7 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     mode=p.add_mutually_exclusive_group()
     for name in ("plan","install","login","configure-domain","verify","activate","accept","status","resume","backup",
-                 "deactivate","services-stop","services-start","readiness","upgrade",
+                 "deactivate","services-stop","services-start","readiness","upgrade","measure",
                  "youtube-auth-init","youtube-auth-register","youtube-auth-rotate","youtube-auth-revoke"):
         mode.add_argument("--"+name,dest="mode",action="store_const",const=name)
     p.set_defaults(mode="plan")
@@ -1143,6 +1205,8 @@ def main(argv=None):
     p.add_argument("--quota-group");p.add_argument("--video-id");p.add_argument("--production",action="store_true")
     p.add_argument("--max-chunks",type=int,default=1,help="acceptance video chunks, 1..6 (low_memory_v2)")
     p.add_argument("--interrupt-active",action="store_true",help="with --deactivate: stop an active job")
+    p.add_argument("--duration-s",type=int,default=1800,help="with --measure: synthetic video seconds, 1..1800")
+    p.add_argument("--size-mib",type=int,default=1024,help="with --measure: synthetic source MiB, 1..2048")
     a=p.parse_args(argv)
     if a.domain: domain(a.domain)
     require(re.fullmatch(r"[A-Za-z0-9_-]{1,64}",a.owner),"INVALID_OWNER")
@@ -1188,6 +1252,7 @@ def main(argv=None):
         elif a.mode=="services-stop": services_stop()
         elif a.mode=="services-start": services_start()
         elif a.mode=="upgrade": upgrade(a)
+        elif a.mode=="measure": measure(a)
         elif a.mode.startswith("youtube-auth-"): credential_admin(a.mode.removeprefix("youtube-auth-"))
 
 if __name__=="__main__":

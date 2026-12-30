@@ -1039,5 +1039,108 @@ class UpgradeTests(InstalledCase):
                 self.assertEqual(self.report_files(), self.reports)
 
 
+class MeasureTests(InstalledCase):
+    PEAKS = {"memory.peak": "900000000", "memory.swap.peak": "0", "memory.events": "oom 0\noom_kill 0"}
+
+    def setUp(self):
+        super().setUp()
+        (self.host.UNIT_DIR / WORKER).write_text((REPO / "scripts" / WORKER).read_text())
+        self.work = []
+        self.module = {"status": "PASS", "duration_ms": 1800000, "source_bytes": 5, "chunks": [],
+                       "disk_peak_bytes": 6, "elapsed_s": 7}
+        self.wrapper = None
+        self.host.hooks["systemd-run"] = self.systemd_run
+
+    def systemd_run(self, a):
+        work = Path(a[a.index("--work") + 1])
+        assert work.is_dir() and work.parent == self.host.DATA
+        (work / "synthetic.mp4").write_bytes(b"x")
+        self.work.append(work)
+        if self.wrapper is not None:
+            return 0, self.wrapper
+        return 0, json.dumps({"exit": 0, "output": json.dumps(self.module), "cgroup": self.PEAKS}) + "\n"
+
+    def measure(self, duration_s=1800, size_mib=1024):
+        admin.measure(SimpleNamespace(duration_s=duration_s, size_mib=size_mib))
+
+    def report(self):
+        return json.loads((self.host.REPORT / "resource.json").read_text())
+
+    def test_runs_offline_with_the_worker_limits_and_binds_the_pin(self):
+        self.measure()
+        (command,) = [c for c in self.host.calls if c[0] == "systemd-run"]
+        properties = [command[i + 1] for i, x in enumerate(command) if x == "-p"]
+        for expected in ("PrivateNetwork=true", "User=ytr", "Group=ytr", "ProtectSystem=strict",
+                         "NoNewPrivileges=true", "OOMPolicy=continue"):
+            self.assertIn(expected, properties)
+        self.assertIn(str(admin.PY), command)
+        self.assertEqual(command[-4:], ["--duration-s", "1800", "--size-mib", "1024"])
+        report = self.report()
+        self.assertEqual((report["web_pin"], report["web_tree"], report["measurement"], report["cgroup"]),
+                         (OLD_PIN, OLD_TREE, self.module, self.PEAKS))
+        self.assertFalse(self.work[0].exists())
+        self.assertFalse(self.host.ran("agy"))
+        # The same report satisfies the verify gate.
+        admin.require_measurement(self.state)
+
+    def test_failed_or_oom_measurement_is_recorded_but_not_accepted(self):
+        for module, peaks in (({"status": "FAILED"}, self.PEAKS),
+                              (self.module, dict(self.PEAKS, **{"memory.events": "oom 1\noom_kill 1"}))):
+            with self.subTest(status=module["status"]):
+                self.wrapper = json.dumps({"exit": 0, "output": json.dumps(module), "cgroup": peaks})
+                with self.assertRaisesRegex(ValueError, "^MEASUREMENT_NOT_PASSED$"):
+                    self.measure()
+                self.assertEqual(self.report()["measurement"], module)
+                with self.assertRaisesRegex(ValueError, "RESOURCE_MEASUREMENT_REQUIRED"):
+                    admin.require_measurement(self.state)
+
+    def test_unreadable_output_saves_nothing(self):
+        for wrapper in ("", "not json", json.dumps({"exit": -9, "output": "", "cgroup": self.PEAKS})):
+            with self.subTest(wrapper=wrapper):
+                self.wrapper = wrapper
+                with self.assertRaisesRegex(ValueError, "^MEASUREMENT_FAILED$"):
+                    self.measure()
+                self.assertFalse((self.host.REPORT / "resource.json").exists())
+                self.assertFalse(self.work[-1].exists())
+
+    def test_failed_unit_is_stopped_and_cleaned_up(self):
+        self.host.fail("systemd-run")
+        with self.assertRaisesRegex(ValueError, "COMMAND_FAILED:systemd-run"):
+            self.measure()
+        self.assertTrue(self.host.ran("systemctl stop ytr-measure-"))
+        self.assertEqual(list(self.host.DATA.glob("measure-*")), [])
+
+    def test_refuses_while_live_and_outside_bounds(self):
+        for duration, size in ((0, 1), (1801, 1), (1, 0), (1, 2049)):
+            with self.assertRaisesRegex(ValueError, "INVALID_MEASUREMENT_BOUNDS"):
+                self.measure(duration, size)
+        admin.activate(self.args())
+        with self.assertRaisesRegex(ValueError, "MEASURE_REQUIRES_LIVE_OFF"):
+            self.measure()
+        self.assertEqual(self.work, [])
+
+    def test_wrapper_reports_its_own_cgroup_peaks(self):
+        files = {"cgroup": "0::/system.slice/ytr-measure-1.service\n", "memory.peak": "10\n",
+                 "memory.events": "oom_kill 0\n"}
+        read = []
+
+        def read_text(path, *args, **kwargs):
+            read.append(path.as_posix())
+            return files[path.name]
+
+        done = subprocess.CompletedProcess([], 0, 'progress\n{"status": "PASS"}\n', "")
+        output = io.StringIO()
+        with patch.object(subprocess, "run", return_value=done) as run, \
+                patch.object(Path, "read_text", read_text), \
+                patch.object(Path, "is_file", lambda p: p.name in files), \
+                patch.object(sys, "argv", ["-c", "--work", "/w"]), redirect_stdout(output):
+            exec(compile(admin.MEASURE_WRAPPER, "wrapper", "exec"), {})
+        self.assertEqual(run.call_args.args[0][1:], ["-B", "-m", "ytresearch.web.resource_check", "--work", "/w"])
+        self.assertEqual(json.loads(output.getvalue()), {
+            "exit": 0, "output": '{"status": "PASS"}',
+            "cgroup": {"memory.peak": "10", "memory.swap.peak": None, "memory.events": "oom_kill 0"}})
+        self.assertTrue(read[-1].endswith("sys/fs/cgroup/system.slice/ytr-measure-1.service/memory.events"))
+
+
 if __name__ == "__main__":
     unittest.main()
