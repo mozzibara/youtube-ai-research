@@ -13668,3 +13668,47 @@ review required. Existing target Caddy/systemd/DB transition
 not yet exercised; no promise of success. W04 HOLD; Main merge
 prohibited; release HOLD. CI512 last observed in progress;
 CI502 remains execution baseline.
+
+#### W03 actual transition: D/E completed; F preservation drift, stopped
+
+Owner returned single approved --apply-live-off attempt on
+2026-12-30 KST, existing /tmp/ytr-w03-def-rebase.DfdiSrGk.
+Five source SHA-256 and AST checks PASS; exact TTY approval entered.
+Manifest /srv/ytr/runtime-history/w08-closed/transition-manifest.json,
+reported SHA-256
+fd073e2faac0009adb4d60675a5b6747286721c7fdbff699784445117672d716.
+Original manifest bytes not independently retrieved. Exit 2,
+W03_DEF_BLOCKED_REVIEW_REQUIRED, checks D=true,E=true, F absent.
+Initial preflight /tmp/ytr-v2-w03-a-20261230T011710_628321Z.json
+reported SHA-256 6562726cd7e7ffd8b6f0e88e2e7b2d347983576431d680454e4a391ffae5b2c0;
+last preflight /tmp/ytr-v2-w03-a-20261230T011746_455739Z.json
+reported SHA-256 e14b3b2af3910432ef1399af4348af24a31818a1b040d8b078734bbbdfc1f108.
+Both bind reviewed Rebase SHA-256 abefdb4dd8ec38384e0b1d38764e66ce595f01de3f1388a89b20ae6760c68112.
+D_COMPLETE and E_COMPLETE recorded; F_INGRESS_INTENT then
+STOPPED_REVIEW_NO_RETRY. F ValueError PRESERVATION_DRIFT.
+failure_ingress_stopped=true, failure_live_off_verified=true,
+worker_stop_verified=true, ingress_stop_attempted=true.
+All returned provider/AGY/Usage/video/credential counters zero.
+No independent current VPS access by assistant.
+
+Exact DEF V1 source reviewed: E parity and config load pass before
+E_COMPLETE. F line 277 performs web_accept, then inspect-new
+snapshot, then parity. PRESERVATION_DRIFT in phase F implies
+web_accept returned (401 unauthenticated, 200 health Live OFF,
+405 harmless POST, two historical jobs, result and ZIP digest)
+and snapshot returned, but at least one of db,db_sha256,ledger,
+exports,research,history,control,reports,dependencies,tls_metadata
+differed. Remaining F checks and final evidence write not reached.
+No F01-F12 formal success. Actual failed key UNKNOWN; TLS metadata
+change after Caddy start is a hypothesis only, not a finding.
+Do not infer data loss or permit broad exemption. Original
+transition attempt consumed. No re-run, rollback, DB restore,
+new source download or reactivation of old W08. Keep new CI502
+Live OFF, ingress closed, Worker disabled. Read-only stopped-state
+comparison against evidence/before.json using original isolated
+inspect-new, verify returned manifest and preflight bindings,
+DB backup and original backup digests, report only differing keys
+and safe aggregate details; transient F mismatch may not persist.
+If needed focused evidence review before new scoped F-only
+recovery approval. Preserve original failed manifest and journal.
+No product/ops source edits. W04/Main/release HOLD.
