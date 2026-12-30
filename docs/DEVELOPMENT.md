@@ -13627,3 +13627,44 @@ Keep CI502 frozen, original and corrected staging, W08 evidence,
 historical assets and Main unchanged. PR43 unmerged. W04/HOLD,
 MAIN_MERGE_PROHIBITED, RELEASE_HOLD. No product or ops code edits
 in this record. CI511 last observed in progress, no new CI acceptance.
+
+#### W03-D/E/F owner approval: single limited Live OFF transition
+
+Owner explicitly approves limited actual W03-D/E/F transition
+using verified Rebase helper and existing launcher directory only.
+Scope YTR-W03-DEF-INTEGRATED-TRANSITION-V1, CI502 implementation
+73088adbd209d3356d87283a6afc6712c12e55d6, tree
+ff0160c16be56b604d5724f28b903c27e1c98966. Preserve W08 historical
+FAILED_BOUNDED_NO_AGY_CONSUMPTION, existing research/DB/ledger/
+exports, CI496 and CI502 staging; no new provider, YouTube,
+AGY, Usage, OCR/ASR, real credential, W04 admission, Main merge
+or release. Worker must remain stopped/disabled and live=false
+at accepted finish. No old entitlement transfer.
+
+Fixed ops commit fcf82c2ec9f94e9b92f36d12433f32fc5e9846ca,
+tree 3dfbd4a6615a6ba926f9c58b4d9f6ff69a6d96a1. Reuse existing
+/tmp/ytr-w03-def-rebase.DfdiSrGk, all five source SHA-256 checks,
+root-owned private directory, regular single-link root-owned
+non-group/other-writable sources, AST parse; no downloads or
+replacement if missing. Existing history path blocks attempt.
+Invoke only ytr-v2-w03-def-rebase-v1.py --apply-live-off once,
+with interactive /dev/tty; existing explicit TTY phrase
+W03-DEF-CI502-LIVE-OFF and existing Web password prompt retained.
+Fresh in-apply preflight and final exact parity remain mandatory;
+no automatic rebase or repeated standalone plan. Local launcher
+outer/inner bash syntax checked (not executed). No new helper,
+product code or scope changes; no target actions by assistant.
+On nonzero return do not retry or restore Live ON; inspect returned
+stage and evidence. If preflight fails before D, old Live ON may
+remain: do not claim physical closure. Abrupt interruption requires
+read-only review; no automatic rollback or DB overwrite.
+Return RESULT/SHA256/JSON/LAUNCHER_EXIT, or full bounded error
+if pre-transition block, never secret configuration or password.
+
+Owner approval limited to one attempt. Actual target execution
+and F01-F12 acceptance pending; expected successful collection
+V2_W03_TARGET_OFFLINE_COLLECTED_REVIEW_REQUIRED, independent
+review required. Existing target Caddy/systemd/DB transition
+not yet exercised; no promise of success. W04 HOLD; Main merge
+prohibited; release HOLD. CI512 last observed in progress;
+CI502 remains execution baseline.
