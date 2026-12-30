@@ -13767,3 +13767,88 @@ write new recovery journal and final evidence before acceptance.
 On failure record exact differing fields and stop ingress, no
 automatic retry/rollback. CI502 frozen, Main/PR43 unchanged,
 W04 HOLD, actual YouTube/AGY/Usage prohibited.
+
+#### W03-F-RESUME-V1 approved offline implementation and bounded tests
+
+Owner approved F-only helper implementation, TLS metadata contract
+correction, offline verification and GitHub storage; actual F
+recovery and YouTube/AGY/Usage execution expressly prohibited.
+D/E remain completed per returned target manifest; no rollback,
+reinstall, re-download, DB restore, original W08 reactivation,
+credential enrollment or product code change. CI502 stays frozen.
+
+Official Caddy conventions/running/API documentation and upstream
+caddy.go reviewed: config directory persists last active config
+by default, autosave writes cfgJSON, and config/data paths may be
+overridden by XDG variables. This supports the autosave hypothesis,
+not definitive historical attribution. Original aggregate before
+inventory lacks per-file details and private-key contents; no
+retroactive file-level claim. New helper checks actual stopped
+aggregate exactly against reviewed digest, Caddy old/new exact
+fenced declaration, isolated caddy adapt JSON, saved config
+semantic equality, compact Go-style JSON size and exact +156 byte
+delta. If attribution predicate fails, block before service start.
+No broad TLS exclusion; new per-file baseline includes device,
+inode and ctime in addition to old metadata. No private key content
+read/hash or secret output; autosave JSON is read only in memory.
+Non-autosave entries must remain identical; autosave size, mode,
+owner, group and link count unchanged, semantic content must
+still match the fenced declaration. Current metadata acceptance
+does not prove historical private key equality.
+
+Ops commit 829a0a63e0acfa0e112b7b0e2df81aeae3d87dd6,
+tree ccc9c148d3cb37386da4129ba50a23d90cf6f385,
+parent fcf82c2ec9f94e9b92f36d12433f32fc5e9846ca.
+scripts/ytr-v2-w03-f-resume-v1.py: 227 lines, 17478 bytes,
+blob a12455aad451a219757a40fca103140a80cd9fee,
+SHA-256 6548a1d0b4d5045e3d0af9c52b30b4f22eec557bfcef36ef1c273d00185bc7fc.
+scripts/test_f_resume.py: 92 lines, 9450 bytes,
+blob f494fa60bfc4da63b60e74f6542ac2c543e03564,
+SHA-256 d90585b21bf4882beda5af07cd0f6fba92fe7cf59392b3b5242db3696670021e.
+Both exact locally tested blobs match GitHub API and Raw; two
+additions, 319 lines, no other changes. Original DEF/Rebase/A/W07
+and all historical records preserved. Main unchanged; PR43 open.
+
+F helper binds original failed manifest SHA-256
+fd073e2faac0009adb4d60675a5b6747286721c7fdbff699784445117672d716
+and before evidence 4d28dd5fbd03c78082865b37566d3ef24b0cc040fc9066a7a312b6928d0bbc0a;
+verified preflights, config backups, DB backup, original historical
+and current runtime pins, archived index backup, exact active
+CI502 Live OFF config and installation state, original method
+fence, no active old slot/credential, no unexpected unit overrides
+or reload/worker trigger, preserved C6 evidence and independent
+APP object store. Reuse original isolated inspect-new, web_accept,
+protected/report parity and pin verification. All nine non-TLS
+sections remain exact, including physical DB bytes. Mode --plan
+only reads and never starts or writes recovery journal. Future
+--resume-f-live-off requires explicit TTY phrase, password,
+exclusive lock, no prior recovery dir, complete preflight before
+any start. No D/E calls, product/config writes, Worker start,
+actual YouTube/AGY/Usage. Only socket/Caddy enable/start; check
+GET health/history/result/ZIP, harmless POST 405 and direct
+socket denial, Web UID/GID and process binding, no Web TCP
+listener, Fail2ban, no error-priority YTR unit journal entries.
+F01-F12 flags individually marked after associated gates;
+these remain target-pending. Before/observed/TLS active metadata
+evidence captured privately in new f-resume-v1 directory; original
+failed manifest and before/DB backup hashes rechecked, no overwrite.
+On failure attempt each ingress stop independently, verify stopped
+and Live OFF separately, preserve bounded failure code/evidence,
+no automatic retry. Abrupt kill still requires manual review.
+
+Local Python 3.13.5 AST PASS for both files; 23/23 unittest tests
+PASS (0.123s), metadata fixture tests, exact delta and semantic
+mismatch, permission, symlink, inode/ctime and other-file drift,
+nine preservation sections, original protected gate, manifest
+binding, no apply/activate/inspect scope, read-only plan no resume,
+mock complete F individually marked, pre-start failure no service
+changes, web and DB/TLS failure evidence and ingress cleanup,
+partial stop failure still attempts remaining stops. Tests are
+fixtures/mocks; not real Caddy adapt or systemd integration. No
+Caddy binary in local test environment; actual 156-byte semantic
+attribution and all real F gates remain pending. No live action.
+Status W03_F_RESUME_OFFLINE_ACCEPTED_BOUNDED. F actual recovery
+NOT_AUTHORIZED; no actual recovery launcher execution. Next
+separate owner approval may authorize one F-only attempt using
+fixed ops source and existing four original helpers. W04 HOLD,
+Main merge prohibited, Release HOLD.
