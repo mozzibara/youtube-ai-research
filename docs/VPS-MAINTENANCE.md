@@ -390,6 +390,7 @@ fence on (only GET and HEAD from outside), Web and Caddy running.
 | --- | --- |
 | `--readiness` | Read-only JSON report. Every item is PASS, FAIL or UNVERIFIED. No provider or usage request. |
 | `--deactivate` | Converge on Live OFF. With an active job it refuses unless `--interrupt-active` and the confirmation phrase are given. |
+| `--settle-jobs` | Only while Live OFF: cancel every waiting job and release every hold after a confirmation phrase. Results and submission records stay; nothing is sent again. |
 | `--services-stop` / `--services-start` | Stop all units, or start Web and Caddy, only while Live OFF. Use around credential registration. |
 | `--measure` | Offline synthetic encode/export with no network and no AGY (`--duration-s` 1..1800, `--size-mib` 1..2048). Writes `acceptance/resource.json`. |
 | `--verify` | HTTPS, fence, socket CSRF and stored-export checks. `--reuse-job` is optional. Needs a passing measurement for the installed pin. |
@@ -403,10 +404,24 @@ If activation fails after it starts changing things, it returns to Live OFF. If
 that recovery also fails the code starts with `LIVE_OFF_RECOVERY_FAILED:` and the
 Web and proxy units are stopped. Keep them stopped until the cause is known.
 
+Closing the terminal or losing SSH counts as a failure: activation and upgrade
+roll back, and turning off runs to its end. Check with `--readiness` afterwards.
+
+The fence also blocks the Web's cancel and release buttons. Jobs left open by
+`--deactivate` therefore block `--activate` and credential registration until
+`--settle-jobs` closes them. The acceptance slot is spent only when its video may
+have reached AGY. Otherwise `--activate` issues a new one; a video that already
+has a job needs a different `--video-id`.
+
+`--accept` writes `operation.json` before it turns Live off. If it then prints
+`LIVE_OFF_RECOVERY_FAILED:`, the acceptance is kept: fix the cause and run
+`--deactivate`, not `--accept`.
+
 ### Upgrade
 
-Required: Live OFF, Worker stopped, no queued, active or held job. Run the admin
-script from a separate clean checkout of the new pin, never from `/srv/ytr/app`:
+Required: Live OFF and Worker stopped. Open jobs are kept; close them afterwards
+with `--settle-jobs`. Run the admin script from a separate clean checkout of the
+new pin, never from `/srv/ytr/app`:
 
 ```bash
 sudo git clone https://github.com/mozzibara/youtube-ai-research /root/ytr-upgrade

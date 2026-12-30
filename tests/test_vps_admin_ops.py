@@ -14,13 +14,17 @@ import io
 from pathlib import Path
 import re
 import shutil
+import signal
 import sqlite3
 import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
+
+from ytresearch.web import worker as web_worker
+from ytresearch.web.db import Store
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -373,12 +377,19 @@ QUOTA = {"buckets": [{"group": "g", "window": w, "remaining_fraction": 0.5, "res
                      for w in ("weekly", "5h")]}
 
 
+# Windows has no SIGHUP; Ubuntu CI delivers the real one.
+HANGUP = getattr(signal, "SIGHUP", signal.SIGTERM)
+
+
 class InstalledCase(unittest.TestCase):
     """An installed low-memory host that is Live OFF with the fence on."""
 
     profile = "low_memory_v2"
 
     def setUp(self):
+        # Turning off ignores these signals until the process ends.
+        for number in (*admin.SIGNALS, signal.SIGINT):
+            self.addCleanup(signal.signal, number, signal.getsignal(number))
         self.host = host = Host(self)
         self.confirmed = []
         self.state = {"schema": "ytr_vps_install_v1", "web_pin": OLD_PIN, "web_tree": OLD_TREE,
@@ -419,6 +430,22 @@ class InstalledCase(unittest.TestCase):
     def set_rows(self, rows, version=2):
         (self.host.DATA / "web.sqlite3").unlink()
         make_db(self.host.DATA / "web.sqlite3", rows, version)
+
+    def hang_up_at(self, text, times=1):
+        """Deliver a real signal to this process while a command is running."""
+        for number in admin.SIGNALS:
+            signal.signal(number, signal.SIG_DFL)
+        admin.handle_signals()
+        real, left = self.host.dispatch, [times]
+
+        def dispatch(a):
+            answer = real(a)
+            if left[0] and text in " ".join(a):
+                left[0] -= 1
+                signal.raise_signal(HANGUP)
+            return answer
+
+        self.host.dispatch = dispatch
 
     def caddyfile(self):
         return (self.host.ETC / "Caddyfile").read_bytes()
@@ -512,6 +539,27 @@ class ActivationTests(InstalledCase):
                                  and fault == "start ytr-web.socket")
                 (self.host.REPORT / "activation-runtime.json").unlink(missing_ok=True)
 
+    def test_the_slot_is_used_only_by_an_agy_submission(self):
+        admin.activate(self.args())
+        admin.deactivate(self.args())
+        admin.activate(self.args())  # Nothing was submitted in between.
+        admin.deactivate(self.args())
+        other = self.args(video_id="ABCDEFGHIJK")
+        self.set_rows([{"video_id": VIDEO, "state": "BLOCKED", "external_stage": "METADATA_REQUESTED"}])
+        with self.assertRaisesRegex(ValueError, "NEW_ACCEPTANCE_VIDEO_REQUIRED"):
+            admin.activate(self.args())
+        admin.activate(other)
+        self.assertEqual(json.loads((self.host.REPORT / "activation.json").read_text())["video_id"], "ABCDEFGHIJK")
+        self.assertEqual(len(list(self.host.REPORT.glob("failed-*-activation.json"))), 2)
+        admin.deactivate(self.args())
+        for row in ({"external_stage": "AGY_SUBMITTED"}, {"external_stage": "UNKNOWN"},
+                    {"external_stage": "DOWNLOAD_REQUESTED", "attempts": 1}):
+            with self.subTest(row=row):
+                self.set_rows([dict(row, video_id="ABCDEFGHIJK", state="REVIEW_REQUIRED")])
+                with self.assertRaisesRegex(ValueError, "ACCEPTANCE_SLOT_ALREADY_ISSUED"):
+                    admin.activate(self.args())
+                self.assertTrue((self.host.REPORT / "activation.json").exists())
+
     def test_failed_config_write_and_interrupt_return_to_live_off(self):
         real = admin.set_cfg
         for error in (OSError("disk"), KeyboardInterrupt()):
@@ -593,6 +641,89 @@ class DeactivateAndServiceTests(InstalledCase):
             admin.credential_admin("init")
 
 
+class SettleJobsTests(InstalledCase):
+    """The real queue behind the fence, closed by the owner without the Web."""
+
+    PLAN = {"indices": [0, 1, 2], "duration_ms": 900000}
+
+    def setUp(self):
+        super().setUp()
+        self.path = self.host.DATA / "web.sqlite3"
+        self.path.unlink()
+        self.store = Store(self.path)
+        self.host.hooks["ytr"] = self.python
+
+    def python(self, args):
+        cfg = SimpleNamespace(data=self.host.DATA, db=self.path)
+        with patch.object(web_worker, "load", return_value=cfg):
+            exec(args[args.index("-c") + 1], {})
+        return 0, ""
+
+    def job(self, state):
+        key = self.store.submit("Tst00000001", "https://youtu.be/Tst00000001", 10)[0]["id"]
+        if state == "QUEUED_PREPARE":
+            return key
+        self.store.claim()
+        if state == "PREPARING":
+            return key
+        self.store.stage(key, "DOWNLOAD_REQUESTED")
+        self.store.update(key, "PREPARING", "WAITING_APPROVAL", plan=self.PLAN, plan_sha256="p", ytr_job_id="K")
+        if state == "WAITING_APPROVAL":
+            return key
+        self.store.approve(key, "p", [0, 1, 2], 3)
+        self.store.claim()
+        self.store.reserve(key, 0)
+        self.store.captured(key, 0)
+        self.store.reserve(key, 1)
+        if state == "HOLD":
+            self.store.reconcile()
+        return key
+
+    def test_every_open_state_can_be_closed_while_the_fence_stays_on(self):
+        for state, end in (("QUEUED_PREPARE", "CANCELLED"), ("PREPARING", "BLOCKED"),
+                           ("WAITING_APPROVAL", "CANCELLED"), ("RUNNING_AGY", "REVIEW_REQUIRED"),
+                           ("HOLD", "REVIEW_REQUIRED")):
+            with self.subTest(state=state):
+                self.doCleanups()
+                self.setUp()
+                admin.activate(self.args())
+                key = self.job(state)
+                admin.deactivate(self.args(interrupt_active=True))
+                with self.assertRaisesRegex(ValueError, "QUEUE_OR_HOLD_PRESENT"):
+                    admin.activate(self.args())
+                chunks = self.store.chunks(key)
+                admin.settle_jobs()
+                self.assertIn("CANCEL-OPEN-JOBS-AND-RELEASE-HOLDS", self.confirmed)
+                self.assert_live_off()
+                row = self.store.get(key)
+                self.assertEqual((row["state"], row["hold"]), (end, 0))
+                self.assertEqual(self.store.chunks(key), chunks)
+                admin.activate(self.args())
+                self.assertTrue(admin.cfg()["live_enabled"])
+
+    def test_refuses_while_live_or_without_the_phrase(self):
+        key = self.job("WAITING_APPROVAL")
+        with patch.object(admin, "confirm", side_effect=ValueError("OWNER_CANCELLED")):
+            with self.assertRaisesRegex(ValueError, "OWNER_CANCELLED"):
+                admin.settle_jobs()
+        self.write_config(dict(self.config, live_enabled=True))
+        with self.assertRaisesRegex(ValueError, "SETTLE_REQUIRES_LIVE_OFF"):
+            admin.settle_jobs()
+        self.assertEqual(self.store.get(key)["state"], "WAITING_APPROVAL")
+        self.assertEqual(self.host.ran("runuser -u ytr"), [])
+
+    def test_nothing_open_changes_nothing(self):
+        admin.settle_jobs()
+        self.assertEqual(self.confirmed, [])
+        self.assertEqual(self.host.ran("runuser -u ytr"), [])
+
+    def test_a_running_worker_process_is_not_overtaken(self):
+        key = self.job("RUNNING_AGY")
+        with web_worker.worker_lock(self.host.DATA), self.assertRaises(OSError):
+            admin.settle_jobs()
+        self.assertEqual(self.store.get(key)["state"], "RUNNING_AGY")
+
+
 class AcceptTests(InstalledCase):
     ZIP = b"zip-bytes"
 
@@ -623,6 +754,18 @@ class AcceptTests(InstalledCase):
         self.assert_live_off()
         operation = json.loads((self.host.REPORT / "operation.json").read_text())
         self.assertEqual(operation["program_attempts"], 3)
+
+    def test_acceptance_survives_a_failed_live_off(self):
+        self.prepare()
+        self.host.fail("restart " + CADDY)
+        with self.assertRaisesRegex(ValueError, "^LIVE_OFF_RECOVERY_FAILED:FENCE$"):
+            admin.accept()
+        self.assertFalse(admin.cfg()["live_enabled"])
+        self.assertTrue((self.host.REPORT / "operation.json").exists())
+        admin.deactivate(self.args())
+        self.assert_live_off()
+        admin.activate(self.args(production=True, video_id=None))
+        self.assertTrue(admin.cfg()["live_enabled"])
 
     def test_counts_must_equal_the_plan(self):
         for attempts, frames in ((2, 3), (3, 2), (4, 4)):
@@ -1020,6 +1163,78 @@ class UpgradeTests(InstalledCase):
                 self.assert_live_off()
                 self.assert_research_untouched()
 
+    def test_nothing_can_start_the_web_until_code_and_database_match_again(self):
+        # Caddy pulls in the socket; one GET would let the new code convert the
+        # restored database a second time.
+        for fault in ("adapt-mismatch", "restart " + CADDY, "start ytr-web.socket"):
+            with self.subTest(fault=fault):
+                self.doCleanups()
+                self.setUp()
+                old, seen = self.db_state()[0], []
+
+                def git(a):
+                    if a[-2:] == ["--detach", OLD_PIN]:
+                        seen.append(set(self.host.active))
+                    return self.git(a)
+
+                self.host.hooks["git"] = git
+                if fault == "adapt-mismatch":
+                    answers = [adapted_document(b"")]
+                    self.host.hooks["adapt"] = lambda raw: answers.pop() if answers else adapted_document(raw)
+                else:
+                    self.host.fail(fault)
+                with self.assertRaisesRegex(ValueError, "^UPGRADE_ROLLED_BACK:"):
+                    self.upgrade()
+                self.assertEqual(seen, [set(), set()])
+                self.assertEqual(self.db_state()[0], old)
+                self.assert_live_off()
+
+    def test_the_new_pin_is_recorded_only_after_everything_else(self):
+        # A repeated --upgrade answers ALREADY_AT_PIN, so that must mean complete.
+        seen = []
+        real = admin.save
+
+        def save(path, obj, replace=False):
+            if path == admin.STATE:
+                seen.append((self.report_files(), b"2200MB" in self.caddyfile(), self.db_state()[0],
+                             admin.cfg()["engine_pin"]))
+            real(path, obj, replace)
+
+        with patch.object(admin, "save", save):
+            self.upgrade()
+        self.assertEqual(seen, [({}, True, 2, NEW_PIN)])
+
+    def test_open_jobs_are_carried_over_for_the_owner_to_settle(self):
+        # The old release has no command for them, and activation still refuses.
+        for row in ({"state": "WAITING_APPROVAL"}, {"state": "RUNNING_AGY", "attempts": 1},
+                    {"state": "REVIEW_REQUIRED", "error": "INTERRUPTED_NO_REPLAY"}):
+            with self.subTest(row=row):
+                self.doCleanups()
+                self.setUp()
+                self.set_rows([row], version=1)
+                self.upgrade()
+                self.assertEqual(self.db_state()[2], [("job0", row["state"])])
+                self.assert_live_off()
+
+    def test_a_lost_connection_restores_the_previous_installation(self):
+        for text in ("systemctl stop", "fetch --no-tags", "checkout --detach " + NEW_PIN, "pip --isolated",
+                     "daemon-reload", "ytresearch.web.db", "caddy validate", "restart " + CADDY):
+            for times in (1, 99):
+                with self.subTest(text=text, times=times):
+                    self.doCleanups()
+                    self.setUp()
+                    before = (json.loads(admin.STATE.read_text()), admin.cfg(), self.units(), self.db_state())
+                    self.hang_up_at(text, times)
+                    with self.assertRaises(KeyboardInterrupt):
+                        self.upgrade()
+                    self.assertEqual((json.loads(admin.STATE.read_text()), admin.cfg(), self.units(),
+                                      self.db_state()), before)
+                    self.assertEqual(set(self.heads.values()), {OLD_PIN})
+                    self.assertEqual(self.report_files(), self.reports)
+                    self.assertNotIn(b"2200MB", self.caddyfile())
+                    self.assert_live_off()
+                    self.assert_research_untouched()
+
     def test_rollback_restores_old_packages(self):
         self.migration_fails = True
         with self.assertRaises(ValueError):
@@ -1045,12 +1260,6 @@ class UpgradeTests(InstalledCase):
         def worker():
             self.host.active.add(WORKER)
 
-        def pending():
-            self.set_rows([{"state": "WAITING_APPROVAL"}], version=1)
-
-        def holding():
-            self.set_rows([{"state": "REVIEW_REQUIRED", "error": "INTERRUPTED_NO_REPLAY"}], version=1)
-
         def dirty():
             self.dirty_source = True
 
@@ -1062,8 +1271,7 @@ class UpgradeTests(InstalledCase):
             (self.host.ETC / "Caddyfile").write_bytes(b"something else\n")
 
         for change, code in ((live, "UPGRADE_REQUIRES_LIVE_OFF"), (worker, "UPGRADE_REQUIRES_LIVE_OFF"),
-                             (pending, "UPGRADE_QUEUE_OR_HOLD_PRESENT"),
-                             (holding, "UPGRADE_QUEUE_OR_HOLD_PRESENT"), (dirty, "PIN_OR_TREE_CHANGED"),
+                             (dirty, "PIN_OR_TREE_CHANGED"),
                              (standard, "UPGRADE_REQUIRES_LOW_MEMORY"), (caddy_form, "CADDY_")):
             with self.subTest(change=change.__name__):
                 self.doCleanups()
@@ -1074,6 +1282,56 @@ class UpgradeTests(InstalledCase):
                 self.assertEqual(self.host.ran("systemctl stop"), [])
                 self.assertEqual(self.host.ran("checkout"), [])
                 self.assertEqual(self.report_files(), self.reports)
+
+
+class HangupTests(InstalledCase):
+    def test_a_lost_connection_returns_to_live_off(self):
+        # times=99: the terminal keeps signalling while the rollback runs.
+        for text in ("stop ytr-caddy", "start ytr-web.socket", "enable --now " + WORKER,
+                     "show -p InvocationID", "caddy validate", "restart " + CADDY):
+            for times in (1, 99):
+                with self.subTest(text=text, times=times):
+                    self.doCleanups()
+                    self.setUp()
+                    self.hang_up_at(text, times)
+                    with self.assertRaises(KeyboardInterrupt):
+                        admin.activate(self.args())
+                    self.assert_live_off()
+                    self.assertFalse((self.host.REPORT / "activation.json").exists())
+
+    def test_turning_off_is_not_cut_short(self):
+        admin.activate(self.args())
+        self.hang_up_at("systemctl", 99)
+        admin.live_off()
+        self.assert_live_off()
+
+    def test_the_command_line_installs_the_handlers(self):
+        self.hang_up_at("nothing")
+        for number in admin.SIGNALS:
+            signal.signal(number, signal.SIG_DFL)
+        opened = os.open
+        lock = self.host.top / "lock"
+        with patch.object(admin.os, "geteuid", return_value=0, create=True), patch.dict(os.environ), \
+                patch.object(admin.os, "O_NOFOLLOW", 0, create=True), \
+                patch.object(admin.os, "open", lambda path, *rest: opened(lock, *rest)), \
+                patch.object(admin, "fcntl", MagicMock()), \
+                patch.object(admin, "deactivate", lambda a: signal.raise_signal(HANGUP)):
+            with self.assertRaises(KeyboardInterrupt):
+                admin.main(["--deactivate"])
+
+    def test_a_signal_ignored_by_nohup_stays_ignored(self):
+        signal.signal(HANGUP, signal.SIG_IGN)
+        admin.handle_signals()
+        signal.raise_signal(HANGUP)
+
+    @unittest.skipIf(os.name == "nt", "POSIX signal inheritance")
+    def test_commands_of_the_rollback_ignore_the_hangup_too(self):
+        self.hang_up_at("nothing")
+        script = "import os,signal;os.kill(os.getpid(),signal.SIGHUP);print('alive')"
+        self.assertEqual(subprocess.run([sys.executable, "-c", script]).returncode, -signal.SIGHUP)
+        admin.ignore_signals()
+        done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "alive"))
 
 
 class MeasureTests(InstalledCase):
@@ -1143,6 +1401,13 @@ class MeasureTests(InstalledCase):
     def test_failed_unit_is_stopped_and_cleaned_up(self):
         self.host.fail("systemd-run")
         with self.assertRaisesRegex(ValueError, "COMMAND_FAILED:systemd-run"):
+            self.measure()
+        self.assertTrue(self.host.ran("systemctl stop ytr-measure-"))
+        self.assertEqual(list(self.host.DATA.glob("measure-*")), [])
+
+    def test_a_lost_connection_stops_the_unit(self):
+        self.hang_up_at("systemd-run", 1)
+        with self.assertRaises(KeyboardInterrupt):
             self.measure()
         self.assertTrue(self.host.ran("systemctl stop ytr-measure-"))
         self.assertEqual(list(self.host.DATA.glob("measure-*")), [])

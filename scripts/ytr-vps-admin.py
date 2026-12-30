@@ -14,6 +14,7 @@ import platform
 import re
 import secrets
 import shutil
+import signal
 import socket
 import sqlite3
 import ssl
@@ -64,10 +65,26 @@ WORKER="ytr-web-worker.service"
 # Same floor as Engine.low_resource_guard.
 MEMORY_FLOOR=256*1024**2
 SWAP_FLOOR=1024**3
+# A closed terminal or a service stop. SIGHUP does not exist on Windows (tests).
+SIGNALS=tuple(getattr(signal,n) for n in ("SIGHUP","SIGTERM") if hasattr(signal,n))
 
 def require(condition, code):
     if not condition:
         raise ValueError(code)
+
+def interrupted(number,frame):
+    raise KeyboardInterrupt
+
+def handle_signals():
+    """By default these end Python without running any rollback."""
+    for number in SIGNALS:
+        if signal.getsignal(number)!=signal.SIG_IGN:  # Keep nohup working.
+            signal.signal(number,interrupted)
+
+def ignore_signals():
+    """From here on finish turning off or rolling back; commands inherit this."""
+    for number in (*SIGNALS,signal.SIGINT):
+        signal.signal(number,signal.SIG_IGN)
 
 def run(*args, capture=False, input_text=None, timeout=None, cwd=None, check=True):
     # Do not include arguments, stdout or stderr in a raised exception.
@@ -333,11 +350,11 @@ def verify_installed(launcher=True):
         require(exe.is_file() and hashlib.sha256(exe.read_bytes()).hexdigest()==st["agy_sha256"],"AGY_BINARY_CHANGED")
     return st
 
-def install_packages(name,requirements):
+def install_packages(name,requirements,capture=False):
     py=ROOT/"environments"/name/"bin/python"
     run(py,"-m","pip","--isolated","--disable-pip-version-check","install",
-        "--only-binary=:all:","-r",requirements,timeout=900)
-    run(py,"-m","pip","check")
+        "--only-binary=:all:","-r",requirements,capture=capture,timeout=900)
+    run(py,"-m","pip","check",capture=capture)
 
 def install_profile(low):
     return "low_memory_v2" if low else "standard"
@@ -630,6 +647,7 @@ def measure(a):
                     "--duration-s",a.duration_s,"--size-mib",a.size_mib,
                     capture=True,timeout=21900).stdout
         except BaseException:
+            ignore_signals()
             run("systemctl","stop",unit,check=False)
             raise
     finally:
@@ -767,9 +785,13 @@ def held(row):
     return row["state"]=="REVIEW_REQUIRED" and (row["error"]=="INTERRUPTED_NO_REPLAY" or
            (row["error"]=="OPERATION_STOPPED_NO_RETRY" and row["attempts"]>0))
 
+def unfinished():
+    return [r for r in dbrows() if r["state"] in PENDING or held(r)]
+
 def live_off():
     """Converge on Live OFF: Worker stopped, live_enabled=false, fence on,
     Web and Caddy running. Every step is tried; any failure closes ingress."""
+    ignore_signals()
     failed=[]
     def step(name,action):
         try:
@@ -816,6 +838,35 @@ def services_start():
     run("systemctl","start","ytr-web.socket")
     apply_fence(True)
     print("WEB_AND_PROXY_STARTED_LIVE_OFF; ingress is GET/HEAD only")
+
+# Runs as ytr from the verified APP. The Worker's own lock and recovery come
+# first: an interrupted submission stays recorded and is never sent again.
+SETTLE_JOBS="""
+from ytresearch.web.worker import load,worker_lock
+from ytresearch.web.db import PENDING,Store
+c=load()
+with worker_lock(c.data):
+    s=Store(c.db);s.reconcile()
+    with s.reading() as db:
+        rows=[tuple(r) for r in db.execute('SELECT id,hold FROM jobs WHERE hold=1 OR state IN (?,?,?)',PENDING)]
+    for key,hold in rows:
+        if hold: s.release_hold(key)
+        else: s.cancel(key)
+"""
+
+def settle_jobs():
+    """Close what Live OFF left open; the fence also blocks the Web's own buttons."""
+    verify_installed()
+    require_live_off("SETTLE_REQUIRES_LIVE_OFF")
+    rows=unfinished()
+    if not rows:
+        print("NO_OPEN_JOBS")
+        return
+    print(json.dumps([{"id":r["id"],"state":r["state"],"hold":held(r)} for r in rows],indent=2))
+    confirm("CANCEL-OPEN-JOBS-AND-RELEASE-HOLDS")
+    user(WEB,"-B","-c",SETTLE_JOBS,capture=True,timeout=300)
+    require(not unfinished(),"OPEN_JOBS_REMAIN")
+    print("OPEN_JOBS_CLOSED; results and submission records are unchanged")
 
 def require_preflight(st):
     """The last preflight belongs to the installed pin."""
@@ -868,7 +919,7 @@ def readiness():
     check("fence",lambda: fence_state((ETC/"Caddyfile").read_bytes()))
     check("db_integrity",db_integrity)
     check("db_version",db_version)
-    check("queue",lambda: not any(r["state"] in PENDING or held(r) for r in dbrows()))
+    check("queue",lambda: not unfinished())
     check("disk",disk)
     check("memory",memory)
     check("credentials",lambda: credentials_consistent(cfg()))
@@ -884,6 +935,15 @@ def readiness():
     except Exception:
         observed.setdefault("last_usage_observation",None)
     print(json.dumps({"schema":"ytr_readiness_v1","checks":checks,"observed":observed},indent=2))
+
+def slot_used(path):
+    """Whether the slot's video may have reached AGY; unclear records count as used."""
+    video=json.loads(path.read_text())["video_id"]
+    return any(r["video_id"]==video and (r["attempts"] or r.get("external_stage") not in
+               ("NONE","METADATA_REQUESTED","DOWNLOAD_REQUESTED")) for r in dbrows())
+
+def set_aside(path):
+    path.replace(path.with_name("failed-"+secrets.token_hex(8)+"-"+path.name))
 
 def activate(a):
     st=verify_installed()
@@ -906,7 +966,8 @@ def activate(a):
         require(r["available_bytes"]>=MEMORY_FLOOR and r["swap_free_bytes"]>=SWAP_FLOOR,
                 "LOW_MEMORY_HEADROOM_BLOCKED")
     require(service("ytr-caddy.service") and service("ytr-web.socket"),"PROXY_NOT_RUNNING")
-    require(not any(r["state"] in PENDING or held(r) for r in dbrows()),"QUEUE_OR_HOLD_PRESENT")
+    require(not unfinished(),"QUEUE_OR_HOLD_PRESENT")
+    slot=REPORT/"activation.json"
     chunks=1 if a.production else a.max_chunks
     require(1<=chunks<=6,"INVALID_MAX_CHUNKS")
     require(chunks==1 or profile=="low_memory_v2","MAX_CHUNKS_REQUIRES_LOW_MEMORY_V2")
@@ -925,15 +986,17 @@ def activate(a):
             values["source_limit_mib"]=1024
     else:
         require(a.video_id and VID.fullmatch(a.video_id) and not any(r["video_id"]==a.video_id for r in dbrows()),"NEW_ACCEPTANCE_VIDEO_REQUIRED")
-        require(not (REPORT/"activation.json").exists(),"ACCEPTANCE_SLOT_ALREADY_ISSUED")
+        require(not slot.exists() or not slot_used(slot),"ACCEPTANCE_SLOT_ALREADY_ISSUED")
         confirm("ENABLE-ONE-ACCEPTANCE-VIDEO")
         values=dict(acceptance_video_id=a.video_id,max_attempts=chunks,max_duration_s=300*chunks,queue_limit=1)
     issued=[]
     try:
         if not a.production:
-            save(REPORT/"activation.json",{"web_pin":st["web_pin"],"video_id":a.video_id,
+            if slot.exists():
+                set_aside(slot)
+            save(slot,{"web_pin":st["web_pin"],"video_id":a.video_id,
                  "max_program_attempts":chunks,"separate_web_approval_required":True})
-            issued.append(REPORT/"activation.json")
+            issued.append(slot)
         # Stop the ingress and socket before final queue check; no
         # pre-activation requests can race the single-video acceptance limit.
         run("systemctl","stop","ytr-caddy.service","ytr-web.service","ytr-web.socket")
@@ -957,7 +1020,7 @@ def activate(a):
         # No submission happened, so keep the records but free the single slot.
         if issued and not any(r["video_id"]==a.video_id for r in dbrows()):
             for path in issued:
-                path.replace(path.with_name("failed-"+secrets.token_hex(8)+"-"+path.name))
+                set_aside(path)
         raise
     print("WORKER_ENABLED; submit only authorized URL and approve exact prepared plan in Web")
 
@@ -1004,12 +1067,15 @@ def accept():
         require(activation["invocation_id"]==invocation,"WORKER_RESTARTED_DURING_ACCEPTANCE")
         confirm("LOW-MEMORY-PEAK-SWAP-QUALITY-AND-RETIREMENT-REVIEWED")
     confirm("OWNER-REVIEWED-ALL-15-AC-AND-EXTERNAL-DOWNLOAD")
-    live_off()
-    save(REPORT/"operation.json",{"schema":"ytr_vps_operation_v1","web_pin":st["web_pin"],
-         "video_id":slot["video_id"],"program_attempts":planned,"operational_acceptance":True,
-         "zip_sha256":result["export"]["zip_sha256"],"actual_accuracy_verified":False,
-         "owner_attestation":True,"low_memory_owner_attestation":low,
-         "memory_observation":memory,"live_execution_authorized":False})
+    try:
+        # First: with the Worker stopped, its memory evidence cannot be read again.
+        save(REPORT/"operation.json",{"schema":"ytr_vps_operation_v1","web_pin":st["web_pin"],
+             "video_id":slot["video_id"],"program_attempts":planned,"operational_acceptance":True,
+             "zip_sha256":result["export"]["zip_sha256"],"actual_accuracy_verified":False,
+             "owner_attestation":True,"low_memory_owner_attestation":low,
+             "memory_observation":memory,"live_execution_authorized":False})
+    finally:
+        live_off()
     print("BOUNDED_ACCEPTANCE_RECORDED; normal operation requires --activate --production")
 
 def backup():
@@ -1041,7 +1107,8 @@ def upgrade(a):
     database_path=DATA/"web.sqlite3"
     require(CONF.exists() and database_path.is_file(),"UPGRADE_REQUIRES_CONFIGURED_HOST")
     require_live_off("UPGRADE_REQUIRES_LIVE_OFF")
-    require(not any(r["state"] in PENDING or held(r) for r in dbrows()),"UPGRADE_QUEUE_OR_HOLD_PRESENT")
+    # Open jobs are carried over: older releases have no --settle-jobs, and
+    # --activate still refuses until the owner closes them.
     if a.web_pin==st["web_pin"]:
         print("ALREADY_AT_PIN")
         return
@@ -1059,6 +1126,8 @@ def upgrade(a):
     history=REPORT/"history"/st["web_pin"]
     moved=[];undo=[]
 
+    def stop_units():
+        run("systemctl","stop",*UNITS)
     def restore(path,mode,group="root"):
         write(path,originals[path],mode=mode,group=group,replace=True)
     def restore_units():
@@ -1074,11 +1143,12 @@ def upgrade(a):
         write(database_path,(keep/"web.sqlite3").read_bytes(),mode=0o600,owner="ytr",group="ytr")
     def restore_reports():
         for path,dest in moved:
-            dest.replace(path)
+            if dest.exists():
+                dest.replace(path)
 
     mask=os.umask(0o022)  # ytr must be able to read the new code.
     try:
-        run("systemctl","stop",*UNITS)
+        stop_units()
         keep.parent.mkdir(mode=0o700,exist_ok=True)
         keep.mkdir(mode=0o700)
         # Same rule as --backup: /etc/ytr/credentials is never copied.
@@ -1096,7 +1166,7 @@ def upgrade(a):
         checkout(a.web_pin,a.web_tree)
         changed=[(n,r) for n,r in REQUIREMENTS if (APP/r).read_bytes()!=requirements[r]]
         if changed:
-            undo.append(("PACKAGES",lambda: [install_packages(n,keep/r) for n,r in changed]))
+            undo.append(("PACKAGES",lambda: [install_packages(n,keep/r,True) for n,r in changed]))
             for name,req in changed:
                 install_packages(name,APP/req)
         undo.append(("UNITS",restore_units))
@@ -1109,23 +1179,27 @@ def upgrade(a):
         undo.append(("CONFIG",lambda: restore(CONF,0o640,"ytr")))
         set_cfg({"runtime_profile":"low_memory_v2","engine_pin":a.web_pin,"engine_tree":a.web_tree,
                  "source_limit_mib":cfg().get("source_limit_mib",1024),"live_enabled":False})
-        undo.append(("STATE",lambda: restore(STATE,0o600)))
-        save(STATE,dict(st,web_pin=a.web_pin,web_tree=a.web_tree,ci_run=a.ci_run,
-                        runtime_profile="low_memory_v2",upgraded_from=st["web_pin"]),replace=True)
         undo.append(("REPORTS",restore_reports))
         history.mkdir(mode=0o700,parents=True,exist_ok=True)
         for path in sorted(p for p in REPORT.iterdir() if p.is_file()):
             dest=history/path.name
             if dest.exists():
                 dest=history/(secrets.token_hex(4)+"-"+path.name)
-            path.replace(dest)
             moved.append((path,dest))
-        undo.append(("PROXY",lambda: install_caddyfile(fence_on(proxy),True)))
+            path.replace(dest)
+        # Undone last: starting Caddy also lets a request start the Web, which
+        # must find the old code and the old database together.
+        undo.insert(0,("PROXY",lambda: install_caddyfile(fence_on(proxy),True)))
         install_caddyfile(new_proxy,True)
         live_off()
+        # The pin changes last, so ALREADY_AT_PIN always means complete.
+        undo.append(("STATE",lambda: restore(STATE,0o600)))
+        save(STATE,dict(st,web_pin=a.web_pin,web_tree=a.web_tree,ci_run=a.ci_run,
+                        runtime_profile="low_memory_v2",upgraded_from=st["web_pin"]),replace=True)
     except BaseException as error:
+        ignore_signals()
         failed=[]
-        for name,action in (*reversed(undo),("LIVE_OFF",live_off)):
+        for name,action in (("STOP",stop_units),*reversed(undo),("LIVE_OFF",live_off)):
             try:
                 action()
             except Exception:
@@ -1208,7 +1282,7 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     mode=p.add_mutually_exclusive_group()
     for name in ("plan","install","login","configure-domain","verify","activate","accept","status","resume","backup",
-                 "deactivate","services-stop","services-start","readiness","upgrade","measure",
+                 "deactivate","settle-jobs","services-stop","services-start","readiness","upgrade","measure",
                  "youtube-auth-init","youtube-auth-register","youtube-auth-rotate","youtube-auth-revoke"):
         mode.add_argument("--"+name,dest="mode",action="store_const",const=name)
     p.set_defaults(mode="plan")
@@ -1238,7 +1312,7 @@ def main(argv=None):
     profile=json.loads(STATE.read_text()).get("runtime_profile","standard") if STATE.exists() else "standard"
     low=a.low_memory if a.mode=="install" else profile in LOW_PROFILES
     # A resource floor must never block turning things off.
-    if a.mode not in ("deactivate","services-stop"):
+    if a.mode not in ("deactivate","settle-jobs","services-stop"):
         target(low)
     if a.mode=="status":
         print(json.dumps({"installed":STATE.exists(),"services":{n:service(n) for n in UNITS},
@@ -1247,6 +1321,7 @@ def main(argv=None):
             "resources":resources(),"worker_memory":memory_sample() if low else None,
             "live_enabled":cfg()["live_enabled"] if CONF.exists() else False},indent=2))
         return
+    handle_signals()
     # Lock admin phases. Never reset or replay an uncertain provider attempt.
     fd=os.open("/run/ytr-vps-admin.lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
     with os.fdopen(fd,"w") as lock:
@@ -1264,6 +1339,7 @@ def main(argv=None):
         elif a.mode=="accept": accept()
         elif a.mode=="backup": backup()
         elif a.mode=="deactivate": deactivate(a)
+        elif a.mode=="settle-jobs": settle_jobs()
         elif a.mode=="services-stop": services_stop()
         elif a.mode=="services-start": services_start()
         elif a.mode=="upgrade": upgrade(a)
