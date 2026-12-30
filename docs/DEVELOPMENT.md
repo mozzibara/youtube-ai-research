@@ -13933,3 +13933,61 @@ attempt directories. Any future F-only correction must preserve
 readiness and TLS gates, use new evidence directory, and obtain
 separate owner approval. No product or Ops changes in this record.
 CI502 frozen; actual YouTube/AGY/Usage prohibited; W04/Main/release HOLD.
+
+#### W03 F ingress diagnostic: missing readiness gate and reviewed autosave drift
+
+Owner returned ytr_w03_f_ingress_diagnostic_v1,
+EXISTING_FAILURE_READONLY_ONLY, W03_F_INGRESS_DIAGNOSTIC_COMPLETE.
+Recovery manifest and original evidence hashes reported MATCH.
+Six-second journal window, 16 classified events, none flagged
+error priority. UTC 2026-12-30: socket listener 02:01:32.288385;
+Caddy systemd STARTED 02:01:32.611902; Caddy listener event
+02:01:32.651430 (+39.528 ms); CADDY_READY and AUTOSAVED
+02:01:32.652736 (+40.834 ms); Caddy shutdown
+02:01:32.925444; normal STOPPED 02:01:32.929673.
+No recorded binding failure, main-process failure or auto-restart.
+No Web or Worker classified startup event. Unit Result success,
+Caddy/Web/Worker NRestarts=0, no daemon reload required.
+All four units inactive; socket/Caddy/Worker disabled, Web static,
+no current TCP 443 listener, Live OFF and Worker disabled.
+No retry. Underlying journal and raw VPS evidence not independently
+retrieved by assistant. Exact connection-refusal timestamp/request
+stage unknown. Startup race strongly supported, not conclusively
+timed. Exact CI502 Caddy unit has no explicit Type (simple);
+F V1 lines 166-170 enable/start socket and Caddy, immediately call
+web_accept. Missing application readiness gate is a confirmed
+implementation gap, without product or unit defect demonstrated.
+
+TLS stopped-after-failure comparison against f-resume-v1/
+tls-stopped.json: entry set equal, exactly one changed entry
+(autosave.json), zero non-autosave changes, saved config matches,
+resume_tls_parity=true. Aggregate 16 entries / 7095 bytes,
+metadata-only digest
+33f2872f153cfb41c4c86d5f2861622006a5afe692d0e99d7570990eb826d8d8.
+Prior reviewed stopped aggregate was 1227adbfdcd96831678ed6a75fdd57b3c9f4805db60d2e1be8793df58233966b.
+This supports permitted config autosave metadata change on the
+second attempt; historical pre-D/E file-level equality remains
+unproven. Do not overwrite old baseline or broaden TLS exception.
+F V1 hard-coded prior aggregate now stale.
+
+Proposed W03-F-RESUME-V2 (not yet approved or implemented):
+reuse pinned F V1 core and original DEF read-only inspection;
+bind both failed manifests and original evidence, verify prior
+tls-stopped.json aggregate against reviewed V1 baseline, enforce
+V1 per-file parity to current reviewed aggregate and exact
+autosave semantic/delta predicates. Use distinct f-resume-v2
+directory, no D/E replay or old attempt overwrite. Add bounded
+monotonic readiness deadline after one socket/Caddy start, check
+unit activity/identity and loopback 443 listener ownership, then
+verified TLS/SNI/unauthenticated GET health expecting 401.
+Only transient connection refusal during startup may be polled;
+no retry of auth/TLS validation, unexpected status, service
+failure or full operation. Record readiness duration/stage,
+safe error and state evidence before cleanup; retain original
+web acceptance and all F gates. Review additional confirmed
+post-start contract defects offline; no speculative broad relax.
+Mock and local delayed-listener fixture tests required; actual
+target readiness and F01-F12 remain pending. No new VPS actions
+or actual recovery authorization. Original D/E and both consumed
+attempts preserved. CI502 frozen; Worker inactive/disabled,
+Ingress stopped last verified, Live OFF; W04/Main/release HOLD.
