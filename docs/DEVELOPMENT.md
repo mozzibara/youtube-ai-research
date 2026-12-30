@@ -14191,6 +14191,8 @@ Corrected inside the approved W02 paths (safe stage/error diagnostics):
 stored as PRECHECK_FAILED, so a failed bounded attempt did not show its
 cause. The three existing stable codes now reach the job record and have
 Korean labels. Other exception text still collapses to PRECHECK_FAILED.
+This covers the preparation stage only. Low memory after plan approval is
+still stored as OPERATION_STOPPED_NO_RETRY with zero attempts, as before.
 (B) activate checked total swap, but the Worker guard also needs 256 MiB
 MemAvailable and 1 GiB SwapFree. Activation could therefore issue the
 one-time slot and the Worker then block the video before any network
@@ -14214,6 +14216,16 @@ status (memory, swap, disk) -> stop units -> youtube-auth-init/register ->
 restore the unfenced Caddyfile with backup and validation -> start ingress
 -> verify -> activate one new owner video -> U3 to WAITING_APPROVAL ->
 separate exact-plan U4 approval -> accept -> Live OFF.
+Preconditions for that order:
+- verify needs --reuse-job with an existing job whose Export is at least
+  100 MB (recorded ZIP 103,890,957 bytes qualifies), and adds a reuse row
+  to the Web DB.
+- verify ends with two owner attestations: PC/mobile HTTPS and firewall,
+  and low-memory offline quality and resources. No record of the second
+  one for the CI502 pin was found; the owner must have that evidence first.
+- Submit no video between fence removal and activate. Submission does not
+  check Live OFF, so it would leave a queued row: activate then stops with
+  QUEUE_OR_HOLD_PRESENT and that video no longer counts as new.
 Recommendation: run W04 on the deployed CI502 pin and check status values
 by hand, then ship this correction with the W05 candidate. That avoids an
 extra target transition only for diagnostics.
@@ -14233,9 +14245,20 @@ P1 One approval per W stage, covering bounded repeats of steps that make
    approval, credential changes and deletion keep separate approval.
 P2 Documentation-only commits run the public source audit only. After
    CI502, 20 documentation-only commits started 20 full Windows/Ubuntu
-   runs (503-522): 8 passed, 12 were cancelled, about 250 minutes total.
+   runs (503-522): 8 passed, 12 were cancelled, about 261 minutes total.
 P3 Allow the owner to resubmit a video whose job is BLOCKED with zero
    attempts by a purely local precheck before any network request.
    Everything after the first request keeps no-replay.
 P4 Record each target run once: result, manifest hash, next step. Do not
    restate unchanged history in every approval entry.
+
+Verification of 906627e: CI523 (52734134394) passed the public audit and
+1054 tests each on Ubuntu (10 skipped) and Windows (28 skipped). Independent
+review YTR-W02-DIAG-01-REV returned PASS with no code defect: reverting the
+fix fails the new tests, and 160 meminfo combinations gave the same result
+in activate and the Worker guard. Its three document findings are included
+above. Offline evidence only; the target was not contacted.
+Scope note: FINAL_SCOPE approves W02 "on PR43 only". The owner later named
+agent/ytr-development for autonomous development inside existing approvals,
+but no entry extends W02 to it by name. This correction is not in PR43 and
+needs owner confirmation before it is moved there.
