@@ -831,5 +831,213 @@ class VerifyTests(InstalledCase):
             admin.verify(SimpleNamespace(reuse_job=None))
 
 
+NEW_PIN, NEW_TREE = "c" * 40, "d" * 40
+REQUIREMENT_FILES = ("requirements-multimodal.txt", "requirements-web.txt")
+
+
+class UpgradeTests(InstalledCase):
+    profile = "low_memory_v1"
+
+    def setUp(self):
+        super().setUp()
+        host = self.host
+        self.config.pop("source_limit_mib", None)
+        self.heads = {str(host.APP): OLD_PIN, str(host.ENGINE): OLD_PIN}
+        self.dirty_source = False
+        self.render("old")
+        for name in admin.UNITS:
+            (host.UNIT_DIR / name).parent.mkdir(parents=True, exist_ok=True)
+            (host.UNIT_DIR / name).write_text("old unit " + name)
+        # The installed server still has the single 64KB limit.
+        installed = admin.fence_on(rendered_caddyfile()).replace(admin.BODY_NEW, admin.BODY_OLD)
+        (host.ETC / "Caddyfile").write_bytes(installed)
+        self.set_rows([{"state": "REVIEW_REQUIRED", "result": "{}"}], version=1)
+        self.research = {}
+        for folder in ("source", "local", "archives"):
+            path = host.DATA / folder / "keep.bin"
+            path.parent.mkdir()
+            path.write_bytes(folder.encode())
+            self.research[path] = folder.encode()
+        (host.REPORT / "operation.json").write_text('{"old": true}')
+        self.reports = self.report_files()
+        host.hooks["git"] = self.git
+        host.hooks["ytr"] = self.migrate
+        self.migration_fails = False
+        self.indexed = []
+        for name, value in (("ci_acceptance", lambda a: None),
+                            ("engine_index", lambda **k: self.indexed.append(k)),
+                            ("verify_installed", lambda launcher=True: json.loads(admin.STATE.read_text()))):
+            patcher = patch.object(admin, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    # ----- fakes -----
+    def render(self, label):
+        for name in admin.UNITS:
+            (self.host.APP / "scripts").mkdir(exist_ok=True)
+            (self.host.APP / "scripts" / name).write_text(label + " unit " + name)
+        for name in REQUIREMENT_FILES:
+            (self.host.APP / name).write_text(label + " " + name)
+
+    def git(self, a):
+        path = a[a.index("-C") + 1]
+        command = a[a.index("-C") + 2:]
+        head = self.heads.get(path, NEW_PIN)
+        if command == ["rev-parse", "HEAD"]:
+            return 0, head + "\n"
+        if command == ["rev-parse", "HEAD^{tree}"]:
+            return 0, (NEW_TREE if head == NEW_PIN else OLD_TREE) + "\n"
+        if command[0] == "status":
+            return 0, " M x\n" if self.dirty_source and path not in self.heads else ""
+        if command[0] == "checkout":
+            self.heads[path] = command[-1]
+            if path == str(self.host.APP):
+                self.render("new" if command[-1] == NEW_PIN else "old")
+        return 0, ""
+
+    def migrate(self, args):
+        assert args[-4:-1] == ["-B", "-m", "ytresearch.web.db"], args
+        with closing(sqlite3.connect(args[-1])) as db:
+            for column in V2_COLUMNS:
+                db.execute("ALTER TABLE jobs ADD COLUMN " + column)
+            db.execute("UPDATE jobs SET hold=0, source_kind='YOUTUBE', external_stage='UNKNOWN'")
+            db.execute("PRAGMA user_version = 2")
+            db.commit()
+        if self.migration_fails:
+            return 1, ""
+        return 0, json.dumps({"from": 1, "to": 2, "backup": None, "jobs": 1}) + "\n"
+
+    # ----- observations -----
+    def report_files(self):
+        return {p.name: p.read_bytes() for p in self.host.REPORT.iterdir() if p.is_file()}
+
+    def db_state(self):
+        with closing(sqlite3.connect(self.host.DATA / "web.sqlite3")) as db:
+            return (db.execute("PRAGMA user_version").fetchone()[0],
+                    [c[1] for c in db.execute("PRAGMA table_info(jobs)")],
+                    db.execute("SELECT id, state FROM jobs").fetchall())
+
+    def upgrade(self, pin=NEW_PIN):
+        admin.upgrade(SimpleNamespace(web_pin=pin, web_tree=NEW_TREE, ci_run="2"))
+
+    def units(self):
+        return {n: (self.host.UNIT_DIR / n).read_text() for n in admin.UNITS}
+
+    def assert_research_untouched(self):
+        for path, content in self.research.items():
+            self.assertEqual(path.read_bytes(), content)
+
+    # ----- tests -----
+    def test_upgrade_moves_pin_profile_units_db_and_reports(self):
+        before = self.db_state()
+        self.upgrade()
+        state = json.loads(admin.STATE.read_text())
+        self.assertEqual((state["web_pin"], state["web_tree"], state["runtime_profile"], state["ci_run"]),
+                         (NEW_PIN, NEW_TREE, "low_memory_v2", "2"))
+        c = admin.cfg()
+        self.assertEqual((c["runtime_profile"], c["engine_pin"], c["engine_tree"], c["source_limit_mib"]),
+                         ("low_memory_v2", NEW_PIN, NEW_TREE, 1024))
+        self.assertEqual(set(self.heads.values()), {NEW_PIN})
+        self.assertTrue(self.indexed)
+        self.assertEqual(self.units(), {n: "new unit " + n for n in admin.UNITS})
+        self.assertEqual(self.db_state()[0], 2)
+        self.assertIn(b"max_size 2100MB", self.caddyfile())
+        self.assert_live_off()
+        self.assert_research_untouched()
+        history = self.host.REPORT / "history" / OLD_PIN
+        self.assertEqual({p.name: p.read_bytes() for p in history.iterdir()}, self.reports)
+        self.assertEqual(self.report_files(), {})
+        self.assertEqual(len(self.host.ran("pip --isolated")), 2)
+        (backup,) = (self.host.ROOT / "backups").glob("upgrade-*")
+        with closing(sqlite3.connect(backup / "web.sqlite3")) as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], before[0])
+        self.assertTrue((backup / "web.toml").is_file())
+        self.assertFalse(list((self.host.ROOT / "backups").rglob("*cookies*")))
+
+    def test_unchanged_requirements_are_not_reinstalled(self):
+        with patch.object(self, "render", lambda label: None):
+            self.upgrade()
+        self.assertEqual(self.host.ran("pip --isolated"), [])
+
+    def test_every_failed_step_restores_the_previous_installation(self):
+        for fault in ("fetch --no-tags", "checkout --detach " + NEW_PIN, "pip --isolated", "daemon-reload",
+                      "MIGRATION", "caddy validate", "restart " + CADDY, "start ytr-web.socket"):
+            with self.subTest(fault=fault):
+                self.doCleanups()
+                self.setUp()
+                before = (json.loads(admin.STATE.read_text()), admin.cfg(), self.units(), self.db_state())
+                if fault == "MIGRATION":
+                    self.migration_fails = True
+                else:
+                    self.host.fail(fault)
+                with self.assertRaisesRegex(ValueError, "^UPGRADE_ROLLED_BACK:"):
+                    self.upgrade()
+                self.assertEqual((json.loads(admin.STATE.read_text()), admin.cfg(), self.units(),
+                                  self.db_state()), before)
+                self.assertEqual(set(self.heads.values()), {OLD_PIN})
+                self.assertEqual((self.host.APP / "requirements-web.txt").read_text(),
+                                 "old requirements-web.txt")
+                self.assertEqual(self.report_files(), self.reports)
+                self.assertIn(b"max_size 64KB", self.caddyfile())
+                self.assertNotIn(b"2100MB", self.caddyfile())
+                self.assert_live_off()
+                self.assert_research_untouched()
+
+    def test_rollback_restores_old_packages(self):
+        self.migration_fails = True
+        with self.assertRaises(ValueError):
+            self.upgrade()
+        installs = [" ".join(x) for x in self.host.ran("pip --isolated")]
+        self.assertEqual(len(installs), 4)
+        for line in installs[2:]:
+            self.assertIn("backups", line)
+
+    def test_failed_rollback_closes_ingress_with_its_own_code(self):
+        self.host.fail("restart " + CADDY, times=99)
+        with self.assertRaisesRegex(ValueError, "^UPGRADE_ROLLBACK_FAILED:"):
+            self.upgrade()
+        self.assertEqual(self.host.active, set())
+        self.assertFalse(admin.cfg()["live_enabled"])
+        self.assertEqual(json.loads(admin.STATE.read_text())["web_pin"], OLD_PIN)
+        self.assert_research_untouched()
+
+    def test_preconditions_refuse_before_any_change(self):
+        def live():
+            self.write_config(dict(self.config, live_enabled=True))
+
+        def worker():
+            self.host.active.add(WORKER)
+
+        def pending():
+            self.set_rows([{"state": "WAITING_APPROVAL"}], version=1)
+
+        def holding():
+            self.set_rows([{"state": "REVIEW_REQUIRED", "error": "INTERRUPTED_NO_REPLAY"}], version=1)
+
+        def dirty():
+            self.dirty_source = True
+
+        def standard():
+            self.state["runtime_profile"] = "standard"
+            (self.host.ETC / "installation.json").write_text(json.dumps(self.state))
+
+        def caddy_form():
+            (self.host.ETC / "Caddyfile").write_bytes(b"something else\n")
+
+        for change, code in ((live, "UPGRADE_REQUIRES_LIVE_OFF"), (worker, "UPGRADE_REQUIRES_LIVE_OFF"),
+                             (pending, "UPGRADE_QUEUE_OR_HOLD_PRESENT"),
+                             (holding, "UPGRADE_QUEUE_OR_HOLD_PRESENT"), (dirty, "PIN_OR_TREE_CHANGED"),
+                             (standard, "UPGRADE_REQUIRES_LOW_MEMORY"), (caddy_form, "CADDY_")):
+            with self.subTest(change=change.__name__):
+                self.doCleanups()
+                self.setUp()
+                change()
+                with self.assertRaisesRegex(ValueError, code):
+                    self.upgrade()
+                self.assertEqual(self.host.ran("systemctl stop"), [])
+                self.assertEqual(self.host.ran("checkout"), [])
+                self.assertEqual(self.report_files(), self.reports)
+
+
 if __name__ == "__main__":
     unittest.main()

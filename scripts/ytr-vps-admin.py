@@ -34,6 +34,7 @@ HOME=Path("/var/lib/ytr")
 WEB=ROOT/"environments/web/bin/python"
 PY=ROOT/"environments/engine/bin/python"
 STATE=ETC/"installation.json"
+REQUIREMENTS=(("engine","requirements-multimodal.txt"),("web","requirements-web.txt"))
 CONF=ETC/"web.toml"
 REPORT=ROOT/"acceptance"
 UNIT_DIR=Path("/etc/systemd/system")
@@ -298,7 +299,8 @@ def ci_acceptance(a):
 def service(name):
     return run("systemctl","is-active","--quiet",name,capture=True,check=False).returncode==0
 
-def verify_installed():
+def verify_installed(launcher=True):
+    """launcher=False: --upgrade runs this from the new checkout."""
     st=json.loads(STATE.read_text())
     pin(APP,st["web_pin"],st["web_tree"])
     low=st.get("runtime_profile","standard") in LOW_PROFILES
@@ -311,13 +313,19 @@ def verify_installed():
                 and (not low or (c.get("engine_pin")==st["web_pin"]
                 and c.get("engine_tree")==st["web_tree"]
                 and c.get("media_retention")=="export_only")),"PROFILE_BINDING_CHANGED")
-    require(Path(__file__).read_bytes()==(APP/"scripts/ytr-vps-admin.py").read_bytes(),
+    require(not launcher or Path(__file__).read_bytes()==(APP/"scripts/ytr-vps-admin.py").read_bytes(),
             "LAUNCHER_SOURCE_CHANGED")
     require(st["schema"]=="ytr_vps_install_v1","INSTALLATION_STATE_INVALID")
     if st.get("agy_path"):
         exe=Path(st["agy_path"])
         require(exe.is_file() and hashlib.sha256(exe.read_bytes()).hexdigest()==st["agy_sha256"],"AGY_BINARY_CHANGED")
     return st
+
+def install_packages(name,requirements):
+    py=ROOT/"environments"/name/"bin/python"
+    run(py,"-m","pip","--isolated","--disable-pip-version-check","install",
+        "--only-binary=:all:","-r",requirements,timeout=900)
+    run(py,"-m","pip","check")
 
 def install(a):
     target(a.low_memory)
@@ -371,14 +379,12 @@ def install(a):
     if a.low_memory:
         engine_index(fresh=True)
     # Root-owned immutable code and venvs; package wheel install is explicit.
-    for name,req in (("engine","requirements-multimodal.txt"),("web","requirements-web.txt")):
+    for name,req in REQUIREMENTS:
         env=ROOT/"environments"/name
         run("python3.12","-m","venv",env,timeout=180)
-        py=env/"bin/python"
-        run(py,"-m","pip","--isolated","--disable-pip-version-check","install",
-            "--only-binary=:all:","-r",APP/req,timeout=900)
-        run(py,"-m","pip","check")
-        write(REPORT/(name+"-packages.txt"),run(py,"-m","pip","freeze",capture=True).stdout)
+        install_packages(name,APP/req)
+        write(REPORT/(name+"-packages.txt"),
+              run(env/"bin/python","-m","pip","freeze",capture=True).stdout)
     for name in UNITS:
         write(UNIT_DIR/name,(APP/"scripts"/name).read_text(),mode=0o644)
     run("systemctl","daemon-reload")
@@ -943,6 +949,123 @@ def backup():
     # Credentials in /var/lib/ytr and TLS keys deliberately excluded.
     print("PRIVATE_BACKUP_CREATED; services stopped, inspect then restart explicitly")
 
+def checkout(commit,tree):
+    """Both checkouts of a low-memory host move together."""
+    for path in (APP,ENGINE):
+        run("git","-C",path,"checkout","--detach",commit)
+        pin(path,commit,tree)
+    engine_index(fresh=True)
+
+def upgrade(a):
+    """Move an installed low-memory host to a new accepted pin, or back out.
+    Research data (data/source, data/local, data/archives) is never touched."""
+    st=verify_installed(launcher=False)
+    require(st.get("runtime_profile") in LOW_PROFILES,"UPGRADE_REQUIRES_LOW_MEMORY")
+    database_path=DATA/"web.sqlite3"
+    require(CONF.exists() and database_path.is_file(),"UPGRADE_REQUIRES_CONFIGURED_HOST")
+    require_live_off("UPGRADE_REQUIRES_LIVE_OFF")
+    require(not any(r["state"] in PENDING or held(r) for r in dbrows()),"UPGRADE_QUEUE_OR_HOLD_PRESENT")
+    if a.web_pin==st["web_pin"]:
+        print("ALREADY_AT_PIN")
+        return
+    ci_acceptance(a)
+    source=Path(__file__).resolve().parents[1]
+    require(source!=APP.resolve(),"UPGRADE_SOURCE_MUST_BE_SEPARATE")
+    pin(source,a.web_pin,a.web_tree)
+    proxy=(ETC/"Caddyfile").read_bytes()
+    new_proxy=fence_on(body_limits(proxy))
+    originals={p:p.read_bytes() for p in (STATE,CONF,*(UNIT_DIR/n for n in UNITS))}
+    requirements={req:(APP/req).read_bytes() for _,req in REQUIREMENTS}
+    confirm("UPGRADE-INSTALLATION")
+
+    keep=ROOT/"backups"/("upgrade-"+time.strftime("%Y%m%dT%H%M%SZ",time.gmtime())+"-"+secrets.token_hex(4))
+    history=REPORT/"history"/st["web_pin"]
+    moved=[];undo=[]
+
+    def restore(path,mode,group="root"):
+        write(path,originals[path],mode=mode,group=group,replace=True)
+    def restore_units():
+        for name in UNITS:
+            restore(UNIT_DIR/name,0o644)
+        run("systemctl","daemon-reload")
+    def restore_database():
+        # The half-migrated files are kept beside the backup, not deleted.
+        for suffix in ("","-wal","-shm","-journal"):
+            path=DATA/("web.sqlite3"+suffix)
+            if path.exists():
+                shutil.move(path,keep/("failed-web.sqlite3"+suffix))
+        write(database_path,(keep/"web.sqlite3").read_bytes(),mode=0o600,owner="ytr",group="ytr")
+    def restore_reports():
+        for path,dest in moved:
+            dest.replace(path)
+
+    mask=os.umask(0o022)  # ytr must be able to read the new code.
+    try:
+        run("systemctl","stop",*UNITS)
+        keep.parent.mkdir(mode=0o700,exist_ok=True)
+        keep.mkdir(mode=0o700)
+        # Same rule as --backup: /etc/ytr/credentials is never copied.
+        for path,data in originals.items():
+            write(keep/path.name,data)
+        write(keep/"Caddyfile",proxy)
+        for name,data in requirements.items():
+            write(keep/name,data)
+        with database() as current, contextlib.closing(sqlite3.connect(keep/"web.sqlite3")) as copy:
+            current.backup(copy)
+        os.chmod(keep/"web.sqlite3",0o600)
+
+        undo.append(("CHECKOUT",lambda: checkout(st["web_pin"],st["web_tree"])))
+        run("git","-C",APP,"fetch","--no-tags",source,"HEAD",timeout=300)
+        checkout(a.web_pin,a.web_tree)
+        changed=[(n,r) for n,r in REQUIREMENTS if (APP/r).read_bytes()!=requirements[r]]
+        if changed:
+            undo.append(("PACKAGES",lambda: [install_packages(n,keep/r) for n,r in changed]))
+            for name,req in changed:
+                install_packages(name,APP/req)
+        undo.append(("UNITS",restore_units))
+        for name in UNITS:
+            write(UNIT_DIR/name,(APP/"scripts"/name).read_bytes(),mode=0o644,replace=True)
+        run("systemctl","daemon-reload")
+        undo.append(("DATABASE",restore_database))
+        migrated=user(WEB,"-B","-m","ytresearch.web.db",database_path,capture=True,timeout=1800).stdout
+        require(json.loads(migrated.strip().splitlines()[-1])["to"]==2,"DB_MIGRATION_UNVERIFIED")
+        undo.append(("CONFIG",lambda: restore(CONF,0o640,"ytr")))
+        set_cfg({"runtime_profile":"low_memory_v2","engine_pin":a.web_pin,"engine_tree":a.web_tree,
+                 "source_limit_mib":cfg().get("source_limit_mib",1024),"live_enabled":False})
+        undo.append(("STATE",lambda: restore(STATE,0o600)))
+        save(STATE,dict(st,web_pin=a.web_pin,web_tree=a.web_tree,ci_run=a.ci_run,
+                        runtime_profile="low_memory_v2",upgraded_from=st["web_pin"]),replace=True)
+        undo.append(("REPORTS",restore_reports))
+        history.mkdir(mode=0o700,parents=True,exist_ok=True)
+        for path in sorted(p for p in REPORT.iterdir() if p.is_file()):
+            dest=history/path.name
+            if dest.exists():
+                dest=history/(secrets.token_hex(4)+"-"+path.name)
+            path.replace(dest)
+            moved.append((path,dest))
+        undo.append(("PROXY",lambda: install_caddyfile(fence_on(proxy),True)))
+        install_caddyfile(new_proxy,True)
+        live_off()
+    except BaseException as error:
+        failed=[]
+        for name,action in (*reversed(undo),("LIVE_OFF",live_off)):
+            try:
+                action()
+            except Exception:
+                failed.append(name)
+        if failed:
+            run("systemctl","stop",*UNITS,check=False)
+            raise ValueError("UPGRADE_ROLLBACK_FAILED:"+"-".join(failed)+":"+keep.name.upper())
+        if not isinstance(error,Exception):
+            raise
+        cause=str(error) if isinstance(error,ValueError) else ""
+        if not re.fullmatch(r"[A-Z0-9_:-]+",cause):
+            cause=type(error).__name__.upper()
+        raise ValueError("UPGRADE_ROLLED_BACK:"+cause) from error
+    finally:
+        os.umask(mask)
+    print("UPGRADED_LIVE_OFF; run --measure and --verify before activation")
+
 AUTH_DIR=ETC/"credentials"
 AUTH_DROP=Path("/etc/systemd/system/ytr-web-worker.service.d/80-ytr-youtube-auth.conf")
 AUTH_TEXT="[Service]\nLoadCredential=ytr-youtube-cookies:/etc/ytr/credentials/youtube.cookies\n"
@@ -1008,7 +1131,7 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     mode=p.add_mutually_exclusive_group()
     for name in ("plan","install","login","configure-domain","verify","activate","accept","status","resume","backup",
-                 "deactivate","services-stop","services-start","readiness",
+                 "deactivate","services-stop","services-start","readiness","upgrade",
                  "youtube-auth-init","youtube-auth-register","youtube-auth-rotate","youtube-auth-revoke"):
         mode.add_argument("--"+name,dest="mode",action="store_const",const=name)
     p.set_defaults(mode="plan")
@@ -1064,6 +1187,7 @@ def main(argv=None):
         elif a.mode=="deactivate": deactivate(a)
         elif a.mode=="services-stop": services_stop()
         elif a.mode=="services-start": services_start()
+        elif a.mode=="upgrade": upgrade(a)
         elif a.mode.startswith("youtube-auth-"): credential_admin(a.mode.removeprefix("youtube-auth-"))
 
 if __name__=="__main__":
