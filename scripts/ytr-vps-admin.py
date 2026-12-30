@@ -1,6 +1,7 @@
 """Owner-operated fresh Ubuntu VPS installation. No live provider prompt here."""
 import argparse
 import base64
+import contextlib
 import fcntl
 import getpass
 import hashlib
@@ -55,6 +56,12 @@ UNITS=("ytr-web.socket","ytr-web.service","ytr-web-worker.service","ytr-caddy.se
 HEX=re.compile(r"[0-9a-f]{40}\Z")
 VID=re.compile(r"[A-Za-z0-9_-]{11}\Z")
 PENDING=("QUEUED_PREPARE","PREPARING","WAITING_APPROVAL","QUEUED_RUN","RUNNING_AGY","EXPORTING","PACKAGING")
+ACTIVE=("PREPARING","RUNNING_AGY","EXPORTING","PACKAGING")
+LOW_PROFILES=("low_memory_v1","low_memory_v2")
+WORKER="ytr-web-worker.service"
+# Same floor as Engine.low_resource_guard.
+MEMORY_FLOOR=256*1024**2
+SWAP_FLOOR=1024**3
 
 def require(condition, code):
     if not condition:
@@ -294,7 +301,7 @@ def service(name):
 def verify_installed():
     st=json.loads(STATE.read_text())
     pin(APP,st["web_pin"],st["web_tree"])
-    low=st.get("runtime_profile","standard")=="low_memory_v1"
+    low=st.get("runtime_profile","standard") in LOW_PROFILES
     pin(ENGINE,st["web_pin"] if low else PIN,st["web_tree"] if low else TREE)
     if low:
         engine_index()
@@ -424,8 +431,8 @@ def login(a):
                       paid_credits_off_verified=False,exclusive_account_verified=False,
                       quota_group="",max_attempts=1,max_duration_s=300,queue_limit=1,
                       acceptance_video_id="")
-        if st.get("runtime_profile")=="low_memory_v1":
-            settings.update(runtime_profile="low_memory_v1",media_retention="export_only",
+        if st.get("runtime_profile") in LOW_PROFILES:
+            settings.update(runtime_profile=st["runtime_profile"],media_retention="export_only",
                             engine_pin=st["web_pin"],engine_tree=st["web_tree"])
         write(CONF,"\n".join(k+" = "+json.dumps(v) for k,v in settings.items())+"\n",
               mode=0o640,group="ytr")
@@ -609,14 +616,75 @@ with worker_lock(c.data):
          "live_execution_authorized":False},replace=(REPORT/"preflight.json").exists())
     print("NO_INFERENCE_PREFLIGHT_VERIFIED; separate activation required")
 
+def database():
+    """Read-only connection that is closed on exit."""
+    return contextlib.closing(sqlite3.connect((DATA/"web.sqlite3").resolve().as_uri()+"?mode=ro",uri=True))
+
 def dbrows():
-    with sqlite3.connect("file:"+str(DATA/"web.sqlite3")+"?mode=ro",uri=True) as c:
+    with database() as c:
         c.row_factory=sqlite3.Row
         return [dict(r) for r in c.execute("SELECT * FROM jobs")]
 
+def held(row):
+    """Queue-wide hold: the v2 flag, or the version 1 error conditions."""
+    if "hold" in row:
+        return bool(row["hold"])
+    return row["state"]=="REVIEW_REQUIRED" and (row["error"]=="INTERRUPTED_NO_REPLAY" or
+           (row["error"]=="OPERATION_STOPPED_NO_RETRY" and row["attempts"]>0))
+
+def live_off():
+    """Converge on Live OFF: Worker stopped, live_enabled=false, fence on,
+    Web and Caddy running. Every step is tried; any failure closes ingress."""
+    failed=[]
+    def step(name,action):
+        try:
+            action()
+        except Exception:
+            failed.append(name)
+    def stop_worker():
+        run("systemctl","disable","--now",WORKER)
+        require(not service(WORKER),"WORKER_STILL_RUNNING")
+    step("WORKER",stop_worker)
+    step("CONFIG",lambda: set_cfg({"live_enabled":False}))
+    # Web restarts so it reads the new configuration; Caddy requires the socket.
+    step("SERVICES",lambda: run("systemctl","stop","ytr-web.service","ytr-web.socket"))
+    step("WEB",lambda: run("systemctl","start","ytr-web.socket"))
+    step("FENCE",lambda: apply_fence(True))
+    if failed:
+        run("systemctl","stop","ytr-caddy.service","ytr-web.service","ytr-web.socket",check=False)
+        raise ValueError("LIVE_OFF_RECOVERY_FAILED:"+"-".join(failed))
+
+def deactivate(a):
+    require(STATE.exists() and CONF.exists(),"NOT_INSTALLED")
+    try:
+        busy=(DATA/"web.sqlite3").exists() and any(r["state"] in ACTIVE for r in dbrows())
+    except sqlite3.Error:
+        busy=True
+    if busy:
+        require(a.interrupt_active,"ACTIVE_JOB_PRESENT")
+        confirm("INTERRUPT-ACTIVE-JOB")
+    live_off()
+    print("LIVE_OFF; Worker disabled, ingress is GET/HEAD only")
+
+def require_live_off(code):
+    require(CONF.exists() and not cfg()["live_enabled"] and not service(WORKER),code)
+
+def services_stop():
+    """Stop every YTR unit, for example before credential registration."""
+    require_live_off("SERVICES_STOP_REQUIRES_LIVE_OFF")
+    run("systemctl","stop",*UNITS)
+    print("YTR_UNITS_STOPPED")
+
+def services_start():
+    verify_installed()
+    require_live_off("SERVICES_START_REQUIRES_LIVE_OFF")
+    run("systemctl","start","ytr-web.socket")
+    apply_fence(True)
+    print("WEB_AND_PROXY_STARTED_LIVE_OFF; ingress is GET/HEAD only")
+
 def activate(a):
     st=verify_installed()
-    require(not cfg()["live_enabled"] and not service("ytr-web-worker.service"),"LIVE_ALREADY_ENABLED")
+    require(not cfg()["live_enabled"] and not service(WORKER),"LIVE_ALREADY_ENABLED")
     require(not (AUTH_DIR/"operation.pending").exists() and not (AUTH_DIR/"operation.pending").is_symlink(),
             "AUTH_OPERATION_REVIEW_REQUIRED")
     if cfg().get("youtube_auth_mode")=="owner_cookie":
@@ -628,17 +696,20 @@ def activate(a):
     pre=json.loads((REPORT/"preflight.json").read_text())
     require(pre["web_pin"]==st["web_pin"] and pre["web_tree"]==st["web_tree"] and
             pre["domain"]==st["domain"],"PREFLIGHT_CHANGED")
-    if st.get("runtime_profile")=="low_memory_v1":
+    profile=st.get("runtime_profile","standard")
+    low=profile in LOW_PROFILES
+    if low:
         require(pre.get("low_memory_offline_attested") is True,"LOW_MEMORY_PREFLIGHT_REQUIRED")
         r=target(True)
-        # Same floor as Engine.low_resource_guard; check it before the one-time
-        # slot is issued, not after the Worker has consumed the video identity.
-        require(r["available_bytes"]>=256*1024**2 and r["swap_free_bytes"]>=1024**3,
+        # Check before the one-time slot is issued, not after the Worker has
+        # consumed the video identity.
+        require(r["available_bytes"]>=MEMORY_FLOOR and r["swap_free_bytes"]>=SWAP_FLOOR,
                 "LOW_MEMORY_HEADROOM_BLOCKED")
     require(service("ytr-caddy.service") and service("ytr-web.socket"),"PROXY_NOT_RUNNING")
-    require(not any(r["state"] in PENDING or
-            (r["state"]=="REVIEW_REQUIRED" and (r["error"]=="INTERRUPTED_NO_REPLAY" or
-             (r["error"]=="OPERATION_STOPPED_NO_RETRY" and r["attempts"]>0))) for r in dbrows()),"QUEUE_OR_HOLD_PRESENT")
+    require(not any(r["state"] in PENDING or held(r) for r in dbrows()),"QUEUE_OR_HOLD_PRESENT")
+    chunks=1 if a.production else a.max_chunks
+    require(1<=chunks<=6,"INVALID_MAX_CHUNKS")
+    require(chunks==1 or profile=="low_memory_v2","MAX_CHUNKS_REQUIRES_LOW_MEMORY_V2")
     q=quota()
     require(a.quota_group and {r["window"] for r in q["buckets"] if r["group"]==a.quota_group
             and r["remaining_fraction"]>0 and r["reset_time"]}=={"weekly","5h"},"QUOTA_GROUP_NOT_READY")
@@ -648,30 +719,46 @@ def activate(a):
         require(accepted["web_pin"]==st["web_pin"] and accepted["operational_acceptance"],"OPERATION_ACCEPTANCE_REQUIRED")
         confirm("ENABLE-NORMAL-OWNER-OPERATION")
         values=dict(acceptance_video_id="",max_attempts=6,max_duration_s=1800,queue_limit=10)
-        if st.get("runtime_profile")=="low_memory_v1":
+        if profile=="low_memory_v1":
             values.update(max_attempts=1,max_duration_s=300,queue_limit=1)
+        elif profile=="low_memory_v2":
+            values["source_limit_mib"]=1024
     else:
         require(a.video_id and VID.fullmatch(a.video_id) and not any(r["video_id"]==a.video_id for r in dbrows()),"NEW_ACCEPTANCE_VIDEO_REQUIRED")
         require(not (REPORT/"activation.json").exists(),"ACCEPTANCE_SLOT_ALREADY_ISSUED")
         confirm("ENABLE-ONE-ACCEPTANCE-VIDEO")
-        save(REPORT/"activation.json",{"web_pin":st["web_pin"],"video_id":a.video_id,
-             "max_program_attempts":1,"separate_web_approval_required":True})
-        values=dict(acceptance_video_id=a.video_id,max_attempts=1,max_duration_s=300,queue_limit=1)
-    # Stop the ingress and socket before final queue check; no pre-activation
-    # requests can race the single-video acceptance limit.
-    run("systemctl","stop","ytr-caddy.service","ytr-web.service","ytr-web.socket")
-    require(not any(r["state"] in PENDING for r in dbrows()),"QUEUE_CHANGED_BEFORE_ACTIVATION")
-    set_cfg(dict(values,live_enabled=True,gate0_accepted=True,paid_credits_off_verified=True,
-                 exclusive_account_verified=True,quota_group=a.quota_group))
-    run("systemctl","start","ytr-web.socket","ytr-caddy.service")
-    run("systemctl","enable","--now","ytr-web-worker.service")
-    if st.get("runtime_profile")=="low_memory_v1" and not a.production:
-        invocation=run("systemctl","show","-p","InvocationID","--value",
-                       "ytr-web-worker.service",capture=True).stdout.strip()
-        require(re.fullmatch(r"[0-9a-f]{32}",invocation) and invocation!="0"*32,
-                "WORKER_INVOCATION_UNAVAILABLE")
-        save(REPORT/"activation-runtime.json",{"invocation_id":invocation,
-             "memory_observation":memory_sample(),"resources":resources()})
+        values=dict(acceptance_video_id=a.video_id,max_attempts=chunks,max_duration_s=300*chunks,queue_limit=1)
+    issued=[]
+    try:
+        if not a.production:
+            save(REPORT/"activation.json",{"web_pin":st["web_pin"],"video_id":a.video_id,
+                 "max_program_attempts":chunks,"separate_web_approval_required":True})
+            issued.append(REPORT/"activation.json")
+        # Stop the ingress and socket before final queue check; no
+        # pre-activation requests can race the single-video acceptance limit.
+        run("systemctl","stop","ytr-caddy.service","ytr-web.service","ytr-web.socket")
+        require(not any(r["state"] in PENDING for r in dbrows()),"QUEUE_CHANGED_BEFORE_ACTIVATION")
+        set_cfg(dict(values,live_enabled=True,gate0_accepted=True,paid_credits_off_verified=True,
+                     exclusive_account_verified=True,quota_group=a.quota_group))
+        run("systemctl","start","ytr-web.socket")
+        run("systemctl","enable","--now",WORKER)
+        if low and not a.production:
+            invocation=run("systemctl","show","-p","InvocationID","--value",
+                           WORKER,capture=True).stdout.strip()
+            require(re.fullmatch(r"[0-9a-f]{32}",invocation) and invocation!="0"*32,
+                    "WORKER_INVOCATION_UNAVAILABLE")
+            save(REPORT/"activation-runtime.json",{"invocation_id":invocation,
+                 "memory_observation":memory_sample(),"resources":resources()},replace=True)
+            issued.append(REPORT/"activation-runtime.json")
+        # Last step: only now does the ingress accept mutations.
+        apply_fence(False)
+    except BaseException:
+        live_off()
+        # No submission happened, so keep the records but free the single slot.
+        if issued and not any(r["video_id"]==a.video_id for r in dbrows()):
+            for path in issued:
+                path.replace(path.with_name("failed-"+secrets.token_hex(8)+"-"+path.name))
+        raise
     print("WORKER_ENABLED; submit only authorized URL and approve exact prepared plan in Web")
 
 def accept():
@@ -679,9 +766,12 @@ def accept():
     slot=json.loads((REPORT/"activation.json").read_text())
     require(cfg()["acceptance_video_id"]==slot["video_id"],"ACCEPTANCE_SLOT_CHANGED")
     rows=[r for r in dbrows() if r["video_id"]==slot["video_id"]]
-    require(len(rows)==1 and rows[0]["state"]=="REVIEW_REQUIRED" and rows[0]["attempts"]==1
-            and rows[0]["frames"]==1 and rows[0]["result"],"BOUNDED_RESULT_NOT_READY")
+    require(len(rows)==1 and rows[0]["state"]=="REVIEW_REQUIRED" and rows[0]["result"]
+            and not held(rows[0]),"BOUNDED_RESULT_NOT_READY")
     j=rows[0];result=json.loads(j["result"])
+    planned=len(json.loads(j["plan"] or "{}").get("indices",[]))
+    require(1<=planned<=slot["max_program_attempts"] and j["attempts"]==planned
+            and j["frames"]==planned,"BOUNDED_RESULT_NOT_READY")
     require(result["export"]["integrity_verified"] and result["usage"]["before"] and
             result["usage"]["after"],"ACCEPTANCE_EVIDENCE_INCOMPLETE")
     headers=auth()
@@ -694,7 +784,7 @@ def accept():
         while block:=response.read(1024*1024): h.update(block);n+=len(block)
         require(h.hexdigest()==result["export"]["zip_sha256"] and n==result["export"]["size_bytes"],"DOWNLOAD_HASH_CHANGED")
     finally: conn.close()
-    low=st.get("runtime_profile")=="low_memory_v1"
+    low=st.get("runtime_profile") in LOW_PROFILES
     memory=None
     if low:
         # Wait for the worker's retirement receipt, not just DB completion.
@@ -714,12 +804,9 @@ def accept():
         require(activation["invocation_id"]==invocation,"WORKER_RESTARTED_DURING_ACCEPTANCE")
         confirm("LOW-MEMORY-PEAK-SWAP-QUALITY-AND-RETIREMENT-REVIEWED")
     confirm("OWNER-REVIEWED-ALL-15-AC-AND-EXTERNAL-DOWNLOAD")
-    run("systemctl","disable","--now","ytr-web-worker.service")
-    run("systemctl","stop","ytr-caddy.service","ytr-web.service","ytr-web.socket")
-    set_cfg({"live_enabled":False})
-    run("systemctl","start","ytr-web.socket","ytr-caddy.service")
+    live_off()
     save(REPORT/"operation.json",{"schema":"ytr_vps_operation_v1","web_pin":st["web_pin"],
-         "video_id":slot["video_id"],"program_attempts":1,"operational_acceptance":True,
+         "video_id":slot["video_id"],"program_attempts":planned,"operational_acceptance":True,
          "zip_sha256":result["export"]["zip_sha256"],"actual_accuracy_verified":False,
          "owner_attestation":True,"low_memory_owner_attestation":low,
          "memory_observation":memory,"live_execution_authorized":False})
@@ -745,7 +832,7 @@ AUTH_TEXT="[Service]\nLoadCredential=ytr-youtube-cookies:/etc/ytr/credentials/yo
 
 def credential_admin(action):
     st=verify_installed()
-    require(st.get("runtime_profile")=="low_memory_v1" and CONF.exists()
+    require(st.get("runtime_profile") in LOW_PROFILES and CONF.exists()
             and not cfg()["live_enabled"],"AUTH_REQUIRES_LOW_MEMORY_LIVE_OFF")
     # No activation, stop, restart, requeue or provider call is performed
     # here. The owner must separately close admission and stop units.
@@ -754,10 +841,7 @@ def credential_admin(action):
         state=run("systemctl","show","-p","ActiveState","--value",name,capture=True).stdout.strip()
         require(state=="inactive","AUTH_REQUIRES_ALL_YTR_UNITS_STOPPED")
     for row in dbrows():
-        require(row["state"] in ("BLOCKED","CANCELLED","REVIEW_REQUIRED")
-                and not (row["state"]=="REVIEW_REQUIRED" and
-                    (row["error"]=="INTERRUPTED_NO_REPLAY" or
-                     (row["error"]=="OPERATION_STOPPED_NO_RETRY" and row["attempts"]>0))),
+        require(row["state"] in ("BLOCKED","CANCELLED","REVIEW_REQUIRED") and not held(row),
                 "AUTH_QUEUE_OR_UNCERTAIN_HOLD")
     # Load stdlib-only file lifecycle from the verified APP.
     sys.path.insert(0,str(APP))
@@ -807,6 +891,7 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     mode=p.add_mutually_exclusive_group()
     for name in ("plan","install","login","configure-domain","verify","activate","accept","status","resume","backup",
+                 "deactivate","services-stop","services-start",
                  "youtube-auth-init","youtube-auth-register","youtube-auth-rotate","youtube-auth-revoke"):
         mode.add_argument("--"+name,dest="mode",action="store_const",const=name)
     p.set_defaults(mode="plan")
@@ -816,6 +901,8 @@ def main(argv=None):
     p.add_argument("--agy-installer-sha");p.add_argument("--deno-installer-sha")
     p.add_argument("--public-ip");p.add_argument("--reuse-job")
     p.add_argument("--quota-group");p.add_argument("--video-id");p.add_argument("--production",action="store_true")
+    p.add_argument("--max-chunks",type=int,default=1,help="acceptance video chunks, 1..6 (low_memory_v2)")
+    p.add_argument("--interrupt-active",action="store_true",help="with --deactivate: stop an active job")
     a=p.parse_args(argv)
     if a.domain: domain(a.domain)
     require(re.fullmatch(r"[A-Za-z0-9_-]{1,64}",a.owner),"INVALID_OWNER")
@@ -826,13 +913,15 @@ def main(argv=None):
         return
     require(os.geteuid()==0,"ROOT_INSTALL_ADMIN_REQUIRED")
     os.environ["PATH"]="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-    low=a.low_memory if a.mode=="install" else (
-        STATE.exists() and json.loads(STATE.read_text()).get("runtime_profile")=="low_memory_v1")
-    target(low)
+    profile=json.loads(STATE.read_text()).get("runtime_profile","standard") if STATE.exists() else "standard"
+    low=a.low_memory if a.mode=="install" else profile in LOW_PROFILES
+    # A resource floor must never block turning things off.
+    if a.mode not in ("deactivate","services-stop"):
+        target(low)
     if a.mode=="status":
         print(json.dumps({"installed":STATE.exists(),"services":{n:service(n) for n in UNITS},
             "preflight_exists":(REPORT/"preflight.json").exists(),"operation_exists":(REPORT/"operation.json").exists(),
-            "runtime_profile":"low_memory_v1" if low else "standard",
+            "runtime_profile":profile,
             "resources":resources(),"worker_memory":memory_sample() if low else None,
             "live_enabled":cfg()["live_enabled"] if CONF.exists() else False},indent=2))
         return
@@ -852,6 +941,9 @@ def main(argv=None):
         elif a.mode=="activate": activate(a)
         elif a.mode=="accept": accept()
         elif a.mode=="backup": backup()
+        elif a.mode=="deactivate": deactivate(a)
+        elif a.mode=="services-stop": services_stop()
+        elif a.mode=="services-start": services_start()
         elif a.mode.startswith("youtube-auth-"): credential_admin(a.mode.removeprefix("youtube-auth-"))
 
 if __name__=="__main__":

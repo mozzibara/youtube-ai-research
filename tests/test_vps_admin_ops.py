@@ -311,5 +311,299 @@ class RealCaddyAdaptTests(unittest.TestCase):
         self.assertIn('"max_size": 64000', document)
 
 
+JOB_COLUMNS = ("id", "video_id", "url", "state", "created_at", "updated_at", "ytr_job_id", "plan",
+               "plan_sha256", "result", "error", "current_chunk", "attempts", "frames")
+V2_COLUMNS = ("source_kind", "source_key", "title", "external_stage", "hold")
+
+
+def make_db(path, rows=(), version=2):
+    columns = JOB_COLUMNS + (V2_COLUMNS if version == 2 else ())
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("CREATE TABLE jobs(" + ",".join(columns) + ")")
+        db.execute("CREATE TABLE usage_snapshots(id INTEGER PRIMARY KEY, job_id, phase, captured_at, normalized_json)")
+        for index, row in enumerate(rows):
+            values = dict(id="job%d" % index, video_id="vid%08d" % index, url="u", state="BLOCKED",
+                          created_at="t", updated_at="t", attempts=0, frames=0)
+            if version == 2:
+                values.update(source_kind="YOUTUBE", external_stage="NONE", hold=0)
+            values.update(row)
+            db.execute("INSERT INTO jobs(%s) VALUES(%s)" % (",".join(values), ",".join("?" * len(values))),
+                       list(values.values()))
+        db.execute("PRAGMA user_version = %d" % version)
+        db.commit()
+
+
+VIDEO = "abcdefghijk"
+QUOTA = {"buckets": [{"group": "g", "window": w, "remaining_fraction": 0.5, "reset_time": "t"}
+                     for w in ("weekly", "5h")]}
+
+
+class InstalledCase(unittest.TestCase):
+    """An installed low-memory host that is Live OFF with the fence on."""
+
+    profile = "low_memory_v2"
+
+    def setUp(self):
+        self.host = host = Host(self)
+        self.confirmed = []
+        self.state = {"schema": "ytr_vps_install_v1", "web_pin": OLD_PIN, "web_tree": OLD_TREE,
+                      "domain": DOMAIN, "owner": "owner", "runtime_profile": self.profile,
+                      "ci_run": "1", "base_web_installed": True}
+        (host.ETC / "installation.json").write_text(json.dumps(self.state))
+        self.config = {"data": str(host.DATA), "engine": str(host.ENGINE), "python": "/srv/py",
+                       "agy": "/srv/agy", "owner": "owner", "origin": "https://" + DOMAIN,
+                       "access_mode": "public_domain", "live_enabled": False, "gate0_accepted": False,
+                       "paid_credits_off_verified": False, "exclusive_account_verified": False,
+                       "quota_group": "", "max_attempts": 1, "max_duration_s": 300, "queue_limit": 1,
+                       "acceptance_video_id": "", "runtime_profile": self.profile,
+                       "media_retention": "export_only", "engine_pin": OLD_PIN, "engine_tree": OLD_TREE}
+        self.write_config(self.config)
+        (host.ETC / "Caddyfile").write_bytes(admin.fence_on(rendered_caddyfile()))
+        (host.ETC / "proxy.env").write_text("YTR_PROXY_SECRET=" + SECRET + "\n")
+        make_db(host.DATA / "web.sqlite3")
+        (host.REPORT / "preflight.json").write_text(json.dumps(dict(
+            self.state, low_memory_offline_attested=True)))
+        host.active.update(("ytr-web.socket", "ytr-web.service", CADDY))
+        roomy = {"available_bytes": 1024**3, "swap_free_bytes": 2 * 1024**3, "disk_free_bytes": 100 * 1024**3}
+        for name, value in (("verify_installed", lambda: json.loads(admin.STATE.read_text())),
+                            ("target", lambda low=False: dict(roomy)), ("resources", lambda: dict(roomy)),
+                            ("quota", lambda: QUOTA), ("confirm", self.confirmed.append),
+                            ("memory_sample", lambda: {})):
+            patcher = patch.object(admin, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.output = io.StringIO()
+        capture = redirect_stdout(self.output)
+        capture.__enter__()
+        self.addCleanup(capture.__exit__, None, None, None)
+
+    def write_config(self, values):
+        (self.host.ETC / "web.toml").write_text(
+            "".join(k + " = " + json.dumps(v) + "\n" for k, v in values.items()))
+
+    def set_rows(self, rows, version=2):
+        (self.host.DATA / "web.sqlite3").unlink()
+        make_db(self.host.DATA / "web.sqlite3", rows, version)
+
+    def caddyfile(self):
+        return (self.host.ETC / "Caddyfile").read_bytes()
+
+    def assert_live_off(self):
+        self.assertFalse(admin.cfg()["live_enabled"])
+        self.assertNotIn(WORKER, self.host.active)
+        self.assertNotIn(WORKER, self.host.enabled)
+        self.assertTrue(admin.fence_state(self.caddyfile()))
+        self.assertIn(CADDY, self.host.active)
+        self.assertIn("ytr-web.socket", self.host.active)
+
+    def args(self, **extra):
+        values = dict(production=False, video_id=VIDEO, quota_group="g", max_chunks=1,
+                      interrupt_active=False)
+        values.update(extra)
+        return SimpleNamespace(**values)
+
+
+class ActivationTests(InstalledCase):
+    def test_acceptance_opens_the_fence_last_with_bounded_chunks(self):
+        admin.activate(self.args(max_chunks=3))
+        c = admin.cfg()
+        self.assertEqual((c["live_enabled"], c["max_attempts"], c["max_duration_s"], c["queue_limit"],
+                          c["acceptance_video_id"]), (True, 3, 900, 1, VIDEO))
+        self.assertFalse(admin.fence_state(self.caddyfile()))
+        self.assertIn(WORKER, self.host.active)
+        lines = [" ".join(x) for x in self.host.calls]
+        worker = next(i for i, line in enumerate(lines) if "enable --now " + WORKER in line)
+        opened = max(i for i, line in enumerate(lines) if "restart " + CADDY in line)
+        self.assertLess(worker, opened)
+        slot = json.loads((self.host.REPORT / "activation.json").read_text())
+        self.assertEqual(slot["max_program_attempts"], 3)
+
+    def test_production_v2_limits(self):
+        (self.host.REPORT / "operation.json").write_text(json.dumps(
+            {"web_pin": OLD_PIN, "operational_acceptance": True}))
+        admin.activate(self.args(production=True, video_id=None))
+        c = admin.cfg()
+        self.assertEqual((c["max_attempts"], c["max_duration_s"], c["queue_limit"], c["source_limit_mib"],
+                          c["acceptance_video_id"]), (6, 1800, 10, 1024, ""))
+
+    def test_max_chunks_bounds_are_checked_before_any_change(self):
+        for chunks in (0, 7):
+            with self.assertRaisesRegex(ValueError, "INVALID_MAX_CHUNKS"):
+                admin.activate(self.args(max_chunks=chunks))
+        self.assertEqual(self.host.ran("systemctl stop"), [])
+        self.assertFalse((self.host.REPORT / "activation.json").exists())
+
+    def test_v1_allows_only_one_chunk(self):
+        self.state["runtime_profile"] = "low_memory_v1"
+        (self.host.ETC / "installation.json").write_text(json.dumps(self.state))
+        with self.assertRaisesRegex(ValueError, "MAX_CHUNKS_REQUIRES_LOW_MEMORY_V2"):
+            admin.activate(self.args(max_chunks=2))
+
+    def test_v2_headroom_floor(self):
+        with patch.object(admin, "target", return_value={"available_bytes": 256 * 1024**2 - 1,
+                                                        "swap_free_bytes": 1024**3}):
+            with self.assertRaisesRegex(ValueError, "LOW_MEMORY_HEADROOM_BLOCKED"):
+                admin.activate(self.args())
+
+    def test_v2_hold_flag_and_legacy_conditions_block(self):
+        cases = [(2, {"state": "REVIEW_REQUIRED", "hold": 1}), (2, {"state": "WAITING_APPROVAL"}),
+                 (1, {"state": "REVIEW_REQUIRED", "error": "INTERRUPTED_NO_REPLAY"}),
+                 (1, {"state": "REVIEW_REQUIRED", "error": "OPERATION_STOPPED_NO_RETRY", "attempts": 1})]
+        for version, row in cases:
+            with self.subTest(row=row):
+                self.set_rows([row], version)
+                with self.assertRaisesRegex(ValueError, "QUEUE_OR_HOLD_PRESENT"):
+                    admin.activate(self.args())
+        # In version 2 the flag decides, not the old error text.
+        self.set_rows([{"state": "REVIEW_REQUIRED", "error": "INTERRUPTED_NO_REPLAY", "hold": 0}])
+        admin.activate(self.args())
+        self.assertTrue(admin.cfg()["live_enabled"])
+
+    def test_any_failed_step_returns_to_live_off(self):
+        for fault, code in (("stop ytr-caddy", "COMMAND_FAILED:systemctl"),
+                            ("start ytr-web.socket", "COMMAND_FAILED:systemctl"),
+                            ("enable --now " + WORKER, "COMMAND_FAILED:systemctl"),
+                            ("show -p InvocationID", "COMMAND_FAILED:systemctl"),
+                            ("caddy validate", "COMMAND_FAILED:runuser"),
+                            ("restart " + CADDY, "COMMAND_FAILED:systemctl")):
+            with self.subTest(fault=fault):
+                self.host.fail(fault)
+                with self.assertRaisesRegex(ValueError, code):
+                    admin.activate(self.args())
+                self.assert_live_off()
+                # No submission was possible, so the single slot is released.
+                self.assertFalse((self.host.REPORT / "activation.json").exists())
+                self.assertFalse((self.host.REPORT / "activation-runtime.json").exists()
+                                 and fault == "start ytr-web.socket")
+                (self.host.REPORT / "activation-runtime.json").unlink(missing_ok=True)
+
+    def test_failed_config_write_and_interrupt_return_to_live_off(self):
+        real = admin.set_cfg
+        for error in (OSError("disk"), KeyboardInterrupt()):
+            with self.subTest(error=type(error).__name__):
+                calls = []
+
+                def flaky(values):
+                    calls.append(values)
+                    if len(calls) == 1:
+                        real(values)
+                        raise error
+                    real(values)
+
+                with patch.object(admin, "set_cfg", flaky), self.assertRaises(type(error)):
+                    admin.activate(self.args())
+                self.assert_live_off()
+
+    def test_unrecoverable_fence_closes_ingress_and_is_reported_separately(self):
+        self.host.fail("restart " + CADDY, times=99)
+        with self.assertRaisesRegex(ValueError, "^LIVE_OFF_RECOVERY_FAILED:FENCE$"):
+            admin.activate(self.args())
+        self.assertFalse(admin.cfg()["live_enabled"])
+        self.assertNotIn(WORKER, self.host.active)
+        self.assertNotIn(CADDY, self.host.active)
+        self.assertNotIn("ytr-web.socket", self.host.active)
+
+    def test_unstoppable_worker_is_reported_separately(self):
+        self.host.fail("show -p InvocationID")
+        self.host.fail("disable --now " + WORKER, times=99)
+        with self.assertRaisesRegex(ValueError, "^LIVE_OFF_RECOVERY_FAILED:WORKER"):
+            admin.activate(self.args())
+        self.assertFalse(admin.cfg()["live_enabled"])
+        self.assertNotIn(CADDY, self.host.active)
+
+
+class DeactivateAndServiceTests(InstalledCase):
+    def go_live(self):
+        admin.activate(self.args())
+        self.assertTrue(admin.cfg()["live_enabled"])
+
+    def test_deactivate(self):
+        self.go_live()
+        admin.deactivate(self.args())
+        self.assert_live_off()
+        self.assertNotIn("INTERRUPT-ACTIVE-JOB", self.confirmed)
+
+    def test_deactivate_refuses_active_job_without_flag_and_phrase(self):
+        self.go_live()
+        self.set_rows([{"state": "RUNNING_AGY", "attempts": 1}])
+        with self.assertRaisesRegex(ValueError, "ACTIVE_JOB_PRESENT"):
+            admin.deactivate(self.args())
+        self.assertIn(WORKER, self.host.active)
+        with patch.object(admin, "confirm", side_effect=ValueError("OWNER_CANCELLED")):
+            with self.assertRaisesRegex(ValueError, "OWNER_CANCELLED"):
+                admin.deactivate(self.args(interrupt_active=True))
+        self.assertIn(WORKER, self.host.active)
+        admin.deactivate(self.args(interrupt_active=True))
+        self.assertIn("INTERRUPT-ACTIVE-JOB", self.confirmed)
+        self.assert_live_off()
+
+    def test_services_stop_and_start(self):
+        admin.services_stop()
+        self.assertEqual(self.host.active, set())
+        (self.host.ETC / "Caddyfile").write_bytes(rendered_caddyfile())
+        admin.services_start()
+        self.assert_live_off()
+
+    def test_services_refuse_while_live(self):
+        self.go_live()
+        for function in (admin.services_stop, admin.services_start):
+            with self.assertRaisesRegex(ValueError, "REQUIRES_LIVE_OFF"):
+                function()
+        self.assertIn(WORKER, self.host.active)
+
+    def test_credential_admin_accepts_v2(self):
+        self.set_rows([{"state": "REVIEW_REQUIRED", "hold": 1}])
+        admin.services_stop()
+        with self.assertRaisesRegex(ValueError, "AUTH_QUEUE_OR_UNCERTAIN_HOLD"):
+            admin.credential_admin("init")
+
+
+class AcceptTests(InstalledCase):
+    ZIP = b"zip-bytes"
+
+    def prepare(self, chunks=3, attempts=3, frames=3):
+        admin.activate(self.args(max_chunks=3))
+        export = {"integrity_verified": True, "zip_sha256": hashlib.sha256(self.ZIP).hexdigest(),
+                  "size_bytes": len(self.ZIP)}
+        self.result = {"export": export, "usage": {"before": {"a": 1}, "after": {"a": 1}}}
+        self.set_rows([{"video_id": VIDEO, "state": "REVIEW_REQUIRED", "attempts": attempts, "frames": frames,
+                        "ytr_job_id": "f" * 64, "plan": json.dumps({"indices": list(range(chunks))}),
+                        "result": json.dumps(self.result)}])
+        work = self.host.DATA / "local/av-manual" / ("f" * 64)
+        work.mkdir(parents=True)
+        (work / "retention-result.json").write_text('{"status": "MEDIA_RETIRED_EXPORT_PRESERVED"}')
+        sample = {WORKER: {"memory.events": "oom 0\noom_kill 0", "memory.peak": "1", "memory.swap.current": "0"}}
+        response = Mock(status=200)
+        response.read.side_effect = [self.ZIP, b""]
+        for name, value in (("auth", lambda: {}), ("memory_sample", lambda: sample),
+                            ("request", lambda *a, **k: json.dumps(self.result).encode()),
+                            ("https", lambda *a, **k: (Mock(), response))):
+            patcher = patch.object(admin, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_planned_chunk_count_is_accepted_and_ends_live_off(self):
+        self.prepare()
+        admin.accept()
+        self.assert_live_off()
+        operation = json.loads((self.host.REPORT / "operation.json").read_text())
+        self.assertEqual(operation["program_attempts"], 3)
+
+    def test_counts_must_equal_the_plan(self):
+        for attempts, frames in ((2, 3), (3, 2), (4, 4)):
+            with self.subTest(attempts=attempts, frames=frames):
+                self.host.REPORT.joinpath("activation.json").unlink(missing_ok=True)
+                self.host.REPORT.joinpath("activation-runtime.json").unlink(missing_ok=True)
+                self.write_config(self.config)
+                (self.host.ETC / "Caddyfile").write_bytes(admin.fence_on(rendered_caddyfile()))
+                self.host.active.discard(WORKER)
+                shutil.rmtree(self.host.DATA / "local", ignore_errors=True)
+                self.set_rows([])
+                self.prepare(attempts=attempts, frames=frames)
+                with self.assertRaisesRegex(ValueError, "BOUNDED_RESULT_NOT_READY"):
+                    admin.accept()
+                self.assertFalse((self.host.REPORT / "operation.json").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
