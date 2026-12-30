@@ -13415,3 +13415,40 @@ Return RESULT, SHA256, JSON and exit. One read-only diagnosis
 requested, no auto retry or further synthetic tests.
 CI502 stays frozen; W03-D/E/F PLAN_BLOCKED_REVIEW_REQUIRED;
 actual transition not authorized. W04/Main/release remain HOLD.
+
+#### W03-D/E/F plan diagnostic result: historical Worker binding drift
+
+Owner returned read-only diagnostic output at 2026-12-30 KST.
+Launcher /tmp/ytr-w03-def-diag.W5zvXFu3, source digest/syntax PASS,
+exit 2. Report /tmp/ytr-w03-def-plan-diagnostic-30rdqr4p.json,
+1273 bytes independently reconstructed from returned JSON;
+SHA-256 d5593e51c4a3cef7d56d3cbe88862d630d967bd29d0fc9e9bcc1cfeabe08c405
+matches. Original helper main line 233 -> preflight line 153 ->
+V1 probe snapshot line 70 -> run line 33 -> need line 20;
+COMMAND_FAILED due to A diagnostic non-success. Fresh A report
+/tmp/ytr-v2-w03-a-20261230T001108_748598Z.json, reported SHA-256
+abefdb4dd8ec38384e0b1d38764e66ce595f01de3f1388a89b20ae6760c68112,
+not independently retrieved. PARTIAL_OR_DRIFT_REVIEW_REQUIRED;
+failed_checks exactly historical_worker_identity_match and
+historical_w08_binding, unstable=[], errors=[] (15/17 checks and
+5/5 stability according to fixed A schema). No D/E/F entered.
+
+Exact A source lines 247/249 reviewed. Historical identity requires
+PID 14651, InvocationID 66c0ef54ebc546c38438706390ace207, NRestarts 0.
+Historical W08 binding additionally requires current invocation
+matching activation-runtime record and all original static bindings
+and evidence hashes. Likely service identity change explains both;
+actual PID/invocation/restart cause and individual W08 predicates
+not yet established. No evidence in returned summary of product,
+DB, ledger, export, pinned protected-file or provider-child check
+failure. Fresh A failed before cross-time v.parity could execute;
+do not infer complete historical parity. Obtain only sanitized
+fields/differences from existing digest-pinned A report and accepted
+historical report; no new A full scan required for diagnosis.
+If exclusively dynamic Worker identity/binding drift, design
+transition-specific narrow rebaseline preserving all historical
+bytes and exact other checks, including fresh idle/current identity
+and within-run stability. No retroactive change to historical A,
+W08 activation or activation-runtime. No reactivation or transfer
+of old slot. No product/ops source change in this record; actual
+transition blocked pending evidence and scoped correction.
