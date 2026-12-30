@@ -605,5 +605,82 @@ class AcceptTests(InstalledCase):
                 self.assertFalse((self.host.REPORT / "operation.json").exists())
 
 
+class ReadinessTests(InstalledCase):
+    OWNER_ITEMS = ("usage_current", "paid_credits_off", "exclusive_account", "agy_login", "youtube_access")
+
+    def setUp(self):
+        super().setUp()
+        for name in ("quota", "confirm", "set_cfg", "apply_fence"):
+            patcher = patch.object(admin, name, side_effect=AssertionError(name))
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def report(self):
+        self.output.seek(0)
+        self.output.truncate()
+        admin.readiness()
+        return json.loads(self.output.getvalue())
+
+    def tree(self):
+        return {str(p): p.read_bytes() for p in self.host.top.rglob("*") if p.is_file()}
+
+    def test_healthy_host_is_reported_read_only(self):
+        with closing(sqlite3.connect(self.host.DATA / "web.sqlite3")) as db:
+            db.execute("INSERT INTO usage_snapshots(job_id,phase,captured_at,normalized_json) "
+                       "VALUES('j','before','2026-12-30T01:02:03Z','{}')")
+            db.commit()
+        before = self.tree()
+        report = self.report()
+        checks = report["checks"]
+        for name in self.OWNER_ITEMS:
+            self.assertEqual(checks.pop(name), "UNVERIFIED", name)
+        self.assertEqual(checks, dict.fromkeys(
+            ("pin_tree", "live_off", "worker_stopped", "services", "fence", "db_integrity", "db_version",
+             "queue", "disk", "memory", "credentials", "preflight"), "PASS"))
+        self.assertEqual(report["observed"]["last_usage_observation"], "2026-12-30T01:02:03Z")
+        self.assertEqual(report["observed"]["db_user_version"], 2)
+        self.assertEqual(self.tree(), before)
+        self.assertEqual({tuple(c[:2]) for c in self.host.calls}, {("systemctl", "is-active")})
+        self.assertNotIn(SECRET, self.output.getvalue())
+
+    def test_every_failure_is_reported_together(self):
+        self.write_config(dict(self.config, live_enabled=True, youtube_auth_mode="owner_cookie"))
+        (self.host.ETC / "Caddyfile").write_bytes(rendered_caddyfile())
+        self.host.active = {WORKER}
+        self.set_rows([{"state": "REVIEW_REQUIRED", "hold": 1}])
+        (self.host.REPORT / "preflight.json").write_text(json.dumps(dict(self.state, web_pin="0" * 40)))
+        low = {"available_bytes": 256 * 1024**2 - 1, "swap_free_bytes": 1024**3,
+               "disk_free_bytes": 23 * 1024**3 - 1}
+        with patch.object(admin, "resources", return_value=low), \
+                patch.object(admin, "verify_installed", side_effect=ValueError("PIN_OR_TREE_CHANGED")):
+            checks = self.report()["checks"]
+        for name in ("pin_tree", "live_off", "worker_stopped", "services", "fence", "queue", "disk",
+                     "memory", "credentials", "preflight"):
+            self.assertEqual(checks[name], "FAIL", name)
+        self.assertEqual(checks["db_integrity"], "PASS")
+
+    def test_disk_floor_follows_the_source_limit(self):
+        # 20 GiB + 2 * 1024 MiB + 1 GiB
+        with patch.object(admin, "resources", return_value={"disk_free_bytes": 23 * 1024**3}):
+            self.assertEqual(self.report()["checks"]["disk"], "PASS")
+            self.write_config(dict(self.config, source_limit_mib=2048))
+            self.assertEqual(self.report()["checks"]["disk"], "FAIL")
+
+    def test_damaged_host_still_produces_the_whole_report(self):
+        (self.host.ETC / "installation.json").unlink()
+        (self.host.ETC / "web.toml").unlink()
+        (self.host.DATA / "web.sqlite3").write_bytes(b"not a database" * 100)
+        checks = self.report()["checks"]
+        self.assertEqual(len(checks), 17)
+        for name in ("live_off", "db_integrity", "db_version", "queue", "preflight"):
+            self.assertEqual(checks[name], "FAIL", name)
+
+    def test_command_line_skips_the_resource_floor(self):
+        with patch.object(admin.os, "geteuid", return_value=0, create=True), \
+                patch.object(admin, "target", side_effect=AssertionError("target")):
+            admin.main(["--readiness"])
+        self.assertIn("checks", json.loads(self.output.getvalue()))
+
+
 if __name__ == "__main__":
     unittest.main()

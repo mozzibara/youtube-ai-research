@@ -682,6 +682,74 @@ def services_start():
     apply_fence(True)
     print("WEB_AND_PROXY_STARTED_LIVE_OFF; ingress is GET/HEAD only")
 
+def require_preflight(st):
+    """The last preflight belongs to the installed pin."""
+    pre=json.loads((REPORT/"preflight.json").read_text())
+    require(all(pre[k]==st[k] for k in ("web_pin","web_tree","domain")),"PREFLIGHT_CHANGED")
+    if st.get("runtime_profile") in LOW_PROFILES:
+        require(pre.get("low_memory_offline_attested") is True,"LOW_MEMORY_PREFLIGHT_REQUIRED")
+
+def credentials_consistent(c):
+    """Credential file and drop-in match the configured mode; contents are never shown."""
+    pending=AUTH_DIR/"operation.pending"
+    if pending.exists() or pending.is_symlink():
+        return False
+    if c.get("youtube_auth_mode","anonymous")!="owner_cookie":
+        return not AUTH_DROP.exists()
+    sys.path.insert(0,str(APP))
+    from ytresearch.web import credential_files as cf
+    cf.validate_file(AUTH_DIR/"youtube.cookies",uid=0)
+    return AUTH_DROP.read_text()==AUTH_TEXT
+
+def readiness():
+    """Read-only report of every item. No provider or usage request."""
+    checks={};observed={}
+    def check(name,action):
+        try:
+            checks[name]="PASS" if action() else "FAIL"
+        except Exception:
+            # Only the result is printed; exception text may carry paths.
+            checks[name]="FAIL"
+    def state():
+        return json.loads(STATE.read_text())
+    def db_integrity():
+        with database() as db:
+            return [r[0] for r in db.execute("PRAGMA integrity_check")]==["ok"]
+    def db_version():
+        with database() as db:
+            observed["db_user_version"]=version=db.execute("PRAGMA user_version").fetchone()[0]
+        return version==2 if state().get("runtime_profile")=="low_memory_v2" else version in (0,1,2)
+    def disk():
+        c=cfg()
+        limit=c.get("source_limit_mib",1024 if c.get("runtime_profile")=="low_memory_v2" else 512)
+        return resources()["disk_free_bytes"]>=21*1024**3+2*limit*1024**2
+    def memory():
+        r=resources()
+        return r["available_bytes"]>=MEMORY_FLOOR and r["swap_free_bytes"]>=SWAP_FLOOR
+    check("pin_tree",lambda: verify_installed())
+    check("live_off",lambda: cfg()["live_enabled"] is False)
+    check("worker_stopped",lambda: not service(WORKER))
+    check("services",lambda: service("ytr-web.socket") and service("ytr-caddy.service"))
+    check("fence",lambda: fence_state((ETC/"Caddyfile").read_bytes()))
+    check("db_integrity",db_integrity)
+    check("db_version",db_version)
+    check("queue",lambda: not any(r["state"] in PENDING or held(r) for r in dbrows()))
+    check("disk",disk)
+    check("memory",memory)
+    check("credentials",lambda: credentials_consistent(cfg()))
+    check("preflight",lambda: require_preflight(state()) is None)
+    # Only the owner or a provider request can establish these.
+    for name in ("usage_current","paid_credits_off","exclusive_account","agy_login","youtube_access"):
+        checks[name]="UNVERIFIED"
+    try:
+        observed["web_pin"]=state()["web_pin"]
+        with database() as db:
+            row=db.execute("SELECT captured_at FROM usage_snapshots ORDER BY id DESC LIMIT 1").fetchone()
+        observed["last_usage_observation"]=row[0] if row else None
+    except Exception:
+        observed.setdefault("last_usage_observation",None)
+    print(json.dumps({"schema":"ytr_readiness_v1","checks":checks,"observed":observed},indent=2))
+
 def activate(a):
     st=verify_installed()
     require(not cfg()["live_enabled"] and not service(WORKER),"LIVE_ALREADY_ENABLED")
@@ -693,13 +761,10 @@ def activate(a):
         cf.validate_file(AUTH_DIR/"youtube.cookies",uid=0)
         require(AUTH_DROP.is_file() and not AUTH_DROP.is_symlink() and AUTH_DROP.read_text()==AUTH_TEXT,
                 "AUTH_DROPIN_REQUIRED")
-    pre=json.loads((REPORT/"preflight.json").read_text())
-    require(pre["web_pin"]==st["web_pin"] and pre["web_tree"]==st["web_tree"] and
-            pre["domain"]==st["domain"],"PREFLIGHT_CHANGED")
+    require_preflight(st)
     profile=st.get("runtime_profile","standard")
     low=profile in LOW_PROFILES
     if low:
-        require(pre.get("low_memory_offline_attested") is True,"LOW_MEMORY_PREFLIGHT_REQUIRED")
         r=target(True)
         # Check before the one-time slot is issued, not after the Worker has
         # consumed the video identity.
@@ -891,7 +956,7 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     mode=p.add_mutually_exclusive_group()
     for name in ("plan","install","login","configure-domain","verify","activate","accept","status","resume","backup",
-                 "deactivate","services-stop","services-start",
+                 "deactivate","services-stop","services-start","readiness",
                  "youtube-auth-init","youtube-auth-register","youtube-auth-rotate","youtube-auth-revoke"):
         mode.add_argument("--"+name,dest="mode",action="store_const",const=name)
     p.set_defaults(mode="plan")
@@ -913,6 +978,9 @@ def main(argv=None):
         return
     require(os.geteuid()==0,"ROOT_INSTALL_ADMIN_REQUIRED")
     os.environ["PATH"]="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    if a.mode=="readiness":
+        # Reports resource shortfalls instead of stopping on them; takes no lock.
+        readiness();return
     profile=json.loads(STATE.read_text()).get("runtime_profile","standard") if STATE.exists() else "standard"
     low=a.low_memory if a.mode=="install" else profile in LOW_PROFILES
     # A resource floor must never block turning things off.
