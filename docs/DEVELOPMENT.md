@@ -14107,3 +14107,74 @@ inspect state before further actions. Actual acceptance pending;
 no guarantee of real target integration. W04 HOLD; PR43 remains
 open/unmerged; Main and release HOLD. No product or helper code
 change in this approval record.
+
+#### W03 final bounded target acceptance: F Resume V2 completed
+
+Owner returned the single approved F V2 target execution output.
+All six source hashes, original transition manifest, prior F V1
+manifest, before evidence, DB backup, AST checks PASS. Only V2
+downloaded; existing five helpers reused. Ops pin
+7d3fe2fe0766476d87a1fb2e60af0b273f9b52fe.
+Recovery manifest /srv/ytr/runtime-history/w08-closed/f-resume-v2/recovery-manifest.json,
+SHA-256 5a227ee6775244673f98a8ce59a616535bb3c876a05fd3ab67702368597be9d8.
+Assistant reconstructed returned JSON using original jbytes
+contract (2210 bytes) and independently computed matching SHA-256.
+This is returned-content integrity, not independent VPS access
+or signed remote attestation. Exact pinned V2 blob
+7068ee72ea2b322543c9a06d9e0031092e4a7183 re-read through API and Raw,
+contents equal. Manifest schema, candidate pin/tree, all 12 exact
+true F flags and ordered step sequence match source contract.
+F_COMPLETE, V2_W03_F_RESUME_V2_COLLECTED_REVIEW_REQUIRED,
+LAUNCHER_EXIT=0; errors empty.
+
+Prior failed manifests unchanged and bound:
+transition fd073e2faac0009adb4d60675a5b6747286721c7fdbff699784445117672d716;
+F V1 c68a493eb7439050bd4eeedc1e3fa691e78b943b4d1c6301fc0eef11f6cb8420.
+Prior TLS stopped evidence SHA-256
+11083698b6339022f6fbee03162f8f765a3a15bc7b9dce4e5a8a0c4b9eaa7460.
+Before evidence 4d28dd5fbd03c78082865b37566d3ef24b0cc040fc9066a7a312b6928d0bbc0a,
+DB backup cb886a0ff8ebf73ad3b3835e3d7c4d8b157753ce3761b25c604c1adc6b36fa32.
+New readiness stage READY, polls=1, refusals=0,
+listener_missing=0, elapsed_ms=149.335 (gate duration, not entire
+startup or HTTP latency). Web stage ZIP, F10 passed original
+401/health Live OFF/405/history/result/existing ZIP digest checks.
+No preservation differences across nine non-TLS sections;
+original protected/report parity passed. F07 DB physical/logical
+and F08 ledger/exports/research preserved; original code/records,
+configuration, dependencies and index binding checked. F04/F09
+and final observe show Worker inactive/disabled, Socket/Caddy
+active/enabled, Web active, Fail2ban active, Caddy identity stable,
+listener owned and direct backend socket auth denial. No reported
+priority 0..3 unit journal entries within checked interval.
+All returned provider/AGY/Usage/video/credential counters zero,
+live_execution_authorized=false. Counters describe bounded helper
+contract, not independent network monitoring.
+
+TLS attribution maintained: adapted delta 156 bytes, saved 1512,
+semantic equality true. Autosave metadata changed=true; V2
+per-file parity passed for all non-autosave entries.
+After aggregate 16 entries / 7095 regular bytes, metadata-only
+digest ac51b98a48b8dc77d83c16fb4624e810a2a5e2f8d0d4307606fccad51c03eb2e.
+Historical file-level parity remains explicitly unproven.
+New reported evidence hashes:
+after.json and observed.json both
+c395393f7b0d34ba1d8e41e91d8e3ba3f87e83c36b54f63880b1e9867c44afd0;
+tls-stopped.json 3ced9ab5a137cb89536b72cacb70c306d988c275d35c5cdf50dc7a982ee3ed78;
+tls-active.json afa79b5e18b05b240eb4ea207b4db708a977bb175413a3f81e18f1bc3a3738d9.
+Underlying four files not separately retrieved/rehash-verified
+by assistant. No new raw TLS or secret export requested.
+
+W03_FINAL_TARGET_ACCEPTED_BOUNDED: A-C prior bounded acceptance,
+D/E completed, F V2 12/12 accepted on returned evidence.
+Last verified operating state CI502 LIVE OFF, read-only HTTPS
+ingress active, Worker inactive/disabled, historical W08 closed,
+existing research and DB preserved. No further W03 replay, plan,
+synthetic rerun, or repair justified by returned result.
+V2 approved recovery attempt consumed successfully.
+CI502 product and Ops pins unchanged; Main unchanged,
+PR43 open/unmerged. CI521 last observed in progress; no new CI
+acceptance inferred. W04 credential enrollment/live execution
+requires separate approval and updated minimum plan; actual
+YouTube/AGY/Usage still prohibited. W05-W08 new-scope acceptance
+pending, MAIN_MERGE_PROHIBITED and RELEASE_HOLD retained.
+No target action, product or Ops change in this governance update.
