@@ -13852,3 +13852,43 @@ NOT_AUTHORIZED; no actual recovery launcher execution. Next
 separate owner approval may authorize one F-only attempt using
 fixed ops source and existing four original helpers. W04 HOLD,
 Main merge prohibited, Release HOLD.
+
+#### W03-F-RESUME-V1 owner approval: single F-only recovery
+
+Owner explicitly approves one limited F-only actual recovery attempt
+with the fixed Ops commit 829a0a63e0acfa0e112b7b0e2df81aeae3d87dd6,
+tree ccc9c148d3cb37386da4129ba50a23d90cf6f385. Existing D/E completion,
+CI502 Live OFF runtime, W08 history, failed transition manifest,
+before evidence, DB backup and research assets must remain preserved.
+No D/E replay, rollback, reinstallation, data restore, Worker start,
+actual YouTube/AGY/Usage, new credentials, intentional certificate
+issuance, W04 activation, Main merge or release.
+Use only --resume-f-live-off on pinned F helper. TTY phrase
+W03-F-CI502-LIVE-OFF and existing Web password prompt retained.
+One in-mode preflight; no separate full --plan or C6 rerun.
+
+Single PuTTY launcher putty-w03-f-resume-live-off.sh,
+SHA-256 23d1816b9e56bfa931d7c6d06c45e0aea87c999056ba054ceb448c7548e2ca0d.
+Reuse /tmp/ytr-w03-def-rebase.DfdiSrGk, four fixed original
+helpers, download only F helper from immutable Ops commit if absent,
+verify SHA-256 and identity before no-overwrite publication.
+Verify original failed manifest, before evidence and DB backup
+hashes before invocation. Root-owned private directories, AST
+checks, existing f-resume-v1 path blocks. No replacement of a
+mismatching file. Outer and inner Bash syntax checks PASS locally;
+not executed against VPS. Rechecked F source and test SHA-256,
+GitHub API/Raw equality; reran 23 fixture/mock tests PASS
+(0.086s). No actual Caddy/systemd test performed locally.
+Actual F preflight must bind reviewed stopped state, verify saved
+config/delta and all other invariants; otherwise stop before
+starting ingress. Caddy may perform its normal background TLS
+maintenance on start; no explicit certificate issuance requested.
+Only Socket/Caddy enable/start and Web read-only acceptance under
+the original method fence. On failure return code/evidence and
+review; no retry even for preflight failure, no Live ON restoration.
+Actual F01-F12 acceptance pending. Expected success collection
+V2_W03_F_RESUME_COLLECTED_REVIEW_REQUIRED, independent review
+required. Keep original failed manifest intact; new evidence in
+f-resume-v1. No actual VPS actions by assistant; no helper or
+product source changes in this approval record. CI502 frozen,
+Main unchanged, PR43 open/unmerged, W04 HOLD, release HOLD.
