@@ -13991,3 +13991,82 @@ target readiness and F01-F12 remain pending. No new VPS actions
 or actual recovery authorization. Original D/E and both consumed
 attempts preserved. CI502 frozen; Worker inactive/disabled,
 Ingress stopped last verified, Live OFF; W04/Main/release HOLD.
+
+#### W03-F-RESUME-V2 approved readiness correction and offline verification
+
+Owner approves implementation, reviewed TLS baseline correction,
+remaining F contract inspection, offline tests including a real
+delayed listener, and GitHub storage. Actual VPS recovery,
+YouTube/AGY/Usage execution prohibited. No D/E replay or rollback,
+CI502 product/unit changes, credential or certificate operations.
+Both consumed attempts and original evidence remain immutable.
+
+Ops-only commit 7d3fe2fe0766476d87a1fb2e60af0b273f9b52fe,
+tree 773f63450607d223cdfced03b36d8a1bf6562e3c,
+parent 829a0a63e0acfa0e112b7b0e2df81aeae3d87dd6.
+scripts/ytr-v2-w03-f-resume-v2.py: 186 lines, 14299 bytes,
+blob 7068ee72ea2b322543c9a06d9e0031092e4a7183,
+SHA-256 2ec63c993c7be938b86dabe93dbe29ea82bd7f9c6d279f8eecde9420befae0b7.
+scripts/test_f_resume_v2.py: 111 lines, 12138 bytes,
+blob e9e577b7f2cf6c7652cb2e7af9edd5e0b9a26f03,
+SHA-256 b6302601b98b2aac2cb937d8c623920557e7142ec420c876f736a21274240d90.
+Exact locally tested Git blobs confirmed via API and Raw.
+Two new files, 297 added lines, zero existing files changed.
+Original F V1/DEF/Rebase/A/W07 sources retained.
+
+V2 loads exact F V1 source; reuses original preflight, bindings,
+snapshot, preservation, TLS parity, saved config, live_checks,
+and original web_accept. Both failed manifests pinned. Prior F V1
+manifest c68a493eb7439050bd4eeedc1e3fa691e78b943b4d1c6301fc0eef11f6cb8420,
+exact failed scope/counters/TLS review, and original failure and
+before/backup evidence bound. Read prior tls-stopped.json,
+require root private regular file and reconstruct previous inventory
+digest 1227adbfdcd96831678ed6a75fdd57b3c9f4805db60d2e1be8793df58233966b;
+require reviewed current aggregate 16 entries/7095 bytes/digest
+33f2872f153cfb41c4c86d5f2861622006a5afe692d0e99d7570990eb826d8d8,
+original per-file parity except autosave, actual autosave delta,
+exact semantic/size checks. In-memory V1 baseline only rebased.
+Prior full metadata file digest captured at preflight and rechecked;
+its extra inode/ctime fields were not independently pinned by
+historic aggregate. Historic TLS file-level parity still unproven.
+No private-key contents read or raw credentials exported.
+
+Single start of socket/Caddy; monotonic readiness budget 30s,
+poll spacing 250ms, unit state and Caddy PID/InvocationID stable,
+NRestarts=0, Worker inactive/disabled; check 443 listener ownership,
+loopback TLS CA+hostname verification and unauthenticated GET
+health 401. Only missing listener/connection refusal polled;
+unexpected HTTP, TLS, timeout, foreign listener, unit failure or
+identity drift fail immediately. Remaining deadline applied to
+subprocess and connect/handshake/HTTP operations; no overall
+hard process kill or service retry. Final Caddy identity/listener
+ownership rechecked. Preserve original authenticated Web/GET
+history/result/ZIP and harmless POST 405 checks and F01-F12 gates.
+Source reviewed remaining F contracts (config, pin, archived index,
+C6, dependency/resource, DB/research, Web UID/socket, Fail2ban,
+journal, TLS, evidence). No additional proven target product defect.
+No claim of actual systemd/Caddy integration or all possible
+latent defects removed; inherited checks retained.
+New f-resume-v2 evidence directory only; prior paths immutable.
+Readiness trace duration/polls/refusals/stage, safe web stage,
+error phase/code and pre-cleanup unit snapshot recorded; separate
+stop attempts and Live OFF verification, no automatic retry.
+
+Local Python 3.13.5 AST PASS; new V2 21/21 (0.727s), F V1 23/23
+(0.119s), Rebase 15/15 (0.018s), total 59/59. Actual local TLS
+fixture uses ephemeral loopback port, temporary one-day trusted
+localhost cert, delayed listen 150ms, observed real connection
+refusals and later verified TLS + HTTP 401; no external traffic
+or actual VPS certificate operations. Other tests fixtures/mocks:
+listener ownership, unit drift, timeout, TLS/HTTP fail-fast,
+prior binding/metadata rebase, plan no execution, individual F
+flags, failures before and after ingress, preservation evidence.
+Not full CI502 Windows/Ubuntu rerun; no real target F acceptance.
+
+Status W03_F_RESUME_V2_OFFLINE_ACCEPTED_BOUNDED.
+Future pinned launcher may reuse four original helpers and F V1,
+download only V2; separate explicit owner approval required before
+--resume-f-live-off, TTY phrase W03-F-V2-CI502-LIVE-OFF. No target
+launcher executed or authorized here. CI502 frozen, D/E complete,
+last verified Live OFF and Worker/ingress stopped, W04 HOLD,
+Main unchanged, PR43 unmerged, release HOLD.
