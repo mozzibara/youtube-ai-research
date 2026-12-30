@@ -543,7 +543,11 @@ def activate(a):
             pre["domain"]==st["domain"],"PREFLIGHT_CHANGED")
     if st.get("runtime_profile")=="low_memory_v1":
         require(pre.get("low_memory_offline_attested") is True,"LOW_MEMORY_PREFLIGHT_REQUIRED")
-        target(True)
+        r=target(True)
+        # Same floor as Engine.low_resource_guard; check it before the one-time
+        # slot is issued, not after the Worker has consumed the video identity.
+        require(r["available_bytes"]>=256*1024**2 and r["swap_free_bytes"]>=1024**3,
+                "LOW_MEMORY_HEADROOM_BLOCKED")
     require(service("ytr-caddy.service") and service("ytr-web.socket"),"PROXY_NOT_RUNNING")
     require(not any(r["state"] in PENDING or
             (r["state"]=="REVIEW_REQUIRED" and (r["error"]=="INTERRUPTED_NO_REPLAY" or

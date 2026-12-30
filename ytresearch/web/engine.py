@@ -78,6 +78,8 @@ def prepare_stage(code):
             code = "SOURCE_VERIFY_FAILED"
         elif value == "AV_MANUAL_MEDIA_LIMIT_UNSATISFIED":
             code = "CHUNK_PREPARE_FAILED"
+        elif value in ("DISK_SPACE_BLOCKED", "LOW_MEMORY_HEADROOM_BLOCKED", "EXISTING_JOB_REVIEW_REQUIRED"):
+            code = value
         raise acquisition.YouTubeInputError(code) from None
 
 

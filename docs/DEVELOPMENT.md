@@ -14178,3 +14178,64 @@ requires separate approval and updated minimum plan; actual
 YouTube/AGY/Usage still prohibited. W05-W08 new-scope acceptance
 pending, MAIN_MERGE_PROHIBITED and RELEASE_HOLD retained.
 No target action, product or Ops change in this governance update.
+
+#### Offline precheck diagnostics, W04-W08 gap analysis and process proposals (2026-12-30 KST)
+
+Branch agent/ytr-development, created from 431176c8 by owner instruction.
+PR43, its branch, Main, CI502 pin 73088adb and Ops pin 7d3fe2fe unchanged.
+CI502..431176c8 changes only this file, so product source equals CI502.
+No VPS, YouTube, AGY, Usage or credential operation in this work.
+
+Corrected inside the approved W02 paths (safe stage/error diagnostics):
+(A) Disk floor, low-memory headroom and existing-job conflict were all
+stored as PRECHECK_FAILED, so a failed bounded attempt did not show its
+cause. The three existing stable codes now reach the job record and have
+Korean labels. Other exception text still collapses to PRECHECK_FAILED.
+(B) activate checked total swap, but the Worker guard also needs 256 MiB
+MemAvailable and 1 GiB SwapFree. Activation could therefore issue the
+one-time slot and the Worker then block the video before any network
+access; submit returns the old row for that video, so it cannot be used
+again. activate now checks the same floor before issuing the slot.
+No limit, retry, approval, schema or workflow change.
+
+W04 blockers found by reading source and accepted W03 evidence (not run
+on the target):
+1. The deployed W03 ingress answers every non-GET/HEAD request with 405.
+   Web submission and plan approval are POST. No product or Ops tool
+   removes this fence.
+2. admin --verify expects 403 for its cross-origin POST, gets 405 behind
+   the fence and stops with HTTPS_STATUS_MISMATCH.
+3. W03 F confirmed preflight.json absent, and activate requires it, so
+   fence removal must come before verify and activate.
+4. verify and activate both observe Usage; W04 approval must include it.
+5. Credentials are not enrolled. Enrollment needs all YTR units stopped.
+Proposed minimum W04 order, one approval for the whole stage:
+status (memory, swap, disk) -> stop units -> youtube-auth-init/register ->
+restore the unfenced Caddyfile with backup and validation -> start ingress
+-> verify -> activate one new owner video -> U3 to WAITING_APPROVAL ->
+separate exact-plan U4 approval -> accept -> Live OFF.
+Recommendation: run W04 on the deployed CI502 pin and check status values
+by hand, then ship this correction with the W05 candidate. That avoids an
+extra target transition only for diagnostics.
+
+Remaining stages:
+W05 not started: no low_memory_v2 in source; config, engine and
+media_retention fix one chunk, 300 s and one attempt. Offline work is
+possible without the target but needs its path/scope approval.
+W06 depends on W05 and on measured target disk and memory use.
+W07 LOCAL_MP4 import is independent of W05/W06 but gated after URL PASS;
+DB migration and paths need approval.
+W08 final regression and extended URL acceptance follow all of the above.
+
+Process proposals (NOT approved, nothing below is implemented):
+P1 One approval per W stage, covering bounded repeats of steps that make
+   no provider request and change no evidence. Provider calls, AGY plan
+   approval, credential changes and deletion keep separate approval.
+P2 Documentation-only commits run the public source audit only. After
+   CI502, 20 documentation-only commits started 20 full Windows/Ubuntu
+   runs (503-522): 8 passed, 12 were cancelled, about 250 minutes total.
+P3 Allow the owner to resubmit a video whose job is BLOCKED with zero
+   attempts by a purely local precheck before any network request.
+   Everything after the first request keeps no-replay.
+P4 Record each target run once: result, manifest hash, next step. Do not
+   restate unchanged history in every approval entry.

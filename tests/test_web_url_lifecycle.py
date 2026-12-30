@@ -1,4 +1,5 @@
 """W02 synthetic-only lifecycle and authenticated acquisition regressions."""
+import contextlib
 import importlib.util
 import json
 import os
@@ -312,6 +313,51 @@ class PreparationErrorTests(unittest.TestCase):
             engine.prepare.assert_called_once()
             engine.run.assert_not_called()
 
+    def _blocked_code(self, *patches, low=False):
+        """Real Worker/Store/Engine path up to the failing local precondition."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve()
+            cfg=Config(root,root,root,root,"owner","https://ytr.example.com",live_enabled=True,
+                       gate0_accepted=True,paid_credits_off_verified=True,exclusive_account_verified=True,
+                       quota_group="synthetic",runtime_profile="low_memory_v1" if low else "standard")
+            store=Store(root/"web.sqlite3")
+            job,_=store.submit(VID,"https://www.youtube.com/watch?v="+VID,1)
+            engine=Engine(cfg)
+            meta={"id":VID,"extractor_key":"Youtube","live_status":"not_live","duration":200}
+            with patch.object(engine,"pin"),patch.object(engine,"invoke",return_value=json.dumps(meta)), \
+                 patch.object(engine,"cli") as cli,contextlib.ExitStack() as stack:
+                for target,name,options in patches:
+                    stack.enter_context(patch.object(engine if target is None else target,name,**options))
+                self.assertTrue(Worker(cfg,store,engine).once())
+            cli.assert_not_called()
+            row=store.get(job["id"])
+            self.assertEqual((row["state"],row["attempts"],row["frames"]),("BLOCKED",0,0))
+            return row["error"]
+
+    def test_disk_floor_reason_reaches_job(self):
+        disk=(shutil,"disk_usage",{"return_value":SimpleNamespace(free=20*1024**3-1)})
+        existing=(None,"existing",{"return_value":None})
+        self.assertEqual(self._blocked_code(existing,disk),"DISK_SPACE_BLOCKED")
+
+    def test_memory_headroom_reason_reaches_job(self):
+        text="MemAvailable: 200000 kB\nSwapTotal: 4194304 kB\nSwapFree: 4194304 kB\n"
+        existing=(None,"existing",{"return_value":None})
+        meminfo=(Path,"read_text",{"return_value":text})
+        self.assertEqual(self._blocked_code(existing,meminfo,low=True),"LOW_MEMORY_HEADROOM_BLOCKED")
+
+    def test_existing_job_conflict_reason_reaches_job(self):
+        existing=(None,"existing",{"side_effect":ValueError("EXISTING_JOB_REVIEW_REQUIRED")})
+        self.assertEqual(self._blocked_code(existing),"EXISTING_JOB_REVIEW_REQUIRED")
+
+    def test_unlisted_precheck_text_is_not_exposed(self):
+        existing=(None,"existing",{"side_effect":ValueError("fixture /private/path")})
+        self.assertEqual(self._blocked_code(existing),"PRECHECK_FAILED")
+
+    def test_every_public_code_has_korean_label(self):
+        script=(Path(__file__).resolve().parents[1]/"ytresearch/web/static/app.js").read_text(encoding="utf-8")
+        labels=next(x for x in script.splitlines() if x.startswith("const errorNames="))
+        self.assertEqual([c for c in sorted(a.AUTH_ERRORS) if c+':"' not in labels],[])
+
     def test_index_permission_predicates(self):
         path=Path("/synthetic/index")
         if os.name=="nt":
@@ -355,3 +401,37 @@ class CliStageTests(unittest.TestCase):
                         chunk.assert_not_called()
                     else:
                         chunk.assert_called_once()
+
+
+class ActivationHeadroomTests(unittest.TestCase):
+    def activate(self, available, swap_free):
+        path=Path(__file__).resolve().parents[1]/"scripts/ytr-vps-admin.py"
+        spec=importlib.util.spec_from_file_location("ytr_admin_headroom_fixture",path)
+        admin=importlib.util.module_from_spec(spec)
+        # The launcher is Linux-only; no lock is taken by this fixture.
+        with patch.dict(sys.modules,{"fcntl":sys.modules.get("fcntl") or Mock()}):
+            spec.loader.exec_module(admin)
+        state={"runtime_profile":"low_memory_v1","web_pin":"a"*40,"web_tree":"b"*40,"domain":"ytr.example.com"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/"preflight.json").write_text(json.dumps(dict(state,low_memory_offline_attested=True)))
+            with patch.object(admin,"verify_installed",return_value=state), \
+                 patch.object(admin,"cfg",return_value={"live_enabled":False}), \
+                 patch.object(admin,"service",return_value=False),patch.object(admin,"REPORT",root), \
+                 patch.object(admin,"AUTH_DIR",root/"credentials"), \
+                 patch.object(admin,"target",return_value={"available_bytes":available,"swap_free_bytes":swap_free}), \
+                 patch.object(admin,"confirm") as confirm,patch.object(admin,"run") as run, \
+                 patch.object(admin,"set_cfg") as mutate:
+                with self.assertRaises(ValueError) as caught:
+                    admin.activate(SimpleNamespace(production=False,video_id=VID,quota_group="synthetic"))
+                for call in (confirm,run,mutate):
+                    call.assert_not_called()
+                self.assertFalse((root/"activation.json").exists())
+        return str(caught.exception)
+
+    def test_worker_floor_is_checked_before_slot_is_issued(self):
+        memory,swap=256*1024**2,1024**3
+        self.assertEqual(self.activate(memory-1,swap),"LOW_MEMORY_HEADROOM_BLOCKED")
+        self.assertEqual(self.activate(memory,swap-1),"LOW_MEMORY_HEADROOM_BLOCKED")
+        # At the floor the existing next gate decides.
+        self.assertEqual(self.activate(memory,swap),"PROXY_NOT_RUNNING")
