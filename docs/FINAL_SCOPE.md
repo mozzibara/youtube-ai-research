@@ -1549,3 +1549,49 @@ https://github.com/yt-dlp/yt-dlp/wiki/EJS
 Owner explicitly approves W02 offline implementation on PR43 only. In addition to the initial candidate paths, allow scripts/ytr-vps-admin.py, ytresearch/web/credential_files.py, ytresearch/av_cli.py, and tests/test_web_url_lifecycle.py. Registration/rotation/revocation commands require verified new low-memory installation, live off, all YTR units stopped and no active/pending/uncertain jobs; no automatic stop/start or provider access. A private fixed incoming file is validated before atomic replacement; backup excludes the credential directory. Actual deployment, credential handling, provider requests, W08 reopening, Main merge and release remain prohibited. Exact stage-specific errors use allowlisted codes only; preserve existing CLI and no-replay contracts. Verify actual Worker Index access on startup and fresh installation, no recursive permission changes. Candidate tests and follow-on CI required.
 
 W02 UI error labels may additionally update ytresearch/web/static/app.js only; no layout or workflow change. Revocation removes only validated owned youtube.cookies and incoming.cookies. An incomplete credential admin operation leaves an exclusive pending marker that blocks activation until separate review. No automatic service start or credential fallback.
+
+### Owner-approved YTR-AUTONOMOUS-COMPLETION-V1 (2026-12-30 KST)
+
+The owner approved all remaining offline development of V2-W02 and W04-W08
+as one scope. This section replaces, for offline work only:
+
+- "on PR43 only" in the V2-W02 boundary above: agent/ytr-development is an
+  approved development branch for all remaining stages.
+- The per-stage approvals, exact path allowlists and "V2-W07 after URL
+  gates" ordering in "Integrated V2 scope and release gates". Files are
+  chosen by need. DB migration, CI workflow, admin tools, UI, tests and
+  documents are included.
+
+Product contract now in force:
+
+- low_memory_v1 is unchanged (one chunk, 300 s, one attempt, 512 MiB).
+- low_memory_v2: up to 1800 s, up to 6 sequential chunks of at most 300 s,
+  one attempt per chunk, one active job, source limit 1024 MiB by default
+  and 2048 MiB at most. More than 1024 MiB only after a measurement on the
+  target. The 14.8 MB media / 20 MB wire caps, 1080p, prompts, OCR/ASR off
+  and the 20 GiB free-disk floor stay as they are.
+- LOCAL_MP4 upload is a supplementary input with its own identity (content
+  SHA-256). It never receives a YouTube ID or acquisition receipt, and it is
+  never a fallback for a failed URL.
+- Before each external step the job records how far it went: NONE,
+  METADATA_REQUESTED, DOWNLOAD_REQUESTED, AGY_SUBMITTED, RESULT_CAPTURED.
+  Rows from before this contract are UNKNOWN. Only a job proven to be at NONE
+  with no attempt, plan, approval or result can be registered again. An error
+  code or attempts=0 alone never allows it.
+- Continuing a stopped job needs a new owner approval and runs only chunks
+  that were never handed to AGY. An uncertain chunk is never sent again.
+- An original is removed only after every planned chunk was captured and the
+  Export and ZIP were verified and committed.
+
+Process:
+
+- P1: offline work is one approval. Real operation is approved per stage.
+- P2: documentation-only changes skip the Windows/Ubuntu suites. Product,
+  test, dependency and workflow changes run them. ci-gate always reports.
+- P4: a target run is recorded once. Unchanged history is not restated.
+
+Still needs separate owner approval: any change on the VPS, YouTube
+requests and downloads, AGY execution, usage queries, credential enrollment
+or change, deletion of research data, Main merge and release. A mocked or
+offline test is not evidence that the URL path, the target's resources or
+AGY work. Main, the PR43 branch, the CI502 pin and Ops evidence are kept.

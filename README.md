@@ -14,8 +14,13 @@ phases use the recorded profile. The standard path remains CI429.
 Low-memory engine is an independent worktree of the same accepted
 Web commit, recorded in root-owned config and approved plans.
 
-Low-memory: 1080p max, 512 MiB source budget, one video/one chunk/300 s,
-one worker and no OCR/ASR, including after production activation.
+Two low-memory profiles exist. New installs and `--upgrade` use
+`low_memory_v2`: 1080p max, 1024 MiB source limit (2048 MiB at most, only
+after `--measure` on the target), up to 1800 s in up to 6 sequential chunks,
+one attempt per chunk. Installed `low_memory_v1` hosts keep 512 MiB, one
+chunk and 300 s until upgraded. Both: one worker, no OCR/ASR.
+Except on `low_memory_v1`, the Web UI also accepts an MP4 file as a
+supplementary input; it is never used automatically when a URL fails.
 FFmpeg decoder/encoder/filter threads 1/2/1 for preparation only.
 Existing frame extraction options, AGY prompts, media/wire caps and
 quality settings preserved. Ordinary export writes immutable artifacts
@@ -26,8 +31,9 @@ Keep 20 GiB disk floor; 40 GB disk may still be insufficient after
 install or accumulated outputs. Do not weaken guards automatically.
 
 After DB result commitment and exact ZIP/manifest/capture validation,
-remove only direct newly acquired source.mp4 and newly generated
-0001.mp4 for this profile, with immutable ownership/intent/outcome.
+remove only direct newly acquired source.mp4 (or the uploaded MP4 copy) and
+newly generated chunk MP4 files for this profile, with immutable
+ownership/intent/outcome. Every planned chunk must have been captured.
 Do not retire historical/shared/linked/external files or on incomplete
 export, uncertain capture, frame extraction failure or tamper.
 No retry of interrupted retirement. Export, ZIP, PNG, raw response,
@@ -126,7 +132,7 @@ login abuse filter, existing ZIP SHA-256 and service restart. PC/mobile
 external reachability, cloud firewall, account mapping, paid credits OFF,
 ordinary permissions and Linux AGY compatibility require owner checks.
 The first activation admits only one specified video, one chunk and up
-to 300 seconds; use Web UI to explicitly authorize download then approve
+to 300 seconds (`--max-chunks` allows up to 6 with `low_memory_v2`); use Web UI to explicitly authorize download then approve
 exact prepared AGY plan. No automatic inference from the launcher.
 After verifying the result and all 15 operational conditions:
 

@@ -372,7 +372,7 @@ uncertain attempt preserve all records; do not reset the slot.
 The official --accept disables live execution and records operation.json
 only after checks and owner confirmations. Normal operation is separate.
 
-## Operator modes for the CI504 line and later (not yet run on the target)
+## Operator modes after the CI502 pin (not yet run on the target)
 
 The sections above are history of the CI462 deployment. The commands below are
 covered by offline tests only; nothing here has been executed on the server.

@@ -14262,3 +14262,41 @@ Scope note: FINAL_SCOPE approves W02 "on PR43 only". The owner later named
 agent/ytr-development for autonomous development inside existing approvals,
 but no entry extends W02 to it by name. This correction is not in PR43 and
 needs owner confirmation before it is moved there.
+
+#### YTR-AUTONOMOUS-COMPLETION-V1: W02 rest and W04-W08 offline candidate (2026-12-30 KST)
+
+Scope: last section of FINAL_SCOPE. Branch agent/ytr-development from
+9207219. This also settles the scope note above: the owner accepted 906627e
+and 9207219 on this branch. P1-P4 are adopted. The earlier recommendation to
+run W04 on the CI502 pin is withdrawn; W04 waits for this candidate.
+
+Product:
+- low_memory_v2 profile: up to 1800 s in up to 6 sequential chunks, one
+  attempt per chunk, 1024 MiB source by default. low_memory_v1 unchanged.
+- Web DB schema 2. An old database is backed up beside the original and
+  converted in one transaction; existing jobs keep their IDs and results and
+  get external_stage UNKNOWN.
+- external_stage is written before each metadata request, download and AGY
+  submission. Free disk is checked before the metadata request and again
+  before the download. A job stopped at NONE can be registered again.
+- One failed chunk no longer loses the others: captured chunks are exported.
+  The owner can approve the chunks that were never sent. An uncertain chunk
+  sets a hold that stops the queue until the owner releases it.
+- MP4 upload with content SHA-256 as identity, streamed to disk. Not
+  available on low_memory_v1 or while an acceptance video is set.
+- Media retirement covers all chunks of a job and uploaded copies.
+- resource_check: offline encode/export of a synthetic video of chosen
+  length and size, reporting SSIM, time and peak disk use.
+
+Operation tools (details in VPS-MAINTENANCE.md): GET/HEAD fence on and off,
+activation that returns to Live OFF when a step fails, --deactivate,
+--services-stop/--services-start, --readiness, --measure, --upgrade with
+backup and rollback, reuse of the largest stored Export in --verify.
+
+CI: the changes job decides full or documentation-only, ci-gate always
+reports. A documentation-only run is never accepted for deployment.
+
+Not proven by this work: real server behavior, YouTube access with or
+without credentials, AGY results on real video, memory and quality on the
+target. Synthetic data only; no VPS, YouTube, AGY, usage or credential
+operation was performed.

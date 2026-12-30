@@ -174,3 +174,12 @@ no git pull or worker restart. No Main merge or live deployment here.
 
 ## Draft YTR-YOUTUBE-URL-P0-V2
 See draft candidate in FINAL_SCOPE.md. URL is mandatory P0, local MP4 supplemental. Candidate branch only; no live, Main merge or deployment authorization.
+
+## Owner-approved YTR-AUTONOMOUS-COMPLETION-V1 (2026-12-30 KST)
+See the last section of docs/FINAL_SCOPE.md. All remaining offline
+development (W02 rest, W04-W08) is approved on agent/ytr-development, so
+older per-stage path allowlists and "PR43 only" do not limit that work.
+Never without separate approval: VPS changes, YouTube requests, AGY
+execution, usage queries, credential changes, research data deletion, Main
+merge, release. No force push. Keep Main, the PR43 branch, the CI502 pin and
+Ops evidence. Append DEVELOPMENT.md; record each target run once.

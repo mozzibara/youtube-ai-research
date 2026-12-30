@@ -20,6 +20,8 @@ queue_limit = 10
 access_mode = "tailscale"
 
 # Low-memory VPS is installed explicitly; normal defaults retain media.
+# low_memory_v2 allows max_duration_s 1..1800, max_attempts 1..6 and
+# source_limit_mib 1..2048 (default 1024; valid for low_memory_v2 only).
 runtime_profile = "standard"
 media_retention = "retain"
 engine_pin = ""
