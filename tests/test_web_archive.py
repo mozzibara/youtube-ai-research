@@ -1,6 +1,7 @@
 import tempfile
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 from ytresearch import research_batch as b
 from ytresearch.web import archive
 
@@ -44,6 +45,18 @@ class ArchiveTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 archive.package(root,directory,key,archives)
             self.assertEqual(target.read_bytes(),frozen)
+
+    def test_package_counts_chunks_without_a_response(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            directory=root/"export";directory.mkdir()
+            (directory/"timeline.json").write_bytes(b'{"events":[]}')
+            states=("COMPLETE","PARTIAL","MISSING","INVALID")
+            manifest={"export_sha256":"e"*64,"status":"synthetic","artifacts":{},
+                      "quality":{"chunks":[{"state":x} for x in states],"duration_ms":1,"frame_images":0}}
+            (root/("e"*20+".zip")).write_bytes(b"zip")
+            with patch.object(archive,"verify",return_value=(manifest,"f"*64)),patch.object(archive,"verify_zip"):
+                self.assertEqual(archive.package(root,directory,"a"*64,root)["missing_chunks"],2)
 
     def test_export_path_alias_must_not_bypass_link_rejection(self):
         with tempfile.TemporaryDirectory() as tmp:

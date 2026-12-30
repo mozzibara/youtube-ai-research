@@ -836,8 +836,16 @@ class AVTests(unittest.TestCase):
         failed=self.out/"failed"/"exports"/identity
         self.assertTrue((failed/"images/0001-0001.png").is_file())
         self.assertFalse((failed/"manifest.json").exists())
-        with self.assertRaisesRegex(b.BatchError,"AV_LOW_MEMORY_UNSEALED_EXPORT"):
-            f.build_manual(self.out,Path("failed"),"fixture",lowjob,results)
+        # An interrupted export is rebuilt; its unsealed files are kept aside.
+        partial={x.relative_to(failed).as_posix():b.sha(x) for x in failed.rglob("*") if x.is_file()}
+        again=f.build_manual(self.out,Path("failed"),"fixture",lowjob,results)
+        self.assertEqual(Path(again["output_path"]),failed)
+        self.assertEqual({x.relative_to(failed).as_posix():b.sha(x)
+                          for x in failed.rglob("*") if x.is_file()},frozen)
+        self.assertEqual([x.name for x in failed.parent.iterdir()],[identity])
+        aside,=(self.out/"failed"/"unsealed").iterdir()
+        self.assertEqual({x.relative_to(aside).as_posix():b.sha(x)
+                          for x in aside.rglob("*") if x.is_file()},partial)
         self.assertEqual({x.relative_to(standard).as_posix():b.sha(x)
                           for x in standard.rglob("*") if x.is_file()},frozen)
 

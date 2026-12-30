@@ -81,10 +81,14 @@ def _from_v1(c):
         insert("approvals", r)
         job = jobs[r["job_id"]]
         if job["state"] not in PENDING + ("CANCELLED",):
-            # v1 kept no per-chunk record: treat every approved chunk as used.
-            for i in json.loads(r["indices"]):
+            # v1 kept no per-chunk record. It ran in order and packaged only
+            # captured chunks; without a result every approved chunk is used.
+            used = json.loads(r["indices"])
+            if job["result"]:
+                used = used[:job["attempts"]]
+            for n, i in enumerate(used):
                 insert("job_chunks", {"job_id": r["job_id"], "idx": i,
-                                      "state": "CAPTURED" if job["result"] else "RESERVED"})
+                                      "state": "CAPTURED" if job["result"] and n < job["frames"] else "RESERVED"})
     for r in rows["artifacts"]:
         insert("artifacts", r)
 
@@ -391,13 +395,17 @@ class Store:
     def reconcile(self):
         with self.tx() as c:
             for row in c.execute("SELECT * FROM jobs WHERE state IN (?,?,?,?)", ACTIVE).fetchall():
-                local = row["state"] == "PREPARING" and row["external_stage"] == "NONE"
+                # Packaging without a plan only reuses an earlier export.
+                local = row["external_stage"] == "NONE" and (
+                    row["state"] == "PREPARING" or row["state"] == "PACKAGING" and not row["plan"])
                 state, code = (("BLOCKED", "INTERRUPTED_BEFORE_EXTERNAL") if local
                                else ("REVIEW_REQUIRED", "INTERRUPTED_NO_REPLAY"))
                 # Export and packaging start no external child.
                 hold = int(not local and row["state"] in ("PREPARING", "RUNNING_AGY"))
                 c.execute("UPDATE jobs SET state=?,error=?,hold=?,updated_at=? WHERE id=?",
                           (state, code, hold, now(), row["id"]))
+                if local:
+                    c.execute("UPDATE jobs SET ytr_job_id=NULL WHERE id=?", (row["id"],))
                 self.event(c, row["id"], state, code)
 
     def cancel(self, key):
@@ -406,6 +414,9 @@ class Store:
                                 (now(), key, *PENDING)).rowcount
             if not changed:
                 raise Conflict("CANNOT_CANCEL")
+            # A cancelled continuation leaves its captured chunks to be packaged.
+            if self._chunks(c, key):
+                c.execute("UPDATE jobs SET error='RUN_INCOMPLETE_CAN_CONTINUE' WHERE id=?", (key,))
             self.event(c, key, "CANCELLED", "OWNER_CANCELLED")
 
     def update(self, key, expected, state, **fields):

@@ -124,6 +124,7 @@ def package(root, directory, key, archives):
                 zip_sha256=b.sha(target), size_bytes=target.stat().st_size,
                 artifact_count=len(manifest["artifacts"]), integrity_verified=True,
                 image_count=manifest["quality"]["frame_images"],
+                missing_chunks=sum(c["state"] not in ("COMPLETE","PARTIAL") for c in manifest["quality"]["chunks"]),
                 speech_missing_ms=sum(r["end_ms"]-r["start_ms"] for r in timeline
                                       if r["type"]=="SPEECH" and r["state"]=="MISSING"),
                 visual_unobserved_ms=sum(r["end_ms"]-r["start_ms"] for r in timeline

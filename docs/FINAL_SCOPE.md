@@ -1582,6 +1582,9 @@ Product contract now in force:
   that were never handed to AGY. An uncertain chunk is never sent again.
 - An original is removed only after every planned chunk was captured and the
   Export and ZIP were verified and committed.
+- A result that lacks a planned chunk always carries an error code, also when
+  an earlier Export is reused. An interrupted low-memory Export is built again
+  from the sealed responses; its unsealed files are moved aside, not deleted.
 
 Process:
 

@@ -139,6 +139,21 @@ class AcceptanceUploadTests(Base):
     def test_acceptance_accepts_only_its_video(self):
         self.refused(self.upload(), 409, "ACCEPTANCE_VIDEO_ONLY")
 
+    def test_acceptance_runs_only_its_video(self):
+        for number, code in ((1, 200), (2, 409)):
+            key = self.store.submit("Tst0000000%d" % number, "u", 9)[0]["id"]
+            self.store.claim()
+            self.store.update(key, "PREPARING", "WAITING_APPROVAL", plan=PLAN, plan_sha256="b" * 64)
+            body = {"plan_sha256": "b" * 64, "chunk_indices": [1, 2, 3], "max_new_attempts": 3,
+                    "confirm_agy_execution": True}
+            for step in ("approve", "continue"):
+                r = self.client.post("/api/v1/jobs/" + key + "/" + step, json=body)
+                if code == 409:
+                    self.refused(r, 409, "ACCEPTANCE_VIDEO_ONLY")
+                elif step == "approve":
+                    self.assertEqual(r.status_code, 200)
+            self.store.cancel(key)
+
 
 class OldProfileUploadTests(Base):
     settings = {"runtime_profile": "low_memory_v1", "max_attempts": 1, "max_duration_s": 300, "queue_limit": 1}

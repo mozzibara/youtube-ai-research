@@ -52,6 +52,8 @@ class Worker:
                attempts=0, frames=0, stop_reason=None):
         self.store.update(key, state, "PACKAGING", ytr_job_id=ytr_key)
         out = archive.package(self.cfg.root, directory, ytr_key, self.cfg.archives)
+        if out.get("missing_chunks") and stop_reason is None:
+            stop_reason = "CHUNK_FAILED_NO_RETRY"  # A reused export may be partial too.
         result = {"export": out, "usage": {"before": before, "after": after,
                   "observed_delta": usage.compare(before, after,
                      same_account_verified=self.cfg.exclusive_account_verified),
@@ -122,8 +124,7 @@ class Worker:
             raise ValueError("APPROVAL_DIGEST_CHANGED")
         approved = self.approved(job)
         ytr = plan["job_id"]
-        captured, failed = [], []
-        new = False
+        captured, failed, uncertain = [], [], False
         # Settle chunks of earlier runs from sealed evidence; never resend one.
         for index, state in self.store.chunks(key).items():
             outcome = "CAPTURED" if state == "CAPTURED" else self.engine.outcome(ytr, index)
@@ -131,11 +132,11 @@ class Worker:
                 captured.append(index)
                 if state != "CAPTURED":
                     self.store.captured(key, index)
-                    new = True
             elif outcome == "NOT_STARTED":
                 self.store.unreserve(key, index)
             else:
                 failed.append(index)
+                uncertain = uncertain or outcome != "FAILED"
 
         def counts():
             return {"attempts": len(self.store.chunks(key)), "frames": len(captured), "current_chunk": None}
@@ -161,7 +162,6 @@ class Worker:
             if outcome == "CAPTURED":
                 self.store.captured(key, index)
                 captured.append(index)
-                new = True
             elif outcome == "NOT_STARTED":
                 self.store.unreserve(key, index)
             elif outcome == "FAILED":
@@ -182,15 +182,21 @@ class Worker:
                 after = self.snapshot(key, "AFTER_RUN")
             except Exception:
                 pass
-        if not captured or stop and job["result"] and not new:
+        if uncertain and stop in (None, "CHUNK_FAILED_NO_RETRY"):
+            stop = "CHUNK_RESULT_UNCERTAIN"  # Its evidence may be read again later.
+        elif not stop and failed:
+            stop = "CHUNK_FAILED_NO_RETRY"
+        elif not stop and self.store.remaining(job):
+            stop = "RUN_INCOMPLETE_CAN_CONTINUE"
+        packaged = job["result"]["usage"]["program_prompt_frames_written"] if job["result"] else 0
+        if not captured or stop and len(captured) <= packaged:
             # Nothing new to package. An earlier export stays as it is.
-            self.store.update(key, phase, "REVIEW_REQUIRED", error=stop or "RUN_INCOMPLETE_CAN_CONTINUE", **counts())
+            self.store.update(key, phase, "REVIEW_REQUIRED", error=stop, **counts())
             return
         self.store.update(key, phase, "EXPORTING", **counts())
         directory = self.engine.export(ytr, captured, failed)
         done = counts()
-        self.finish(key, "EXPORTING", ytr, directory, before, after, done["attempts"], done["frames"],
-                    stop or ("CHUNK_FAILED_NO_RETRY" if failed else None))
+        self.finish(key, "EXPORTING", ytr, directory, before, after, done["attempts"], done["frames"], stop)
 
     def once(self):
         job = self.store.claim()

@@ -158,6 +158,99 @@ class WorkerRunTests(Base):
         self.assertEqual((row["attempts"], row["frames"], row["error"], self.queries), (1, 1, None, 0))
         self.engine.export.assert_called_once_with(KEY, [1], [])
 
+    def test_run_that_left_a_chunk_unsent_is_not_shown_as_complete(self):
+        key = self.approved(3)
+        self.store.claim()
+        self.store.reserve(key, 1)
+        self.store.reconcile()
+        self.store.release_hold(key)
+        self.store.resume(key, self.digest, [2, 3], 2, 10)
+        self.engine.outcome.return_value = "NOT_STARTED"
+        self.engine.run.return_value = 1
+        self.worker.once()
+        row = self.store.get(key)
+        self.assertEqual((self.ran(), self.store.remaining(row)), ([2, 3], [1]))
+        self.assertEqual((row["error"], row["frames"]), ("RUN_INCOMPLETE_CAN_CONTINUE", 2))
+
+    def test_uncertain_chunk_stays_uncertain_until_evidence_appears(self):
+        key = self.approved(1)
+        self.engine.run.side_effect = ValueError("synthetic")
+        self.engine.outcome.return_value = "UNCERTAIN"
+        self.worker.once()
+        self.store.release_hold(key)
+        self.store.resume(key, self.digest, [], 0, 10)
+        self.worker.once()
+        row = self.store.get(key)
+        # Unreadable evidence is not proof of failure, and nothing is unsent.
+        self.assertEqual((row["error"], row["hold"], row["result"]), ("CHUNK_RESULT_UNCERTAIN", 0, None))
+        self.engine.export.assert_not_called()
+        self.engine.outcome.return_value = "CAPTURED"
+        self.store.resume(key, self.digest, [], 0, 10)
+        self.worker.once()
+        row = self.store.get(key)
+        self.assertEqual((self.ran(), row["error"], row["frames"]), ([1], None, 1))
+        self.engine.export.assert_called_once_with(KEY, [1], [])
+
+    def test_proven_failure_of_every_chunk_ends_the_job(self):
+        key = self.approved(1)
+        self.store.claim()
+        self.store.reserve(key, 1)
+        self.store.reconcile()
+        self.store.release_hold(key)
+        self.store.resume(key, self.digest, [], 0, 10)
+        self.engine.outcome.return_value = "FAILED"
+        self.worker.once()
+        self.assertEqual(self.store.get(key)["error"], "CHUNK_FAILED_NO_RETRY")
+        with self.assertRaisesRegex(ValueError, "NOTHING_TO_CONTINUE"):
+            self.store.resume(key, self.digest, [], 0, 10)
+
+    def export_lost_after_second_chunk(self, count):
+        """Chunk 1 is packaged; chunk 2 is captured but its export failed."""
+        key = self.approved(count)
+        self.engine.run.side_effect = [1, ValueError("QUOTA_STOPPED_NO_RETRY")]
+        self.engine.outcome.return_value = "NOT_STARTED"
+        self.worker.once()
+        self.assertEqual(self.store.get(key)["result"]["export"], EXPORT)
+        self.engine.run.side_effect = [1, ValueError("QUOTA_STOPPED_NO_RETRY")]
+        self.engine.export.side_effect = ValueError("synthetic")
+        self.store.resume(key, self.digest, list(range(2, count + 1)), count - 1, 10)
+        self.worker.once()
+        self.assertEqual(self.store.get(key)["error"], "EXPORT_FAILED")
+        self.engine.export.reset_mock(side_effect=True)
+        return key
+
+    def test_captured_chunk_is_exported_even_if_a_later_chunk_fails(self):
+        key = self.export_lost_after_second_chunk(3)
+        self.engine.run.side_effect = ValueError("synthetic")
+        self.engine.outcome.return_value = "FAILED"
+        self.store.resume(key, self.digest, [3], 1, 10)
+        self.worker.once()
+        row = self.store.get(key)
+        self.engine.export.assert_called_once_with(KEY, [1, 2], [3])
+        self.assertEqual((row["error"], row["frames"]), ("CHUNK_FAILED_NO_RETRY", 2))
+
+    def test_cancelled_continuation_can_be_asked_again(self):
+        key = self.export_lost_after_second_chunk(2)
+        self.store.resume(key, self.digest, [], 0, 10)
+        self.store.cancel(key)
+        row = self.store.get(key)
+        # The earlier, incomplete export must not look finished either.
+        self.assertEqual((row["state"], row["error"]), ("CANCELLED", "RUN_INCOMPLETE_CAN_CONTINUE"))
+        self.assertTrue(self.store.progress(row)["can_continue"])
+        self.store.resume(key, self.digest, [], 0, 10)
+        self.worker.once()
+        self.engine.export.assert_called_once_with(KEY, [1, 2], [])
+        self.assertIsNone(self.store.get(key)["error"])
+
+    def test_reused_export_with_missing_chunks_is_marked(self):
+        for video, missing, code in (("Tst00000001", 1, "CHUNK_FAILED_NO_RETRY"), ("Tst00000002", 0, None)):
+            key = self.store.submit(video, "synthetic", 10)[0]["id"]
+            self.engine.prepare.return_value = {"existing": (KEY, self.root)}
+            with patch("ytresearch.web.worker.archive.package", return_value={**EXPORT, "missing_chunks": missing}):
+                self.worker.once()
+            row = self.store.get(key)
+            self.assertEqual((row["state"], row["error"]), ("REVIEW_REQUIRED", code))
+
     def test_finished_job_has_nothing_to_continue(self):
         key = self.approved(1)
         self.engine.run.return_value = 1

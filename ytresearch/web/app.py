@@ -253,7 +253,9 @@ def create_app(cfg=None, store=None, query=usage.query):
         return {**public(j), **store.progress(j)}
 
     def consent(key, body, least):
-        job(key)
+        row = job(key)
+        if cfg.acceptance_video_id and row["video_id"] != cfg.acceptance_video_id:
+            fail(409,"ACCEPTANCE_VIDEO_ONLY")
         if not body.confirm_agy_execution or not least <= body.max_new_attempts <= cfg.max_attempts:
             fail(400,"AGY_CONSENT_REQUIRED")
         try:

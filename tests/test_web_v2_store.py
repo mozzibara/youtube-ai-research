@@ -91,6 +91,24 @@ class MigrationTests(Base):
         # v1 had no per-chunk record, so an approved chunk is never submitted again.
         self.assertEqual(self.dump(self.path, "SELECT job_id,idx,state FROM job_chunks"), [("a", 1, "CAPTURED")])
 
+    def test_v1_partial_result_keeps_its_unsent_chunks(self):
+        # v1 counted an attempt before dispatch, so later chunks never left.
+        self.v1()
+        with closing(sqlite3.connect(self.path)) as conn:
+            result = {"export": {"export_id": "x"}, "usage": {"program_prompt_frames_written": 1}}
+            conn.execute("UPDATE jobs SET plan=?,plan_sha256='p',result=?,error='QUOTA_STOPPED_NO_RETRY' WHERE id='a'",
+                         (json.dumps(PLAN), json.dumps(result)))
+            conn.execute("UPDATE approvals SET indices='[1, 2, 3]',attempt_limit=3")
+            # Without a result every approved chunk stays used.
+            conn.execute("INSERT INTO approvals VALUES('d','p','[1, 2]',2,?)", (T,))
+            conn.commit()
+        store = Store(self.path)
+        self.assertEqual(store.chunks("a"), {1: "CAPTURED"})
+        self.assertEqual(store.chunks("d"), {1: "RESERVED", 2: "RESERVED"})
+        self.assertEqual(store.remaining(store.get("a")), [2, 3])
+        with self.assertRaisesRegex(Conflict, "PLAN_CHANGED"):
+            store.resume("a", "p", [], 0, 10)
+
     def test_old_rows_keep_unknown_stage_and_the_same_queue_hold(self):
         self.v1()
         store = Store(self.path)
@@ -313,6 +331,15 @@ class QueueTests(Base):
         key = self.submit(1)[0]["id"]
         self.store.claim()
         Store(self.path).reconcile()
+        row = self.store.get(key)
+        self.assertEqual((row["state"], row["error"], row["hold"]), ("BLOCKED", "INTERRUPTED_BEFORE_EXTERNAL", 0))
+        self.assertEqual(self.submit(1)[0]["state"], "QUEUED_PREPARE")
+
+    def test_interrupt_while_packaging_a_reused_export_is_local(self):
+        key = self.submit(1)[0]["id"]
+        self.store.claim()
+        self.store.update(key, "PREPARING", "PACKAGING", ytr_job_id="K")
+        self.store.reconcile()
         row = self.store.get(key)
         self.assertEqual((row["state"], row["error"], row["hold"]), ("BLOCKED", "INTERRUPTED_BEFORE_EXTERNAL", 0))
         self.assertEqual(self.submit(1)[0]["state"], "QUEUED_PREPARE")

@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 from io import StringIO
 from pathlib import Path
+import uuid
 
 from . import av_source as s, av_visual as v, av_extract as e
 from . import research_batch as b
@@ -514,7 +515,12 @@ def build_manual(root,base,key,job,results,*,supplement=None):
     low=job.get("runtime_profile") in s.LOW_MEMORY_PROFILES
     if low:
         s.need(supplement is None,"AV_LOW_MEMORY_SUPPLEMENT_DISABLED")
-        s.need(not b.safe_path(root,target).exists(),"AV_LOW_MEMORY_UNSEALED_EXPORT")
+        # Only a manifest seals an export. An interrupted one is rebuilt from the
+        # sealed responses; its files are moved aside, never mixed or deleted.
+        if b.safe_path(root,target).exists():
+            aside=b.safe_path(root,base/"unsealed"/(target.name+"-"+uuid.uuid4().hex[:12]))
+            aside.parent.mkdir(exist_ok=True)
+            b.safe_path(root,target).rename(aside)
     timeline=[];speech=[];visual=[];limitations=[];images=[]
     files=_SequentialArtifacts(root,target) if low else {}
     visual_gaps=[];chart_label_candidates=[]
