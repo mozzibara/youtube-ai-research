@@ -4,6 +4,7 @@ Every external command goes through admin.run, which is replaced by a small
 fake systemd/caddy/git boundary. Files live in a temporary directory. Nothing
 here contacts a server or a provider.
 """
+import contextlib
 import hashlib
 import importlib.util
 import json
@@ -678,7 +679,9 @@ class ReadinessTests(InstalledCase):
     def test_command_line_skips_the_resource_floor(self):
         with patch.object(admin.os, "geteuid", return_value=0, create=True), \
                 patch.object(admin, "target", side_effect=AssertionError("target")):
-            admin.main(["--readiness"])
+            # main() pins PATH for the server; keep that out of later tests.
+            with patch.dict(os.environ):
+                admin.main(["--readiness"])
         self.assertIn("checks", json.loads(self.output.getvalue()))
 
 
@@ -1140,6 +1143,59 @@ class MeasureTests(InstalledCase):
             "exit": 0, "output": '{"status": "PASS"}',
             "cgroup": {"memory.peak": "10", "memory.swap.peak": None, "memory.events": "oom_kill 0"}})
         self.assertTrue(read[-1].endswith("sys/fs/cgroup/system.slice/ytr-measure-1.service/memory.events"))
+
+
+class CiAcceptanceTests(unittest.TestCase):
+    PIN = "a" * 40
+
+    def setUp(self):
+        self.jobs = [{"name": "offline-tests (%s-latest, 3.12)" % os_name, "conclusion": "success"}
+                     for os_name in ("ubuntu", "windows")]
+        self.compare = {"main": "ahead", "agent/ytr-development": "diverged"}
+        patcher = patch.object(admin.urllib.request, "urlopen", self.urlopen)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def urlopen(self, request, timeout):
+        path = request.full_url.split("/repos/" + admin.REPO, 1)[1]
+        if path.startswith("/compare/"):
+            status = self.compare[path.split("...")[1]]
+            if status == 404:
+                raise admin.urllib.error.HTTPError(request.full_url, 404, "no", {}, None)
+            body = {"status": status, "merge_base_commit": {"sha": self.PIN if status != "diverged" else "f" * 40}}
+        elif "/jobs" in path:
+            body = {"jobs": [{"name": "public-source-audit", "conclusion": "success"}, *self.jobs]}
+        elif path.startswith("/actions/runs/"):
+            body = {"conclusion": "success", "status": "completed", "head_sha": "e" * 40,
+                    "name": "Public offline regression CI", "repository": {"full_name": admin.REPO}}
+        else:
+            body = {"tree": {"sha": "b" * 40}}
+        return contextlib.closing(io.BytesIO(json.dumps(body).encode()))
+
+    def accept(self):
+        admin.ci_acceptance(SimpleNamespace(web_pin=self.PIN, web_tree="b" * 40, ci_run="1"))
+
+    def test_full_run_on_an_accepted_branch(self):
+        self.accept()
+        for main in ("behind", "diverged", 404):
+            with self.subTest(main=main):
+                self.compare = {"main": main, "agent/ytr-development": "identical"}
+                self.accept()
+
+    def test_pin_outside_both_branches_is_refused(self):
+        for development in ("diverged", 404):
+            self.compare = {"main": "diverged", "agent/ytr-development": development}
+            with self.assertRaisesRegex(ValueError, "WEB_PIN_NOT_ON_ACCEPTED_BRANCH"):
+                self.accept()
+
+    def test_successful_run_without_real_tests_is_refused(self):
+        ran = self.jobs
+        for jobs in ([{"name": "offline-tests", "conclusion": "skipped"}], ran[:1], ran[1:], [],
+                     [ran[0], dict(ran[1], conclusion="skipped")]):
+            with self.subTest(jobs=jobs):
+                self.jobs = jobs
+                with self.assertRaisesRegex(ValueError, "CI_OFFLINE_TESTS_NOT_RUN"):
+                    self.accept()
 
 
 if __name__ == "__main__":

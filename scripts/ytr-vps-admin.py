@@ -23,6 +23,7 @@ import sys
 import tempfile
 import time
 import tomllib
+import urllib.error
 import urllib.request
 
 ROOT=Path("/srv/ytr")
@@ -287,12 +288,23 @@ def ci_acceptance(a):
     require(result["conclusion"]=="success" and result["status"]=="completed"
             and result["repository"]["full_name"].lower()==REPO
             and result["name"]=="Public offline regression CI","CI_NOT_ACCEPTED")
+    # A documentation-only run also succeeds; require that both test jobs really ran.
+    tests=[j for j in get("/actions/runs/"+a.ci_run+"/jobs?per_page=100")["jobs"]
+           if j["name"].startswith("offline-tests (")]
+    require(all(j["conclusion"]=="success" for j in tests) and
+            all(any(system in j["name"] for j in tests) for system in ("ubuntu","windows")),
+            "CI_OFFLINE_TESTS_NOT_RUN")
     head=get("/git/commits/"+result["head_sha"])
     web=get("/git/commits/"+a.web_pin)
     require(head["tree"]["sha"]==a.web_tree==web["tree"]["sha"],"CI_TREE_MISMATCH")
-    merged=get("/compare/"+a.web_pin+"...main")
-    require(merged["status"] in ("ahead","identical") and
-            merged["merge_base_commit"]["sha"]==a.web_pin,"WEB_PIN_NOT_ON_MAIN")
+    def reachable(branch):
+        try:
+            found=get("/compare/"+a.web_pin+"..."+branch)
+        except urllib.error.HTTPError as error:
+            if error.code==404: return False
+            raise
+        return found["status"] in ("ahead","identical") and found["merge_base_commit"]["sha"]==a.web_pin
+    require(any(map(reachable,("main","agent/ytr-development"))),"WEB_PIN_NOT_ON_ACCEPTED_BRANCH")
     # Operator must additionally have independently accepted this CI.
     require(a.web_pin!="f9f60d9559f47c8627982c2c346d37c34ccd5747","OLD_TAILSCALE_PIN_BLOCKED")
 

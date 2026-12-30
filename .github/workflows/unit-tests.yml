@@ -11,11 +11,34 @@ permissions:
   contents: read
 
 concurrency:
-  group: public-offline-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # Push runs never share a group: a later documentation push must not cancel an untested one.
+  group: public-offline-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
+    steps:
+      - name: Checkout without persisted credentials
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Decide full or documentation-only
+        id: scope
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -m tools.ci_scope
+
   public-source-audit:
+    needs: changes
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -38,7 +61,8 @@ jobs:
           git show 61f95c63bf8eb955098b8a644da5fcae81fc0c1e:tools/check_final_scope.py | python - 61f95c63bf8eb955098b8a644da5fcae81fc0c1e
 
   offline-tests:
-    needs: public-source-audit
+    needs: [changes, public-source-audit]
+    if: ${{ !cancelled() && needs.public-source-audit.result == 'success' && needs.changes.outputs.scope != 'docs' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
@@ -117,3 +141,22 @@ jobs:
         run: |
           echo "Public offline verification succeeded on ${{ matrix.os }}." >> "$GITHUB_STEP_SUMMARY"
           echo "Only synthetic data was used; no actual AGY or YouTube calls were enabled." >> "$GITHUB_STEP_SUMMARY"
+
+  # The single required check.
+  ci-gate:
+    needs: [changes, public-source-audit, offline-tests]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout without persisted credentials
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Require the audit, and the tests unless documentation-only
+        env:
+          AUDIT: ${{ needs.public-source-audit.result }}
+          TESTS: ${{ needs.offline-tests.result }}
+          CHANGES: ${{ needs.changes.result }}
+          SCOPE: ${{ needs.changes.outputs.scope }}
+        run: python3 -m tools.ci_scope gate

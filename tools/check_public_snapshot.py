@@ -61,6 +61,7 @@ ALLOW_EXACT = {
     "docs/research/LEGACY_PRIVATE_HANDOFF.md",
     "tools/compare_multimodal_runs.py",
     "tools/check_public_snapshot.py",
+    "tools/ci_scope.py",
     "tools/agy_media_probe.py",
     "tools/agy_blind_audio.py",
     "tools/agy_blind_diagnose.py",
