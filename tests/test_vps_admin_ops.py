@@ -682,5 +682,154 @@ class ReadinessTests(InstalledCase):
         self.assertIn("checks", json.loads(self.output.getvalue()))
 
 
+class VerifyTests(InstalledCase):
+    MB = 1_000_000
+
+    @staticmethod
+    def digest(block, count):
+        h = hashlib.sha256()
+        for _ in range(count):
+            h.update(block)
+        return h.hexdigest()
+
+    def setUp(self):
+        super().setUp()
+        self.requests, self.sent = [], []
+        self.socket_replies = {}
+        self.results = {}
+        rows = []
+        for job, key, block, count in (("small", "1" * 64, b"s" * self.MB, 100),
+                                       ("big", "2" * 64, b"b" * self.MB, 101)):
+            export = {"zip_sha256": self.digest(block, count), "size_bytes": count * self.MB}
+            self.results[job] = ({"export": export}, [block] * count)
+            rows.append({"id": job, "ytr_job_id": key, "result": json.dumps({"export": export})})
+        self.set_rows(rows + [{"id": "empty", "ytr_job_id": "3" * 64}])
+        self.write_measurement()
+        self.host.hooks["fail2ban-regex"] = lambda a: (0, "Lines: 3 lines, 0 ignored, 1 matched, 2 missed")
+
+        def forbidden(args):
+            raise AssertionError("the Worker path must not run for a job already in the DB")
+
+        self.host.hooks["ytr"] = forbidden
+        for name, value in (("auth", lambda: {"Authorization": "Basic x"}), ("request", self.request),
+                            ("https", self.https)):
+            patcher = patch.object(admin, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        case = self
+
+        class FakeSocket:
+            def __init__(self, *args):
+                self.data = b""
+
+            def settimeout(self, value):
+                pass
+
+            def connect(self, path):
+                assert path == str(case.host.SOCKET_PATH)
+
+            def sendall(self, data):
+                case.sent.append(data)
+                self.data += data
+
+            def recv(self, size):
+                post = self.data.startswith(b"POST ")
+                status, body = case.socket_replies.get(
+                    post, (403, b'{"detail":{"code":"%s"}}' % (b"CSRF_REJECTED" if post else b"ACCESS_DENIED")))
+                reply, self.data = b"HTTP/1.1 %d X\r\nConnection: close\r\n\r\n%s" % (status, body), b""
+                if getattr(self, "done", False):
+                    return b""
+                self.done = True
+                return reply
+
+            def close(self):
+                pass
+
+        for patcher in (patch.object(admin.socket, "socket", FakeSocket),
+                        patch.object(admin.socket, "AF_UNIX", 1, create=True)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def write_measurement(self, **changes):
+        report = {"web_pin": OLD_PIN, "web_tree": OLD_TREE, "measurement": {"status": "PASS"},
+                  "cgroup": {"memory.events": "high 0\noom 0\noom_kill 0"}}
+        report.update(changes)
+        (self.host.REPORT / "resource.json").write_text(json.dumps(report))
+
+    def request(self, path, expected, headers=None, method="GET", body=None):
+        self.requests.append((method, path, expected))
+        if path == "/api/v1/health":
+            return b'{"live_config_enabled": false}'
+        if path.endswith("/result"):
+            return json.dumps(self.results[path.split("/")[-2]][0]).encode()
+        return b""
+
+    def https(self, path, method="GET", headers=None, body=None):
+        response = Mock(status=200)
+        response.read.side_effect = [*self.results[path.split("/")[-2]][1], b""]
+        return Mock(), response
+
+    def saved(self):
+        return json.loads((self.host.REPORT / "preflight.json").read_text())
+
+    def test_fenced_host_uses_405_outside_and_csrf_on_the_socket(self):
+        admin.verify(SimpleNamespace(reuse_job=None))
+        self.assertIn(("POST", "/api/v1/jobs", 405), self.requests)
+        post = next(x for x in self.sent if x.startswith(b"POST "))
+        for header in (b"X-YTR-Proxy-Secret: " + SECRET.encode(), b"Host: " + DOMAIN.encode(),
+                       b"Origin: https://invalid.example.com", b"X-YTR-Action: 1"):
+            self.assertIn(header, post)
+        unsigned = next(x for x in self.sent if x.startswith(b"GET "))
+        self.assertNotIn(SECRET.encode(), unsigned)
+        self.assertNotIn(SECRET, self.output.getvalue())
+        self.assertNotIn(SECRET, (self.host.REPORT / "preflight.json").read_text())
+        # Largest export wins without any new submission.
+        self.assertIn(("GET", "/api/v1/jobs/big/result", 200), self.requests)
+        self.assertEqual(self.saved()["existing_zip_sha256"], self.results["big"][0]["export"]["zip_sha256"])
+        self.assertIn("LOW-MEMORY-OFFLINE-QUALITY-AND-RESOURCES-VERIFIED", self.confirmed)
+
+    def test_open_ingress_keeps_the_external_csrf_check(self):
+        (self.host.ETC / "Caddyfile").write_bytes(rendered_caddyfile())
+        admin.verify(SimpleNamespace(reuse_job=None))
+        self.assertIn(("POST", "/api/v1/jobs", 403), self.requests)
+        self.assertFalse([x for x in self.sent if x.startswith(b"POST ")])
+
+    def test_socket_must_reject_for_the_csrf_reason(self):
+        before = self.saved()
+        for reply in ((200, b"{}"), (403, b'{"detail":{"code":"ACCESS_DENIED"}}')):
+            with self.subTest(reply=reply[0]):
+                self.socket_replies[True] = reply
+                with self.assertRaisesRegex(ValueError, "CSRF_CHECK_FAILED"):
+                    admin.verify(SimpleNamespace(reuse_job=None))
+        self.assertEqual(self.saved(), before)
+
+    def test_low_memory_needs_a_matching_measurement(self):
+        before = self.saved()
+        cases = [dict(web_pin="0" * 40), dict(measurement={"status": "FAILED"}),
+                 dict(cgroup={"memory.events": "oom_kill 1"}), dict(cgroup={}), None]
+        for case in cases:
+            with self.subTest(case=case):
+                if case is None:
+                    (self.host.REPORT / "resource.json").unlink()
+                else:
+                    self.write_measurement(**case)
+                with self.assertRaisesRegex(ValueError, "RESOURCE_MEASUREMENT_REQUIRED"):
+                    admin.verify(SimpleNamespace(reuse_job=None))
+        self.assertEqual(self.saved(), before)
+        self.assertNotIn("LOW-MEMORY-OFFLINE-QUALITY-AND-RESOURCES-VERIFIED", self.confirmed)
+
+    def test_small_export_is_still_refused(self):
+        export = {"zip_sha256": hashlib.sha256(b"x").hexdigest(), "size_bytes": 99_999_999}
+        self.results["only"] = ({"export": export}, [b"x"])
+        self.set_rows([{"id": "only", "ytr_job_id": "4" * 64, "result": json.dumps({"export": export})}])
+        with self.assertRaisesRegex(ValueError, "LARGE_EXPORT_REQUIRED"):
+            admin.verify(SimpleNamespace(reuse_job=None))
+
+    def test_no_stored_export(self):
+        self.set_rows([])
+        with self.assertRaisesRegex(ValueError, "EXISTING_JOB_REQUIRED"):
+            admin.verify(SimpleNamespace(reuse_job=None))
+
+
 if __name__ == "__main__":
     unittest.main()

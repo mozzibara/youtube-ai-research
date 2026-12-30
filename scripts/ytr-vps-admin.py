@@ -530,26 +530,81 @@ def memory_sample():
                    for p in ("memory.current","memory.peak","memory.swap.current","memory.events")}
     return out
 
+def socket_request(method,path,headers,body=b""):
+    """(status, body) straight from the Web's Unix socket, behind the proxy."""
+    head=[method+" "+path+" HTTP/1.1",*(k+": "+v for k,v in headers.items()),
+          "Content-Length: "+str(len(body)),"Connection: close","",""]
+    s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);s.settimeout(15)
+    try:
+        s.connect(str(SOCKET_PATH))
+        s.sendall("\r\n".join(head).encode()+body)
+        reply=b""
+        while chunk:=s.recv(4096):
+            reply+=chunk
+            require(len(reply)<=65536,"SOCKET_RESPONSE_INVALID")
+    finally: s.close()
+    line,_,rest=reply.partition(b"\r\n")
+    parts=line.split()
+    require(len(parts)>1 and parts[1].isdigit(),"SOCKET_RESPONSE_INVALID")
+    return int(parts[1]),rest.partition(b"\r\n\r\n")[2]
+
+def proxy_secret():
+    """Private; callers must never print, log or store it."""
+    found=re.search(r"^YTR_PROXY_SECRET=([0-9a-f]{64})$",(ETC/"proxy.env").read_text(),re.M)
+    require(found,"PROXY_SECRET_UNAVAILABLE")
+    return found.group(1)
+
+def stored_export():
+    """The DB job with the largest finished export; no submission is needed."""
+    best=None
+    for row in dbrows():
+        try:
+            export=json.loads(row["result"])["export"]
+            size=int(export["size_bytes"])
+        except (TypeError,KeyError,ValueError):
+            continue
+        if best is None or size>best["export"]["size_bytes"]:
+            best={"id":row["id"],"export":export}
+    require(best,"EXISTING_JOB_REQUIRED")
+    return best
+
+def require_measurement(st):
+    """A --measure run on this host, for this pin, without OOM kills."""
+    try:
+        report=json.loads((REPORT/"resource.json").read_text())
+        matches=(report["web_pin"]==st["web_pin"] and report["web_tree"]==st["web_tree"]
+                 and report["measurement"]["status"]=="PASS"
+                 and re.search(r"^oom_kill 0$",report["cgroup"]["memory.events"],re.M))
+    except (OSError,ValueError,KeyError,TypeError):
+        matches=False
+    require(matches,"RESOURCE_MEASUREMENT_REQUIRED")
+
 def verify(a):
     st=verify_installed()
     require(not cfg()["live_enabled"] and not service("ytr-web-worker.service"),"VERIFY_REQUIRES_LIVE_OFF")
     require(service("ytr-caddy.service") and service("ytr-web.socket"),"PROXY_NOT_RUNNING")
+    low=st.get("runtime_profile") in LOW_PROFILES
+    if low:
+        require_measurement(st)
+    require(a.reuse_job is None or re.fullmatch(r"[0-9a-f]{64}",a.reuse_job),"EXISTING_JOB_REQUIRED")
+    stored=None if a.reuse_job else stored_export()
+    fenced=fence_state((ETC/"Caddyfile").read_bytes())
     headers=auth()
     # Fail closed on bad TLS, redirect, missing owner authorization or spoof.
     request("/api/v1/health",401)
     request("/api/v1/health",401,{"X-YTR-Owner":st["owner"],"X-YTR-Proxy-Secret":"0"*64})
     health=json.loads(request("/api/v1/health",200,headers))
     require(not health["live_config_enabled"],"LIVE_MUST_BE_OFF")
-    request("/api/v1/jobs",403,{**headers,"Origin":"https://invalid.example.com","X-YTR-Action":"1",
-            "Content-Type":"application/json"},"POST",b"{}")
+    cross_site={"Origin":"https://invalid.example.com","X-YTR-Action":"1","Content-Type":"application/json"}
+    # A fenced ingress answers every write with 405 before the application.
+    request("/api/v1/jobs",405 if fenced else 403,{**headers,**cross_site},"POST",b"{}")
     # Direct socket access still requires private proxy secret.
-    s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);s.settimeout(15)
-    try:
-        s.connect("/run/ytr-web.sock")
-        s.sendall(("GET /api/v1/health HTTP/1.1\r\nHost: "+st["domain"]+
-                   "\r\nX-YTR-Owner: "+st["owner"]+"\r\nConnection: close\r\n\r\n").encode())
-        require(b" 403 " in s.recv(4096).split(b"\r\n",1)[0],"DIRECT_SOCKET_AUTH_FAILED")
-    finally: s.close()
+    private={"Host":st["domain"],"X-YTR-Owner":st["owner"]}
+    require(socket_request("GET","/api/v1/health",private)[0]==403,"DIRECT_SOCKET_AUTH_FAILED")
+    if fenced:
+        status,body=socket_request("POST","/api/v1/jobs",
+            {**private,"X-YTR-Proxy-Secret":proxy_secret(),**cross_site},b"{}")
+        require(status==403 and b"CSRF_REJECTED" in body,"CSRF_CHECK_FAILED")
     require(not run("ss","-ltnH","sport = :8000",capture=True).stdout.strip(),"BACKEND_TCP_EXPOSED")
     run("fail2ban-client","status","ytr-http-auth",capture=True,timeout=30)
     # Validate actual access-log format against the installed filter.
@@ -557,7 +612,6 @@ def verify(a):
                 "/etc/fail2ban/filter.d/ytr-http-auth.conf",capture=True,timeout=30).stdout
     require(re.search(r"\b[1-9]\d* matched\b",matches),"LOGIN_ABUSE_FILTER_NOT_PROVEN")
     q=quota()
-    require(a.reuse_job and re.fullmatch(r"[0-9a-f]{64}",a.reuse_job),"EXISTING_JOB_REQUIRED")
     # Existing private job.json and full ordinary export must be copied intact
     # by owner; no source MP4 is needed for this read-only reuse path.
     reuse_code="""
@@ -583,7 +637,7 @@ with worker_lock(c.data):
     if not j['result'] or j['attempts'] or j['frames']: raise ValueError('REUSE_FAILED')
     print(json.dumps({'id':j['id'],'export':j['result']['export']}))
 """
-    reuse=json.loads(user(WEB,"-B","-c",reuse_code,a.reuse_job,capture=True,timeout=300).stdout)
+    reuse=stored or json.loads(user(WEB,"-B","-c",reuse_code,a.reuse_job,capture=True,timeout=300).stdout)
     prefix="/api/v1/jobs/"+reuse["id"]
     result=json.loads(request(prefix+"/result",200,headers))
     require(result["export"]==reuse["export"],"RESULT_CHANGED")
@@ -600,11 +654,9 @@ with worker_lock(c.data):
     request(prefix+"/result",200,headers)
     quota()
     confirm("PC-MOBILE-HTTPS-AND-FIREWALL-VERIFIED")
-    low=st.get("runtime_profile")=="low_memory_v1"
     if low:
-        # The owner must separately perform no-inference FFmpeg/Export
-        # comparison and measure their complete cgroups on this target.
-        # This attestation is not an automatic quality or resource certificate.
+        # The measurement report matched above; quality is still the owner's
+        # judgement, so this attestation is not an automatic certificate.
         target(True)
         confirm("LOW-MEMORY-OFFLINE-QUALITY-AND-RESOURCES-VERIFIED")
     save(REPORT/"preflight.json",{"schema":"ytr_vps_preflight_v1","web_pin":st["web_pin"],
