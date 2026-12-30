@@ -14070,3 +14070,40 @@ download only V2; separate explicit owner approval required before
 launcher executed or authorized here. CI502 frozen, D/E complete,
 last verified Live OFF and Worker/ingress stopped, W04 HOLD,
 Main unchanged, PR43 unmerged, release HOLD.
+
+#### W03-F-RESUME-V2 owner approval: one bounded F-only target recovery
+
+Owner explicitly approves one F V2 recovery attempt; repeated identical
+messages do not increase attempt count. Fixed Ops commit
+7d3fe2fe0766476d87a1fb2e60af0b273f9b52fe, tree
+773f63450607d223cdfced03b36d8a1bf6562e3c. Preserve CI502 frozen
+product, completed D/E, both failed manifests, W08 and research
+assets. No D/E replay, Worker activation, Live ON, real YouTube,
+AGY or Usage calls, credentials, Main merge or release.
+Single PuTTY launcher putty-w03-f-resume-v2-live-off.sh,
+SHA-256 52e5cabd118c87dd5af0e08e54c58ef36eeecefe4a6a93b170d27f0f16680302.
+Reuse existing /tmp/ytr-w03-def-rebase.DfdiSrGk and five original
+helpers (DEF/A/W07/BC Resume/F V1); download only V2 if absent
+from immutable Ops commit. Verify both failed manifests, before
+evidence and DB backup hashes; source identity and AST check.
+No overwrite (ln -T); existing f-resume-v2 path blocks.
+V2 SHA-256 2ec63c993c7be938b86dabe93dbe29ea82bd7f9c6d279f8eecde9420befae0b7.
+Local exact source/test hashes and Git blobs checked; API/Raw
+V2 equal. Outer and inner Bash syntax PASS. V1/V2 44/44 local
+tests rerun PASS (0.440s), including real delayed localhost TLS
+listener. Prior 59-test result retained, Rebase not rerun this time.
+No real VPS/systemd/Caddy execution performed by assistant.
+
+Invoke only --resume-f-live-off on V2. Interactive phrase
+W03-F-V2-CI502-LIVE-OFF and existing Web password; internal
+preflight and 30s monotonic readiness gate. No separate plan,
+no whole-operation retry. Preserve 401/405 and authenticated
+read-only Web acceptance, F01-F12 and final live-off checks.
+Successful collection status V2_W03_F_RESUME_V2_COLLECTED_REVIEW_REQUIRED;
+return original safe manifest output and SHA-256 for independent
+review. Failure status W03_F_RESUME_V2_BLOCKED_REVIEW_REQUIRED
+or preflight block; do not retry or restore Live ON. If interrupted,
+inspect state before further actions. Actual acceptance pending;
+no guarantee of real target integration. W04 HOLD; PR43 remains
+open/unmerged; Main and release HOLD. No product or helper code
+change in this approval record.
