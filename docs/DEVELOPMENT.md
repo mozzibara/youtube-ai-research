@@ -13892,3 +13892,44 @@ required. Keep original failed manifest intact; new evidence in
 f-resume-v1. No actual VPS actions by assistant; no helper or
 product source changes in this approval record. CI502 frozen,
 Main unchanged, PR43 open/unmerged, W04 HOLD, release HOLD.
+
+#### W03-F-RESUME-V1 actual recovery: TLS attribution passed; ingress connection refused
+
+Owner returned one approved --resume-f-live-off invocation with fixed
+Ops 829a0a63e0acfa0e112b7b0e2df81aeae3d87dd6, existing launcher
+/tmp/ytr-w03-def-rebase.DfdiSrGk; five source checks, original failed
+manifest, before evidence, DB backup and AST checks passed. Recovery
+manifest /srv/ytr/runtime-history/w08-closed/f-resume-v1/recovery-manifest.json,
+reported SHA-256 c68a493eb7439050bd4eeedc1e3fa691e78b943b4d1c6301fc0eef11f6cb8420.
+Raw target manifest not independently retrieved by assistant.
+Original manifest and before digests match prior approved values.
+Steps F_RESUME_INTENT, F_INGRESS_INTENT, STOPPED_REVIEW_NO_RETRY.
+Checks empty; ConnectionRefusedError / REVIEW_REQUIRED; exit 2.
+failure_ingress_stopped=true, failure_live_off_verified=true.
+All five returned execution counters zero; live_execution_authorized=false.
+Attempt consumed; F01-F12 not accepted. D/E not replayed.
+
+Actual tls_review autosave_matches_fenced_config=true,
+adapted_delta_bytes=156, saved_bytes=1512,
+historical_file_level_parity_proven=false. This passes the narrow
+stopped-state attribution gate and explains observed aggregate size
+increase (1356 -> 1512 config bytes, total 6939 -> 7095).
+Do not infer exact historic file-level parity or final active TLS
+parity; post-start checks were not reached. Original manifest preserved.
+
+Exact F V1 source at lines 166-170 starts Socket and Caddy via
+systemctl enable --now then immediately calls original h.web_accept.
+No TCP readiness wait. Original request connects to 127.0.0.1:443
+with SNI/HTTPS trust. ConnectionRefusedError with no F10 implies
+web acceptance did not finish; exact request stage not recorded.
+A startup-readiness race is plausible, not confirmed. Caddy early
+exit, binding failure, or later listener loss also possible.
+Need focused read-only unit/journal timeline around tls-stopped.json
+and recovery manifest mtime, current stopped state and TLS metadata
+comparison against saved stopped baseline; never emit raw logs/secrets.
+Do not rerun full preservation inventory or service starts solely
+for diagnosis. No new recovery authorization; retain both consumed
+attempt directories. Any future F-only correction must preserve
+readiness and TLS gates, use new evidence directory, and obtain
+separate owner approval. No product or Ops changes in this record.
+CI502 frozen; actual YouTube/AGY/Usage prohibited; W04/Main/release HOLD.
