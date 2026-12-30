@@ -371,3 +371,71 @@ and all 15 operational conditions before --accept. On a stopped or
 uncertain attempt preserve all records; do not reset the slot.
 The official --accept disables live execution and records operation.json
 only after checks and owner confirmations. Normal operation is separate.
+
+## Operator modes for the CI504 line and later (not yet run on the target)
+
+The sections above are history of the CI462 deployment. The commands below are
+covered by offline tests only; nothing here has been executed on the server.
+Failures print `STOPPED_REVIEW_REQUIRED: <CODE>`. Run from an interactive
+terminal. After an upgrade the launcher is `/srv/ytr/app/scripts/ytr-vps-admin.py`:
+
+```bash
+sudo /usr/bin/python3 -B /srv/ytr/app/scripts/ytr-vps-admin.py --MODE
+```
+
+"Live OFF" means: Worker stopped and disabled, `live_enabled=false`, ingress
+fence on (only GET and HEAD from outside), Web and Caddy running.
+
+| Mode | Effect |
+| --- | --- |
+| `--readiness` | Read-only JSON report. Every item is PASS, FAIL or UNVERIFIED. No provider or usage request. |
+| `--deactivate` | Converge on Live OFF. With an active job it refuses unless `--interrupt-active` and the confirmation phrase are given. |
+| `--services-stop` / `--services-start` | Stop all units, or start Web and Caddy, only while Live OFF. Use around credential registration. |
+| `--measure` | Offline synthetic encode/export with no network and no AGY (`--duration-s` 1..1800, `--size-mib` 1..2048). Writes `acceptance/resource.json`. |
+| `--verify` | HTTPS, fence, socket CSRF and stored-export checks. `--reuse-job` is optional. Needs a passing measurement for the installed pin. |
+| `--activate` | Live on; the fence is lifted last. Acceptance takes `--video-id` and `--max-chunks` 1..6 (`low_memory_v2`); `--production` follows acceptance. |
+| `--upgrade` | Move an installed low-memory host to a new pin without reinstalling. |
+
+`UNVERIFIED` items (current usage, paid credits off, exclusive account use, AGY
+login, YouTube access) are for the owner to check; they are not passes.
+
+If activation fails after it starts changing things, it returns to Live OFF. If
+that recovery also fails the code starts with `LIVE_OFF_RECOVERY_FAILED:` and the
+Web and proxy units are stopped. Keep them stopped until the cause is known.
+
+### Upgrade
+
+Required: Live OFF, Worker stopped, no queued, active or held job. Run the admin
+script from a separate clean checkout of the new pin, never from `/srv/ytr/app`:
+
+```bash
+sudo git clone https://github.com/mozzibara/youtube-ai-research /root/ytr-upgrade
+sudo git -C /root/ytr-upgrade checkout --detach WEB_PIN
+sudo /usr/bin/python3 -B /root/ytr-upgrade/scripts/ytr-vps-admin.py --upgrade \
+  --web-pin WEB_PIN --web-tree WEB_TREE --ci-run RUN_ID
+```
+
+The pin must be on `main` or `agent/ytr-development`, and the CI run must have
+run both offline test jobs. Then run `--measure`, `--verify` and `--activate`.
+
+A private backup is written to `/srv/ytr/backups/upgrade-*` (database, settings,
+units, Caddyfile and requirements; never `/etc/ytr/credentials`). Earlier
+acceptance reports move to `acceptance/history/OLD_PIN/`. Research data under
+`data/source`, `data/local` and `data/archives` is not touched.
+
+A failed step prints `UPGRADE_ROLLED_BACK:<cause>`: previous pin, settings,
+database and units are back and Live is off. `UPGRADE_ROLLBACK_FAILED:<steps>`
+means some of that did not happen: all units are stopped; restore by hand from
+the named backup directory. A half-migrated database is kept in that directory.
+
+## CI and the required check
+
+The workflow has one job to register as a required status check: `ci-gate`.
+Repository settings are not changed by this code. A change limited to
+`README.md` and `docs/**/*.md` skips the offline test jobs; `docs/FINAL_SCOPE.md`
+is excluded from that rule because a unit test reads it. Manual runs are always
+full. A documentation-only run is never accepted for deployment.
+
+On `main`, a push is classified by its own commits only. A documentation push
+therefore passes `ci-gate` even if an earlier code push failed: check the failed
+run, and deploy only from a run that executed the tests.
