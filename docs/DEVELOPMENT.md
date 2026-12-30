@@ -13712,3 +13712,58 @@ and safe aggregate details; transient F mismatch may not persist.
 If needed focused evidence review before new scoped F-only
 recovery approval. Preserve original failed manifest and journal.
 No product/ops source edits. W04/Main/release HOLD.
+
+#### W03 F stopped-state preservation diagnostic: TLS metadata only
+
+Owner returned ytr_w03_f_preservation_diagnostic_v1,
+STOPPED_CI502_READONLY_ONLY, W03_F_READONLY_DIAGNOSTIC_COMPLETE.
+Reported source 4/4, failed manifest and both preflights MATCH;
+before.json SHA-256 4d28dd5fbd03c78082865b37566d3ef24b0cc040fc9066a7a312b6928d0bbc0a.
+All four configuration backup hashes match, current and archived
+runtime pins match; CI502 config pin/tree correct and live off.
+All nine non-TLS preservation sections match; protected_differences
+and db_differences empty. DB before/current/backup SHA-256 all
+cb886a0ff8ebf73ad3b3835e3d7c4d8b157753ce3761b25c604c1adc6b36fa32.
+Five table counts unchanged (jobs 2, approvals 0, usage_snapshots 8,
+job_events 10, artifacts 1), all five row hashes match. Existing
+exports match. Worker inactive PID 0 and disabled, Web inactive
+PID 0, socket inactive, Caddy inactive PID 0; Fail2ban active PID
+35179. No retry or recovery authorized. Underlying VPS bytes not
+independently retrieved by assistant; bounded owner evidence.
+
+Only tls_metadata differs in stopped-state comparison. Before:
+16 entries, 6939 regular bytes, digest
+3899ea8e2c2e024b9f9aaae6eadc4369f153baecda484b2155424a0325498df1.
+Current: 16 entries, 7095 regular bytes, digest
+1227adbfdcd96831678ed6a75fdd57b3c9f4805db60d2e1be8793df58233966b.
+Both metadata-only. Delta +156 bytes, entry count unchanged.
+Do not claim original discarded F snapshot independently recovered
+or exact file attribution proven. Caddy service uses identical
+XDG_DATA_HOME and XDG_CONFIG_HOME=/var/lib/ytr-caddy; original
+inventory therefore includes config autosave.json as well as TLS
+assets. Caddy documented autosave behavior and changed method fence
+make autosave the leading hypothesis. Need focused confirmation of
+autosave presence/metadata, adapted old/new config and current saved
+JSON semantic equality, certificate/other storage metadata and
+transition-time changes. Never emit secret config or private keys.
+Historical per-file TLS metadata absent; aggregate cannot prove
+exact historical file-level parity. No blanket TLS exclusion.
+
+Proposed F-only recovery (not approved or implemented): reuse current
+CI502 APP/Engine and all original evidence; do not repeat D/E.
+Bind failed manifest, before evidence and stopped-state diagnostic
+hashes. Retain all nine original non-TLS comparisons and protected
+file parity. Independently identify permitted Caddy-generated
+metadata delta; establish per-file stopped-state storage baseline,
+require all non-allowlisted paths unchanged on F start, validate
+autosaved config against exact method-fenced Caddyfile and verify
+TLS/HTTPS trust and owner auth. No certificate/key deletion,
+replacement, renewal trigger, ACME command or raw secret export.
+If attribution uncertain, preserve stopped state and review.
+After separate scoped owner approval, resume only F, keep Worker
+inactive/disabled and Live OFF, original web_accept GET/harmless
+POST and all remaining F gates, preserve failed manifest unchanged,
+write new recovery journal and final evidence before acceptance.
+On failure record exact differing fields and stop ingress, no
+automatic retry/rollback. CI502 frozen, Main/PR43 unchanged,
+W04 HOLD, actual YouTube/AGY/Usage prohibited.
