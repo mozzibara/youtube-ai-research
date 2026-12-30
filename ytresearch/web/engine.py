@@ -17,6 +17,9 @@ HELD = {"513a9abcca1a04eadc94c679550fe5eed93c36c38859915ffd7f6951c311a201",
         "4573093b5bb1949ea98b54d87093a9a26b7f84b37d40bfc5ecbc96c37d990e4b"}
 HEX = re.compile(r"[0-9a-f]{64}\Z")
 VID = re.compile(r"[A-Za-z0-9_-]{11}\Z")
+# Only a guard against a hang: 30 minutes of video take hours on a small host.
+# Each download and each ffmpeg run has its own shorter limit.
+PREPARE_TIMEOUT = 43200
 
 def normalize(url):
     if not isinstance(url, str) or not 1 <= len(url) <= 2048:
@@ -316,7 +319,7 @@ class Engine:
         with prepare_stage("CHUNK_PREPARE_FAILED"):
             result = self.cli("extract-video", "--local-media", name, "--agy-manual",
                               "--root", str(self.cfg.root), "--source-root", str(self.cfg.source),
-                              timeout=14400, preparation_cli=True)
+                              timeout=PREPARE_TIMEOUT, preparation_cli=True)
         with prepare_stage("PLAN_REGISTER_FAILED"):
             plan = self.plan(result["job_id"], None, digest)
             if self.cfg.low_memory:
@@ -359,7 +362,7 @@ class Engine:
                 from . import media_retention as retention
                 old_acquisitions,old_jobs=retention.before_prepare(self.cfg,video)
                 args.extend(["--max-height","1080","--max-bytes",str(self.cfg.source_max_bytes)])
-            result = self.cli(*args, timeout=14400, preparation_cli=True)
+            result = self.cli(*args, timeout=PREPARE_TIMEOUT, preparation_cli=True)
             if self.cfg.low_memory and result["status"]!="ACQUISITION_PLANNED_NO_NETWORK":
                 raise ValueError("LOW_MEMORY_FRESH_ACQUISITION_REQUIRED")
             if result["status"] == "ACQUISITION_PLANNED_NO_NETWORK":
@@ -371,7 +374,7 @@ class Engine:
         if result["status"] == "ACQUISITION_PLANNED_NO_NETWORK":
             stage("DOWNLOAD_REQUESTED")
             with prepare_stage("SOURCE_DOWNLOAD_FAILED"):
-                result = self.cli(*args, "--acquisition-key", key, "--confirm-download", timeout=14400,
+                result = self.cli(*args, "--acquisition-key", key, "--confirm-download", timeout=PREPARE_TIMEOUT,
                                   preparation_cli=True,
                                   **({"auth_file":auth_file} if auth_file is not None else {}))
         with prepare_stage("PLAN_REGISTER_FAILED"):

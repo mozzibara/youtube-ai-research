@@ -2,6 +2,7 @@
 from dataclasses import replace
 import json
 from pathlib import Path
+import re
 import shutil
 import tempfile
 from types import SimpleNamespace
@@ -20,6 +21,10 @@ KEY = "a" * 64
 DIGEST = "d" * 64
 EXPORT = {"export_id": "b" * 20, "manifest_sha256": "c" * 64, "zip_sha256": "d" * 64, "size_bytes": 123}
 FREE = 100 * 1024**3
+# A host may pass ytr-vps-admin.py --measure in this many seconds. The product
+# must not stop the same work earlier, least of all after a download.
+MEASURED = int(re.search(r"RuntimeMaxSec=(\d+)", (Path(__file__).parents[1] / "scripts/ytr-vps-admin.py")
+                         .read_text(encoding="utf-8"))[1])
 
 
 class Base(unittest.TestCase):
@@ -303,6 +308,7 @@ class StageTests(Base):
                                  "plan": {"video_id": VID}}, ValueError("AV_DOWNLOAD_FAILED_NO_REPLAY")])
         self.assertEqual((row["error"], row["external_stage"]), ("SOURCE_DOWNLOAD_FAILED", "DOWNLOAD_REQUESTED"))
         self.assertTrue(self.store.submit(VID, URL, 10)[1])
+        self.assertGreater(self.cli.call_args.kwargs["timeout"], MEASURED + 3600)
 
 
 class LowMemoryV2EngineTests(Base):
@@ -352,6 +358,7 @@ class LocalPreparationTests(Base):
         self.assertEqual(args[args.index("--local-media") + 1], "uploads/" + DIGEST + ".mp4")
         self.assertNotIn("--confirm-download", args)
         self.assertFalse([x for x in args if "youtube" in x])
+        self.assertGreater(self.cli.call_args.kwargs["timeout"], MEASURED)
 
     def test_long_or_changed_file_stops_before_encoding(self):
         for probe, code in (({"duration_ms": 1800001}, "VIDEO_DURATION_LIMIT"),
