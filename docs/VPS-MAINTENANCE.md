@@ -413,9 +413,10 @@ The fence also blocks the Web's cancel and release buttons. Jobs left open by
 have reached AGY. Otherwise `--activate` issues a new one; a video that already
 has a job needs a different `--video-id`.
 
-`--accept` writes `operation.json` before it turns Live off. If it then prints
-`LIVE_OFF_RECOVERY_FAILED:`, the acceptance is kept: fix the cause and run
-`--deactivate`, not `--accept`.
+`--accept` writes `operation.json` before it turns Live off. If it prints
+`LIVE_OFF_RECOVERY_FAILED:`, fix the cause and run `--deactivate`, not `--accept`.
+The acceptance is kept if `acceptance/operation.json` exists; if that file is
+missing (for example, the disk was full), nothing was recorded.
 
 ### Upgrade
 
@@ -442,6 +443,9 @@ A failed step prints `UPGRADE_ROLLED_BACK:<cause>`: previous pin, settings,
 database and units are back and Live is off. `UPGRADE_ROLLBACK_FAILED:<steps>`
 means some of that did not happen: all units are stopped; restore by hand from
 the named backup directory. A half-migrated database is kept in that directory.
+Restore code and database before starting any unit: the Web converts the database
+on its first request. `PROXY` and `LIVE_OFF` are also named when they were skipped
+because an earlier step had failed.
 
 ## CI and the required check
 

@@ -73,6 +73,7 @@ def require(condition, code):
         raise ValueError(code)
 
 def interrupted(number,frame):
+    ignore_signals()  # A second one must not slip in before the rollback starts.
     raise KeyboardInterrupt
 
 def handle_signals():
@@ -1092,10 +1093,20 @@ def backup():
     # Credentials in /var/lib/ytr and TLS keys deliberately excluded.
     print("PRIVATE_BACKUP_CREATED; services stopped, inspect then restart explicitly")
 
-def checkout(commit,tree):
-    """Both checkouts of a low-memory host move together."""
+def checkout(commit,tree,repair=False):
+    """Both checkouts of a low-memory host move together.
+
+    A checkout cut short leaves HEAD old and some files new, and git would keep
+    those. The installation had no untracked files, so repair removes only what
+    that checkout added; ignored files stay."""
     for path in (APP,ENGINE):
-        run("git","-C",path,"checkout","--detach",commit)
+        if repair:
+            for name in ("index.lock","HEAD.lock"):
+                Path(git(path,"rev-parse","--path-format=absolute","--git-path",name)).unlink(missing_ok=True)
+            run("git","-C",path,"checkout","--force","--detach",commit)
+            run("git","-C",path,"clean","-fdq")
+        else:
+            run("git","-C",path,"checkout","--detach",commit)
         pin(path,commit,tree)
     engine_index(fresh=True)
 
@@ -1161,7 +1172,7 @@ def upgrade(a):
             current.backup(copy)
         os.chmod(keep/"web.sqlite3",0o600)
 
-        undo.append(("CHECKOUT",lambda: checkout(st["web_pin"],st["web_tree"])))
+        undo.append(("CHECKOUT",lambda: checkout(st["web_pin"],st["web_tree"],repair=True)))
         run("git","-C",APP,"fetch","--no-tags",source,"HEAD",timeout=300)
         checkout(a.web_pin,a.web_tree)
         changed=[(n,r) for n,r in REQUIREMENTS if (APP/r).read_bytes()!=requirements[r]]
@@ -1200,6 +1211,10 @@ def upgrade(a):
         ignore_signals()
         failed=[]
         for name,action in (("STOP",stop_units),*reversed(undo),("LIVE_OFF",live_off)):
+            # These two start units, which needs everything before them restored.
+            if failed and name in ("PROXY","LIVE_OFF"):
+                failed.append(name)
+                continue
             try:
                 action()
             except Exception:

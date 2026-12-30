@@ -1067,6 +1067,8 @@ class UpgradeTests(InstalledCase):
             return 0, head + "\n"
         if command == ["rev-parse", "HEAD^{tree}"]:
             return 0, (NEW_TREE if head == NEW_PIN else OLD_TREE) + "\n"
+        if command[0] == "rev-parse":
+            return 0, str(self.host.top / (Path(path).name + "-" + command[-1])) + "\n"
         if command[0] == "status":
             return 0, " M x\n" if self.dirty_source and path not in self.heads else ""
         if command[0] == "checkout":
@@ -1189,6 +1191,63 @@ class UpgradeTests(InstalledCase):
                 self.assertEqual(self.db_state()[0], old)
                 self.assert_live_off()
 
+    def test_a_checkout_cut_short_is_repaired(self):
+        for cut in (self.host.APP.name, self.host.ENGINE.name):
+            with self.subTest(cut=cut):
+                self.doCleanups()
+                self.setUp()
+                left = {"files": False, "forced": False}
+                lock = self.host.top / (cut + "-index.lock")
+
+                def git(a):
+                    command = a[a.index("-C") + 2:]
+                    if Path(a[a.index("-C") + 1]).name == cut:
+                        if command[0] == "checkout":
+                            if command[-1] == NEW_PIN:
+                                left["files"] = True
+                                lock.touch()
+                                signal.raise_signal(HANGUP)
+                            if lock.exists():
+                                return 128, ""
+                            left["forced"] = "--force" in command
+                        elif command[0] == "clean" and left["forced"]:
+                            left["files"] = False
+                        elif command[0] == "status" and left["files"]:
+                            return 0, " M a\n?? b\n"
+                    return self.git(a)
+
+                self.hang_up_at("nothing")
+                self.host.hooks["git"] = git
+                with self.assertRaises(KeyboardInterrupt):
+                    self.upgrade()
+                self.assertEqual(set(self.heads.values()), {OLD_PIN})
+                self.assertFalse(left["files"])
+                self.assert_live_off()
+
+    def test_a_failed_code_rollback_never_starts_the_web(self):
+        # The new code would convert the restored database on the first GET.
+        old = self.db_state()
+
+        def git(a):
+            return (1, "") if "checkout" in a and a[-1] == OLD_PIN else self.git(a)
+
+        self.host.hooks["git"] = git
+        self.host.fail("caddy validate")
+        with self.assertRaisesRegex(ValueError, "^UPGRADE_ROLLBACK_FAILED:CHECKOUT-PROXY-LIVE_OFF:"):
+            self.upgrade()
+        self.assertEqual(self.host.ran("systemctl start") + self.host.ran("systemctl restart"), [])
+        self.assertEqual(self.host.active, set())
+        self.assertFalse(admin.cfg()["live_enabled"])
+        self.assertEqual(self.db_state(), old)
+
+    def test_a_connection_lost_during_the_rollback_does_not_stop_it(self):
+        self.hang_up_at("--detach " + OLD_PIN, 99)
+        self.host.fail("daemon-reload")
+        with self.assertRaisesRegex(ValueError, "^UPGRADE_ROLLED_BACK:"):
+            self.upgrade()
+        self.assertEqual(set(self.heads.values()), {OLD_PIN})
+        self.assert_live_off()
+
     def test_the_new_pin_is_recorded_only_after_everything_else(self):
         # A repeated --upgrade answers ALREADY_AT_PIN, so that must mean complete.
         seen = []
@@ -1282,6 +1341,48 @@ class UpgradeTests(InstalledCase):
                 self.assertEqual(self.host.ran("systemctl stop"), [])
                 self.assertEqual(self.host.ran("checkout"), [])
                 self.assertEqual(self.report_files(), self.reports)
+
+
+class InterruptedCheckoutTests(unittest.TestCase):
+    """Real git, stopped while it wrote files: HEAD is old, some files are new."""
+
+    def git(self, path, *args):
+        return subprocess.run(["git", "-C", str(path), *args], check=True, capture_output=True,
+                              text=True).stdout.strip()
+
+    def test_a_rollback_repairs_both_checkouts(self):
+        for locked, code in ((True, "COMMAND_FAILED:git"), (False, "PIN_OR_TREE_CHANGED")):
+            with self.subTest(locked=locked), tempfile.TemporaryDirectory() as tmp:
+                app, engine = Path(tmp).resolve() / "app", Path(tmp).resolve() / "engine"
+                app.mkdir()
+                self.git(app, "init", "-q")
+                for key, value in (("user.name", "t"), ("user.email", "t"), ("commit.gpgsign", "false"),
+                                   ("core.autocrlf", "false")):
+                    self.git(app, "config", key, value)
+                (app / ".gitignore").write_bytes(b"*.log\n")
+                for name in ("a.txt", "b.txt"):
+                    (app / name).write_bytes(b"old\n")
+                self.git(app, "add", ".")
+                self.git(app, "commit", "-q", "-m", "old")
+                old, tree = self.git(app, "rev-parse", "HEAD"), self.git(app, "rev-parse", "HEAD^{tree}")
+                self.git(app, "worktree", "add", "-q", "--detach", str(engine), old)
+                for path in (app, engine):
+                    (path / "a.txt").write_bytes(b"new\n")
+                    (path / "b.txt").unlink()
+                    (path / "added").mkdir()
+                    (path / "added/c.txt").write_bytes(b"new\n")
+                    (path / "kept.log").write_bytes(b"ignored\n")
+                    if locked:
+                        Path(self.git(path, "rev-parse", "--path-format=absolute", "--git-path",
+                                      "index.lock")).touch()
+                with patch.multiple(admin, APP=app, ENGINE=engine, engine_index=lambda **k: None):
+                    with self.assertRaisesRegex(ValueError, code):
+                        admin.checkout(old, tree)
+                    admin.checkout(old, tree, repair=True)
+                for path in (app, engine):
+                    self.assertEqual((path / "a.txt").read_bytes(), b"old\n")
+                    self.assertEqual((path / "kept.log").read_bytes(), b"ignored\n")
+                    self.assertFalse((path / "added").exists())
 
 
 class HangupTests(InstalledCase):
