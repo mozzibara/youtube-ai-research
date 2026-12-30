@@ -511,7 +511,7 @@ def build_manual(root,base,key,job,results,*,supplement=None):
                 "output_path":str(b.safe_path(root,target)),
                 "quality":manifest["quality"],"model_requests":0,
                 "provider_usage":"UNKNOWN","release":"HOLD"}
-    low=job.get("runtime_profile")=="low_memory_v1"
+    low=job.get("runtime_profile") in s.LOW_MEMORY_PROFILES
     if low:
         s.need(supplement is None,"AV_LOW_MEMORY_SUPPLEMENT_DISABLED")
         s.need(not b.safe_path(root,target).exists(),"AV_LOW_MEMORY_UNSEALED_EXPORT")

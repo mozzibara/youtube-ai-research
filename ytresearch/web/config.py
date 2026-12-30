@@ -35,10 +35,17 @@ class Config:
     engine_pin: str = ""
     engine_tree: str = ""
     youtube_auth_mode: str = "anonymous"
+    source_limit_mib: int = 1024
 
     @property
     def low_memory(self):
-        return self.runtime_profile=="low_memory_v1"
+        return self.runtime_profile in ("low_memory_v1", "low_memory_v2")
+
+    @property
+    def source_max_bytes(self):
+        """Largest accepted original for this profile."""
+        mib = {"low_memory_v1": 512, "low_memory_v2": self.source_limit_mib}
+        return mib.get(self.runtime_profile, 2048) * 1024**2
 
     @property
     def execution_pin(self):
@@ -85,7 +92,10 @@ def load(path=None):
     # spelling. safe_path returns canonical-root paths; existing-job lookup
     # and text preview must use the same root for relative_to.
     raw["data"] = b.safe_root(raw["data"])
+    if "source_limit_mib" in raw and raw.get("runtime_profile") != "low_memory_v2":
+        raise ValueError("INVALID_LIMITS")
     cfg = Config(**raw)
+    v2 = cfg.runtime_profile == "low_memory_v2"
     u = urlsplit(cfg.origin)
     if (u.scheme != "https" or not u.hostname or u.netloc != u.hostname
             or u.username or u.password or u.path or u.query or u.fragment
@@ -113,18 +123,20 @@ def load(path=None):
         raise ValueError("UNKNOWN_ACCESS_MODE")
     if not (type(cfg.max_duration_s) is int and 1 <= cfg.max_duration_s <= 1800
             and type(cfg.max_attempts) is int and 1 <= cfg.max_attempts <= 6
-            and type(cfg.queue_limit) is int and 1 <= cfg.queue_limit <= 10):
+            and type(cfg.queue_limit) is int and 1 <= cfg.queue_limit <= 10
+            and type(cfg.source_limit_mib) is int and 1 <= cfg.source_limit_mib <= 2048):
         raise ValueError("INVALID_LIMITS")
     if cfg.acceptance_video_id and (not re.fullmatch(r"[A-Za-z0-9_-]{11}", cfg.acceptance_video_id)
-                                    or cfg.max_attempts != 1 or cfg.max_duration_s > 300):
+                                    or cfg.max_duration_s > 300 * cfg.max_attempts
+                                    or not v2 and cfg.max_attempts != 1):
         raise ValueError("INVALID_ACCEPTANCE_BOUND")
     if cfg.youtube_auth_mode not in ("anonymous", "owner_cookie") or (
             cfg.youtube_auth_mode == "owner_cookie" and (not cfg.low_memory or sys.platform != "linux")):
         raise ValueError("INVALID_YOUTUBE_AUTH_MODE")
     if cfg.low_memory:
         if (sys.platform!="linux" or cfg.access_mode!="public_domain"
-                or cfg.media_retention!="export_only" or cfg.max_attempts!=1
-                or cfg.max_duration_s>300 or cfg.queue_limit!=1
+                or cfg.media_retention!="export_only"
+                or not v2 and (cfg.max_attempts!=1 or cfg.max_duration_s>300 or cfg.queue_limit!=1)
                 or not all(re.fullmatch(r"[0-9a-f]{40}",v) for v in (cfg.engine_pin,cfg.engine_tree))
                 or cfg.engine_pin==PIN):
             raise ValueError("INVALID_LOW_MEMORY_PROFILE")

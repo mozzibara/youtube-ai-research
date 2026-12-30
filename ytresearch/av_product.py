@@ -111,6 +111,23 @@ def _manual_target_encode(common,temp,video_bps):
                        check=True,capture_output=True,timeout=1800)
 
 
+def low_scope(profile,doc):
+    """True for a low-memory Web profile, after checking its source limits."""
+    if profile not in s.LOW_MEMORY_PROFILES:
+        return False
+    meta=doc["visual"]["metadata"]
+    if profile=="low_memory_v1":
+        ok=(doc["kind"]=="ACQUIRED_YOUTUBE" and doc["duration_ms"]<=300000
+            and meta["height"]<=1080 and doc["visual"]["size_bytes"]<=512*1024**2)
+    else:
+        # Portrait video costs the same memory as landscape at equal size.
+        ok=(doc["kind"] in ("ACQUIRED_YOUTUBE","LOCAL_MP4") and doc["duration_ms"]<=1800000
+            and min(meta["width"],meta["height"])<=1080
+            and doc["visual"]["size_bytes"]<=2*1024**3)
+    s.need(ok,"AV_LOW_MEMORY_SOURCE_SCOPE")
+    return True
+
+
 def manual_prepare(root,source_root,doc):
     """Prepare native-size clips and prompts. No OCR, network or AGY call."""
     import shutil
@@ -118,13 +135,9 @@ def manual_prepare(root,source_root,doc):
     import os
     from . import av_speech as m, transcript_workflow as w
     root,source_root=b.safe_root(root),b.safe_root(source_root)
-    low=os.environ.get("YTR_ENGINE_PROFILE")=="low_memory_v1"
+    profile=os.environ.get("YTR_ENGINE_PROFILE")
     s.recheck(source_root,doc)
-    if low:
-        s.need(doc["kind"]=="ACQUIRED_YOUTUBE" and doc["duration_ms"]<=300000
-               and doc["visual"]["metadata"]["height"]<=1080
-               and doc["visual"]["size_bytes"]<=512*1024**2,
-               "AV_LOW_MEMORY_SOURCE_SCOPE")
+    low=low_scope(profile,doc)
     s.need(doc["audio_status"] in ("EMBEDDED_AUDIO","NO_AUDIO_STREAM",
                                    "NO_EMBEDDED_AUDIO_OR_UNSUPPORTED_SIDECAR"),
            "AV_MANUAL_EMBEDDED_AUDIO_REQUIRED")
@@ -139,7 +152,7 @@ def manual_prepare(root,source_root,doc):
     job["media_policy"]=MANUAL_MEDIA_POLICY
     job["media_limit_bytes"]=MANUAL_MEDIA_LIMIT
     if low:
-        job["runtime_profile"]="low_memory_v1"
+        job["runtime_profile"]=profile
     key=b.digest(b.json_bytes(job))
     base=manual_base(key)
     b.write_once(root,base/"job.json",b.json_bytes(job))
@@ -676,7 +689,7 @@ def manual_export(root,key,*,local_visual_root=None,local_visual_job=None,
                   local_asr_model_dir=None,local_asr_evidence=None,local_asr_recovery=None,
                   local_asr_reproject=False):
     root,base,job,chunks=manual_load(root,key)
-    if job.get("runtime_profile")=="low_memory_v1":
+    if job.get("runtime_profile") in s.LOW_MEMORY_PROFILES:
         s.need(not any((local_visual_root,local_visual_job,paddle_root,gap_ocr,
                         gap_ocr_cached_only,local_asr_model_dir,local_asr_evidence,
                         local_asr_recovery,local_asr_reproject)),

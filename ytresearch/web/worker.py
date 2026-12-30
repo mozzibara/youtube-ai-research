@@ -1,5 +1,6 @@
 """One durable worker, separate from HTTP. No automatic retry."""
 from contextlib import contextmanager
+import json
 import os
 import time
 from .config import load
@@ -32,6 +33,12 @@ def worker_lock(data):
             else:
                 fcntl.flock(f, fcntl.LOCK_UN)
 
+# The only run-phase codes shown to the owner; other text is never stored.
+STOPS = {"DISK_SPACE_BLOCKED", "LOW_MEMORY_HEADROOM_BLOCKED", "QUOTA_STOPPED_NO_RETRY"}
+
+def stop_code(exc):
+    return str(exc) if str(exc) in STOPS else "OPERATION_STOPPED_NO_RETRY"
+
 class Worker:
     def __init__(self, cfg, store, engine, query=usage.query):
         self.cfg, self.store, self.engine, self.query = cfg, store, engine, query
@@ -53,8 +60,9 @@ class Worker:
                   "actual_accuracy_verified": False, "release": "HOLD"}
         self.store.update(key, "PACKAGING", "REVIEW_REQUIRED", result=result,
                           current_chunk=None, attempts=attempts, frames=frames, error=stop_reason)
-        # Never retire a reused or failed job; the result is durable first.
-        if self.cfg.low_memory and attempts==frames==1 and stop_reason is None:
+        # Never retire a reused or incomplete job; the result is durable first.
+        planned = len((self.store.get(key)["plan"] or {}).get("indices", ()))
+        if self.cfg.low_memory and planned and attempts==frames==planned and stop_reason is None:
             from . import media_retention
             try:
                 media_retention.retire(self.cfg,self.store,key,ytr_key,directory,result)
@@ -66,73 +74,147 @@ class Worker:
             with self.store.tx() as conn:
                 self.store.event(conn,key,"REVIEW_REQUIRED",code)
 
+    def approved(self, job):
+        """The newest approval must still match the plan, apart from job state."""
+        with self.store.reading() as c:
+            row = c.execute("SELECT * FROM approvals WHERE job_id=? ORDER BY id DESC LIMIT 1",
+                            (job["id"],)).fetchone()
+        indices = json.loads(row["indices"]) if row else []
+        if (not row or row["plan_sha256"] != job["plan_sha256"] or row["attempt_limit"] != len(indices)
+                or not set(indices) <= set(job["plan"]["indices"])):
+            raise ValueError("APPROVAL_MISSING")
+        return indices
+
+    def permit(self, current):
+        try:
+            usage.permit(current, self.cfg.quota_group)
+        except Exception:
+            raise ValueError("QUOTA_STOPPED_NO_RETRY") from None
+
+    def quota(self, key):
+        try:
+            current = self.snapshot(key, "BEFORE_CHUNK")
+        except Exception:
+            raise ValueError("QUOTA_STOPPED_NO_RETRY") from None
+        self.permit(current)
+        return current
+
+    def prepare(self, job):
+        key = job["id"]
+        if job["source_kind"] == "LOCAL_MP4":
+            prepared = self.engine.prepare_local(job["source_key"].removeprefix("sha256:"))
+        else:
+            prepared = self.engine.prepare(job["video_id"], job["url"],
+                                           stage=lambda name: self.store.stage(key, name))
+        if "existing" in prepared:
+            ytr, directory = prepared["existing"]
+            self.finish(key, "PREPARING", ytr, directory)
+            return
+        plan = prepared["plan"]
+        title = {"title": prepared["title"]} if prepared.get("title") else {}
+        self.store.update(key, "PREPARING", "WAITING_APPROVAL", plan=plan,
+                          plan_sha256=prepared["plan_sha256"], ytr_job_id=plan["job_id"], **title)
+
+    def run(self, job):
+        key, plan, phase = job["id"], job["plan"], "RUNNING_AGY"
+        self.cfg.require_live()
+        if b.digest(b.json_bytes(plan)) != job["plan_sha256"]:
+            raise ValueError("APPROVAL_DIGEST_CHANGED")
+        approved = self.approved(job)
+        ytr = plan["job_id"]
+        captured, failed = [], []
+        new = False
+        # Settle chunks of earlier runs from sealed evidence; never resend one.
+        for index, state in self.store.chunks(key).items():
+            outcome = "CAPTURED" if state == "CAPTURED" else self.engine.outcome(ytr, index)
+            if outcome == "CAPTURED":
+                captured.append(index)
+                if state != "CAPTURED":
+                    self.store.captured(key, index)
+                    new = True
+            elif outcome == "NOT_STARTED":
+                self.store.unreserve(key, index)
+            else:
+                failed.append(index)
+
+        def counts():
+            return {"attempts": len(self.store.chunks(key)), "frames": len(captured), "current_chunk": None}
+
+        before = stop = None
+        for index in approved:
+            try:
+                # Finish the expensive media check before asking for quota.
+                self.engine.check_next(plan, index, captured, failed)
+                current = self.quota(key)
+            except Exception as exc:
+                stop = stop_code(exc)
+                break
+            before = before or current
+            # The submission is recorded BEFORE dispatch, even if it fails.
+            self.store.reserve(key, index)
+            try:
+                self.engine.run(plan, index, captured, failed, quota_guard=lambda: self.permit(current))
+                outcome = "CAPTURED"
+            except Exception as exc:
+                stop = stop_code(exc)
+                outcome = self.engine.outcome(ytr, index)
+            if outcome == "CAPTURED":
+                self.store.captured(key, index)
+                captured.append(index)
+                new = True
+            elif outcome == "NOT_STARTED":
+                self.store.unreserve(key, index)
+            elif outcome == "FAILED":
+                failed.append(index)
+                stop = "CHUNK_FAILED_NO_RETRY"
+            else:
+                # The child may still be alive: stop the queue for the owner.
+                self.store.update(key, phase, "REVIEW_REQUIRED", error="CHUNK_RESULT_UNCERTAIN",
+                                  hold=1, **counts())
+                return
+            self.store.update(key, phase, phase, **counts())
+            if stop:
+                break
+        captured.sort()
+        after = None
+        if before is not None:
+            try:
+                after = self.snapshot(key, "AFTER_RUN")
+            except Exception:
+                pass
+        if not captured or stop and job["result"] and not new:
+            # Nothing new to package. An earlier export stays as it is.
+            self.store.update(key, phase, "REVIEW_REQUIRED", error=stop or "RUN_INCOMPLETE_CAN_CONTINUE", **counts())
+            return
+        self.store.update(key, phase, "EXPORTING", **counts())
+        directory = self.engine.export(ytr, captured, failed)
+        done = counts()
+        self.finish(key, "EXPORTING", ytr, directory, before, after, done["attempts"], done["frames"],
+                    stop or ("CHUNK_FAILED_NO_RETRY" if failed else None))
+
     def once(self):
         job = self.store.claim()
         if not job:
             return False
-        key, phase = job["id"], job["state"]
         try:
-            if phase == "PREPARING":
-                prepared = self.engine.prepare(job["video_id"], job["url"])
-                if "existing" in prepared:
-                    ytr, directory = prepared["existing"]
-                    self.finish(key, phase, ytr, directory)
-                else:
-                    plan = prepared["plan"]
-                    self.store.update(key, phase, "WAITING_APPROVAL", plan=plan,
-                                      plan_sha256=prepared["plan_sha256"], ytr_job_id=plan["job_id"])
-                return True
-            self.cfg.require_live()
-            plan = job["plan"]
-            if b.digest(b.json_bytes(plan)) != job["plan_sha256"]:
-                raise ValueError("APPROVAL_DIGEST_CHANGED")
-            # Approval record must still exactly match, independent of job state.
-            with self.store.tx() as c:
-                row = c.execute("SELECT * FROM approvals WHERE job_id=?", (key,)).fetchone()
-                import json
-                if (not row or row["plan_sha256"] != job["plan_sha256"]
-                        or json.loads(row["indices"]) != plan["indices"]
-                        or row["attempt_limit"] != len(plan["indices"])):
-                    raise ValueError("APPROVAL_MISSING")
-            before = None
-            completed = []
-            attempts = frames = 0
-            stop_reason = None
-            for index in plan["indices"]:
-                # Complete the expensive media/source check before querying quota.
-                self.engine.check_next(plan, index, completed)
-                try:
-                    current = self.snapshot(key, "BEFORE_CHUNK")
-                    usage.permit(current, self.cfg.quota_group)
-                except Exception:
-                    if not completed:
-                        raise
-                    stop_reason = "QUOTA_STOPPED_NO_RETRY"
-                    break
-                if before is None:
-                    before = current
-                # Record a reserved program attempt BEFORE dispatch, even on failure.
-                attempts += 1
-                self.store.update(key, phase, phase, current_chunk=index, attempts=attempts)
-                frames += self.engine.run(plan, index, completed,
-                    quota_guard=lambda: usage.permit(current, self.cfg.quota_group))
-                completed.append(index)
-                self.store.update(key, phase, phase, frames=frames)
-            try:
-                after = self.snapshot(key, "AFTER_RUN")
-            except Exception:
-                after = None
-            self.store.update(key, phase, "EXPORTING", current_chunk=None)
-            directory = self.engine.export(plan["job_id"], completed)
-            self.finish(key, "EXPORTING", plan["job_id"], directory, before, after, attempts, frames, stop_reason)
+            (self.prepare if job["state"] == "PREPARING" else self.run)(job)
         except Exception as exc:
             # Never expose arbitrary exceptions or raw provider stderr.
-            current = self.store.get(key)
-            code = (str(exc) if current["state"] == "PREPARING"
-                    and isinstance(exc, acquisition.YouTubeInputError)
-                    and str(exc) in acquisition.AUTH_ERRORS else "OPERATION_STOPPED_NO_RETRY")
-            self.store.update(key, current["state"], "REVIEW_REQUIRED" if current["state"] != "PREPARING"
-                              else "BLOCKED", error=code)
+            current = self.store.get(job["id"])
+            state, fields = current["state"], {"error": "OPERATION_STOPPED_NO_RETRY"}
+            target = "REVIEW_REQUIRED"
+            if state == "PREPARING":
+                target = "BLOCKED"
+                if isinstance(exc, acquisition.YouTubeInputError) and str(exc) in acquisition.AUTH_ERRORS:
+                    fields["error"] = str(exc)
+            elif state in ("EXPORTING", "PACKAGING"):
+                fields["error"] = "EXPORT_FAILED"
+                if not current["plan"]:
+                    # Packaging a reused export is local; it may be registered again.
+                    target, fields["ytr_job_id"] = "BLOCKED", None
+            elif current["current_chunk"] is not None:
+                fields["hold"] = 1  # A submission exists without a settled result.
+            self.store.update(job["id"], state, target, **fields)
         return True
 
 def main():

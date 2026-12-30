@@ -4,11 +4,16 @@
 <section class="panel prepare-panel"><div class="section-head"><div><span class="eyebrow">STEP 01 / 02</span><h2>새로운 영상 분석</h2></div><span class="chip">Carbon / High 요청</span></div><p class="muted">먼저 영상을 준비한 뒤 정확한 실행 계획을 검토합니다.</p>
 <form id="submit"><label for="url">YouTube URL</label><div class="input-row"><input id="url" type="url" required maxlength="2048" placeholder="https://www.youtube.com/…"><button id="paste" type="button" class="secondary">붙여넣기</button></div>
 <p class="muted" id="limits">최대 1080p · {{ max_duration_s // 60 }}분{% if max_duration_s % 60 %} {{ max_duration_s % 60 }}초{% endif %} · 신규 청크 최대 {{ max_attempts }}개{% if low_memory %} · 저메모리 프로파일 · 영상 비보존{% endif %} · OCR/ASR OFF</p>
-{% if source_limit_bytes %}<p class="muted">원본 최대 512MiB · 대기열 한도 {{ queue_limit }}개</p>{% endif %}
+{% if source_limit_bytes %}<p class="muted">원본 최대 {{ source_limit_bytes // 1048576 }}MiB · 대기열 한도 {{ queue_limit }}개</p>{% endif %}
 <p id="acceptance" class="notice" {% if not acceptance_video_id %}hidden{% endif %}>단일 인수 영상: {{ acceptance_video_id }}</p>
 <label class="check"><input id="consent" type="checkbox" required>영상 접근·다운로드 권한을 확인했으며 준비에 동의합니다.</label>
 <div class="notice"><strong>아직 AI 추론을 실행하지 않습니다.</strong><br>준비가 끝나면 작업 상세에서 전송 범위와 시도 횟수를 별도로 승인합니다.</div>
-<button id="prepare" type="submit" class="primary full" disabled>영상 준비하기</button><p id="prepare-status" role="status" class="muted">운영 설정 확인 중</p></form></section>
+<button id="prepare" type="submit" class="primary full" disabled>영상 준비하기</button><p id="prepare-status" role="status" class="muted">운영 설정 확인 중</p></form>
+{% if upload_limit_bytes and not acceptance_video_id %}<details id="upload-panel"><summary>가지고 있는 MP4 파일로 등록</summary><form id="upload"><label for="file">MP4 파일</label><input id="file" type="file" accept="video/mp4,.mp4" required>
+<p class="muted">최대 {{ upload_limit_bytes // 1048576 }}MiB · YouTube에 접속하지 않습니다. 같은 파일은 기존 작업을 재사용합니다.</p>
+<label class="check"><input id="upload-consent" type="checkbox" required>이 영상을 연구에 사용할 권한을 확인했습니다.</label>
+<progress id="upload-progress" max="100" value="0" aria-label="업로드 진행률" hidden></progress>
+<button id="upload-button" type="submit" class="secondary full" disabled>MP4 업로드 및 준비</button><p id="upload-status" role="status" class="muted"></p></form></details>{% endif %}</section>
 <section class="panel quota-panel"><div class="section-head"><div><span class="eyebrow">QUOTA</span><h2>AGY 할당량</h2></div><button id="refresh" type="button" class="secondary" disabled>사용량 조회</button></div><p id="quota-status" class="muted">기존 관측값 조회 중</p><div id="quota" class="quota-grid"></div><p class="hint">조회 버튼은 공급자에게 사용량만 요청합니다. 잔여량은 실제 비용이나 성공 보장이 아닙니다.</p></section>
 <section class="panel"><div class="section-head"><h2>운영 설정</h2><span id="health" class="chip">확인 중</span></div><dl class="facts" id="runtime-facts"><dt>상태</dt><dd>설정 조회 중</dd></dl><p class="hint">설정 상태이며 실제 Worker 생존 또는 공급자 인증을 보증하지 않습니다.</p></section>
 <section class="panel recent-panel"><div class="section-head"><h2>현재 및 최근 작업</h2><a href="/jobs">전체 이력 보기</a></div><div id="jobs" aria-live="polite"><p class="muted">작업 조회 중</p></div></section>

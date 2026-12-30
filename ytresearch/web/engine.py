@@ -61,6 +61,15 @@ print(json.dumps({"state":state,"source_sha256":job["source"]["visual"]["sha256"
                   "video_id":job["source"]["video_id"]},ensure_ascii=True))
 """
 
+PROBE = """
+import json,sys
+sys.path.insert(0,sys.argv[1])
+from ytresearch import av_source as s
+found=s.inspect(sys.argv[2],sys.argv[3],int(sys.argv[4]))
+print(json.dumps({"sha256":found["sha256"],"size_bytes":found["size_bytes"],
+                  "duration_ms":found["metadata"]["duration_ms"]}))
+"""
+
 @contextmanager
 def prepare_stage(code):
     """No raw exceptions in Web preparation error records."""
@@ -114,7 +123,7 @@ class Engine:
             acquisition.auth_arguments(auth_file)
             env[acquisition.AUTH_PATH_ENV]=auth_file
         if self.cfg.low_memory:
-            env["YTR_ENGINE_PROFILE"]="low_memory_v1"
+            env["YTR_ENGINE_PROFILE"]=self.cfg.runtime_profile
         try:
             cp = subprocess.run(args, cwd=self.cfg.engine, env=env, timeout=timeout,
                                 capture_output=True, check=False)
@@ -184,10 +193,11 @@ class Engine:
         self.pin()
         return json.loads(self.invoke([str(self.cfg.python), "-I", "-B", "-X", "utf8",
                     "-c", INSPECT, str(self.cfg.engine), str(self.cfg.root),
-                    str(self.cfg.source), key], timeout=120))
+                    str(self.cfg.source), key], timeout=600))
 
-    def existing(self, video):
-        # Never create a second identity to evade an existing attempt.
+    def existing(self, video=None, digest=None):
+        # Never create a second identity to evade an existing attempt. An
+        # uploaded file is matched by its bytes, whatever its earlier source.
         base = b.safe_path(self.cfg.root, "av-manual")
         matches = []
         if base.exists():
@@ -199,7 +209,18 @@ class Engine:
                 doc = b.parse_json(raw)
                 if b.digest(raw) != folder.name:
                     raise ValueError("EXISTING_JOB_IDENTITY_CHANGED")
-                if doc["source"]["video_id"] == video:
+                source = doc["source"]
+                if digest is not None:
+                    if (source.get("visual") or {}).get("sha256") != digest:
+                        continue
+                    # Local encoding makes no request; it may simply run again.
+                    incoming = folder / "incoming"
+                    if (source.get("kind") == "LOCAL_MP4" and not (folder / "acp").exists()
+                            and not (folder / "exports").exists()
+                            and not (incoming.exists() and any(incoming.iterdir()))):
+                        continue
+                    matches.append(folder)
+                elif source["video_id"] == video:
                     matches.append(folder)
         if not matches:
             return None
@@ -213,13 +234,29 @@ class Engine:
                     if not re.fullmatch(r"[0-9a-f]{20}", d.name):
                         raise ValueError("UNEXPECTED_EXPORT_PATH")
                     try:
-                        archive.verify(self.cfg.root, d, folder.name)
+                        manifest = archive.verify(self.cfg.root, d, folder.name)[0]
                     except (ValueError, KeyError, OSError):
                         continue
-                    candidates.append((folder.name, d))
+                    candidates.append((folder.name, d, manifest))
+        if len(candidates) > 1 and len({name for name, _, _ in candidates}) == 1:
+            # A continued job has one export per run. Take the fullest one.
+            def filled(row):
+                return sum(c["state"] in ("COMPLETE", "PARTIAL") for c in row[2]["quality"]["chunks"])
+            best = max(map(filled, candidates))
+            candidates = [row for row in candidates if filled(row) == best]
         if len(candidates) != 1:
             raise ValueError("EXISTING_JOB_REVIEW_REQUIRED")
-        return candidates[0]
+        return candidates[0][:2]
+
+    def disk_guard(self, *, source_on_disk=False):
+        """Check the source, result and archive filesystems independently."""
+        floor = 20 * 1024**3
+        if self.cfg.runtime_profile == "low_memory_v2":
+            # Clips and export, then the original and its temporary merge copy.
+            floor += 1024**3 + (0 if source_on_disk else 2 * self.cfg.source_max_bytes)
+        for root in (self.cfg.root, self.cfg.source, self.cfg.archives):
+            if shutil.disk_usage(root).free < floor:
+                raise ValueError("DISK_SPACE_BLOCKED")
 
     def low_resource_guard(self):
         if not self.cfg.low_memory:
@@ -234,7 +271,7 @@ class Engine:
                 or mem.get("SwapTotal",0)<4*1024**3-1024**2):
             raise ValueError("LOW_MEMORY_HEADROOM_BLOCKED")
 
-    def prepare(self, video, url):
+    def prepare(self, video, url, stage=None):
         if normalize(url) != (video, url):
             raise ValueError("URL_CHANGED")
         with prepare_stage("PRECHECK_FAILED"):
@@ -242,22 +279,59 @@ class Engine:
         if prior:
             return {"existing": prior}
         self.cfg.require_live()
+        # Local conditions come first: a failure here has sent no request.
         with prepare_stage("PRECHECK_FAILED"):
             self.low_resource_guard()
+            self.disk_guard()
         with prepare_stage("PRECHECK_PIN_FAILED"):
             self.pin()
         # One explicit source mode for the entire preparation. No retry,
         # browser login or credential fallback on failure.
         with acquisition.youtube_auth_session(self.cfg.youtube_auth_mode) as auth_file:
-            return self._prepare_url(video, url, auth_file)
+            return self._prepare_url(video, url, auth_file, stage or (lambda name: None))
 
-    def _prepare_url(self, video, url, auth_file):
+    def prepare_local(self, digest):
+        """Prepare one uploaded MP4. No network and no invented video ID."""
+        if not HEX.fullmatch(digest):
+            raise ValueError("INVALID_DIGEST")
+        with prepare_stage("PRECHECK_FAILED"):
+            prior = self.existing(digest=digest)
+        if prior:
+            return {"existing": prior}
+        self.cfg.require_live()
+        with prepare_stage("PRECHECK_FAILED"):
+            self.low_resource_guard()
+            self.disk_guard(source_on_disk=True)
+        with prepare_stage("PRECHECK_PIN_FAILED"):
+            self.pin()
+        name = "uploads/" + digest + ".mp4"
+        with prepare_stage("SOURCE_VERIFY_FAILED"):
+            found = json.loads(self.invoke([str(self.cfg.python), "-I", "-B", "-X", "utf8", "-c", PROBE,
+                               str(self.cfg.engine), str(self.cfg.source), name,
+                               str(self.cfg.source_max_bytes)], timeout=600))
+            if found["sha256"] != digest or not 0 < found["size_bytes"] <= self.cfg.source_max_bytes:
+                raise ValueError("UPLOAD_CHANGED")
+        if found["duration_ms"] > self.cfg.max_duration_s * 1000:
+            raise acquisition.YouTubeInputError("VIDEO_DURATION_LIMIT")
+        with prepare_stage("CHUNK_PREPARE_FAILED"):
+            result = self.cli("extract-video", "--local-media", name, "--agy-manual",
+                              "--root", str(self.cfg.root), "--source-root", str(self.cfg.source),
+                              timeout=14400, preparation_cli=True)
+        with prepare_stage("PLAN_REGISTER_FAILED"):
+            plan = self.plan(result["job_id"], None, digest)
+            if self.cfg.low_memory:
+                from . import media_retention as retention
+                retention.register_local(self.cfg, plan)
+            return {"plan": plan, "plan_sha256": b.digest(b.json_bytes(plan))}
+
+    def _prepare_url(self, video, url, auth_file, stage=lambda name: None):
         # Source acquisition only; no model dispatch. Use the same private
         # cookie jar for metadata and the one explicitly consented download.
         args = [str(self.cfg.python), "-I", "-B", "-m", "yt_dlp",
             "--ignore-config", "--no-plugin-dirs", "--no-cache-dir", "--no-playlist",
             "--skip-download", "--dump-single-json", "--no-warnings", "--socket-timeout", "30",
             *acquisition.auth_arguments(auth_file), url]
+        stage("METADATA_REQUESTED")
         try:
             metadata = json.loads(self.invoke(args, timeout=90, metadata=True))
         except json.JSONDecodeError:
@@ -273,18 +347,18 @@ class Engine:
             raise acquisition.YouTubeInputError("YOUTUBE_METADATA_CONTRACT_FAILED")
         if duration > self.cfg.max_duration_s:
             raise acquisition.YouTubeInputError("VIDEO_DURATION_LIMIT")
-        # Check both source and result filesystems independently.
+        title = metadata.get("title")
+        title = title[:300] if isinstance(title, str) else None
+        # The disk may have filled since the check before the metadata request.
         with prepare_stage("PRECHECK_FAILED"):
-            for root in (self.cfg.root, self.cfg.source, self.cfg.archives):
-                if shutil.disk_usage(root).free < 20 * 1024**3:
-                    raise ValueError("DISK_SPACE_BLOCKED")
+            self.disk_guard()
         with prepare_stage("ACQUISITION_PLAN_FAILED"):
             args = ["extract-video", url, "--agy-manual", "--root", str(self.cfg.root),
                     "--source-root", str(self.cfg.source)]
             if self.cfg.low_memory:
                 from . import media_retention as retention
                 old_acquisitions,old_jobs=retention.before_prepare(self.cfg,video)
-                args.extend(["--max-height","1080","--max-bytes",str(512*1024**2)])
+                args.extend(["--max-height","1080","--max-bytes",str(self.cfg.source_max_bytes)])
             result = self.cli(*args, timeout=14400, preparation_cli=True)
             if self.cfg.low_memory and result["status"]!="ACQUISITION_PLANNED_NO_NETWORK":
                 raise ValueError("LOW_MEMORY_FRESH_ACQUISITION_REQUIRED")
@@ -295,6 +369,7 @@ class Engine:
                 if self.cfg.low_memory:
                     retention.check_new_acquisition(self.cfg,key,old_acquisitions)
         if result["status"] == "ACQUISITION_PLANNED_NO_NETWORK":
+            stage("DOWNLOAD_REQUESTED")
             with prepare_stage("SOURCE_DOWNLOAD_FAILED"):
                 result = self.cli(*args, "--acquisition-key", key, "--confirm-download", timeout=14400,
                                   preparation_cli=True,
@@ -306,15 +381,16 @@ class Engine:
             plan = self.plan(key, video)
             if self.cfg.low_memory:
                 retention.register(self.cfg,plan,old_jobs,old_acquisitions)
-            return {"plan": plan, "plan_sha256": b.digest(b.json_bytes(plan))}
+            return {"plan": plan, "plan_sha256": b.digest(b.json_bytes(plan)), "title": title}
 
-    def plan(self, key, video):
+    def plan(self, key, video, digest=None):
         if key in HELD:
             raise ValueError("HISTORICAL_JOB_HOLD")
         checked = self.inspect(key)
         state = checked["state"]
         chunks = state["chunks"]
         if (checked["video_id"] != video or state["status"] == "MANUAL_PAUSED"
+                or digest is not None and checked["source_sha256"] != digest
                 or not 0 < state["duration_ms"] <= self.cfg.max_duration_s * 1000
                 or not 1 <= len(chunks) <= self.cfg.max_attempts
                 or any(c["state"] != "MISSING" or c["acp_attempt_exists"]
@@ -332,9 +408,12 @@ class Engine:
         return {k: c[k] for k in ("index","start_ms","end_ms","media_sha256",
                                   "media_size_bytes","prompt_sha256","acp_request_upper_bytes")}
 
-    def check_next(self, plan, index, completed):
+    def check_next(self, plan, index, completed, failed=()):
+        """`failed` chunks were submitted before; they are never sent again."""
         self.cfg.require_live()
         self.low_resource_guard()
+        if self.cfg.runtime_profile == "low_memory_v2":
+            self.disk_guard(source_on_disk=True)
         checked = self.inspect(plan["job_id"])
         state = checked["state"]
         if (checked["source_sha256"] != plan["source_sha256"] or checked["video_id"] != plan["video_id"]
@@ -347,10 +426,26 @@ class Engine:
             if c["index"] in completed:
                 if not self.captured(plan["job_id"], c):
                     raise ValueError("CAPTURE_CHANGED")
+            elif c["index"] in failed:
+                continue
             elif c["state"] != "MISSING" or c["acp_attempt_exists"] or c["format_recovery"]:
                 raise ValueError("ATTEMPT_EXISTS_OR_INVALID")
-        if index not in plan["indices"] or index in completed:
+        if index not in plan["indices"] or index in completed or index in failed:
             raise ValueError("CHUNK_NOT_APPROVED")
+
+    def outcome(self, key, index):
+        """What sealed evidence proves about one submission, never a guess."""
+        try:
+            c = next(x for x in self.inspect(key)["state"]["chunks"] if x["index"] == index)
+            if not c["acp_attempt_exists"]:
+                return "NOT_STARTED" if c["state"] == "MISSING" else "UNCERTAIN"
+            cap = b.parse_json(b.read_bytes(b.safe_path(self.cfg.root, Path("av-manual") / key / "acp"
+                                            / ("%04d" % index) / "capture.json")))
+            if cap["owned_child_stopped"] is not True:
+                return "UNCERTAIN"
+            return "CAPTURED" if self.captured(key, c) else "FAILED"
+        except Exception:
+            return "UNCERTAIN"
 
     def captured(self, key, c):
         if (c["state"] not in ("PARTIAL","COMPLETE") or not c["acp_attempt_exists"]
@@ -364,8 +459,8 @@ class Engine:
                 and cap["prompt_frame_written"] is True and cap["owned_child_stopped"] is True
                 and cap.get("format_recovery") is None)
 
-    def run(self, plan, index, completed, *, quota_guard):
-        self.check_next(plan, index, completed)
+    def run(self, plan, index, completed, failed=(), *, quota_guard):
+        self.check_next(plan, index, completed, failed)
         quota_guard()
         result = self.cli("extract-resume", plan["job_id"], "--root", str(self.cfg.root),
                           "--source-root", str(self.cfg.source), "--agy-auto",
@@ -376,13 +471,13 @@ class Engine:
             raise ValueError("CAPTURE_REVIEW_REQUIRED")
         return 1
 
-    def export(self, key, completed):
+    def export(self, key, completed, failed=()):
         self.cfg.require_live()
         state = self.inspect(key)["state"]
         if (not completed or any(
                 not self.captured(key,c) if c["index"] in completed else
                 (c["state"]!="MISSING" or c["acp_attempt_exists"])
-                for c in state["chunks"])):
+                for c in state["chunks"] if c["index"] not in failed)):
             raise ValueError("NO_VALID_CAPTURE_OR_UNCERTAIN_ATTEMPT")
         result = self.cli("extract-export", key, "--root", str(self.cfg.root),
                           "--source-root", str(self.cfg.source), timeout=3600)

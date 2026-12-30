@@ -1,11 +1,15 @@
 """Owner-only Web UI and REST API. No long-running extraction in HTTP."""
 from pathlib import Path
 from urllib.parse import urlsplit, quote
+import hashlib
 import hmac
 import os
 import re
+import shutil
+import threading
 
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -28,6 +32,10 @@ class Approve(BaseModel):
     max_new_attempts: StrictInt
     confirm_agy_execution: StrictBool
 
+class Release(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirm_no_running_process: StrictBool
+
 def fail(status, code):
     raise HTTPException(status, detail={"code": code})
 
@@ -41,6 +49,8 @@ def create_app(cfg=None, store=None, query=usage.query):
         if not re.fullmatch(r"[0-9a-f]{64}", proxy_secret):
             raise ValueError("PRIVATE_PROXY_SECRET_REQUIRED")
     store = store or Store(cfg.db)
+    uploading = threading.Lock()
+    uploads_supported = cfg.runtime_profile != "low_memory_v1"
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     here = Path(__file__).parent
     templates = Jinja2Templates(directory=str(here / "templates"))
@@ -116,7 +126,8 @@ def create_app(cfg=None, store=None, query=usage.query):
     def limits():
         return dict(runtime_profile=cfg.runtime_profile,max_duration_s=cfg.max_duration_s,
                     max_attempts=cfg.max_attempts,queue_limit=cfg.queue_limit,
-                    max_height=1080,source_limit_bytes=512*1024**2 if cfg.low_memory else None,
+                    max_height=1080,source_limit_bytes=cfg.source_max_bytes if cfg.low_memory else None,
+                    upload_limit_bytes=cfg.source_max_bytes if uploads_supported else None,
                     acceptance_video_id=cfg.acceptance_video_id,media_retention=cfg.media_retention,
                     paid_credits_off_attested=cfg.paid_credits_off_verified,quota_group=cfg.quota_group,
                     model_requested="Carbon",effort_requested="High",ocr=False,asr=False)
@@ -164,6 +175,68 @@ def create_app(cfg=None, store=None, query=usage.query):
         return {"id":j["id"],"state":j["state"],"reused":reused,
                 "agy_execution_authorized":False}
 
+    @app.post("/api/v1/uploads", status_code=202)
+    async def upload(request: Request, response: Response, title: str=""):
+        """Stream one MP4 to disk. It is named and identified by its own digest."""
+        if cfg.acceptance_video_id:
+            fail(409,"ACCEPTANCE_VIDEO_ONLY")
+        if not uploads_supported:
+            fail(409,"UPLOAD_NOT_SUPPORTED")
+        limit = cfg.source_max_bytes
+        declared = request.headers.get("content-length","")
+        size = int(declared) if re.fullmatch(r"[0-9]{1,15}",declared) else None
+        if size is not None and size > limit:
+            fail(413,"UPLOAD_TOO_LARGE")
+        store.room(cfg.queue_limit)
+        if shutil.disk_usage(cfg.source).free < 21*1024**3 + (limit if size is None else size):
+            fail(507,"DISK_SPACE_BLOCKED")
+        if not uploading.acquire(blocking=False):
+            fail(409,"UPLOAD_IN_PROGRESS")
+        try:
+            # One fixed name: an interrupted upload is overwritten, not collected.
+            part = b.safe_path(cfg.source,"uploads/incoming.part")
+            part.parent.mkdir(exist_ok=True)
+            digest,total,head = hashlib.sha256(),0,b""
+            try:
+                with part.open("wb") as out:
+                    async for block in request.stream():
+                        total += len(block)
+                        if total > limit:
+                            fail(413,"UPLOAD_TOO_LARGE")
+                        if len(head) < 8:
+                            head = (head+block)[:8]
+                            if len(head) == 8 and head[4:] != b"ftyp":
+                                fail(415,"MP4_REQUIRED")
+                        digest.update(block)
+                        await run_in_threadpool(out.write,block)
+                    if len(head) < 8:
+                        fail(415,"MP4_REQUIRED")
+                    out.flush()
+                    await run_in_threadpool(os.fsync,out.fileno())
+                key = digest.hexdigest()
+                target = b.safe_path(cfg.source,"uploads/"+key+".mp4")
+                present = target.exists() and await run_in_threadpool(b.sha,target) == key
+                if not present:
+                    os.replace(part,target)
+                name = "".join(c for c in title if c.isprintable()).strip()[:300] or None
+                try:
+                    j,reused = store.submit_local(key,name,cfg.queue_limit)
+                except Conflict:
+                    if not present:
+                        target.unlink()
+                    raise
+                if reused:
+                    response.status_code = 200
+                    if j["result"] is not None and not present:
+                        # The finished export is used; its media was retired.
+                        target.unlink()
+            finally:
+                part.unlink(missing_ok=True)
+        finally:
+            uploading.release()
+        return {"id":j["id"],"state":j["state"],"reused":reused,
+                "agy_execution_authorized":False}
+
     @app.get("/api/v1/jobs")
     def jobs(limit: int=50, offset: int=0, q: str="", state: str="", sort: str="created_desc"):
         if not 1 <= limit <= 100 or not 0 <= offset <= 100000:
@@ -176,18 +249,37 @@ def create_app(cfg=None, store=None, query=usage.query):
 
     @app.get("/api/v1/jobs/{key}")
     def status(key: str):
-        return public(job(key))
+        j = job(key)
+        return {**public(j), **store.progress(j)}
 
-    @app.post("/api/v1/jobs/{key}/approve")
-    def approve(key: str, body: Approve):
+    def consent(key, body, least):
         job(key)
-        if not body.confirm_agy_execution or not 1 <= body.max_new_attempts <= cfg.max_attempts:
+        if not body.confirm_agy_execution or not least <= body.max_new_attempts <= cfg.max_attempts:
             fail(400,"AGY_CONSENT_REQUIRED")
         try:
             cfg.require_live()
         except ValueError:
             fail(503,"GATE0_OR_OPERATION_DISABLED")
+
+    @app.post("/api/v1/jobs/{key}/approve")
+    def approve(key: str, body: Approve):
+        consent(key,body,1)
         store.approve(key,body.plan_sha256,body.chunk_indices,body.max_new_attempts)
+        return {"id":key,"state":store.get(key)["state"]}
+
+    @app.post("/api/v1/jobs/{key}/continue")
+    def resume(key: str, body: Approve):
+        # Zero new attempts only packages what was already captured.
+        consent(key,body,0)
+        store.resume(key,body.plan_sha256,body.chunk_indices,body.max_new_attempts,cfg.queue_limit)
+        return {"id":key,"state":store.get(key)["state"]}
+
+    @app.post("/api/v1/jobs/{key}/release-hold")
+    def release_hold(key: str, body: Release):
+        job(key)
+        if not body.confirm_no_running_process:
+            fail(400,"HOLD_CONFIRMATION_REQUIRED")
+        store.release_hold(key)
         return {"id":key,"state":store.get(key)["state"]}
 
     @app.post("/api/v1/jobs/{key}/cancel")

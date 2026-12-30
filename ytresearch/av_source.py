@@ -12,6 +12,7 @@ MAX_BYTES = 8 * 1024**3
 MAX_MS = 24 * 3600 * 1000
 MAX_PIXELS = 4096 * 2160
 NEW_YOUTUBE_MAX_HEIGHT = 1080
+LOW_MEMORY_PROFILES = ("low_memory_v1", "low_memory_v2")
 SCHEMA = "av_source_v1"
 
 
