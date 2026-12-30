@@ -444,7 +444,8 @@ database and units are back and Live is off. `UPGRADE_ROLLBACK_FAILED:<steps>`
 means some of that did not happen: all units are stopped; restore by hand from
 the named backup directory. A half-migrated database is kept in that directory.
 Restore code and database before starting any unit: the Web converts the database
-on its first request. `PROXY` and `LIVE_OFF` are also named when they were skipped
+on its first request. Do not reboot before that; a reboot starts the units again.
+`PROXY` and `LIVE_OFF` are also named when they were skipped
 because an earlier step had failed.
 
 ## CI and the required check

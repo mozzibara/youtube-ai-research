@@ -1425,6 +1425,14 @@ class HangupTests(InstalledCase):
         admin.handle_signals()
         signal.raise_signal(HANGUP)
 
+    def test_the_first_signal_shuts_out_the_next(self):
+        # A second one before the rollback starts would leave Live on.
+        self.hang_up_at("nothing")
+        with self.assertRaises(KeyboardInterrupt):
+            signal.raise_signal(HANGUP)
+        for number in (*admin.SIGNALS, signal.SIGINT):
+            self.assertEqual(signal.getsignal(number), signal.SIG_IGN)
+
     @unittest.skipIf(os.name == "nt", "POSIX signal inheritance")
     def test_commands_of_the_rollback_ignore_the_hangup_too(self):
         self.hang_up_at("nothing")
