@@ -13452,3 +13452,47 @@ and within-run stability. No retroactive change to historical A,
 W08 activation or activation-runtime. No reactivation or transfer
 of old slot. No product/ops source change in this record; actual
 transition blocked pending evidence and scoped correction.
+
+#### W03 transition identity evidence: static assets match; effective Unit drift unresolved
+
+Owner returned EXISTING_REPORTS_ONLY comparison (3/3 reported hash
+matches: original A, CI502 C6 postflight, 2026-12-30 00:11 UTC A).
+The underlying three VPS reports were not retrieved by assistant;
+comparison is owner-returned evidence. Both historical-to-current
+and CI502-postflight-to-current show zero static section differences,
+zero protected differences excluding activation_worker_invocation_match,
+worker_probe equal excluding PID. Activation and activation-runtime
+hashes unchanged. All static W08 binding predicates true; operation
+absent; only activation_worker_invocation_match now false.
+Current Worker PID 35152 / InvocationID 58451a3802b646bd8c7b91a929695d57
+vs historical 14651 / 66c0ef54ebc546c38438706390ace207; active/running,
+NRestarts 0, cgroup.procs 1, no observed provider process, stable 5/5.
+Both originally failing A predicates explained by changed invocation.
+Identity-change cause (manual restart, host reboot, etc.) not established.
+No new product/data defect identified in the returned static evidence.
+
+However BOTH comparisons report exactly eleven Unit field differences:
+Web, Worker and Fail2ban MainPID and InvocationID (six fields);
+effective_properties_digest changed for Web, Socket, Worker, Caddy,
+Fail2ban (five fields). Unit files, ActiveState and NRestarts did not
+differ under original comparison. Do NOT treat this as exclusively
+Worker identity drift or silently exclude all effective properties.
+Original W07 units() digest hashes systemctl show props excluding
+MainPID/InvocationID/NRestarts/ActiveState/SubState; includes ExecStart
+with runtime metadata, ControlGroup, dependency strings, paths,
+identity, Environment and protection properties. Potential runtime
+metadata or ordering drift plausible; historical raw properties not
+persisted, exact historical raw digest reconstruction not possible
+from summary alone. Need focused read-only safe Unit projection and
+current effective contract review, not full A/research inventory scan.
+Compare existing sanitized unit projections, dependency sets/order,
+ExecStart digest and current argv-to-declaration checks; inspect
+current identity, load/enable state, protection settings and
+NeedDaemonReload; no raw environment/credentials emitted. Preserve
+all historical reports and W08 bytes. No new baseline accepted yet.
+Next correction must retain exact historical static parity and
+fresh current contract/idle/stability plus exact same-run parity,
+with explicit reviewed treatment of dynamic fields. Never rewrite
+W08 activation-runtime or reuse old entitlement. Actual D/E/F remains
+HOLD; no product/ops source modifications or VPS actions this turn.
+CI502 frozen, W04/Main/release HOLD.
