@@ -13584,3 +13584,46 @@ A scan required before actual transition; no repeat C6 synthetic
 or Git source fetch required. W03-D/E/F rebase offline accepted
 bounded, actual corrected plan pending. No actual transition,
 provider, YouTube, AGY, Usage, Main merge or release.
+
+#### W03 Identity Rebase V1 actual read-only plan accepted (bounded)
+
+Owner returned corrected VPS --plan launcher output, 2026-12-30.
+Launcher /tmp/ytr-w03-def-rebase.DfdiSrGk; all five source digest
+checks and AST syntax PASS; four previous helpers reused;
+W03_DEF_PLAN_READY_REVIEW_REQUIRED; LAUNCHER_EXIT=0.
+Fresh A /tmp/ytr-v2-w03-a-20261230T005630_302493Z.json,
+reported SHA-256
+cba7b46dea668a389fcecd15a0ecda7c821229090aaa1ea6674c638042abaf66.
+Reviewed A SHA-256 abefdb4dd8ec38384e0b1d38764e66ce595f01de3f1388a89b20ae6760c68112
+matches exact pinned Rebase V1 source. Fresh A filename time
+2026-12-30 00:56:30 UTC (09:56:30 KST).
+No raw new A report independently retrieved or rehashed by assistant.
+Owner-returned summary is not a signed attestation or direct remote
+inspection. Rebase V1 source re-read via API and Raw, exact blob
+c03876ea60798b3f78766f157da58f9883b24570 matches, contents equal.
+Under that source contract, success requires exact known two
+historical false checks and remaining 15 true, stable 5/5,
+no errors, zero launcher-side-effect counters, no observed provider
+children, exact reviewed current five Unit identities/digests,
+historical static parity and strict reviewed-to-fresh parity,
+C6/staging/evidence checks and original V1 preflight guards.
+Raw A remains partial by design; no rewrite of historical reports
+or retroactive success/activation. Plan exit 0 confirms bounded
+rebase actual read-only acceptance on owner-returned evidence.
+transition_authorized=false; provider_requests=0; agy_executions=0.
+No D/E/F service or path changes performed; old Live ON remains
+last verified condition. No actual YouTube/AGY/Usage authorized.
+
+W03_DEF_REBASE_TARGET_PLAN_ACCEPTED_BOUNDED.
+W03-D/E/F actual transition remains NOT_AUTHORIZED / HOLD until
+separate explicit owner scope approval. Actual transition must
+invoke pinned Rebase wrapper, not original V1 direct apply.
+Fresh preflight within the authorized apply remains mandatory;
+new Unit drift blocks, no automatic rebase/retry. No need for
+additional standalone plan or C6 synthetic rerun absent drift.
+F01-F12, real Caddy adapt/validate, real stopped-state DB parity,
+runtime switch and Web socket activation remain untested on target.
+Keep CI502 frozen, original and corrected staging, W08 evidence,
+historical assets and Main unchanged. PR43 unmerged. W04/HOLD,
+MAIN_MERGE_PROHIBITED, RELEASE_HOLD. No product or ops code edits
+in this record. CI511 last observed in progress, no new CI acceptance.
