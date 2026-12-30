@@ -25,7 +25,7 @@
     }
     @ytr_upload path /api/v1/uploads
     request_body @ytr_upload {
-        max_size 2100MB
+        max_size 2200MB
     }
     @ytr_other not path /api/v1/uploads
     request_body @ytr_other {

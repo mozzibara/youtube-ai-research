@@ -12,6 +12,7 @@ import os
 from contextlib import closing, redirect_stdout
 import io
 from pathlib import Path
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -229,8 +230,41 @@ class FencePureTests(unittest.TestCase):
 
     def test_example_limits_upload_route_only(self):
         text = rendered_caddyfile()
-        self.assertIn(b"@ytr_upload path /api/v1/uploads\n    request_body @ytr_upload {\n        max_size 2100MB\n", text)
+        self.assertIn(b"@ytr_upload path /api/v1/uploads\n    request_body @ytr_upload {\n        max_size 2200MB\n", text)
         self.assertIn(b"@ytr_other not path /api/v1/uploads\n    request_body @ytr_other {\n        max_size 64KB\n", text)
+
+
+class InstallProfileTests(unittest.TestCase):
+    def test_proxy_lets_the_product_judge_its_largest_allowed_upload(self):
+        # Caddy counts MB as 10**6 bytes. The product allows up to 2048 MiB.
+        for text in (rendered_caddyfile(), admin.BODY_NEW):
+            limit = int(re.search(rb"max_size (\d+)MB\n", text)[1]) * 10**6
+            self.assertGreater(limit, 2048 * 1024**2)
+
+    def test_a_new_low_memory_host_starts_with_the_current_profile(self):
+        self.assertEqual(admin.install_profile(True), "low_memory_v2")
+        self.assertEqual(admin.install_profile(False), "standard")
+
+    def test_repeated_install_accepts_either_low_memory_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / "installation.json"
+            marker.write_text("{}")
+            for profile, low, same in (("low_memory_v1", True, True), ("low_memory_v2", True, True),
+                                       ("standard", False, True), ("low_memory_v2", False, False),
+                                       ("standard", True, False)):
+                state = {"web_pin": "a" * 40, "web_tree": "b" * 40, "domain": "ytr.example.com",
+                         "owner": "owner", "runtime_profile": profile}
+                args = SimpleNamespace(low_memory=low, **{k: v for k, v in state.items()
+                                                                if k != "runtime_profile"})
+                with self.subTest(profile=profile, low=low), patch.object(admin, "STATE", marker), \
+                        patch.object(admin, "target"), patch.object(admin, "verify_installed", return_value=state), \
+                        redirect_stdout(io.StringIO()) as out:
+                    if same:
+                        admin.install(args)
+                        self.assertIn("BASE_ALREADY_INSTALLED", out.getvalue())
+                    else:
+                        with self.assertRaisesRegex(ValueError, "EXISTING_INSTALLATION_MISMATCH"):
+                            admin.install(args)
 
 
 class FenceApplyTests(unittest.TestCase):
@@ -308,7 +342,7 @@ class RealCaddyAdaptTests(unittest.TestCase):
 
     def test_body_limits_as_seen_by_caddy(self):
         document = json.dumps(self.adapt(rendered_caddyfile()))
-        self.assertIn('"max_size": 2100000000', document)
+        self.assertIn('"max_size": 2200000000', document)
         self.assertIn('"max_size": 64000', document)
 
 
@@ -944,7 +978,7 @@ class UpgradeTests(InstalledCase):
         self.assertTrue(self.indexed)
         self.assertEqual(self.units(), {n: "new unit " + n for n in admin.UNITS})
         self.assertEqual(self.db_state()[0], 2)
-        self.assertIn(b"max_size 2100MB", self.caddyfile())
+        self.assertIn(b"max_size 2200MB", self.caddyfile())
         self.assert_live_off()
         self.assert_research_untouched()
         history = self.host.REPORT / "history" / OLD_PIN
@@ -982,7 +1016,7 @@ class UpgradeTests(InstalledCase):
                                  "old requirements-web.txt")
                 self.assertEqual(self.report_files(), self.reports)
                 self.assertIn(b"max_size 64KB", self.caddyfile())
-                self.assertNotIn(b"2100MB", self.caddyfile())
+                self.assertNotIn(b"2200MB", self.caddyfile())
                 self.assert_live_off()
                 self.assert_research_untouched()
 

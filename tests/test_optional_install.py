@@ -89,7 +89,7 @@ class OptionalInstallTests(unittest.TestCase):
                               "--low-memory","--domain","ytr.example.com"],
                              capture_output=True,text=True,check=True,timeout=10)
             result=json.loads(p.stdout)
-            self.assertEqual(result["runtime_profile"],"low_memory_v1")
+            self.assertEqual(result["runtime_profile"],"low_memory_v2")
             self.assertEqual(result["actual_operations"],0)
             self.assertFalse(result["live_execution_authorized"])
             self.assertIn("swap_bytes",result["resources"])

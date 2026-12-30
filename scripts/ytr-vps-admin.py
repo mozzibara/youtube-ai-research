@@ -48,7 +48,7 @@ ANCHOR=b"    reverse_proxy unix//run/ytr-web.sock {"
 FENCED=(b"    @w03_read method GET HEAD\n    @w03_write {\n        not method GET HEAD\n    }\n"
         b"    respond @w03_write 405\n    reverse_proxy @w03_read unix//run/ytr-web.sock {")
 BODY_OLD=b"    request_body {\n        max_size 64KB\n    }\n"
-BODY_NEW=(b"    @ytr_upload path /api/v1/uploads\n    request_body @ytr_upload {\n        max_size 2100MB\n    }\n"
+BODY_NEW=(b"    @ytr_upload path /api/v1/uploads\n    request_body @ytr_upload {\n        max_size 2200MB\n    }\n"
           b"    @ytr_other not path /api/v1/uploads\n    request_body @ytr_other {\n        max_size 64KB\n    }\n")
 REPO="mozzibara/youtube-ai-research"
 PIN="aacff41b1383ab7e87249fefcc03006ac9e3d407"
@@ -339,13 +339,16 @@ def install_packages(name,requirements):
         "--only-binary=:all:","-r",requirements,timeout=900)
     run(py,"-m","pip","check")
 
+def install_profile(low):
+    return "low_memory_v2" if low else "standard"
+
 def install(a):
     target(a.low_memory)
     if STATE.exists():
         st=verify_installed()
         require(st["web_pin"]==a.web_pin and st["web_tree"]==a.web_tree
                 and st["domain"]==a.domain and st["owner"]==a.owner
-                and (st.get("runtime_profile")=="low_memory_v1")==a.low_memory,"EXISTING_INSTALLATION_MISMATCH")
+                and (st.get("runtime_profile") in LOW_PROFILES)==a.low_memory,"EXISTING_INSTALLATION_MISMATCH")
         print("BASE_ALREADY_INSTALLED; continue --login or --configure-domain")
         return
     # Deliberately fail closed on an interrupted fresh installation. No reset.
@@ -402,7 +405,7 @@ def install(a):
     run("systemctl","daemon-reload")
     save(STATE,{"schema":"ytr_vps_install_v1","web_pin":a.web_pin,"web_tree":a.web_tree,
                 "ci_run":a.ci_run,"domain":a.domain,"owner":a.owner,"base_web_installed":True,
-                "runtime_profile":"low_memory_v1" if a.low_memory else "standard",
+                "runtime_profile":install_profile(a.low_memory),
                 "resources":resources(),"live_execution_authorized":False})
     print("BASE_WEB_INSTALLED; NO PROXY OR WORKER STARTED")
 
@@ -1224,7 +1227,7 @@ def main(argv=None):
     require(re.fullmatch(r"[A-Za-z0-9_-]{1,64}",a.owner),"INVALID_OWNER")
     if a.mode=="plan":
         print(json.dumps({"mode":"PLAN_ONLY","domain":a.domain,"resources":resources(),
-              "runtime_profile":"low_memory_v1" if a.low_memory else "standard",
+              "runtime_profile":install_profile(a.low_memory),
               "base_web_only":True,"actual_operations":0,"live_execution_authorized":False},indent=2))
         return
     require(os.geteuid()==0,"ROOT_INSTALL_ADMIN_REQUIRED")
