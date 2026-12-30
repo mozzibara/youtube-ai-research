@@ -12267,3 +12267,1914 @@ W08_TERMINAL=FAILED_BOUNDED_NO_AGY_CONSUMPTION;
 YTR_SOURCE_INPUT_V2=DESIGN_FROZEN_NOT_IMPLEMENTED;
 FUTURE_MULTICHUNK_SOURCE_BUDGET_DIAGNOSTICS=SEPARATE_APPROVAL_REQUIRED;
 RELEASE_HOLD.
+
+### 2026-12-29 — URL P0 priority and first offline candidate
+Owner explicitly requires YouTube URL as the central product function.
+Supersede the prior relative priority of local MP4; it remains supplemental.
+Implement candidate on a separate branch, no new actual W08 execution.
+Official references: https://github.com/yt-dlp/yt-dlp/wiki/FAQ
+https://github.com/yt-dlp/yt-dlp/wiki/EJS
+https://github.com/yt-dlp/yt-dlp/wiki/PO-Token-Guide
+Existing direct URL authentication failure does not imply every IP or
+video is blocked. Official supported owner authentication is a candidate,
+not a guarantee; credential rotation and account risk remain.
+First candidate adds optional owner_cookie to Linux low-memory profile,
+uses fixed systemd-supplied read-only credential and an ephemeral copy
+for both metadata and explicit download, with no default credential use
+or fallback. Adds safe public metadata error classes and sanitized
+authenticated download diagnostics, retains existing source and model
+budgets. Synthetic regression tests added. Offline CI not yet accepted.
+No real cookie, target network query, new slot, download, AGY, deployment
+or Main change authorized. Installation credential lifecycle and real
+URL acquisition must be independently accepted before production.
+
+### 2026-12-29 — CI485 independent offline review / URL-first V2 design freeze
+
+CI485 run 52480061956 attempt1 PR43 completed SUCCESS.
+Head fa6c2ab58aa8da4babc0ed53daabf16aa843bf85, tree
+2de6e8b676ecf1bc6dcc438b8b47e22b32511ba2. Actual CI checkout
+8d2afdd36745c1c368bd776090978b4a7f63c229 is the PR merge commit,
+parents Main dfdbc81df5eb59dc77485b8fd49488bbb9be477c and the
+candidate head; its tree is exactly the candidate tree. Checked
+run/job/step metadata and all three raw job logs. Public audit
+job162352142019 PASS 245 files, violations0; PR31-only scope
+step skipped (not a pass or new scope authorization).
+Windows job162352254354 Python3.12: total1029 pass1017 skip12,
+fail0 error0 706.159s. Linux job162352254415 Python3.12:
+total1029 pass1019 skip10 fail0 error0 189.187s.
+New YouTubeAuthCandidateTests: Windows5 pass/2 Linux-only skips,
+Ubuntu7 pass; browser5/5 both. Phase5E16/16 and 5F7/7 both,
+WP4/WP5/Phase5D and FFmpeg/JS/compile steps success.
+Acceptance JSON raw compact ASCII rehashed independently (no LF):
+Windows a76aaf76419b596ae3c0dfe4e1013a573e951809184220317f79db36fb2d6e52
+Linux 1464cafc67a29eb8cd5f51bbb21cd06ba9388b58e7738139fdc434f8676f1240
+Both equal printed digests, bind exact run/head/checkout, suite
+counts and required_platform_evidence_complete=true. Model requests0,
+live_execution_authorized=false, release HOLD, actual transport
+BLOCKED/unknown. No separately uploaded artifacts. CI confirms
+offline candidate only; actual YouTube access not verified.
+No observed CI failure and no product patch in this review.
+Source review: same-jar test mocks CLI, does not execute authenticated
+download_once or prove real systemd credential loading. Remaining
+integration/negative/secret-log tests and operational lifecycle
+implementation required before target acceptance; not passed by
+CI485. Metadata error differentiation is implemented; download
+failures still need stage-specific public error propagation in
+diagnostics work, existing no-replay fallback retained. Cookie
+registration and rotation are design only. Credential file presence
+does not establish login validity or provider acceptance.
+CI484 Main completed SUCCESS metadata checked earlier; no new
+detailed CI484 counts asserted here.
+
+Freeze URL-first design in FINAL_SCOPE.md on this draft branch.
+P0: direct URL access/download before local MP4 or resource expansion.
+Credential lifecycle U0-U4 with explicit registration, revocation,
+controlled idle-only reload/restart and actual new URL acceptance;
+official systemd LoadCredential source read at service start.
+V2-W01..08 ordering and resource gates documented. No historical
+W08 reopening; no old attempt transfer, no actual credentials,
+metadata query, download, inference, DB or VPS writes. Main remains
+dfdbc81df5eb59dc77485b8fd49488bbb9be477c. Exact implementation
+expansion, deployment and new live approval remain separate.
+CI485_OFFLINE_CANDIDATE_ACCEPTED_BOUNDED;
+URL_P0_ACTUAL_ACQUISITION_UNVERIFIED;
+URL_FIRST_V2_DESIGN_FROZEN;
+RELEASE_HOLD.
+
+### 2026-12-29 — owner-approved V2-W02 implementation
+Owner authorizes offline W02 implementation, not live actions or Main merge. Extend explicit credential enrollment/rotation/revocation admin commands with live-off/fully stopped admission gate; worker-start verification; exact Index permission checks, backup exclusion, stage-limited failure propagation and synthetic authenticated acquisition tests. No real credentials, URLs, downloads or model calls performed. Final CI and target systemd/termination checks remain required; old W08 failure and pins preserved. 
+
+W02 follow-up review: credential lifecycle helper exact Git blob 9757088238faca3c162889b8a1e79c87acf242b2 independently copied into an isolated temporary Linux filesystem and Git blob digest rechecked. Ten local groups passed: directory, permissions, registration, no-clobber, foreign-domain refusal, rotation, symlink and hardlink refusal, exact-path revocation, invalid formats. This is actual helper execution with synthetic bytes only, not target systemd or full authenticated downloader execution. Added offline integration test uses local FFmpeg fixture and substitutes an actual local child for yt-dlp; success receipt, sanitized errors, timeout and no replay tested by pending CI. Stage boundary for combined CLI distinguishes acquisition, source verification and chunk preparation in Web-only context. Existing standalone CLI behavior retained. Credential operation pending marker blocks activation on interrupted configuration. Revoke exact live and staged files only; backup excludes credential directory. Admin lifecycle requires all units inactive and live disabled; no automatic service stop/start. Current W02 source candidate remains unaccepted until full follow-on CI and U1 target evidence.
+
+### 2026-12-29 — CI496 final independent acceptance / V2-W02 baseline freeze
+
+Owner explicitly requests the official W02 offline acceptance record
+and baseline freeze on existing draft PR #43. This is a governance
+append only; no product correction, Scope Lock change, merge, release,
+VPS change or actual credential/provider operation authorized.
+
+Frozen tested implementation:
+- Branch: dev/ytr-youtube-url-p0-v2, PR #43 (draft, unmerged).
+- Candidate commit: 717208b9ae189e40749a9dd058bc0797d73b4230.
+- Candidate tree: f2b3d989b31b8dea359fc1b9f8b77f29465f77f7.
+- Main/base: dfdbc81df5eb59dc77485b8fd49488bbb9be477c.
+- CI496 run 52486760183, attempt 1, COMPLETED/SUCCESS.
+- Actual PR CI checkout: 0b09654d6cb3181ef3c8c943d20a409f070ef86a.
+  Its parents are the above Main and candidate; its tree equals the
+  tested candidate tree exactly. Tested implementation pin is not
+  replaced by the subsequent documentation-only commit.
+
+Independent final review of all three raw job logs, final run/job/step
+metadata, test declarations and platform skip reasons:
+- Windows Python 3.12 job 162374905527: 1044 total, 1020 passed,
+  24 skipped, 0 failures, 0 errors; 1067.967 seconds.
+- Ubuntu Python 3.12 job 162374905443: 1044 total, 1034 passed,
+  10 skipped, 0 failures, 0 errors; 230.939 seconds.
+- Combined platform executions: 2088 total, 2054 passed, 34 skipped,
+  0 failures/errors. These are executions, not unique test cases.
+- Chromium browser 5/5 each. Phase 5E 16/16 and Phase 5F 7/7 each,
+  zero failed scenarios. WP4/WP5 and Phase 5D 12x3 synthetic stress,
+  FFmpeg encoder checks, JS parse and Python compile succeeded.
+- Public audit job 162374756422: 247 tracked files, 0 violations.
+  PR31-only locked-scope enforcement step skipped, not credited as
+  a pass. Platform-specific dependency setup skips expected.
+
+W02 new test file tests/test_web_url_lifecycle.py: 15 distinct
+test functions. Ubuntu 15/15 pass; Windows 3 pass, 12 deliberate
+Linux-only skips. Prior YouTubeAuthCandidateTests: Ubuntu 7/7,
+Windows 5 pass, 2 Linux-only skips. Windows total 24 skips:
+1 inherited Unix socket, 2 prior authentication, 9 service-owned
+media retention, 7 new credential lifecycle, 4 new owner-cookie
+acquisition, 1 new Index permission. Ubuntu total 10 skips:
+Windows native APIs/file handle. Verified individual skip messages;
+no regression failure was observed in the executed tests.
+
+New W02 evidence (synthetic only):
+- Credential lifecycle: seven tests cover registration, rotation,
+  revocation, invalid rotation preservation, no-clobber/permissions,
+  symlink/hardlink refusal, invalid-content revocation, exceptional
+  temporary-jar cleanup and stopped-service admission (the seven
+  test functions collectively cover these conditions).
+- Authenticated download: four tests run real acquisition control
+  paths with synthetic credentials and a local child in place of
+  the yt-dlp network downloader; actual local FFmpeg fixture/receipt,
+  sanitized auth failure and no replay, missing credential before
+  download, timeout/intent preservation. All pass on Linux.
+- Combined preparation stage boundary: one test distinguishes source
+  verification from chunk preparation failure.
+- Three preparation-error tests: allowlisted CLI error propagation,
+  Linux Index permission predicates, Worker safe error persistence
+  and no approval/retry. The three cross-platform W02 tests execute
+  on both platforms. Actual target systemd/Worker integration is
+  not established by these tests.
+
+Acceptance original compact JSON from job logs, independently
+recomputed SHA-256 (no appended LF):
+Windows:
+6c6b93c994f940c55824aaf5dd932685a563bb6c4f8c13aa11ec530f3c976296
+Ubuntu:
+69cad82d99f83a8fa12c2d5983fa4c345391073e059f4a5cfbffb6673d719d80
+Both match the logged digests. Run ID, attempt, candidate head and
+checkout SHA match; unit counts and required_platform_evidence_complete
+=true match. Windows nine required native/synthetic checks true
+(anonymous pipe, bounded parent handles, disposable production
+ledger, job attribute failure, job lifecycle, journal process kill,
+native faults, native journal, native success); Ubuntu required
+journal process kill true. Model requests 0, live authorization
+false, actual transport BLOCKED, release HOLD, RELEASE_READY false.
+No separately uploaded artifacts; evidence is the CI log JSON and
+associated final metadata. The embedded offline_scope_exit
+PENDING_EXACT_FULL_CI and FULL_WORKFLOW_CONCLUSION VERIFY_EXTERNALLY
+are preserved verbatim; final workflow outcome independently
+verified after all jobs completed. No rewriting of raw evidence.
+
+Disposition: V2_W02_OFFLINE_ACCEPTED_BOUNDED.
+All observed CI regression failures/errors = 0. No corrective product
+changes required or made by the final review. Freeze the exact
+CI496 tested implementation commit/tree for future W03 planning;
+documentation-only follow-up does not constitute a new tested code
+revision. If a new docs-only CI is triggered, its result is separate
+and is not assumed successful. No code edits to the frozen candidate
+without a newly authorized scope or a demonstrated defect.
+
+Boundaries remain: U1 target-specific evidence is still outstanding
+(actual systemd LoadCredential, Worker UID/GID and mount-namespace
+Index readability/non-writability, process termination and stale
+credential cleanup). Offline acceptance is not complete U1 target
+acceptance, U2 deployment authorization or U3 actual URL acceptance.
+No real credential enrollment/rotation/revocation, provider lookup,
+video download, AGY/OCR/ASR, usage query, new slot, old job replay,
+service change, Main merge or release performed or authorized here.
+Actual YouTube URL access and direct Source acquisition remain
+UNVERIFIED; URL is still mandatory P0 and MP4 only supplemental.
+W08 terminal FAILED_BOUNDED_NO_AGY_CONSUMPTION remains immutable;
+old CI462 APP/Engine/Worker and CI479 Web remain last recorded
+runtime pins, not reverified on target in this review. Preserve
+historical evidence, failed Job, slot and execution markers; no
+transfer of unconsumed AGY allowance. W03 READY_FOR_PLANNING only,
+separate operational approval required. Release HOLD.
+
+V2_W02_OFFLINE_ACCEPTED_BOUNDED;
+V2_W02_TESTED_IMPLEMENTATION_FROZEN_CI496;
+V2_W03_READY_FOR_PLANNING_NOT_AUTHORIZED;
+URL_P0_ACTUAL_ACQUISITION_UNVERIFIED;
+MAIN_MERGE_PROHIBITED;
+RELEASE_HOLD.
+
+### 2026-12-29 — W03-A target read-only acceptance and W03-B/C authorization
+
+Owner approved YTR-V2-W03-PRESERVED-RUNTIME-TRANSITION-V1.
+CI496 tested implementation remains 717208b9ae189e40749a9dd058bc0797d73b4230,
+tree f2b3d989b31b8dea359fc1b9f8b77f29465f77f7. No Main merge.
+W03-A delivery branch ops/w07-readonly-diagnostic-v1:
+V1 commit c726323616c370aaa79c67349aeb6bcb2507e1f6, tree
+47db820b47aff444103a3c0831cf864c6a6ccf0b, source SHA-256
+6c4912230b0851e60dd71afefc5852afbee6e0f2f8e843f1ef15a762e304ae73.
+Actual V1 report 38544 bytes, SHA-256
+2820be3a0f6bdf9273005a8f5133473cbd95e34d2fc0425a08c85768bfda4c48,
+exit2, 15/17 readiness, 5/5 preservation. Worker probe failed.
+Unprivileged child dereferenced /proc/1/ns/net after UID drop,
+which can fail EACCES (reproduced locally; exact target V1 stderr
+not available). V1 also used truthiness of formatted LoadCredential
+property, resulting in false registration indication. Web expected
+display compared CI479 against CI462. Corrected only diagnostic:
+privileged isolated net inode binding passed to child, typed D-Bus
+a(ss) counts for LoadCredential/LoadCredentialEncrypted, correct
+Web pin display, bounded error hints. No permission weakening.
+V2 commit 7afaccb2f79860421ad23fa462bc86b63cc56ffa, tree
+f5d716179257d21f5a234bb488494221637d42e0, SHA-256
+3261f98a2b3de2996bcfa0b58e0dff12c2634533922b403eb2597c8e06016406.
+Shared base SHA-256 101f3b70a19448b8e7329c874bfc6ed7fd2291e088fe1a99df2970e1455a9b04.
+V2 actual target 2026-12-29T12:46:48.804045Z, exit0,
+W03_A_COLLECTED_REVIEW_REQUIRED. Returned JSON independently
+reconstructed 39181 bytes, SHA-256
+5a78d24dbc15eaae1e36f75f9ccdda6420102d8d0dceaace368c30bc5e885f6c.
+17/17 checks, 5/5 stability, errors0. DB, ledger, protected and
+process snapshots equal before/after; all 11 historical reports MATCH.
+APP/Engine CI462, Web CI479 clean, prior installation binding intact.
+Worker PID14651, same invocation, no restarts, no observed provider
+children, OOM counters0. UID/GID and supplementary groups match;
+linked Index root:ytr 0640, single regular link, readable not writable,
+SHA-256 768c207961f86a0fceed51dfbf101c70d618133649a71d2a0348fb005c131e94;
+HEAD/tree/status all rc0. systemd255, LoadCredential and encrypted
+reference counts both0; actual delivery untested. No credential dir.
+DB logical digest e46fb64b0d6dd1054dec6eb4b5234bccbf6200ab39e4ae37e3ef619581cdd038,
+file SHA-256 cb886a0ff8ebf73ad3b3835e3d7c4d8b157753ce3761b25c604c1adc6b36fa32.
+Counts jobs2 approvals0 usage8 events10 artifacts1, blocked slot
+attempts/frames0, active/unknown/hold0, FK0 quick_check true.
+Ledger SHA-256 343fc2a9dc83ef900a719eb18e468da56069c8bf3d52230fe8f13e9f6dd12148.
+Research inventory 167 entries, 208706330 bytes, digest
+fd52e0b0ad7f0ca597ea77711c903fa743ca5b8ba1914d80cd8929cfc5a4b3f9;
+acceptance inventory 10 entries 7700 bytes, digest
+35ef24290d310f1617f2ad32d7e4970f6277cd556c717c69aff3175dad4ca060.
+Historical ZIP 103890957 bytes, 156 artifacts/126 PNG, registered
+hashes and DB binding match. No raw evidence or credential published.
+Ubuntu24.04 x86_64, CPU2, RAM1691455488 available1207599104,
+swap4294963200 free4235411456, disk29814259712, cgroup v2.
+Python3.12.3 both, engine yt-dlp2026.12.12 EJS0.9.0 PyAV17.1.0
+Pillow12.3.0, web FastAPI0.128.2 Uvicorn0.48.0 Jinja2 3.1.6,
+pip check both pass, Deno2.9.10, FFmpeg6.1.1-3ubuntu5 libx264/AAC/PNG,
+AGY1.6.4 recorded binary verified without execution. No demonstrated
+dependency upgrade requirement. Inventory is not provider compatibility.
+Actual live_enabled remains true on old runtime; no new operation
+authorized. No actual Credential delivery, active firewall rules,
+TLS private-key content or provider billing verification. Preserve
+old W08 terminal FAILED_BOUNDED_NO_AGY_CONSUMPTION; no slot replay.
+W03-A final V2_W03_A_READONLY_ACCEPTED_BOUNDED.
+Owner authorizes W03-B/C launcher development and offline verification
+only. Prepare independent pinned CI496 staging, reuse existing venvs,
+test synthetic credential delivery/cleanup, local fixture acquisition,
+chunk/plan and temporary DB under isolated target transient units.
+No actual target execution in this task; existing services, data,
+credentials, provider calls, Main and release unchanged. Actual
+staging and temporary synthetic systemd units require distinct owner
+approval; D/E/F transition still prohibited. Release HOLD.
+
+#### W03-B/C staging and synthetic launcher development
+Delivery commit 3654bd2d1f5fe7c9e9053ee76ea43951aab8022b, tree
+b7e0d98b61c025fad9345689572d1fc646f64e47, parent W03-A V2 delivery.
+Only new scripts/ytr-v2-w03-bc-v1.py in ops branch, 18634 bytes,
+blob 19f901a6f42c3cfa6612de07a74c68e5872d8d17, SHA-256
+073c6f9a2666bd7d244e6e7c498e48720644a6e8878f81f229b4fda1b43e6362.
+API and Raw byte/hash parity verified for BC, A V2 and shared base.
+Future target invocation explicitly --stage-synthetic-only, bound
+to the accepted W03-A report digest and full fresh A pre/post parity.
+Stage at new /srv/ytr/v2-staging/ci496-<unique id>, fetch only exact
+CI496 source from GitHub, detached APP and linked Engine, root-owned
+index 0640 with ytr group. No installation replacement, package update
+or root-owned historical source modification. Preserve staged sources
+and synthetic results for review; synthetic original credential
+removed on normal launcher cleanup. Only unique disposable transient
+units, engine/web Python separated, PrivateNetwork, AF_UNIX-only,
+PrivateTmp, ProtectSystem strict, production paths inaccessible,
+separate writable synthetic work directory, MemoryMax512M TasksMax64,
+runtime cap300s/unit. AGY path check uses inert fixture stub, not AGY.
+Synthetic credential actual LoadCredential delivery, readonly original,
+normal and exceptional jar cleanup, separate forced SIGKILL cleanup
+probe. Local FFmpeg 2s fixture substitutes one local child for yt-dlp
+inside actual acquisition branch; receipt fields generated by frozen
+product are synthetic and must never count as network/URL acceptance.
+Source, chunk/prompt envelope, three frozen failure-path tests, actual
+Engine.pin/plan, ownership and temporary Store/Worker approval fence
+are target tests; no provider or actual AGY/usage call. Return bounded
+report and preserved pre/post evidence, no raw credential output.
+Offline executed: Python compile, snapshot Bash syntax, accepted
+report+digest, DB drift and unit drift rejection, partial/wrong digest
+rejection, exclusive result mode, transient unit scope, actual local
+Git linked worktree + dirty rejection (local fixture instead of remote
+fetch), unit termination status mocked, no stop of inactive unit mocked,
+actual FFmpeg fixture. Eleven groups PASS. Container lacks active
+systemd, PyAV and unshare privilege; no integrated target unit, actual
+credential delivery, kill cleanup, full product media/DB test or
+target GitHub fetch executed here. CI496 product remains frozen.
+W03_BC_LAUNCHER_IMPLEMENTED_OFFLINE_BOUNDED;
+W03_BC_TARGET_EXECUTION_NOT_AUTHORIZED;
+W03_D_E_F_HOLD; RELEASE_HOLD.
+
+#### W03-B/C first target execution and bounded initial failure investigation
+
+2026-12-29 UTC. Owner had authorized independent CI496 staging and
+synthetic credential/media transient units only, not transition.
+Returned first target report: ytr_v2_w03_bc_v1, STAGING_SYNTHETIC_ONLY,
+W03_BC_BLOCKED_REVIEW_REQUIRED, exit 2. Preflight, staging and
+preserved checks true; phase engine, parent ValueError COMMAND_FAILED.
+Engine did not complete; Web, Kill and final staging checks not run.
+No provider requests, actual video downloads, AGY, Usage queries or
+real credentials; transition_authorized=false. Existing production
+remains the old W08 runtime, live_enabled=true; no new submissions,
+approval, cancellation or Usage Refresh during investigation.
+
+Evidence (bytes, SHA-256; four reported independent digest matches):
+- W03-BC 20261229T133143Z-70ac957d8249, 995,
+  b17d8e3167de98153dc0b2027378df04c861af6493a5f10b4dc04e93a6b14ae5.
+- A preflight 20261229T133143_545973Z, 39181,
+  3dd11efd39626844e705ac90b573fadc44a3a7031ece07df81278da4426e10f1.
+- A postflight 20261229T133150_438441Z, 39182,
+  6531e23efd45945f8e7e40ac76b3d55da56f5cfd25948a4fbf6e01eeebc0acac.
+- Accepted A V2 20261229T124648Z, 39181,
+  5a78d24dbc15eaae1e36f75f9ccdda6420102d8d0dceaace368c30bc5e885f6c.
+Returned follow-up ytr_w03_bc_failure_diagnostic_v1:
+evidence 4/4; protected parity 11/11 (protected, DB, ledger, exports,
+APP, Engine, Web, installation, dependencies, Worker probe, systemd
+support); production unit parity 5/5 (web service, socket, worker,
+Caddy, fail2ban). Existing independent CI496 staging
+/srv/ytr/v2-staging/ci496-70ac957d8249: original probe digest matched,
+both APP/Engine HEAD and Tree matched and clean, synthetic credential
+absent. Work directory exists; local/source/archives, fixture MP4,
+synthetic job, temporary DB and kill-ready absent. All acquisition,
+receipt, source, manual job, chunk and media counts zero. Prior three
+test units inactive/not-found; Result=success on collected unit is
+not historical success. Engine journal 3 messages, process_exit,
+status=2/INVALIDARGUMENT only. Follow-up diagnostic unit starts/stops,
+provider requests and production writes zero. These are owner-returned
+target evidence summaries, not a new VPS execution or a raw report
+published to GitHub.
+
+Source investigation: exact delivery V1 file API/Raw parity (18634
+bytes, blob 19f901a6f42c3cfa6612de07a74c68e5872d8d17). unit_args
+supplies engine Python -I -B probe.py --child engine <staging-root>.
+Four argv elements including script match the explicit child branch;
+no argparse in the launcher. V1 catches any ordinary child exception,
+prints only the exception class and exits 2; parent run discards
+captured stderr and replaces nonzero return with COMMAND_FAILED.
+Thus 2/INVALIDARGUMENT is not proof of bad argv or a product defect.
+The first data creation is at V1 line 168; initial child starts at
+line 133. Root/UID, restricted socket, inaccessible paths, audit hook,
+frozen product imports, LoadCredential read/readonly check, Config,
+PyAV/Pillow and av_product imports precede that boundary.
+Root cause remains UNCONFIRMED; no evidence warrants FFmpeg, PyAV,
+yt-dlp, receipt, product code or dependency change. Prior failed
+stderr was not retained; prior chat evidence confirms no further
+exception detail. Do not rerun whole V1 or recreate staging.
+
+Minimal diagnostic correction, ops branch only:
+scripts/ytr-v2-w03-init-diagnostic-v1.py, delivery commit
+408028e1a3948ae71f619390fb3373c6335235c8, tree
+656be1487998b96f76ea48ae9b5366ef21d9423b, parent
+3654bd2d1f5fe7c9e9053ee76ea43951aab8022b, 13014 bytes,
+blob 075e14fec9e961ec624fc0974c8c0d2292bfc4e7, SHA-256
+fd84ffc3ea36a57053918b4b938fd3d70fbd0e4ff2d926e033670c7ba3c55022.
+Local tested Git blob, API blob and Raw bytes matched; ops comparison
+adds only this file. Reuse original pinned probe and its exact unit
+arguments/sandbox, verify old reports/digests, both Git pins and
+clean status, work layout, previous units inactive and no residual
+synthetic credential; repeat accepted read-only A pre/post parity.
+Use new random transient Engine name, new independent probe file and
+exclusive synthetic credential; no staging refetch or overwrite.
+Compile only the V1 child prefix preceding line 168, replacing the
+first data write and all following statements with a deliberate
+boundary exception; trace source line and fixed phase labels.
+Preserve real systemd-run return code, entry marker, allowlisted
+exception/code/module/errno and stderr categories, observed journal
+exit statuses and after-wait unit state without raw stderr or
+credential data. Remove only the created synthetic credential,
+clean up only the new transient unit, retain original evidence.
+No fixture generation, acquisition, Chunk, Web or Kill test, no
+production unit change, real provider or AGY. A boundary-reached
+result is diagnostic only, not W03-C acceptance and not proof
+of the historical cause if the failure does not reproduce.
+
+Offline executed: Python compilation; six unittest methods PASS
+with copied exact initial child prefix and local/mocked fixtures:
+normal boundary with no mkdir, credential error, missing av import,
+invalid root; exact child argv replacement, nonzero return and
+stderr allowlisting, collected unit state; exclusive creation and
+digest/no-clobber; error allowlist and exit status; existing-stage
+preconditions with mocked V1 tree verification, residue and active
+unit rejection; invalid CLI argument return 2. Actual VPS systemd
+and PyAV unavailable locally, no target Unit started. Direct Raw
+network in local container unavailable; GitHub connector Raw/API
+content equality and local Git blob match verified instead.
+New initial-only target execution requires bounded owner approval.
+Full synthetic resume helper and product changes only after confirmed
+cause and appropriate offline regression. Preserve existing CI496
+implementation and prior failure reports. CI499 GitHub status
+completed/success; public audit and Windows/Ubuntu jobs successful,
+individual Acceptance artifacts not independently rehashed here.
+W03_B_STAGING_INTEGRITY_PASS; W03_C_BLOCKED_REVIEW_REQUIRED;
+W03_INIT_DIAGNOSTIC_OFFLINE_BOUNDED; ROOT_CAUSE_UNCONFIRMED;
+W03_D_E_F_HOLD; W04_HOLD; MAIN_MERGE_PROHIBITED; RELEASE_HOLD.
+
+#### W03-C initial failure reproduced: service credential reader
+
+2026-12-29 14:17 UTC, owner-returned actual initial-only diagnostic:
+ytr-v2-w03-init-20261229T141721Z-a99635fe9898.json, 1596 bytes,
+SHA-256 7fb47c93580e97a3690068e7f9bc0e86353c3fc25688d8c8554fa5968c58d8d0.
+Independently reconstructed returned JSON with final newline and
+recomputed matching SHA-256; VPS file itself not remotely retrieved.
+A preflight 20261229T141722_091859Z,
+753ac3699bb6c63f08d4f6a2426ad307513bcb99500a317e41d41bf43688e008;
+A postflight 20261229T141728_672844Z,
+a04c19685a642da2703009d31a60e4aabacccf71c919857463a1e25027815e6e.
+These two SHA-256 values are reported, not independently rehashed.
+Source integrity and syntax PASS, accepted A parity preserved=true,
+errors=[], existing CI496 staging reused, new unit created and
+inactive after return, entry_marker=true, child_entered=true.
+Returncode 2 and journal 2/INVALIDARGUMENT reproduced. Failure at
+V1 line 158, CREDENTIAL_READ, YouTubeInputError
+YOUTUBE_AUTH_CREDENTIAL_INVALID; boundary_reached=false.
+This isolates the reproduced failure to read_service_credential();
+not malformed launcher argv, initial product import, FFmpeg, PyAV
+or acquisition. No provider requests, AGY, production writes or
+transition. W03-C full synthetic acceptance remains blocked.
+
+Pinned av_acquire.py reader rejects nonregular file, link count !=1,
+owner not root/service, st_mode & 0077, invalid size, changed length
+or invalid cookie syntax with the same public error code. A mere
+code/outer line cannot identify which predicate failed.
+Strong compatibility hypothesis: systemd 254+ may grant credential
+access using a named-user POSIX ACL; stat reports 0440 due to ACL
+mask even when owning group/other have no actual access. See upstream
+https://github.com/systemd/systemd/issues/29435 and
+https://systemd.io/CREDENTIALS/. Independently reproduced locally on
+Linux by setting a real ACL on a root-owned synthetic file and
+reading from a nonprivileged UID: mode 0440, allowed named UID read,
+no write, other reader metadata predicates satisfied, original
+0077 predicate rejects. This proves a compatibility defect for this
+ACL layout, not the actual target file layout. Target mode/ACL and
+format remain unobserved; do not weaken permission checks blindly.
+Do not change source credential 0600 or temporary jar 0600, systemd
+configuration, filesystem permissions or CI496 product before
+target predicate evidence and approved minimal fix.
+
+New ops-only credential predicate diagnostic:
+scripts/ytr-v2-w03-credential-diagnostic-v1.py
+commit 668736e38cf438d0c26db9ccef62999bf895981b,
+tree 2f3bc4d765e72e05eb772afcdfaab5e53301327d,
+parent 408028e1a3948ae71f619390fb3373c6335235c8,
+blob 7f0f2bc0d5a3a59c7ea4efae1666eab02f5e4041,
+16326 bytes, SHA-256
+af4987ee3db4951b3aedb2fafaa5ad01a197f91fc5588b4cfd518491c1181c44.
+API/Raw text equality and independently computed local Git blob
+match; only one new ops file. Reuse initial-only sandbox/prefix,
+verify prior seven report digests, original staging, all previous
+test units inactive and fresh A pre/post parity. New unique Engine
+unit, exact same synthetic credential, no data/media creation,
+no Web/Kill. Trace only pinned reader frame; capture same open FD
+metadata, ACL entries (named user identity classified only),
+readonly mount, effective read/write access, each original
+predicate, positional read length, synthetic byte match and frozen
+format validator outcome; record internal exception line. No raw
+credential, raw ACL bytes or real identifiers returned. Original
+reader unchanged and still decides pass/fail. Additional read
+uses pread and does not move original file offset.
+Offline Python compilation and eight unittest methods PASS:
+six previous initial diagnostic cases plus actual kernel POSIX
+ACL with dropped UID, and copied pinned reader trace failure
+0440/success 0400 with mocked surrounding imports/sandbox and
+fixture format validator. No actual target systemd or PyAV run.
+Require separately authorized one synthetic predicate-only unit;
+no full W03-C resume, real credential handling, production change,
+or provider. CI500 last observed in progress.
+W03_C_FAILURE_REPRODUCED_CREDENTIAL_READ;
+TARGET_REJECTED_PREDICATE_UNCONFIRMED;
+ACL_COMPATIBILITY_DEFECT_REPRODUCED_LOCAL;
+W03_CREDENTIAL_DIAGNOSTIC_OFFLINE_BOUNDED;
+W03_D_E_F_HOLD; W04_HOLD; MAIN_MERGE_PROHIBITED; RELEASE_HOLD.
+
+#### W03-C: actual systemd ACL predicate confirmed; minimal candidate correction
+
+Owner-returned 2026-12-29 14:28 UTC credential-predicate report
+ytr-v2-w03-credential-20261229T142831Z-e8d9e4f0e107.json,
+2757 bytes, SHA-256
+34ae076a38870c4876af5ea68eba48dcae165503f1a1dd25359411c90dcfd73c.
+Exact reconstruction of returned JSON (including final newline)
+independently matched; raw VPS file not retrieved remotely.
+Reported A preflight 20261229T142831_746620Z SHA-256
+4273e6da9b6fa7b07177759eb1d952c2af86c108df4c1a89e37a31c94c752121;
+A postflight 20261229T142838_407581Z SHA-256
+b4554a51bdd856963cf298c944cdb122638fa72bcfcdeb16d1ea52731c6696a9.
+These two digests not independently rehashed. Existing staging
+ci496-70ac957d8249 preserved=true, errors=[], unique Engine unit
+created and inactive; no provider, AGY, production writes or
+transition. No media, Web or Kill test; command exit 2 and Journal
+2/INVALIDARGUMENT. Child line 158, product exception line 76,
+YOUTUBE_AUTH_CREDENTIAL_INVALID. Credential observation: root-owned
+regular file, mode 0440, nlink 1, 79 bytes, readonly mount, service
+read true/write false. ACL owner r, named service UID r, owning
+group none, mask r, other none. All eight reported predicates true
+except mode_no_group_other. The synthetic bytes and frozen cookie
+validator agree. Target evidence confirms the POSIX ACL mask causes
+the original st_mode & 0077 rejection. Not a systemd delivery fault,
+credential content fault, or FFmpeg/AV/dependency defect.
+
+Minimal correction on existing PR43 (not on Main): only
+ytresearch/av_acquire.py and existing tests/test_web_url_lifecycle.py
+plus this governance record. Legacy owner-only predicate unchanged;
+for group/other mode bits, accept only exact root-owned 0440 with
+nonroot service UID, readonly mount on same open FD, exact Linux
+POSIX access ACL v2 (owner r, this UID r, group none, mask r, other
+none), no additional entries. Missing, malformed or unreadable ACL,
+writable mount, broader permissions, different UID or owner fail
+closed. Other reader predicates, O_NOFOLLOW, size/length and cookie
+format unchanged. Source credential and ephemeral jar 0600 contract
+unchanged; no chmod, systemd config or dependency changes.
+Four new Linux unit methods cover legacy 0400/0600, observed ACL,
+13 negative ACL/permission subcases and existing metadata/content
+guards incl. symlink. Local isolated reader/validator fixture tests
+5/5 PASS (four new methods with mocked stat/ACL/mount as applicable,
+plus real Linux ACL and dropped UID: actual writable mount rejected,
+mocked readonly flag accepted with actual xattr). No full repository
+suite executed locally; CI required. New snippets matched local
+Git blob hashes before submission. Target actual systemd integration
+and full synthetic W03-C acceptance remain unverified.
+Preserve CI496 original staging, probe and all evidence; do not
+in-place update old worktrees or pretend CI496 is the fixed pin.
+After candidate CI independent acceptance, plan bounded new linked
+worktrees using existing local Git objects if available, exact new
+commit/tree and distinct probe/work directory; no production
+switch, no real credential or actual provider/AGY. W03-D/E/F HOLD.
+ROOT_CAUSE_CONFIRMED_SYSTEMD_ACL_MASK;
+PRODUCT_FIX_CANDIDATE_PENDING_CI_AND_TARGET; RELEASE_HOLD.
+
+#### W03-C: CI502 independent acceptance and corrected implementation freeze
+
+Owner requests formal recording and freeze of the independently
+verified ACL correction; scope remains existing PR43 only.
+CI502 run 52542581517, pull_request, attempt 1, completed/success
+2026-12-29 14:55:42 UTC (created 14:34:33 UTC).
+https://github.com/mozzibara/youtube-ai-research/actions/runs/52542581517
+
+Freeze exact corrected implementation:
+- Candidate commit 73088adbd209d3356d87283a6afc6712c12e55d6.
+- Candidate tree ff0160c16be56b604d5724f28b903c27e1c98966.
+- Actual CI checkout 4cbc80f756f3ecdaef486f7b816f0d8e1efef946,
+  same tree; parents Main dfdbc81df5eb59dc77485b8fd49488bbb9be477c
+  and exact candidate above. GitHub Git commit data and job logs
+  independently confirm identity; not a Main merge.
+- Main unchanged; PR43 open/unmerged; ops delivery head
+  668736e38cf438d0c26db9ccef62999bf895981b.
+- Corrected av_acquire.py blob 87ff89e82bedc81c34a6a236dff9555228e96675;
+  test_web_url_lifecycle.py blob c5f48b732517d815587ed4018db58109090c47cf.
+  CI496 preserved; only these two non-document files differ from
+  CI496. Scope Lock unchanged. This subsequent documentation commit
+  is governance only, not the CI502-tested implementation SHA.
+
+Independent regression review from actual GitHub job logs and job
+metadata, not merely overall workflow conclusion:
+- Public audit job 162563966995: PUBLIC_SNAPSHOT_PASS files=247
+  violations=0. PR31-only scope guard skipped as expected for PR43.
+- Windows job 162564100495: 1048 tests, 1020 PASS, 28 skipped,
+  0 failures, 0 errors, 1124.326s.
+- Ubuntu job 162564100375: 1048 tests, 1038 PASS, 10 skipped,
+  0 failures, 0 errors, 195.108s.
+- CI496 comparison: both total +4; Windows PASS unchanged, skips
+  +4 due solely to Linux-only ServiceCredentialAclTests; Ubuntu
+  PASS +4, skips unchanged. All four new ACL test methods passed
+  on Ubuntu and were intentionally skipped on Windows. New methods:
+  test_exact_readonly_service_acl, test_existing_metadata_and_content_guards,
+  test_legacy_owner_only_unchanged, test_reject_broader_or_unverified_acl.
+  Existing and new test_web_url_lifecycle: Ubuntu 19 PASS;
+  Windows 3 PASS, 16 expected platform skips.
+- Both: Chromium browser tests 5/5; FFmpeg/required encoders,
+  JS parse and Python compile PASS; WP4 shared ledger PASS,
+  WP5 synthetic sequential 12/12 settled (no model request);
+  Phase 5E 16/16 PASS, Phase 5F 7/7 PASS.
+  Phase 5D 12 workers x 3 rounds, 36 claims, 3 grants, 33 denied,
+  3 crash checkpoints, 3 idempotent replays, 3 simulated 429 pauses,
+  3 blocked global claims, 3 reconciliations, 6 simulated jobs,
+  actual AGY calls 0, violations 0.
+
+Acceptance source is CI_JOB_LOG_STRUCTURAL_EVIDENCE; no uploaded ZIP
+artifact exists for CI502. Extract exactly one raw ASCII
+WP5_OFFLINE_ACCEPTANCE JSON and its recorded SHA-256 from each job,
+recompute SHA-256 independently over the exact serialized bytes
+(no newline), and parse for identity, count, checks and live fences.
+Windows 21122 bytes, recorded and recomputed equal:
+202957a1733f205c3016695f2d9bbc9e394180bda02827b50529b43068abefea.
+Ubuntu 2472 bytes, recorded and recomputed equal:
+db25a4db13d240e8968e44adb12c4b66eb2089157e43087ac9b6977c365cad24.
+Both match candidate head, actual checkout, run ID and attempt;
+unit suite totals reconcile with unittest summary. Required platform
+evidence complete=true, all 9 Windows checks and sole Linux check
+true. Native evidence remains structural/synthetic, not provider
+transport verification. model_requests=0, LIVE_EXECUTION_AUTHORIZED
+=false, RELEASE_READY=false, provider_usage=UNKNOWN, release=HOLD.
+The embedded report's PENDING_EXACT_FULL_CI and VERIFY_EXTERNALLY
+fields are intentional; external workflow/public-audit/identity/
+hash review performed here, not a claim of live readiness.
+CI500/501 cancelled; not accepted as successes.
+No new defect found in this bounded independent regression review.
+No additional product/test change, CI re-run or target execution
+needed to freeze this implementation. Governance follow-up CI,
+if triggered, is not yet verified at time of writing.
+
+Formal state:
+CI502_OFFLINE_ACCEPTED_BOUNDED; CORRECTED_IMPLEMENTATION_CI502_FROZEN.
+W03-A READONLY_ACCEPTED_BOUNDED; W03-B STAGING_INTEGRITY_PASS
+(original CI496 staging only); W03-C OFFLINE_FIX_VERIFIED,
+TARGET_SYNTHETIC_ACCEPTANCE_PENDING.
+Root cause confirmed; no further diagnosis required for the known
+ACL mismatch. Keep old CI496 staging, historical failures and all
+reports; do not mutate its APP/Engine worktrees. Next separately
+scoped work: minimal corrected-pin synthetic resume helper and
+offline validation; reuse local Git objects, venvs and dependencies
+where safe, distinct corrected linked worktrees/probe/work directory,
+exact CI502 commit/tree, preserve original evidence. No target unit
+execution authorized by this freeze. After separate actual approval,
+verify Engine then Web then Kill and before/after protected parity;
+only then consider W03-D/E/F separate transition approval.
+No production service/DB/credential changes, no actual YouTube,
+video download, AGY, usage, OCR/ASR or research export. Existing
+W08 FAILED_BOUNDED_NO_AGY_CONSUMPTION remains terminal; existing
+live_enabled=true runtime not physically deactivated; avoid Studio
+submissions, approvals, cancellation and usage refresh.
+Actual URL acquisition remains mandatory and unverified; synthetic
+receipt is not provider evidence. W03-D/E/F HOLD; W04 HOLD;
+MAIN_MERGE_PROHIBITED; RELEASE_HOLD.
+
+#### W03-C5: corrected-pin full synthetic resume helper; offline bounded acceptance
+
+Frozen implementation remains CI502 commit
+73088adbd209d3356d87283a6afc6712c12e55d6, tree
+ff0160c16be56b604d5724f28b903c27e1c98966. Do not use governance
+HEAD as the execution pin. Owner requested offline implementation
+and validation only, reusing CI496 staging and Git objects;
+no actual YouTube or AGY, no production changes or transition.
+
+Ops-only new helper scripts/ytr-v2-w03-bc-resume-v1.py:
+commit a82b76c586ba89121cd882a038da839e09f0167a,
+tree b0b1ba8910e0b033f48d03cf7e56de078a808dee,
+parent 668736e38cf438d0c26db9ccef62999bf895981b,
+blob af53704510b50e6c8deab65606dd04ec137be4a6,
+11377 bytes, SHA-256
+c566436e7bf62bc3d65e3bb20deb0298bc357a3f9e5994389116daf4061a4046.
+One added ops file, 214 lines; no existing ops files modified.
+GitHub API/Raw content parity and local Git blob independently
+matched. Source-only launcher downloads exact pinned helper;
+reuse A and W07 diagnostics from previous launcher directory
+when hashes match. Bash outer/inner syntax checked; Python compile
+PASS. No target launcher invocation in this task.
+
+Reuse exact original CI496 staging ci496-70ac957d8249, probe.py
+(V1 SHA-256 073c6f9a2666bd7d244e6e7c498e48720644a6e8878f81f229b4fda1b43e6362),
+and probe-init-e8d9e4f0e107.py (credential diagnostic SHA-256
+af4987ee3db4951b3aedb2fafaa5ad01a197f91fc5588b4cfd518491c1181c44)
+by digest and safe root-owned regular file. Reuse diagnostic old
+staging checks; verify ten historical report digests and prior
+test units inactive. A pre/post snapshots still use original
+accepted CI496 read-only contract; compare production assets,
+DB/ledger/export, pins, dependencies, units and worker parity.
+
+Corrected staging ci502-<fresh token> is exclusive and distinct.
+Initialize new local Git metadata and point new object's alternates
+to original CI496 app/.git/objects. Copy shallow boundary into
+new metadata if present; original refs/index/worktree registration
+are not changed. Check candidate commit availability locally;
+if absent, one exact shallow GitHub source fetch only (no tags,
+submodules, auto GC, file/ext transport); no source fetch when
+present. Verify exact candidate commit/tree and clean APP and
+new linked Engine worktree, Engine index root:ytr 0640, new work
+directory ytr 0700. The new staging depends on preserved old object
+store; it is not a standalone checkout and must not outlive or
+modify that store. Git object reuse does not guarantee reduced
+network bytes; no production repo access for fetching. Reuse
+installed engine/web interpreters, existing dependencies, new
+inert AGY stub and synthetic cookie only.
+
+Generate child-only probe from exact V1 bytes, remove old parent
+main, change exactly three anchors (pin, tree, child root pattern),
+retain Engine/Web/Kill child body and original sandbox contract.
+All four anchors confirmed unique in actual V1 source. Compile
+generated probe before target units. Engine/Web marker records
+bounded returncode, safe error code/type and child line instead of
+discarding diagnostics. Sequential single Engine, Web, Kill units;
+Engine checks delivered credential, read-only, cleanup, local
+FFmpeg fixture, fake downloader, receipt/chunk and three frozen
+failure paths; Web verifies pin/plan/ownership and temporary DB
+WAITING_APPROVAL, attempts/frames 0; Kill reuses exact owned unit
+SIGKILL/private jar cleanup. No network address families beyond
+AF_UNIX, private network, inaccessible production paths, strict
+filesystem, existing audit and resource bounds, no actual provider.
+Abort on first failure, no automatic retry; stop only new units,
+remove only own matching synthetic credential, reverify original
+and corrected trees and A parity. Preserve synthetic results,
+old failures and all evidence; seven checks required for collected
+review status, not an automatic operational acceptance.
+
+Offline tests: 10/10 PASS. Actual local shallow Git fixtures:
+candidate present/no fetch, candidate absent/exact fetch via local
+file fixture (explicit test-only transport override), wrong tree
+rejected before Engine creation; compare old file hashes/modes/owner
+before/after. Five contract methods: child-only probe generation
+using small V1-shaped fixture, scope and digest rejection, result
+validation, marker parse and old verification delegation. Two
+mocked parent orchestration methods: successful ordered stages
+and Engine failure preventing Web/Kill, both credential removal and
+pre/post parity invocation. Initial orchestration fixture lacked
+mock SHA string; corrected test fixture only and reran both PASS.
+Local Git and Python runtime used, not actual target systemd;
+PyAV and yt-dlp not installed in this test environment. No full
+target child/FFmpeg/credential integration performed. Existing
+V1 Kill contract reused, actual private tmp cleanup remains target
+evidence. No claim all future target integration failures resolved.
+
+W03-C5 SYNTHETIC_RESUME_HELPER_OFFLINE_ACCEPTED_BOUNDED.
+W03-C6 TARGET_SYNTHETIC_ACCEPTANCE_PENDING; separate owner approval
+required for one invocation --resume-ci502-synthetic-only, one
+bounded GitHub source fetch if needed, sequential synthetic units
+only. Return RESULT, SHA256, JSON, LAUNCHER_EXIT; do not retry
+automatically. CI502 remains frozen; CI503 not independently
+accepted by this task. W03-D/E/F and W04 HOLD; no production
+transition, Main merge, release, actual YouTube/download/AGY,
+Usage/OCR/ASR or research export. Existing W08 history remains
+terminal and runtime live_enabled=true unchanged.
+
+#### W03-C6: CI502 actual VPS full synthetic bounded acceptance
+
+Owner returned successful actual execution of W03-C resume V1,
+2026-12-29 15:23:51 UTC (2026-12-30 00:23:51 KST).
+Launcher /tmp/ytr-v2-w03-resume.Wc6qwJYs, source integrity and
+syntax PASS, A and W07 reused, LAUNCHER_EXIT=0.
+Result /tmp/ytr-v2-w03-resume-20261229T152351Z-1cd4f0f8832d.json,
+2263 bytes, SHA-256
+8b22c8c88e70d34e553c5dcf5d53435c8239934ffd85ce077a42e05702df0a7a.
+Independently reconstructed exact returned JSON (indent=2,
+ensure_ascii, final newline) and recomputed matching SHA-256.
+Schema/scope/7 checks/zero counters/child return and result contract
+reviewed. Owner-returned evidence, not direct VPS file retrieval.
+Independently retrieved exact frozen V1 and resume helper from
+ops commit a82b76c586ba89121cd882a038da839e09f0167a, rehashed
+both sources (matching recorded SHA-256), regenerated child probe
+by removing parent main and replacing the three unique anchors
+and appending the exact CHILD_TAIL. Expected probe 16066 bytes,
+SHA-256 1f6d65175e82727c92bbcb66f5d81fa08a6606d4bc592543933e1c83c01ba7a9
+matches actual reported probe digest. No target execution repeated.
+
+Implementation commit 73088adbd209d3356d87283a6afc6712c12e55d6,
+tree ff0160c16be56b604d5724f28b903c27e1c98966, CI502 frozen.
+Original /srv/ytr/v2-staging/ci496-70ac957d8249 retained.
+Corrected /srv/ytr/v2-staging/ci502-1cd4f0f8832d.
+old_objects_alternate=true, candidate_present_locally=false,
+github_fetch_performed=true (one fixed source fetch contract),
+app_engine_verified=true, index_mode=0640.
+Original object store remains a dependency; do not delete/prune it.
+No claim of measured network byte savings.
+All seven checks true: preflight, staging, engine, web, kill,
+staging_final, preserved. errors=[].
+New units ytr-w03bc-1cd4f0f8832d-{engine,web,kill}.service only.
+
+Engine returncode 0, entered=true: real target systemd synthetic
+credential delivered/read-only, normal and exception jar cleanup,
+receipt/chunk true; local synthetic 2000 ms, media 30138 bytes
+(<14800000 cap), wire upper 57033 bytes (<20000000 cap);
+synthetic_network_downloader_replaced=true, frozen failure path
+tests 3/3 passed. Prior ACL mask incompatibility no longer blocks
+credential read in actual sandbox. This is actual synthetic
+integration evidence, not real YouTube auth or provider access.
+Web returncode 0, entered=true: pin, plan, ownership and temporary
+DB WAITING_APPROVAL all true; attempts=0, frames=0.
+Kill forced_sigkill=true, private_jar_absent_after=true,
+unit_inactive=true. Owned synthetic unit only. Parent cleanup
+and final original/corrected tree checks passed per report.
+
+Reported A preflight /tmp/ytr-v2-w03-a-20261229T152351_934038Z.json
+733fdfa7ed774278088dfc92825c24435e01f405d74eaec0a701174ae8fa855a;
+postflight /tmp/ytr-v2-w03-a-20261229T152402_742081Z.json
+c04a7c3913290ed32384de585fcf4c1b68b862cbdb0b8dd9d0146b380f94ca8f.
+Raw A files not independently retrieved or rehashed in this review;
+preserved=true and errors=[] are helper-reported A parity and
+old staging/evidence checks, not independent remote inspection.
+provider_requests=actual_video_downloads=agy_executions=
+usage_queries=real_credentials=0, transition_authorized=false.
+Bounded acceptance of owner-returned actual synthetic result:
+W03_B_CORRECTED_STAGING_ACCEPTED_BOUNDED;
+W03_C_TARGET_SYNTHETIC_ACCEPTED_BOUNDED;
+ROOT_CAUSE_SYSTEMD_ACL_FIXED_TARGET_SYNTHETIC.
+No new defect reported or identified within this evidence. No retry
+or additional product/test edits. Preserve both staging directories
+and all historical W08/W03 reports. CI502 implementation stays
+frozen; governance updates are documentation only. CI504 last
+observed in progress, not independently accepted.
+
+W03-D/E/F still HOLD pending separate approved transition plan
+and fresh actual read-only state checks. W08 terminal
+FAILED_BOUNDED_NO_AGY_CONSUMPTION unchanged; physical production
+live_enabled=true remains unmodified. Do not submit, approve,
+cancel or refresh Usage through current Studio. No production
+switch, service stop, config/DB/ledger mutation, credential
+registration, actual URL acquisition, provider/AGY, OCR/ASR,
+research export, Main merge or release authorized by this record.
+Actual mandatory YouTube URL acquisition remains unverified;
+synthetic media/receipt/plan not interchangeable with provider
+evidence. W04 HOLD; MAIN_MERGE_PROHIBITED; RELEASE_HOLD.
+
+#### W03-D/E/F integrated transition plan (design freeze, not execution approval)
+
+YTR-W03-DEF-INTEGRATED-TRANSITION-V1 refines remaining U2 under
+YTR-V2-W03-PRESERVED-RUNTIME-TRANSITION-V1. Owner requests complete
+remaining-work review and minimal integrated plan, not implementation,
+actual transition, credential operation, provider/AGY or Main merge.
+Target V2_W03_TARGET_OFFLINE_ACCEPTED_LIVE_OFF; W03-D/E/F remain HOLD
+until separate scoped execution authorization and helper validation.
+CI502 implementation 73088adbd209d3356d87283a6afc6712c12e55d6,
+tree ff0160c16be56b604d5724f28b903c27e1c98966, frozen.
+Original CI496 staging and accepted CI502 staging
+/srv/ytr/v2-staging/ci502-1cd4f0f8832d remain intact.
+Existing production last observed CI462 APP/Engine/Worker,
+CI479 Web override; W08 FAILED_BOUNDED_NO_AGY_CONSUMPTION terminal,
+live_enabled=true not physically disabled.
+
+Source review at exact CI502: AGENTS, FINAL_SCOPE U0-U4/W01-W08,
+DEVELOPMENT, admin install/verify/activate/accept/backup/auth,
+config, app/db/worker/engine, Caddy template, units, A/C diagnostics.
+All four tracked systemd units, both dependency requirements and
+Caddy template byte-identical between CI462 and CI502 (Git blobs).
+SCHEMA literal identical in CI462, CI479, CI502; no DB migration.
+Actual installed files still require target check. Admin hardcodes
+/srv/ytr/app, /srv/ytr/engine and /srv/ytr/acceptance; verifies its
+own source, installation pin/tree, config and exact linked index.
+Existing CI479 90-w07-web-source.conf overrides Web cwd and guard;
+archive exact known drop-in after checking digest and effective
+unit properties, remove from active service path only on approval.
+Keep CI479 checkout and W07 control/attempt/guard evidence.
+No reinstall, git pull/reset, dependency update, recursive chmod,
+re-run old W03-C or actual provider tests.
+
+Critical gaps identified by source, not a new observed target defect:
+(1) install requires fresh paths and CI pin on Main; inappropriate
+for existing runtime and frozen unmerged candidate.
+(2) verify invokes quota twice, Store.submit and possibly Worker.once,
+writes preflight and restarts Web; forbidden here.
+(3) accept requires successful attempt/frame/export/usage and writes
+operation.json; cannot close failed W08. backup stops ingress and
+archives all data; no need to run it solely for a minimal transition.
+(4) activate reads exact preflight, rejects existing activation.json,
+queries quota and enables Worker; old preflight/slot cannot transfer.
+(5) app.py submit and cancel have no cfg.require_live guard; live-off
+blocks approve/usage refresh and Worker, but not all DB mutation.
+UI disable alone insufficient. Plan temporary method fence at existing
+Caddy ingress (GET/HEAD only, deny all other methods before proxy);
+no product patch, preserve original Caddyfile bytes privately,
+auth/hash, proxy header secret, TLS, Fail2ban and socket identity.
+Validate adapted config and actual safe negative request to harmless
+non-mutating path; never test a valid submit/cancel against production.
+If fence cannot be proved, keep public ingress off; no public read-only
+acceptance claim. Existing Unix socket remains restricted to ytr/caddy;
+no bypass or direct untrusted backend exposure. Method fence stays
+through W03 until separately approved W04 admission; never auto-remove.
+
+Minimum path: one future ops helper with read-only plan/precheck,
+one explicit operator-authorized invocation D->E->F and no replay.
+All preflight checks/prepare candidate before service interruption
+where possible. Use exact fresh A report and historical accepted
+digests (no provider), verify both staging trees and C6 evidence,
+capacity (CPU2, RAM>=1.5 GiB, swap>=4 GiB, available>=256 MiB,
+swap free>=1 GiB, disk>=20 GiB each relevant FS), no active/pending/
+uncertain job/reservation/child, no stale transition marker, no
+unexpected service/config/credential/DB drift, exclusive transition
+lock. Inspect all effective Unit properties and dependencies;
+if any divergence, return blocked before mutation. New isolated
+local APP Git repo prepared from accepted CI502 staging using
+bounded exact local fetch (no GitHub fetch required; file transport
+limited to verified source); must be self-contained, no alternates
+or hardlink dependency on historical staging, verify clean pin/tree.
+Offline test local shallow/alternate source transfer, canonical
+worktree creation and historical move/repair before authorization.
+
+D physical W08 closure: close ingress Caddy first then socket/Web,
+recheck DB/ledger/jobs/child idle, stop and disable Worker only
+when idle, prevent restart/boot (disable, verify no triggers;
+temporary runtime mask if needed within approval). No force kill
+of actual provider process; drift/active work blocks. Atomically
+write live_enabled=false and clear old activation-related config
+fields only after units stopped. Capture private root-only minimum
+rollback bundle (config/installation, changed unit/drop-in and
+Caddyfile, consistent small SQLite DB and relevant existing sidecars
+under stopped writers), hashes/ownership/modes, exact paths and
+checkpoint journal. Never log secrets. Keep failed row, original
+slot, preflight, activation/runtime, package records, raw evidence,
+W07 control and exports. Archive original W08 acceptance directory
+unchanged under /srv/ytr/runtime-history/w08-closed/acceptance,
+separate old configuration/evidence and transition manifest;
+no overwrites, exclusive path; no operation.json fabrication.
+Historical live=true bytes are evidence only, never restore to
+active config. Capture old configuration before mutation.
+No full research-data duplicate or deletion.
+
+E canonical runtime switch, still all YTR units stopped:
+archive original APP/Engine pair under w08-closed/app and engine
+on same FS, preserve tracked source and raw linked Git metadata
+backup; verify archived original pin/tree/clean and worktree
+relationship. If relocation needs git worktree repair, allow only
+exact archived link metadata, preserve original bytes separately
+and verify both old worktrees; test reversible rename/repair offline.
+Do not mutate CI496 or CI502 staging. Promote independent prepared
+CI502 APP to /srv/ytr/app, create new detached linked Engine at
+/srv/ytr/engine, root-owned exact Index root:ytr 0640, only targeted
+permission change. Verify new source, config and admin source
+binding. Update only installation web_pin/tree/ci_run=52542581517
+and minimal transition binding; preserve other factual installed
+domain/owner/AGY hashes/versions, do not claim fresh install.
+New /srv/ytr/acceptance namespace, distinct transition record; no
+old activation/operation/preflight reused. Preserve data paths and
+venvs, AGY home (no AGY binary invocation), proxy secret, domain,
+Caddy/TLS/Fail2ban config except method fence, firewall and accounts.
+Config exact engine pin/tree, live_enabled=false, gate0_accepted=false,
+paid_credits_off_verified=false, exclusive_account_verified=false,
+quota_group='', acceptance_video_id='', max_duration_s=300,
+max_attempts=1, queue_limit=1, low_memory_v1/export_only/public_domain,
+youtube_auth_mode=anonymous; no real credential directory/drop-in
+creation. Validate candidate TOML with frozen Config loader, update
+atomic writes and fsync. Archive only exact W07 override; verify
+effective Web/Worker cwd and import binding to canonical APP,
+no old guard/override active; daemon-reload once. Validate method
+fence; do not regenerate credentials or change base units if match.
+
+F no-inference acceptance (one bounded pass, Worker never start):
+F01 exact new APP/Engine/actual Web import pin/tree, clean;
+F02 historical CI462/CI479/CI496/CI502 source and evidence retained;
+F03 installation/config/admin binding, Live OFF and old slot cleared;
+F04 Worker inactive/disabled, no auto triggers/provider processes;
+F05 actual ytr UID/GID Index readable not writable and Git clean,
+using no-network service-equivalent probe (not worker main);
+F06 dependency/resource/cgroup inventory, no install or AGY command;
+F07 original DB 5-table schema/logical row hashes/counts/quick_check/
+FK and old job/attempt/frame/approval/usage/event parity, byte hash
+and sidecar parity separately (unexpected byte drift review, not
+automatic restore); compare old slot using archived activation,
+not new empty namespace; no DB row mutation, no Store.submit/reconcile;
+F08 ledger/research inventory exact, historical markers/digests and
+registered Export/ZIP hashes preserved;
+F09 effective units/socket/backend TCP absence and Caddy/Fail2ban
+auth, TLS, proxy headers and method fence;
+F10 start socket and Caddy only, Web socket-activated on authenticated
+GET, verify CI502 actual process and health false, existing history/
+result/registered ZIP GET-only access, no valid submit/approve/cancel/
+refresh request; external owner PC/mobile review if needed, no
+provider or new export. Store initialization may take DB write lock;
+exact schema unchanged, verify pre/post DB bytes and logical content;
+F11 no new activation, runtime slot, operation, actual credential,
+AGY/provider/usage/download/inference; transition journal no errors;
+F12 final preservation and safe rollback readiness; fresh final
+report with exact pin/tree and F01-F12, owner review. No full old A
+predicate reuse after transition since intentionally changed paths/
+unit identity/slot; reuse raw read-only inspection components and
+compare permitted-delta vs exact invariant sets. No fake quota or
+low-memory quality attestation. Any failure stop ingress and Worker,
+keep live off and preserve evidence; rollback exact owned paths/
+config/unit changes only after stage-aware check, restore historical
+runtime read-only only if safe and explicitly permitted, never
+reactivate W08; no automatic data restore/overwrite or repeat.
+Stop on interruption with durable stage state; manual recovery
+review, no auto retry. Verify final zero provider/AGY counters and
+record actual observed process state, not provider billing claims.
+
+W04 deferred: new approved credential enrollment (all YTR units
+inactive, queue/uncertain checks, owner-only private transfer),
+new preflight/activation contract bound to CI502 and separate new
+video/slot; stock --verify/--activate cannot be invoked as part of
+W03. Do not copy old preflight or set quota_observed=true or
+low_memory_offline_attested=true without actual required evidence;
+review minimal W04 adapter or separately authorized valid new
+preflight in W04 planning. Actual URL mandatory; no MP4 substitution.
+W03 acceptance does not imply W04 ready for immediate stock activate.
+W03-D/E/F plan frozen; helper implementation and offline tests
+pending; actual execution not authorized. Scope Lock unchanged;
+CI502 product/test unchanged; Main/release HOLD.
+
+#### W03-D/E/F T01-T10 implementation and bounded offline acceptance
+
+Owner approves YTR-W03-DEF-INTEGRATED-TRANSITION-V1 and offline
+implementation/testing only. Actual transition, provider, YouTube,
+AGY, Usage, OCR/ASR, credential enrollment, Main merge and release
+remain prohibited. CI502 exact implementation stays frozen:
+73088adbd209d3356d87283a6afc6712c12e55d6,
+tree ff0160c16be56b604d5724f28b903c27e1c98966.
+No product, product test or Scope Lock edits.
+
+Ops branch ops/w07-readonly-diagnostic-v1 adds two files only:
+commit 16b40b9314cfdcd1016c1c5f4ea79423fb976e44,
+tree 2bfd43a0c4424aacfe21056e51216e5bcd0dac79,
+parent a82b76c586ba89121cd882a038da839e09f0167a.
+scripts/ytr-v2-w03-def-v1.py (309 lines, 26649 bytes)
+blob dd888e48a0203d2d0ca1c72d8496251c099c865a;
+SHA-256 4e8f1b1810a271efe239fa2781f52f7985893126c6fd1cfa7050424c883fbb8a.
+scripts/test_def.py (85 lines, 9593 bytes)
+blob beef43eb0743781ee9cbfe5978784a92963f34ed;
+SHA-256 f154565e38009f69ff50cbe5a1beb362374f64cc3aaf0cc8224ce34a0f6d7929.
+Both retrieved GitHub API/Raw contents equal, blob hashes equal to
+local test files, exact two additions confirmed by compare.
+Source delivered with fixed SHA-256 and independent Python AST
+parse; outer and inner PuTTY Bash launcher syntax PASS locally.
+
+Implemented T01-T10 as one operator helper plus offline tests.
+--plan: fresh no-network read-only A report under original mount
+and net namespace; verify exact C6 report and A pre/post digests,
+both staging pins and probe, old evidence and Unit state parity.
+No production write or service action. --apply-live-off: separate
+future approval, exclusive flock, exact TTY confirmation
+W03-DEF-CI502-LIVE-OFF, existing Web password read privately
+via getpass and never logged, one loopback authenticated health
+request before preparation, one bounded transition. Fresh A
+parity rechecked immediately before closing admission. No automatic
+replay. A/B/resume helpers reused by hash; original V1 and credential
+diagnostic loaded from preserved CI496 staging with fixed digests.
+Do not run --apply-live-off on this offline approval alone.
+
+Prepare independent CI502 shallow local repository from accepted
+CI502 staging via explicit file URI; fsck and no alternates or
+hardlinked object files. No GitHub source fetch required on target.
+Retain old CI496/CI502 staging unchanged. Before service changes,
+back up original config/installation/Caddy/known W07 drop-in with
+digest and original metadata; adapt candidate Caddyfile and require
+exact GET/HEAD matcher on sole reverse proxy. Actual installed Caddy
+adapt/validate remains a target gate. D: disable/stop Caddy then
+socket and stop Web, recheck idle DB/ledger/research/export and
+worker invocation/PID/cgroup, disable and stop only verified idle
+Worker; set live off and clear activation-related config. Take
+read-only stopped-state evidence and verified SQLite backup under
+root-only history; no automatic DB overwrite; require old rollback
+journal mode and no sidecars as known A contract. Move acceptance
+into w08-closed/acceptance without overwrite; preserve all old
+records including failed W08 slot; new empty acceptance namespace.
+E: archive old APP/Engine pair preserving original linked metadata,
+repair moved Worktree binding and verify old pins; promote new
+APP, create linked Engine and exact root:ytr 0640 Index; update
+only approved installation/config fields. Archive/remove known
+W07 drop-in, apply Caddy GET/HEAD method fence (nonread requests
+405), reload systemd, validate Caddy as caddy account, verify
+no active old override and canonical CWD, actual ytr Index read/
+no-write and clean, import path, config, dependencies, resources.
+F: start socket and Caddy only, Worker inactive/disabled; actual
+Web socket activation via loopback TLS GET, auth/no-auth checks,
+harmless POST /health denied, existing history/result/ZIP hash,
+direct socket without proxy secret denied, actual UID/GID,
+unit properties/socket owner and mode, no port 8000, Fail2ban
+status. Compare original DB physical/logical hashes, row counts,
+ledger/research/export, normalized moved acceptance and original
+control files, historical report hashes, protected config metadata
+except approved changed files, dependency and TLS metadata.
+F01-F12 marked only on full gated pass. No new slot/preflight/
+operation or real credential directory. Record final before/after
+evidence hashes in root-only transition manifest and return
+V2_W03_TARGET_OFFLINE_COLLECTED_REVIEW_REQUIRED, not auto-accept.
+
+Checkpoint intents/completions fsynced, same-FS non-overwrite
+moves, atomic config writes preserving owner/mode. Failure closes
+ingress if closure begun, maintains live off when Worker stop is
+verified. Before idle/stop is proven, do not force-stop a possibly
+active Worker or falsify physical closure; keep ingress closed
+and report review required. SIGTERM/ordinary exceptions handled;
+abrupt kill/power loss requires journal/path inspection. No auto
+rollback to live=true, no auto rerun and no automatic database restore.
+Stage-aware manual recovery only after explicit review: inspect
+journal and current paths/units, use exact private backup and
+archive, restore old source/link relationship only if safe and
+authorized, reconstruct live-off config; do not restore old
+activation entitlement or reopen W08.
+
+Offline 15/15 PASS under Python 3.13.5, Git 2.47.3:
+- real shallow/alternate source transfer, source hidden afterward
+  proves independent destination; both original fixture inventories
+  unchanged; wrong tree refused before destination creation;
+- real archived Linked Worktree move/repair and reverse move/repair,
+  preserved original index digest and engine .git bytes;
+- new Index ownership/mode; config TOML roundtrip and Live OFF;
+  atomic replacement and symlink rejection; preservation mismatch;
+- Caddy source fence and adapted JSON matcher using fixture only,
+  stop-ingress order, GET-only Web acceptance request sequence,
+  invalid scope and read-only plan dispatch;
+- three mocked orchestration failure paths: prepare failure
+  never stops services, final idle drift stops ingress only (no
+  Worker stop), post-Worker-stop failure leaves live off and
+  verifies ingress cleanup. No successful full target orchestration
+  was executed; no real Caddy/systemd/production SQLite/HTTPS
+  on this test host. No provider/AGY, no actual VPS operations.
+  Local unit test command: python3 -m unittest -v test_def
+  from scripts in an isolated root-owned Linux test environment.
+  Actual F gates and permissions/resource observations remain
+  unverified until separate target approval. This is limited offline
+  helper acceptance, not a promise of target success.
+
+Fixed launcher uses raw GitHub at ops commit above, downloads new
+Helper only if prior A/B/resume files are reused by verified SHA,
+or retrieves missing auxiliaries at same pin; parses all scripts.
+Default MODE=--plan; only after separate owner approval may set
+MODE=--apply-live-off and enter exact TTY phrase/password.
+Return safe RESULT/SHA256/JSON/LAUNCHER_EXIT; do not disclose
+private backup, Caddyfile or credentials. No execution performed.
+CI502 frozen, later docs-only CI results separate. W03-D/E/F
+HELPER_OFFLINE_ACCEPTED_BOUNDED; TARGET_TRANSITION_NOT_AUTHORIZED;
+W04 HOLD; MAIN_MERGE_PROHIBITED; RELEASE_HOLD.
+
+#### W03-D/E/F initial read-only plan blocked; bounded failure diagnosis
+
+Owner returned actual --plan launcher output (2026-12-30 KST).
+Launcher /tmp/ytr-v2-w03-def.TrWo8Vas; all four source SHA checks
+and Python syntax PASS; W03_DEF_BLOCKED:ValueError; exit 2.
+No transition report or specific predicate code returned. Source
+review confirms --plan calls sources/preflight and returns before
+transition; no D/E/F or actual provider call in this branch.
+Current production parity not independently re-established.
+Actual blocking predicate remains UNKNOWN; do not weaken guards,
+change CI502 product or attempt --apply-live-off.
+
+Confirmed observability defect: top-level handler reports exception
+class only; nested V1 snapshot may also discard command failure
+details. New ops-only read-only diagnostic wrapper:
+scripts/ytr-v2-w03-def-plan-diagnostic-v1.py
+commit cb1bf7a7f2f154374b8c0ee825de0b59094c46eb
+tree d858c6f89609dbf4a37f2add409db023021e7b75
+blob 503df0bec1869263788faccce9cda63da0f68b9a
+4984 bytes, SHA-256
+07422b1bf4ee3c564bdd44980432f7e07035e94ac01ce8b3c2a21ea5efa264be.
+Exact original four downloaded files are reused and rehashed,
+no modification or re-download of existing helpers. Invoke original
+main('--plan') directly once, guard transition and request functions
+against invocation, capture bounded failure code, safe frame names
+and line numbers, known file basename, parity difference field names
+and A-report failed checks/errors where a fresh report exists.
+Do not emit raw messages or locals, secrets, full DB or config.
+Write private /tmp result with digest. AST and three local diagnostic
+fixture tests PASS (known code/unit, redaction of free-form message,
+parity section mismatch). No actual target run or full integration
+test by assistant. GitHub API/Raw content and local blob match;
+only one ops file added. V1 transition helper unchanged.
+Return RESULT, SHA256, JSON and exit. One read-only diagnosis
+requested, no auto retry or further synthetic tests.
+CI502 stays frozen; W03-D/E/F PLAN_BLOCKED_REVIEW_REQUIRED;
+actual transition not authorized. W04/Main/release remain HOLD.
+
+#### W03-D/E/F plan diagnostic result: historical Worker binding drift
+
+Owner returned read-only diagnostic output at 2026-12-30 KST.
+Launcher /tmp/ytr-w03-def-diag.W5zvXFu3, source digest/syntax PASS,
+exit 2. Report /tmp/ytr-w03-def-plan-diagnostic-30rdqr4p.json,
+1273 bytes independently reconstructed from returned JSON;
+SHA-256 d5593e51c4a3cef7d56d3cbe88862d630d967bd29d0fc9e9bcc1cfeabe08c405
+matches. Original helper main line 233 -> preflight line 153 ->
+V1 probe snapshot line 70 -> run line 33 -> need line 20;
+COMMAND_FAILED due to A diagnostic non-success. Fresh A report
+/tmp/ytr-v2-w03-a-20261230T001108_748598Z.json, reported SHA-256
+abefdb4dd8ec38384e0b1d38764e66ce595f01de3f1388a89b20ae6760c68112,
+not independently retrieved. PARTIAL_OR_DRIFT_REVIEW_REQUIRED;
+failed_checks exactly historical_worker_identity_match and
+historical_w08_binding, unstable=[], errors=[] (15/17 checks and
+5/5 stability according to fixed A schema). No D/E/F entered.
+
+Exact A source lines 247/249 reviewed. Historical identity requires
+PID 14651, InvocationID 66c0ef54ebc546c38438706390ace207, NRestarts 0.
+Historical W08 binding additionally requires current invocation
+matching activation-runtime record and all original static bindings
+and evidence hashes. Likely service identity change explains both;
+actual PID/invocation/restart cause and individual W08 predicates
+not yet established. No evidence in returned summary of product,
+DB, ledger, export, pinned protected-file or provider-child check
+failure. Fresh A failed before cross-time v.parity could execute;
+do not infer complete historical parity. Obtain only sanitized
+fields/differences from existing digest-pinned A report and accepted
+historical report; no new A full scan required for diagnosis.
+If exclusively dynamic Worker identity/binding drift, design
+transition-specific narrow rebaseline preserving all historical
+bytes and exact other checks, including fresh idle/current identity
+and within-run stability. No retroactive change to historical A,
+W08 activation or activation-runtime. No reactivation or transfer
+of old slot. No product/ops source change in this record; actual
+transition blocked pending evidence and scoped correction.
+
+#### W03 transition identity evidence: static assets match; effective Unit drift unresolved
+
+Owner returned EXISTING_REPORTS_ONLY comparison (3/3 reported hash
+matches: original A, CI502 C6 postflight, 2026-12-30 00:11 UTC A).
+The underlying three VPS reports were not retrieved by assistant;
+comparison is owner-returned evidence. Both historical-to-current
+and CI502-postflight-to-current show zero static section differences,
+zero protected differences excluding activation_worker_invocation_match,
+worker_probe equal excluding PID. Activation and activation-runtime
+hashes unchanged. All static W08 binding predicates true; operation
+absent; only activation_worker_invocation_match now false.
+Current Worker PID 35152 / InvocationID 58451a3802b646bd8c7b91a929695d57
+vs historical 14651 / 66c0ef54ebc546c38438706390ace207; active/running,
+NRestarts 0, cgroup.procs 1, no observed provider process, stable 5/5.
+Both originally failing A predicates explained by changed invocation.
+Identity-change cause (manual restart, host reboot, etc.) not established.
+No new product/data defect identified in the returned static evidence.
+
+However BOTH comparisons report exactly eleven Unit field differences:
+Web, Worker and Fail2ban MainPID and InvocationID (six fields);
+effective_properties_digest changed for Web, Socket, Worker, Caddy,
+Fail2ban (five fields). Unit files, ActiveState and NRestarts did not
+differ under original comparison. Do NOT treat this as exclusively
+Worker identity drift or silently exclude all effective properties.
+Original W07 units() digest hashes systemctl show props excluding
+MainPID/InvocationID/NRestarts/ActiveState/SubState; includes ExecStart
+with runtime metadata, ControlGroup, dependency strings, paths,
+identity, Environment and protection properties. Potential runtime
+metadata or ordering drift plausible; historical raw properties not
+persisted, exact historical raw digest reconstruction not possible
+from summary alone. Need focused read-only safe Unit projection and
+current effective contract review, not full A/research inventory scan.
+Compare existing sanitized unit projections, dependency sets/order,
+ExecStart digest and current argv-to-declaration checks; inspect
+current identity, load/enable state, protection settings and
+NeedDaemonReload; no raw environment/credentials emitted. Preserve
+all historical reports and W08 bytes. No new baseline accepted yet.
+Next correction must retain exact historical static parity and
+fresh current contract/idle/stability plus exact same-run parity,
+with explicit reviewed treatment of dynamic fields. Never rewrite
+W08 activation-runtime or reuse old entitlement. Actual D/E/F remains
+HOLD; no product/ops source modifications or VPS actions this turn.
+CI502 frozen, W04/Main/release HOLD.
+
+#### W03 reviewed Unit drift and bounded transition identity rebase V1
+
+Owner returned READONLY_UNIT_CONTRACT_ONLY focused review.
+Three source/report digests matched per returned result; no full
+raw VPS reports retrieved by assistant. All five units match
+historical declared file digests, static sanitized projection and
+dependency sets; ordering changed for all five. All five currently
+match both ExecStart and ExecStartPre declarations, no reload
+required, stable 5/5, provider_processes_observed={}. Last A-to-now
+identities, static projections, dependency ordering, ExecStart
+and effective digests unchanged. Historical Web/Worker/Fail2ban
+instances changed; ExecStart digest changed for these three only.
+Socket/Caddy identities and ExecStart digest unchanged.
+Boot time 2026-12-28T04:04:32+00:00; Worker started 06:46:56 CST,
+Web and Fail2ban 06:46:57 CST on 2026-12-30, consistent with service
+restarts and not host reboot; initiating cause not established.
+Historical raw effective properties cannot be reconstructed; do
+not assert that every unrecorded historical property is identical.
+Current contract reviewed sufficiently for bounded specific
+rebase, not blanket exemption for all subsequent changes.
+
+Reviewed identity tuples (PID, invocation, effective digest):
+Web 35187 / 1ccd3b0678be41ce847013f6a62b660c /
+5f70c7604646ffa1db257a50169258e9829ed2657f2f9f72c54a72a02409bcec;
+Socket null / f964a9a2fa2f48b785b5980517d6d54c /
+44720d682ee9b66a638aa9dd5f6f2d15695f26361d5ea2ae43a796ecf3c22dde;
+Worker 35152 / 58451a3802b646bd8c7b91a929695d57 /
+9c8003f45c510e89c2fc0c360bdd2aedfc1004c27c5c4e206a25e41b4e53e8ce;
+Caddy 14596 / d0e67bcf199845a9a8ee00e0daa660ea /
+408225506204e6ba1300182fafbeb45813e0efa86c9b8c321ab9a0cea9a65ad1;
+Fail2ban 35179 / 6b090f30d26647f2a0a9303e8a985364 /
+c989eee188317a3a6d77e92ec6f6abf943e1c48d5cd480b1ce19fdd676defc43.
+
+Ops-only implementation W03-TRANSITION-IDENTITY-REBASE-V1:
+commit fcf82c2ec9f94e9b92f36d12433f32fc5e9846ca,
+tree 3dfbd4a6615a6ba926f9c58b4d9f6ff69a6d96a1,
+parent cb1bf7a7f2f154374b8c0ee825de0b59094c46eb.
+scripts/ytr-v2-w03-def-rebase-v1.py, 105 lines, 7262 bytes,
+blob c03876ea60798b3f78766f157da58f9883b24570,
+SHA-256 ee37b23d1ca89064c66166c935cf01ff91949bce030aaaf35996bac3a6c7978e.
+scripts/test_rebase.py, 54 lines, 6231 bytes,
+blob f1caed6d1d43cc748280a79f72aa72ba77ddb301,
+SHA-256 17d0a86e1cb71bec0fdd22d78c97fb5f961c3d643505444b92ef6a275e2753b9.
+Both exact local tested Git blobs match API and Raw; two additions
+only. Original DEF V1, A, W07, CI502 implementation, old evidence
+unchanged. Rebase is a wrapper around exact pinned DEF V1 main.
+Bind the existing partial A report by exact reported SHA-256
+abefdb4dd8ec38384e0b1d38764e66ce595f01de3f1388a89b20ae6760c68112
+and the five reviewed identity/effective digest tuples. Validate
+original report schema/scope, exactly two known false checks
+and remaining 15 true, all five stability checks true, no errors,
+no provider observations, zero launcher side-effect counters.
+Accept original A exit 2 only if exact report contract passes;
+preserve the raw partial status, do not rewrite or fabricate
+A success. Historical comparison strips only invocation-binding
+boolean and probe PID, compares all static sections and protected
+evidence exactly; normalized unit dependency sets, other static
+fields, socket and cgroup limits/process counts must match.
+Historical runtime metadata/digest differences permitted only
+for the explicitly reviewed current instance/digest tuples.
+Original preflight checks including C6, old staging, enable state,
+base Unit and drop-in hashes, Live ON old state, no credential and
+no prior history path retained. Fresh A must match reviewed report
+through original exact v.parity and additional current projection
+checks. Original v.parity is not replaced globally; the V1
+second snapshot before ingress shutdown also uses the reviewed
+strict adapter. Unknown later restart, new digest or any other
+failure blocks, requires focused review rather than auto-rebase.
+No W08 invocation entitlement transfer or historical rewrite.
+No automatic weakening for future reboot/restart.
+
+Local Python 3.13.5: compile PASS; 15/15 unittest fixture tests
+PASS (reviewed acceptance, extra failed check, instability,
+unexpected identity/digest, protected/static/dependency/unit file/
+cgroup limit drift, input immutability, exact current comparator,
+provider guard, bound snapshot adapter, invalid scope).
+Tests use representative mocked A reports and adapter, not real
+VPS full report/systemd or actual D/E/F. No target execution.
+Fixed launcher should add new rebase script to existing intact
+/tmp/ytr-v2-w03-def.TrWo8Vas directory or verified copies;
+all four original helper digests rechecked. Default --plan only;
+original owner-gated --apply-live-off remains unapproved.
+Return safe plan output or bounded error code. One fresh read-only
+A scan required before actual transition; no repeat C6 synthetic
+or Git source fetch required. W03-D/E/F rebase offline accepted
+bounded, actual corrected plan pending. No actual transition,
+provider, YouTube, AGY, Usage, Main merge or release.
+
+#### W03 Identity Rebase V1 actual read-only plan accepted (bounded)
+
+Owner returned corrected VPS --plan launcher output, 2026-12-30.
+Launcher /tmp/ytr-w03-def-rebase.DfdiSrGk; all five source digest
+checks and AST syntax PASS; four previous helpers reused;
+W03_DEF_PLAN_READY_REVIEW_REQUIRED; LAUNCHER_EXIT=0.
+Fresh A /tmp/ytr-v2-w03-a-20261230T005630_302493Z.json,
+reported SHA-256
+cba7b46dea668a389fcecd15a0ecda7c821229090aaa1ea6674c638042abaf66.
+Reviewed A SHA-256 abefdb4dd8ec38384e0b1d38764e66ce595f01de3f1388a89b20ae6760c68112
+matches exact pinned Rebase V1 source. Fresh A filename time
+2026-12-30 00:56:30 UTC (09:56:30 KST).
+No raw new A report independently retrieved or rehashed by assistant.
+Owner-returned summary is not a signed attestation or direct remote
+inspection. Rebase V1 source re-read via API and Raw, exact blob
+c03876ea60798b3f78766f157da58f9883b24570 matches, contents equal.
+Under that source contract, success requires exact known two
+historical false checks and remaining 15 true, stable 5/5,
+no errors, zero launcher-side-effect counters, no observed provider
+children, exact reviewed current five Unit identities/digests,
+historical static parity and strict reviewed-to-fresh parity,
+C6/staging/evidence checks and original V1 preflight guards.
+Raw A remains partial by design; no rewrite of historical reports
+or retroactive success/activation. Plan exit 0 confirms bounded
+rebase actual read-only acceptance on owner-returned evidence.
+transition_authorized=false; provider_requests=0; agy_executions=0.
+No D/E/F service or path changes performed; old Live ON remains
+last verified condition. No actual YouTube/AGY/Usage authorized.
+
+W03_DEF_REBASE_TARGET_PLAN_ACCEPTED_BOUNDED.
+W03-D/E/F actual transition remains NOT_AUTHORIZED / HOLD until
+separate explicit owner scope approval. Actual transition must
+invoke pinned Rebase wrapper, not original V1 direct apply.
+Fresh preflight within the authorized apply remains mandatory;
+new Unit drift blocks, no automatic rebase/retry. No need for
+additional standalone plan or C6 synthetic rerun absent drift.
+F01-F12, real Caddy adapt/validate, real stopped-state DB parity,
+runtime switch and Web socket activation remain untested on target.
+Keep CI502 frozen, original and corrected staging, W08 evidence,
+historical assets and Main unchanged. PR43 unmerged. W04/HOLD,
+MAIN_MERGE_PROHIBITED, RELEASE_HOLD. No product or ops code edits
+in this record. CI511 last observed in progress, no new CI acceptance.
+
+#### W03-D/E/F owner approval: single limited Live OFF transition
+
+Owner explicitly approves limited actual W03-D/E/F transition
+using verified Rebase helper and existing launcher directory only.
+Scope YTR-W03-DEF-INTEGRATED-TRANSITION-V1, CI502 implementation
+73088adbd209d3356d87283a6afc6712c12e55d6, tree
+ff0160c16be56b604d5724f28b903c27e1c98966. Preserve W08 historical
+FAILED_BOUNDED_NO_AGY_CONSUMPTION, existing research/DB/ledger/
+exports, CI496 and CI502 staging; no new provider, YouTube,
+AGY, Usage, OCR/ASR, real credential, W04 admission, Main merge
+or release. Worker must remain stopped/disabled and live=false
+at accepted finish. No old entitlement transfer.
+
+Fixed ops commit fcf82c2ec9f94e9b92f36d12433f32fc5e9846ca,
+tree 3dfbd4a6615a6ba926f9c58b4d9f6ff69a6d96a1. Reuse existing
+/tmp/ytr-w03-def-rebase.DfdiSrGk, all five source SHA-256 checks,
+root-owned private directory, regular single-link root-owned
+non-group/other-writable sources, AST parse; no downloads or
+replacement if missing. Existing history path blocks attempt.
+Invoke only ytr-v2-w03-def-rebase-v1.py --apply-live-off once,
+with interactive /dev/tty; existing explicit TTY phrase
+W03-DEF-CI502-LIVE-OFF and existing Web password prompt retained.
+Fresh in-apply preflight and final exact parity remain mandatory;
+no automatic rebase or repeated standalone plan. Local launcher
+outer/inner bash syntax checked (not executed). No new helper,
+product code or scope changes; no target actions by assistant.
+On nonzero return do not retry or restore Live ON; inspect returned
+stage and evidence. If preflight fails before D, old Live ON may
+remain: do not claim physical closure. Abrupt interruption requires
+read-only review; no automatic rollback or DB overwrite.
+Return RESULT/SHA256/JSON/LAUNCHER_EXIT, or full bounded error
+if pre-transition block, never secret configuration or password.
+
+Owner approval limited to one attempt. Actual target execution
+and F01-F12 acceptance pending; expected successful collection
+V2_W03_TARGET_OFFLINE_COLLECTED_REVIEW_REQUIRED, independent
+review required. Existing target Caddy/systemd/DB transition
+not yet exercised; no promise of success. W04 HOLD; Main merge
+prohibited; release HOLD. CI512 last observed in progress;
+CI502 remains execution baseline.
+
+#### W03 actual transition: D/E completed; F preservation drift, stopped
+
+Owner returned single approved --apply-live-off attempt on
+2026-12-30 KST, existing /tmp/ytr-w03-def-rebase.DfdiSrGk.
+Five source SHA-256 and AST checks PASS; exact TTY approval entered.
+Manifest /srv/ytr/runtime-history/w08-closed/transition-manifest.json,
+reported SHA-256
+fd073e2faac0009adb4d60675a5b6747286721c7fdbff699784445117672d716.
+Original manifest bytes not independently retrieved. Exit 2,
+W03_DEF_BLOCKED_REVIEW_REQUIRED, checks D=true,E=true, F absent.
+Initial preflight /tmp/ytr-v2-w03-a-20261230T011710_628321Z.json
+reported SHA-256 6562726cd7e7ffd8b6f0e88e2e7b2d347983576431d680454e4a391ffae5b2c0;
+last preflight /tmp/ytr-v2-w03-a-20261230T011746_455739Z.json
+reported SHA-256 e14b3b2af3910432ef1399af4348af24a31818a1b040d8b078734bbbdfc1f108.
+Both bind reviewed Rebase SHA-256 abefdb4dd8ec38384e0b1d38764e66ce595f01de3f1388a89b20ae6760c68112.
+D_COMPLETE and E_COMPLETE recorded; F_INGRESS_INTENT then
+STOPPED_REVIEW_NO_RETRY. F ValueError PRESERVATION_DRIFT.
+failure_ingress_stopped=true, failure_live_off_verified=true,
+worker_stop_verified=true, ingress_stop_attempted=true.
+All returned provider/AGY/Usage/video/credential counters zero.
+No independent current VPS access by assistant.
+
+Exact DEF V1 source reviewed: E parity and config load pass before
+E_COMPLETE. F line 277 performs web_accept, then inspect-new
+snapshot, then parity. PRESERVATION_DRIFT in phase F implies
+web_accept returned (401 unauthenticated, 200 health Live OFF,
+405 harmless POST, two historical jobs, result and ZIP digest)
+and snapshot returned, but at least one of db,db_sha256,ledger,
+exports,research,history,control,reports,dependencies,tls_metadata
+differed. Remaining F checks and final evidence write not reached.
+No F01-F12 formal success. Actual failed key UNKNOWN; TLS metadata
+change after Caddy start is a hypothesis only, not a finding.
+Do not infer data loss or permit broad exemption. Original
+transition attempt consumed. No re-run, rollback, DB restore,
+new source download or reactivation of old W08. Keep new CI502
+Live OFF, ingress closed, Worker disabled. Read-only stopped-state
+comparison against evidence/before.json using original isolated
+inspect-new, verify returned manifest and preflight bindings,
+DB backup and original backup digests, report only differing keys
+and safe aggregate details; transient F mismatch may not persist.
+If needed focused evidence review before new scoped F-only
+recovery approval. Preserve original failed manifest and journal.
+No product/ops source edits. W04/Main/release HOLD.
+
+#### W03 F stopped-state preservation diagnostic: TLS metadata only
+
+Owner returned ytr_w03_f_preservation_diagnostic_v1,
+STOPPED_CI502_READONLY_ONLY, W03_F_READONLY_DIAGNOSTIC_COMPLETE.
+Reported source 4/4, failed manifest and both preflights MATCH;
+before.json SHA-256 4d28dd5fbd03c78082865b37566d3ef24b0cc040fc9066a7a312b6928d0bbc0a.
+All four configuration backup hashes match, current and archived
+runtime pins match; CI502 config pin/tree correct and live off.
+All nine non-TLS preservation sections match; protected_differences
+and db_differences empty. DB before/current/backup SHA-256 all
+cb886a0ff8ebf73ad3b3835e3d7c4d8b157753ce3761b25c604c1adc6b36fa32.
+Five table counts unchanged (jobs 2, approvals 0, usage_snapshots 8,
+job_events 10, artifacts 1), all five row hashes match. Existing
+exports match. Worker inactive PID 0 and disabled, Web inactive
+PID 0, socket inactive, Caddy inactive PID 0; Fail2ban active PID
+35179. No retry or recovery authorized. Underlying VPS bytes not
+independently retrieved by assistant; bounded owner evidence.
+
+Only tls_metadata differs in stopped-state comparison. Before:
+16 entries, 6939 regular bytes, digest
+3899ea8e2c2e024b9f9aaae6eadc4369f153baecda484b2155424a0325498df1.
+Current: 16 entries, 7095 regular bytes, digest
+1227adbfdcd96831678ed6a75fdd57b3c9f4805db60d2e1be8793df58233966b.
+Both metadata-only. Delta +156 bytes, entry count unchanged.
+Do not claim original discarded F snapshot independently recovered
+or exact file attribution proven. Caddy service uses identical
+XDG_DATA_HOME and XDG_CONFIG_HOME=/var/lib/ytr-caddy; original
+inventory therefore includes config autosave.json as well as TLS
+assets. Caddy documented autosave behavior and changed method fence
+make autosave the leading hypothesis. Need focused confirmation of
+autosave presence/metadata, adapted old/new config and current saved
+JSON semantic equality, certificate/other storage metadata and
+transition-time changes. Never emit secret config or private keys.
+Historical per-file TLS metadata absent; aggregate cannot prove
+exact historical file-level parity. No blanket TLS exclusion.
+
+Proposed F-only recovery (not approved or implemented): reuse current
+CI502 APP/Engine and all original evidence; do not repeat D/E.
+Bind failed manifest, before evidence and stopped-state diagnostic
+hashes. Retain all nine original non-TLS comparisons and protected
+file parity. Independently identify permitted Caddy-generated
+metadata delta; establish per-file stopped-state storage baseline,
+require all non-allowlisted paths unchanged on F start, validate
+autosaved config against exact method-fenced Caddyfile and verify
+TLS/HTTPS trust and owner auth. No certificate/key deletion,
+replacement, renewal trigger, ACME command or raw secret export.
+If attribution uncertain, preserve stopped state and review.
+After separate scoped owner approval, resume only F, keep Worker
+inactive/disabled and Live OFF, original web_accept GET/harmless
+POST and all remaining F gates, preserve failed manifest unchanged,
+write new recovery journal and final evidence before acceptance.
+On failure record exact differing fields and stop ingress, no
+automatic retry/rollback. CI502 frozen, Main/PR43 unchanged,
+W04 HOLD, actual YouTube/AGY/Usage prohibited.
+
+#### W03-F-RESUME-V1 approved offline implementation and bounded tests
+
+Owner approved F-only helper implementation, TLS metadata contract
+correction, offline verification and GitHub storage; actual F
+recovery and YouTube/AGY/Usage execution expressly prohibited.
+D/E remain completed per returned target manifest; no rollback,
+reinstall, re-download, DB restore, original W08 reactivation,
+credential enrollment or product code change. CI502 stays frozen.
+
+Official Caddy conventions/running/API documentation and upstream
+caddy.go reviewed: config directory persists last active config
+by default, autosave writes cfgJSON, and config/data paths may be
+overridden by XDG variables. This supports the autosave hypothesis,
+not definitive historical attribution. Original aggregate before
+inventory lacks per-file details and private-key contents; no
+retroactive file-level claim. New helper checks actual stopped
+aggregate exactly against reviewed digest, Caddy old/new exact
+fenced declaration, isolated caddy adapt JSON, saved config
+semantic equality, compact Go-style JSON size and exact +156 byte
+delta. If attribution predicate fails, block before service start.
+No broad TLS exclusion; new per-file baseline includes device,
+inode and ctime in addition to old metadata. No private key content
+read/hash or secret output; autosave JSON is read only in memory.
+Non-autosave entries must remain identical; autosave size, mode,
+owner, group and link count unchanged, semantic content must
+still match the fenced declaration. Current metadata acceptance
+does not prove historical private key equality.
+
+Ops commit 829a0a63e0acfa0e112b7b0e2df81aeae3d87dd6,
+tree ccc9c148d3cb37386da4129ba50a23d90cf6f385,
+parent fcf82c2ec9f94e9b92f36d12433f32fc5e9846ca.
+scripts/ytr-v2-w03-f-resume-v1.py: 227 lines, 17478 bytes,
+blob a12455aad451a219757a40fca103140a80cd9fee,
+SHA-256 6548a1d0b4d5045e3d0af9c52b30b4f22eec557bfcef36ef1c273d00185bc7fc.
+scripts/test_f_resume.py: 92 lines, 9450 bytes,
+blob f494fa60bfc4da63b60e74f6542ac2c543e03564,
+SHA-256 d90585b21bf4882beda5af07cd0f6fba92fe7cf59392b3b5242db3696670021e.
+Both exact locally tested blobs match GitHub API and Raw; two
+additions, 319 lines, no other changes. Original DEF/Rebase/A/W07
+and all historical records preserved. Main unchanged; PR43 open.
+
+F helper binds original failed manifest SHA-256
+fd073e2faac0009adb4d60675a5b6747286721c7fdbff699784445117672d716
+and before evidence 4d28dd5fbd03c78082865b37566d3ef24b0cc040fc9066a7a312b6928d0bbc0a;
+verified preflights, config backups, DB backup, original historical
+and current runtime pins, archived index backup, exact active
+CI502 Live OFF config and installation state, original method
+fence, no active old slot/credential, no unexpected unit overrides
+or reload/worker trigger, preserved C6 evidence and independent
+APP object store. Reuse original isolated inspect-new, web_accept,
+protected/report parity and pin verification. All nine non-TLS
+sections remain exact, including physical DB bytes. Mode --plan
+only reads and never starts or writes recovery journal. Future
+--resume-f-live-off requires explicit TTY phrase, password,
+exclusive lock, no prior recovery dir, complete preflight before
+any start. No D/E calls, product/config writes, Worker start,
+actual YouTube/AGY/Usage. Only socket/Caddy enable/start; check
+GET health/history/result/ZIP, harmless POST 405 and direct
+socket denial, Web UID/GID and process binding, no Web TCP
+listener, Fail2ban, no error-priority YTR unit journal entries.
+F01-F12 flags individually marked after associated gates;
+these remain target-pending. Before/observed/TLS active metadata
+evidence captured privately in new f-resume-v1 directory; original
+failed manifest and before/DB backup hashes rechecked, no overwrite.
+On failure attempt each ingress stop independently, verify stopped
+and Live OFF separately, preserve bounded failure code/evidence,
+no automatic retry. Abrupt kill still requires manual review.
+
+Local Python 3.13.5 AST PASS for both files; 23/23 unittest tests
+PASS (0.123s), metadata fixture tests, exact delta and semantic
+mismatch, permission, symlink, inode/ctime and other-file drift,
+nine preservation sections, original protected gate, manifest
+binding, no apply/activate/inspect scope, read-only plan no resume,
+mock complete F individually marked, pre-start failure no service
+changes, web and DB/TLS failure evidence and ingress cleanup,
+partial stop failure still attempts remaining stops. Tests are
+fixtures/mocks; not real Caddy adapt or systemd integration. No
+Caddy binary in local test environment; actual 156-byte semantic
+attribution and all real F gates remain pending. No live action.
+Status W03_F_RESUME_OFFLINE_ACCEPTED_BOUNDED. F actual recovery
+NOT_AUTHORIZED; no actual recovery launcher execution. Next
+separate owner approval may authorize one F-only attempt using
+fixed ops source and existing four original helpers. W04 HOLD,
+Main merge prohibited, Release HOLD.
+
+#### W03-F-RESUME-V1 owner approval: single F-only recovery
+
+Owner explicitly approves one limited F-only actual recovery attempt
+with the fixed Ops commit 829a0a63e0acfa0e112b7b0e2df81aeae3d87dd6,
+tree ccc9c148d3cb37386da4129ba50a23d90cf6f385. Existing D/E completion,
+CI502 Live OFF runtime, W08 history, failed transition manifest,
+before evidence, DB backup and research assets must remain preserved.
+No D/E replay, rollback, reinstallation, data restore, Worker start,
+actual YouTube/AGY/Usage, new credentials, intentional certificate
+issuance, W04 activation, Main merge or release.
+Use only --resume-f-live-off on pinned F helper. TTY phrase
+W03-F-CI502-LIVE-OFF and existing Web password prompt retained.
+One in-mode preflight; no separate full --plan or C6 rerun.
+
+Single PuTTY launcher putty-w03-f-resume-live-off.sh,
+SHA-256 23d1816b9e56bfa931d7c6d06c45e0aea87c999056ba054ceb448c7548e2ca0d.
+Reuse /tmp/ytr-w03-def-rebase.DfdiSrGk, four fixed original
+helpers, download only F helper from immutable Ops commit if absent,
+verify SHA-256 and identity before no-overwrite publication.
+Verify original failed manifest, before evidence and DB backup
+hashes before invocation. Root-owned private directories, AST
+checks, existing f-resume-v1 path blocks. No replacement of a
+mismatching file. Outer and inner Bash syntax checks PASS locally;
+not executed against VPS. Rechecked F source and test SHA-256,
+GitHub API/Raw equality; reran 23 fixture/mock tests PASS
+(0.086s). No actual Caddy/systemd test performed locally.
+Actual F preflight must bind reviewed stopped state, verify saved
+config/delta and all other invariants; otherwise stop before
+starting ingress. Caddy may perform its normal background TLS
+maintenance on start; no explicit certificate issuance requested.
+Only Socket/Caddy enable/start and Web read-only acceptance under
+the original method fence. On failure return code/evidence and
+review; no retry even for preflight failure, no Live ON restoration.
+Actual F01-F12 acceptance pending. Expected success collection
+V2_W03_F_RESUME_COLLECTED_REVIEW_REQUIRED, independent review
+required. Keep original failed manifest intact; new evidence in
+f-resume-v1. No actual VPS actions by assistant; no helper or
+product source changes in this approval record. CI502 frozen,
+Main unchanged, PR43 open/unmerged, W04 HOLD, release HOLD.
+
+#### W03-F-RESUME-V1 actual recovery: TLS attribution passed; ingress connection refused
+
+Owner returned one approved --resume-f-live-off invocation with fixed
+Ops 829a0a63e0acfa0e112b7b0e2df81aeae3d87dd6, existing launcher
+/tmp/ytr-w03-def-rebase.DfdiSrGk; five source checks, original failed
+manifest, before evidence, DB backup and AST checks passed. Recovery
+manifest /srv/ytr/runtime-history/w08-closed/f-resume-v1/recovery-manifest.json,
+reported SHA-256 c68a493eb7439050bd4eeedc1e3fa691e78b943b4d1c6301fc0eef11f6cb8420.
+Raw target manifest not independently retrieved by assistant.
+Original manifest and before digests match prior approved values.
+Steps F_RESUME_INTENT, F_INGRESS_INTENT, STOPPED_REVIEW_NO_RETRY.
+Checks empty; ConnectionRefusedError / REVIEW_REQUIRED; exit 2.
+failure_ingress_stopped=true, failure_live_off_verified=true.
+All five returned execution counters zero; live_execution_authorized=false.
+Attempt consumed; F01-F12 not accepted. D/E not replayed.
+
+Actual tls_review autosave_matches_fenced_config=true,
+adapted_delta_bytes=156, saved_bytes=1512,
+historical_file_level_parity_proven=false. This passes the narrow
+stopped-state attribution gate and explains observed aggregate size
+increase (1356 -> 1512 config bytes, total 6939 -> 7095).
+Do not infer exact historic file-level parity or final active TLS
+parity; post-start checks were not reached. Original manifest preserved.
+
+Exact F V1 source at lines 166-170 starts Socket and Caddy via
+systemctl enable --now then immediately calls original h.web_accept.
+No TCP readiness wait. Original request connects to 127.0.0.1:443
+with SNI/HTTPS trust. ConnectionRefusedError with no F10 implies
+web acceptance did not finish; exact request stage not recorded.
+A startup-readiness race is plausible, not confirmed. Caddy early
+exit, binding failure, or later listener loss also possible.
+Need focused read-only unit/journal timeline around tls-stopped.json
+and recovery manifest mtime, current stopped state and TLS metadata
+comparison against saved stopped baseline; never emit raw logs/secrets.
+Do not rerun full preservation inventory or service starts solely
+for diagnosis. No new recovery authorization; retain both consumed
+attempt directories. Any future F-only correction must preserve
+readiness and TLS gates, use new evidence directory, and obtain
+separate owner approval. No product or Ops changes in this record.
+CI502 frozen; actual YouTube/AGY/Usage prohibited; W04/Main/release HOLD.
+
+#### W03 F ingress diagnostic: missing readiness gate and reviewed autosave drift
+
+Owner returned ytr_w03_f_ingress_diagnostic_v1,
+EXISTING_FAILURE_READONLY_ONLY, W03_F_INGRESS_DIAGNOSTIC_COMPLETE.
+Recovery manifest and original evidence hashes reported MATCH.
+Six-second journal window, 16 classified events, none flagged
+error priority. UTC 2026-12-30: socket listener 02:01:32.288385;
+Caddy systemd STARTED 02:01:32.611902; Caddy listener event
+02:01:32.651430 (+39.528 ms); CADDY_READY and AUTOSAVED
+02:01:32.652736 (+40.834 ms); Caddy shutdown
+02:01:32.925444; normal STOPPED 02:01:32.929673.
+No recorded binding failure, main-process failure or auto-restart.
+No Web or Worker classified startup event. Unit Result success,
+Caddy/Web/Worker NRestarts=0, no daemon reload required.
+All four units inactive; socket/Caddy/Worker disabled, Web static,
+no current TCP 443 listener, Live OFF and Worker disabled.
+No retry. Underlying journal and raw VPS evidence not independently
+retrieved by assistant. Exact connection-refusal timestamp/request
+stage unknown. Startup race strongly supported, not conclusively
+timed. Exact CI502 Caddy unit has no explicit Type (simple);
+F V1 lines 166-170 enable/start socket and Caddy, immediately call
+web_accept. Missing application readiness gate is a confirmed
+implementation gap, without product or unit defect demonstrated.
+
+TLS stopped-after-failure comparison against f-resume-v1/
+tls-stopped.json: entry set equal, exactly one changed entry
+(autosave.json), zero non-autosave changes, saved config matches,
+resume_tls_parity=true. Aggregate 16 entries / 7095 bytes,
+metadata-only digest
+33f2872f153cfb41c4c86d5f2861622006a5afe692d0e99d7570990eb826d8d8.
+Prior reviewed stopped aggregate was 1227adbfdcd96831678ed6a75fdd57b3c9f4805db60d2e1be8793df58233966b.
+This supports permitted config autosave metadata change on the
+second attempt; historical pre-D/E file-level equality remains
+unproven. Do not overwrite old baseline or broaden TLS exception.
+F V1 hard-coded prior aggregate now stale.
+
+Proposed W03-F-RESUME-V2 (not yet approved or implemented):
+reuse pinned F V1 core and original DEF read-only inspection;
+bind both failed manifests and original evidence, verify prior
+tls-stopped.json aggregate against reviewed V1 baseline, enforce
+V1 per-file parity to current reviewed aggregate and exact
+autosave semantic/delta predicates. Use distinct f-resume-v2
+directory, no D/E replay or old attempt overwrite. Add bounded
+monotonic readiness deadline after one socket/Caddy start, check
+unit activity/identity and loopback 443 listener ownership, then
+verified TLS/SNI/unauthenticated GET health expecting 401.
+Only transient connection refusal during startup may be polled;
+no retry of auth/TLS validation, unexpected status, service
+failure or full operation. Record readiness duration/stage,
+safe error and state evidence before cleanup; retain original
+web acceptance and all F gates. Review additional confirmed
+post-start contract defects offline; no speculative broad relax.
+Mock and local delayed-listener fixture tests required; actual
+target readiness and F01-F12 remain pending. No new VPS actions
+or actual recovery authorization. Original D/E and both consumed
+attempts preserved. CI502 frozen; Worker inactive/disabled,
+Ingress stopped last verified, Live OFF; W04/Main/release HOLD.
+
+#### W03-F-RESUME-V2 approved readiness correction and offline verification
+
+Owner approves implementation, reviewed TLS baseline correction,
+remaining F contract inspection, offline tests including a real
+delayed listener, and GitHub storage. Actual VPS recovery,
+YouTube/AGY/Usage execution prohibited. No D/E replay or rollback,
+CI502 product/unit changes, credential or certificate operations.
+Both consumed attempts and original evidence remain immutable.
+
+Ops-only commit 7d3fe2fe0766476d87a1fb2e60af0b273f9b52fe,
+tree 773f63450607d223cdfced03b36d8a1bf6562e3c,
+parent 829a0a63e0acfa0e112b7b0e2df81aeae3d87dd6.
+scripts/ytr-v2-w03-f-resume-v2.py: 186 lines, 14299 bytes,
+blob 7068ee72ea2b322543c9a06d9e0031092e4a7183,
+SHA-256 2ec63c993c7be938b86dabe93dbe29ea82bd7f9c6d279f8eecde9420befae0b7.
+scripts/test_f_resume_v2.py: 111 lines, 12138 bytes,
+blob e9e577b7f2cf6c7652cb2e7af9edd5e0b9a26f03,
+SHA-256 b6302601b98b2aac2cb937d8c623920557e7142ec420c876f736a21274240d90.
+Exact locally tested Git blobs confirmed via API and Raw.
+Two new files, 297 added lines, zero existing files changed.
+Original F V1/DEF/Rebase/A/W07 sources retained.
+
+V2 loads exact F V1 source; reuses original preflight, bindings,
+snapshot, preservation, TLS parity, saved config, live_checks,
+and original web_accept. Both failed manifests pinned. Prior F V1
+manifest c68a493eb7439050bd4eeedc1e3fa691e78b943b4d1c6301fc0eef11f6cb8420,
+exact failed scope/counters/TLS review, and original failure and
+before/backup evidence bound. Read prior tls-stopped.json,
+require root private regular file and reconstruct previous inventory
+digest 1227adbfdcd96831678ed6a75fdd57b3c9f4805db60d2e1be8793df58233966b;
+require reviewed current aggregate 16 entries/7095 bytes/digest
+33f2872f153cfb41c4c86d5f2861622006a5afe692d0e99d7570990eb826d8d8,
+original per-file parity except autosave, actual autosave delta,
+exact semantic/size checks. In-memory V1 baseline only rebased.
+Prior full metadata file digest captured at preflight and rechecked;
+its extra inode/ctime fields were not independently pinned by
+historic aggregate. Historic TLS file-level parity still unproven.
+No private-key contents read or raw credentials exported.
+
+Single start of socket/Caddy; monotonic readiness budget 30s,
+poll spacing 250ms, unit state and Caddy PID/InvocationID stable,
+NRestarts=0, Worker inactive/disabled; check 443 listener ownership,
+loopback TLS CA+hostname verification and unauthenticated GET
+health 401. Only missing listener/connection refusal polled;
+unexpected HTTP, TLS, timeout, foreign listener, unit failure or
+identity drift fail immediately. Remaining deadline applied to
+subprocess and connect/handshake/HTTP operations; no overall
+hard process kill or service retry. Final Caddy identity/listener
+ownership rechecked. Preserve original authenticated Web/GET
+history/result/ZIP and harmless POST 405 checks and F01-F12 gates.
+Source reviewed remaining F contracts (config, pin, archived index,
+C6, dependency/resource, DB/research, Web UID/socket, Fail2ban,
+journal, TLS, evidence). No additional proven target product defect.
+No claim of actual systemd/Caddy integration or all possible
+latent defects removed; inherited checks retained.
+New f-resume-v2 evidence directory only; prior paths immutable.
+Readiness trace duration/polls/refusals/stage, safe web stage,
+error phase/code and pre-cleanup unit snapshot recorded; separate
+stop attempts and Live OFF verification, no automatic retry.
+
+Local Python 3.13.5 AST PASS; new V2 21/21 (0.727s), F V1 23/23
+(0.119s), Rebase 15/15 (0.018s), total 59/59. Actual local TLS
+fixture uses ephemeral loopback port, temporary one-day trusted
+localhost cert, delayed listen 150ms, observed real connection
+refusals and later verified TLS + HTTP 401; no external traffic
+or actual VPS certificate operations. Other tests fixtures/mocks:
+listener ownership, unit drift, timeout, TLS/HTTP fail-fast,
+prior binding/metadata rebase, plan no execution, individual F
+flags, failures before and after ingress, preservation evidence.
+Not full CI502 Windows/Ubuntu rerun; no real target F acceptance.
+
+Status W03_F_RESUME_V2_OFFLINE_ACCEPTED_BOUNDED.
+Future pinned launcher may reuse four original helpers and F V1,
+download only V2; separate explicit owner approval required before
+--resume-f-live-off, TTY phrase W03-F-V2-CI502-LIVE-OFF. No target
+launcher executed or authorized here. CI502 frozen, D/E complete,
+last verified Live OFF and Worker/ingress stopped, W04 HOLD,
+Main unchanged, PR43 unmerged, release HOLD.
+
+#### W03-F-RESUME-V2 owner approval: one bounded F-only target recovery
+
+Owner explicitly approves one F V2 recovery attempt; repeated identical
+messages do not increase attempt count. Fixed Ops commit
+7d3fe2fe0766476d87a1fb2e60af0b273f9b52fe, tree
+773f63450607d223cdfced03b36d8a1bf6562e3c. Preserve CI502 frozen
+product, completed D/E, both failed manifests, W08 and research
+assets. No D/E replay, Worker activation, Live ON, real YouTube,
+AGY or Usage calls, credentials, Main merge or release.
+Single PuTTY launcher putty-w03-f-resume-v2-live-off.sh,
+SHA-256 52e5cabd118c87dd5af0e08e54c58ef36eeecefe4a6a93b170d27f0f16680302.
+Reuse existing /tmp/ytr-w03-def-rebase.DfdiSrGk and five original
+helpers (DEF/A/W07/BC Resume/F V1); download only V2 if absent
+from immutable Ops commit. Verify both failed manifests, before
+evidence and DB backup hashes; source identity and AST check.
+No overwrite (ln -T); existing f-resume-v2 path blocks.
+V2 SHA-256 2ec63c993c7be938b86dabe93dbe29ea82bd7f9c6d279f8eecde9420befae0b7.
+Local exact source/test hashes and Git blobs checked; API/Raw
+V2 equal. Outer and inner Bash syntax PASS. V1/V2 44/44 local
+tests rerun PASS (0.440s), including real delayed localhost TLS
+listener. Prior 59-test result retained, Rebase not rerun this time.
+No real VPS/systemd/Caddy execution performed by assistant.
+
+Invoke only --resume-f-live-off on V2. Interactive phrase
+W03-F-V2-CI502-LIVE-OFF and existing Web password; internal
+preflight and 30s monotonic readiness gate. No separate plan,
+no whole-operation retry. Preserve 401/405 and authenticated
+read-only Web acceptance, F01-F12 and final live-off checks.
+Successful collection status V2_W03_F_RESUME_V2_COLLECTED_REVIEW_REQUIRED;
+return original safe manifest output and SHA-256 for independent
+review. Failure status W03_F_RESUME_V2_BLOCKED_REVIEW_REQUIRED
+or preflight block; do not retry or restore Live ON. If interrupted,
+inspect state before further actions. Actual acceptance pending;
+no guarantee of real target integration. W04 HOLD; PR43 remains
+open/unmerged; Main and release HOLD. No product or helper code
+change in this approval record.
+
+#### W03 final bounded target acceptance: F Resume V2 completed
+
+Owner returned the single approved F V2 target execution output.
+All six source hashes, original transition manifest, prior F V1
+manifest, before evidence, DB backup, AST checks PASS. Only V2
+downloaded; existing five helpers reused. Ops pin
+7d3fe2fe0766476d87a1fb2e60af0b273f9b52fe.
+Recovery manifest /srv/ytr/runtime-history/w08-closed/f-resume-v2/recovery-manifest.json,
+SHA-256 5a227ee6775244673f98a8ce59a616535bb3c876a05fd3ab67702368597be9d8.
+Assistant reconstructed returned JSON using original jbytes
+contract (2210 bytes) and independently computed matching SHA-256.
+This is returned-content integrity, not independent VPS access
+or signed remote attestation. Exact pinned V2 blob
+7068ee72ea2b322543c9a06d9e0031092e4a7183 re-read through API and Raw,
+contents equal. Manifest schema, candidate pin/tree, all 12 exact
+true F flags and ordered step sequence match source contract.
+F_COMPLETE, V2_W03_F_RESUME_V2_COLLECTED_REVIEW_REQUIRED,
+LAUNCHER_EXIT=0; errors empty.
+
+Prior failed manifests unchanged and bound:
+transition fd073e2faac0009adb4d60675a5b6747286721c7fdbff699784445117672d716;
+F V1 c68a493eb7439050bd4eeedc1e3fa691e78b943b4d1c6301fc0eef11f6cb8420.
+Prior TLS stopped evidence SHA-256
+11083698b6339022f6fbee03162f8f765a3a15bc7b9dce4e5a8a0c4b9eaa7460.
+Before evidence 4d28dd5fbd03c78082865b37566d3ef24b0cc040fc9066a7a312b6928d0bbc0a,
+DB backup cb886a0ff8ebf73ad3b3835e3d7c4d8b157753ce3761b25c604c1adc6b36fa32.
+New readiness stage READY, polls=1, refusals=0,
+listener_missing=0, elapsed_ms=149.335 (gate duration, not entire
+startup or HTTP latency). Web stage ZIP, F10 passed original
+401/health Live OFF/405/history/result/existing ZIP digest checks.
+No preservation differences across nine non-TLS sections;
+original protected/report parity passed. F07 DB physical/logical
+and F08 ledger/exports/research preserved; original code/records,
+configuration, dependencies and index binding checked. F04/F09
+and final observe show Worker inactive/disabled, Socket/Caddy
+active/enabled, Web active, Fail2ban active, Caddy identity stable,
+listener owned and direct backend socket auth denial. No reported
+priority 0..3 unit journal entries within checked interval.
+All returned provider/AGY/Usage/video/credential counters zero,
+live_execution_authorized=false. Counters describe bounded helper
+contract, not independent network monitoring.
+
+TLS attribution maintained: adapted delta 156 bytes, saved 1512,
+semantic equality true. Autosave metadata changed=true; V2
+per-file parity passed for all non-autosave entries.
+After aggregate 16 entries / 7095 regular bytes, metadata-only
+digest ac51b98a48b8dc77d83c16fb4624e810a2a5e2f8d0d4307606fccad51c03eb2e.
+Historical file-level parity remains explicitly unproven.
+New reported evidence hashes:
+after.json and observed.json both
+c395393f7b0d34ba1d8e41e91d8e3ba3f87e83c36b54f63880b1e9867c44afd0;
+tls-stopped.json 3ced9ab5a137cb89536b72cacb70c306d988c275d35c5cdf50dc7a982ee3ed78;
+tls-active.json afa79b5e18b05b240eb4ea207b4db708a977bb175413a3f81e18f1bc3a3738d9.
+Underlying four files not separately retrieved/rehash-verified
+by assistant. No new raw TLS or secret export requested.
+
+W03_FINAL_TARGET_ACCEPTED_BOUNDED: A-C prior bounded acceptance,
+D/E completed, F V2 12/12 accepted on returned evidence.
+Last verified operating state CI502 LIVE OFF, read-only HTTPS
+ingress active, Worker inactive/disabled, historical W08 closed,
+existing research and DB preserved. No further W03 replay, plan,
+synthetic rerun, or repair justified by returned result.
+V2 approved recovery attempt consumed successfully.
+CI502 product and Ops pins unchanged; Main unchanged,
+PR43 open/unmerged. CI521 last observed in progress; no new CI
+acceptance inferred. W04 credential enrollment/live execution
+requires separate approval and updated minimum plan; actual
+YouTube/AGY/Usage still prohibited. W05-W08 new-scope acceptance
+pending, MAIN_MERGE_PROHIBITED and RELEASE_HOLD retained.
+No target action, product or Ops change in this governance update.

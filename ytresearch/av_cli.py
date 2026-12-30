@@ -3,11 +3,30 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+from contextlib import contextmanager
 from pathlib import Path
 
 from . import research_batch as b, av_source as s, av_acquire as a
 from . import av_checkpoint as c, av_bundle as f, transcript_workflow as w
 from . import av_specialist as sp
+
+
+@contextmanager
+def web_prepare_stage(code):
+    try:
+        yield
+    except a.YouTubeInputError:
+        raise
+    except Exception as exc:
+        if os.environ.get("YTR_WEB_PREPARATION")!="1":
+            raise
+        if code=="SOURCE_DOWNLOAD_FAILED" and str(exc) in (
+                "AV_DOWNLOAD_ID","AV_DOWNLOAD_DURATION","AV_DOWNLOAD_STREAM_OR_RESOLUTION",
+                "AV_DOWNLOAD_TIMELINE_MISMATCH","AV_SOURCE_SIZE","AV_SOURCE_RESOLUTION_LIMIT",
+                "AV_STREAM_SELECTION_REQUIRED","AV_DOWNLOAD_UNEXPECTED_ARTIFACTS"):
+            code="SOURCE_VERIFY_FAILED"
+        raise a.YouTubeInputError(code) from None
 
 
 def start(args):
@@ -31,8 +50,10 @@ def start(args):
             _,_,contract=a.load(source,args.acquisition_key)
             s.need(contract["video_id"]==vid,"AV_ACQUISITION_VIDEO_MISMATCH")
             if args.confirm_download:
-                a.acquire(source,args.acquisition_key,confirmed=True)
-            doc=a.resolve(source,args.acquisition_key,video=vid)
+                with web_prepare_stage("SOURCE_DOWNLOAD_FAILED"):
+                    a.acquire(source,args.acquisition_key,confirmed=True)
+            with web_prepare_stage("SOURCE_VERIFY_FAILED"):
+                doc=a.resolve(source,args.acquisition_key,video=vid)
         elif cache.exists():
             s.need(not args.confirm_download,"AV_UNEXPECTED_DOWNLOAD_CONSENT")
             doc=s.resolve(source,video=vid)
@@ -56,7 +77,8 @@ def start(args):
         s.need(not any(refs) and not args.ocr and not args.paddle_root and
                not args.run_local,"AV_MANUAL_ENGINE_SCOPE")
         from . import av_product
-        return av_product.manual_prepare(root,source,doc)
+        with web_prepare_stage("CHUNK_PREPARE_FAILED"):
+            return av_product.manual_prepare(root,source,doc)
     speech=None
     if args.speech_plan:
         speech=f.archived_speech(root,source,doc,*refs)
@@ -253,7 +275,8 @@ def dispatch(args):
                     "report_relative_path":(Path("av-jobs")/args.job_id/"report.md").as_posix(),
                     "model_requests":0,"release":"HOLD"}
     except (Exception,KeyboardInterrupt) as exc:
-        result={"status":"BLOCKED","failure_code":b.public_error_code(exc),
+        result={"status":"BLOCKED","failure_code":(str(exc) if isinstance(exc,a.YouTubeInputError)
+                and str(exc) in a.AUTH_ERRORS else b.public_error_code(exc)),
                 "model_requests":"UNKNOWN" if getattr(args,"agy_auto",False) else 0,
                 "provider_usage":"UNKNOWN","live_execution_authorized":False,"release":"HOLD"}
     print(json.dumps(result,ensure_ascii=True,sort_keys=True))

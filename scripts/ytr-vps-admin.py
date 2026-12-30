@@ -108,12 +108,43 @@ def set_cfg(values):
     write(CONF,"\n".join(lines)+"\n",mode=0o640,group="ytr",replace=True)
 
 def git(path,*args):
-    return run("git","-C",path,*args,capture=True,timeout=60).stdout.strip()
+    return run("git","--no-optional-locks","-C",path,*args,capture=True,timeout=60).stdout.strip()
 
 def pin(path,commit,tree):
     require(git(path,"rev-parse","HEAD")==commit and
             git(path,"rev-parse","HEAD^{tree}")==tree and
             not git(path,"status","--porcelain","--untracked-files=all"),"PIN_OR_TREE_CHANGED")
+
+def engine_index(*, fresh=False):
+    # Only the exact linked worktree Index. Never recursively chmod.
+    path=Path(git(ENGINE,"rev-parse","--path-format=absolute","--git-path","index"))
+    private_path(path)
+    require(path.name=="index" and path.parent.parent==APP/".git/worktrees",
+            "ENGINE_INDEX_PATH_CHANGED")
+    fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+    try:
+        st=os.fstat(fd)
+        require(stat.S_ISREG(st.st_mode) and st.st_uid==0 and st.st_nlink==1
+                and not st.st_mode&0o022,"ENGINE_INDEX_PERMISSION")
+        if fresh:
+            import grp
+            os.fchown(fd,0,grp.getgrnam("ytr").gr_gid)
+            os.fchmod(fd,0o640)
+        end=os.fstat(fd)
+        check=path.lstat()
+        require((st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns)==
+                (end.st_dev,end.st_ino,end.st_size,end.st_mtime_ns)
+                and (end.st_dev,end.st_ino)==(check.st_dev,check.st_ino),
+                "ENGINE_INDEX_CHANGED")
+    finally:
+        os.close(fd)
+    user("/usr/bin/python3","-I","-B","-c",
+         "import os,sys;sys.exit(0 if os.access(sys.argv[1],os.R_OK) and not os.access(sys.argv[1],os.W_OK) else 1)",
+         path,capture=True,timeout=30)
+    require(not user("git","--no-optional-locks","-C",ENGINE,"status","--porcelain",
+                     "--untracked-files=all",capture=True,timeout=60).stdout.strip(),
+            "ENGINE_WORKER_TREE_DIRTY")
+
 
 def domain(value):
     require(isinstance(value,str) and len(value)<=253 and "." in value and
@@ -179,6 +210,8 @@ def verify_installed():
     pin(APP,st["web_pin"],st["web_tree"])
     low=st.get("runtime_profile","standard")=="low_memory_v1"
     pin(ENGINE,st["web_pin"] if low else PIN,st["web_tree"] if low else TREE)
+    if low:
+        engine_index()
     if CONF.exists():
         c=cfg()
         require(c.get("runtime_profile","standard")==st.get("runtime_profile","standard")
@@ -242,6 +275,8 @@ def install(a):
     engine_pin,engine_tree=(a.web_pin,a.web_tree) if a.low_memory else (PIN,TREE)
     run("git","-C",APP,"worktree","add","--detach",ENGINE,engine_pin)
     pin(APP,a.web_pin,a.web_tree);pin(ENGINE,engine_pin,engine_tree)
+    if a.low_memory:
+        engine_index(fresh=True)
     # Root-owned immutable code and venvs; package wheel install is explicit.
     for name,req in (("engine","requirements-multimodal.txt"),("web","requirements-web.txt")):
         env=ROOT/"environments"/name
@@ -495,6 +530,14 @@ def dbrows():
 def activate(a):
     st=verify_installed()
     require(not cfg()["live_enabled"] and not service("ytr-web-worker.service"),"LIVE_ALREADY_ENABLED")
+    require(not (AUTH_DIR/"operation.pending").exists() and not (AUTH_DIR/"operation.pending").is_symlink(),
+            "AUTH_OPERATION_REVIEW_REQUIRED")
+    if cfg().get("youtube_auth_mode")=="owner_cookie":
+        sys.path.insert(0,str(APP))
+        from ytresearch.web import credential_files as cf
+        cf.validate_file(AUTH_DIR/"youtube.cookies",uid=0)
+        require(AUTH_DROP.is_file() and not AUTH_DROP.is_symlink() and AUTH_DROP.read_text()==AUTH_TEXT,
+                "AUTH_DROPIN_REQUIRED")
     pre=json.loads((REPORT/"preflight.json").read_text())
     require(pre["web_pin"]==st["web_pin"] and pre["web_tree"]==st["web_tree"] and
             pre["domain"]==st["domain"],"PREFLIGHT_CHANGED")
@@ -601,14 +644,79 @@ def backup():
     require(not dest.exists(),"BACKUP_EXISTS")
     fd=os.open(dest,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
     os.close(fd)
-    run("tar","-czf",dest,"-C","/","srv/ytr/data","srv/ytr/acceptance","etc/ytr",timeout=7200)
+    run("tar","--exclude=etc/ytr/credentials","-czf",dest,"-C","/","srv/ytr/data","srv/ytr/acceptance","etc/ytr",timeout=7200)
     # Credentials in /var/lib/ytr and TLS keys deliberately excluded.
     print("PRIVATE_BACKUP_CREATED; services stopped, inspect then restart explicitly")
+
+AUTH_DIR=ETC/"credentials"
+AUTH_DROP=Path("/etc/systemd/system/ytr-web-worker.service.d/80-ytr-youtube-auth.conf")
+AUTH_TEXT="[Service]\nLoadCredential=ytr-youtube-cookies:/etc/ytr/credentials/youtube.cookies\n"
+
+def credential_admin(action):
+    st=verify_installed()
+    require(st.get("runtime_profile")=="low_memory_v1" and CONF.exists()
+            and not cfg()["live_enabled"],"AUTH_REQUIRES_LOW_MEMORY_LIVE_OFF")
+    # No activation, stop, restart, requeue or provider call is performed
+    # here. The owner must separately close admission and stop units.
+    require(not any(service(name) for name in UNITS),"AUTH_REQUIRES_ALL_YTR_UNITS_STOPPED")
+    for name in UNITS:
+        state=run("systemctl","show","-p","ActiveState","--value",name,capture=True).stdout.strip()
+        require(state=="inactive","AUTH_REQUIRES_ALL_YTR_UNITS_STOPPED")
+    for row in dbrows():
+        require(row["state"] in ("BLOCKED","CANCELLED","REVIEW_REQUIRED")
+                and not (row["state"]=="REVIEW_REQUIRED" and
+                    (row["error"]=="INTERRUPTED_NO_REPLAY" or
+                     (row["error"]=="OPERATION_STOPPED_NO_RETRY" and row["attempts"]>0))),
+                "AUTH_QUEUE_OR_UNCERTAIN_HOLD")
+    # Load stdlib-only file lifecycle from the verified APP.
+    sys.path.insert(0,str(APP))
+    from ytresearch.web import credential_files as cf
+    confirm("YOUTUBE-AUTH-"+action.upper()+"-LIVE-OFF")
+    if action=="init":
+        cf.ensure_dir(AUTH_DIR,uid=0)
+        print("AUTH_STAGING_DIRECTORY_READY_LIVE_OFF")
+        return
+    cf.check_dir(AUTH_DIR,uid=0)
+    private_path(AUTH_DROP)
+    if AUTH_DROP.exists():
+        require(AUTH_DROP.is_file() and AUTH_DROP.read_text()==AUTH_TEXT
+                and AUTH_DROP.stat().st_uid==0 and not AUTH_DROP.stat().st_mode&0o022,
+                "AUTH_DROPIN_CHANGED")
+    # A failed change must not silently switch to anonymous or enable live.
+    pending=AUTH_DIR/"operation.pending"
+    require(not pending.exists() and not pending.is_symlink(),"AUTH_OPERATION_REVIEW_REQUIRED")
+    if action in ("register","rotate"):
+        cf.validate_file(AUTH_DIR/"incoming.cookies",uid=0)
+    save(pending,{"action":action,"live_enabled":False})
+    if action in ("register","rotate"):
+        cf.apply(AUTH_DIR,action,uid=0)
+        AUTH_DROP.parent.mkdir(mode=0o755,exist_ok=True)
+        require(AUTH_DROP.parent.stat().st_uid==0 and not AUTH_DROP.parent.stat().st_mode&0o022,
+                "AUTH_DROPIN_DIRECTORY_INVALID")
+        if not AUTH_DROP.exists():
+            write(AUTH_DROP,AUTH_TEXT,mode=0o644)
+        set_cfg({"youtube_auth_mode":"owner_cookie"})
+    else:
+        cf.apply(AUTH_DIR,"revoke",uid=0)
+        AUTH_DROP.unlink(missing_ok=True)
+        set_cfg({"youtube_auth_mode":"anonymous"})
+    run("systemctl","daemon-reload")
+    save(REPORT/("youtube-auth-"+secrets.token_hex(16)+".json"),
+         {"action":action,"timestamp_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),
+          "mode":cfg()["youtube_auth_mode"],"live_enabled":False,
+          "worker_started":False,"provider_requests":0,"credential_validity":"UNVERIFIED"})
+    pending.unlink()
+    fd=os.open(AUTH_DIR,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try: os.fsync(fd)
+    finally: os.close(fd)
+    print("YOUTUBE_AUTH_CONFIGURATION_UPDATED_LIVE_OFF; separate target verification required")
+
 
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     mode=p.add_mutually_exclusive_group()
-    for name in ("plan","install","login","configure-domain","verify","activate","accept","status","resume","backup"):
+    for name in ("plan","install","login","configure-domain","verify","activate","accept","status","resume","backup",
+                 "youtube-auth-init","youtube-auth-register","youtube-auth-rotate","youtube-auth-revoke"):
         mode.add_argument("--"+name,dest="mode",action="store_const",const=name)
     p.set_defaults(mode="plan")
     p.add_argument("--domain");p.add_argument("--owner",default="owner")
@@ -653,6 +761,7 @@ def main(argv=None):
         elif a.mode=="activate": activate(a)
         elif a.mode=="accept": accept()
         elif a.mode=="backup": backup()
+        elif a.mode.startswith("youtube-auth-"): credential_admin(a.mode.removeprefix("youtube-auth-"))
 
 if __name__=="__main__":
     try:
