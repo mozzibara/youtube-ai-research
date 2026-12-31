@@ -14300,3 +14300,61 @@ Not proven by this work: real server behavior, YouTube access with or
 without credentials, AGY results on real video, memory and quality on the
 target. Synthetic data only; no VPS, YouTube, AGY, usage or credential
 operation was performed.
+
+#### YTR-CI528-VPS-OPERATION-V1: stage 1 operation on the VPS (2026-12-31 KST)
+
+Result: STAGE1_OPERATION_ACCEPTED_LIVE_OFF. No open defect. This replaces the
+CI502 pin as the operating baseline.
+
+Baseline:
+- Commit 928a570091f9fc8251cde4c72500fe092bad4c6e
+- Tree 6bebefd835c83635a1a25352bb52faed5c669057
+- CI528, run 52793169790: 1,255 tests each on Windows and Ubuntu, 0 failed
+  (51 and 13 skipped)
+- Previous pin 73088adbd209d3356d87283a6afc6712c12e55d6
+- Profile low_memory_v2, Web DB schema 2, Live OFF, Worker stopped and
+  disabled, ingress GET/HEAD only
+Later documentation-only commits on this branch do not change the installed
+pin.
+
+Target runs, once each, all exit 0 (KST):
+- 03:35 upgrade: UPGRADED_LIVE_OFF, no rollback.
+- 03:37 measure, synthetic 1800 s / 1024 MiB, no network and no AGY: passed.
+- 11:36 verify, run by the owner: AGY usage observed, stored Export
+  downloaded again with matching hash (103,890,957 bytes, SHA-256
+  a0e776f7dce02cf63c725469a9397c8a3e26ffb8814ae95a02856ff6dea4fdba), both
+  owner attestations recorded, live_execution_authorized false.
+- 11:41 final readiness: all 12 checks PASS, including DB integrity, queue,
+  disk, memory and preflight. Free then: memory 1,238,323,200 bytes, swap
+  4,216,676,352 bytes, disk 29,725,544,448 bytes.
+
+Measured on the target (2 CPUs, 1,691,455,488 bytes RAM):
+
+| Item | Value |
+| --- | --- |
+| Total time | 3,651.796 s |
+| Encode per 300 s chunk (6 chunks) | 486-515 s |
+| SSIM | 0.9113-0.9115 |
+| Export | 117,662,829 bytes, 180 PNG, 98.955 s |
+| Peak disk use | 1,423,201,884 bytes |
+| Peak memory / swap of the unit | 1,253,097,472 / 20,381,696 bytes |
+| OOM events / kills | 0 / 0 |
+
+Independent review YTR-CI528-OPS-REV (read-only, after measure and before
+verify): PASS, no defect.
+
+Limits of this evidence:
+- The measure verdict line was outside the journal lines the operator could
+  read. PASS follows from exit 0, which the tool returns only after checking
+  status and oom_kill; verify checked the stored result again.
+- SSIM is for synthetic video. The tool floor of 0.5 only detects broken
+  video. Legibility of real lecture text is not measured.
+- The Worker unit has no memory limit. Memory during an AGY run is unmeasured.
+- The upgrade backup was not inspected; the tool creates it before any change.
+- Readiness always prints usage_current, paid_credits_off, exclusive_account,
+  agy_login and youtube_access as UNVERIFIED. AGY login worked for the usage
+  query at 11:36. The other items remain unverified.
+
+Not performed: YouTube request, credential enrollment, AGY extraction, Live
+ON, main merge, release. Next, each needing owner approval: enroll YouTube
+credentials, then accept one real video of at most 300 s and 512 MiB.

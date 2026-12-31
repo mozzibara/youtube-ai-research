@@ -372,10 +372,11 @@ uncertain attempt preserve all records; do not reset the slot.
 The official --accept disables live execution and records operation.json
 only after checks and owner confirmations. Normal operation is separate.
 
-## Operator modes after the CI502 pin (not yet run on the target)
+## Operator modes after the CI502 pin
 
-The sections above are history of the CI462 deployment. The commands below are
-covered by offline tests only; nothing here has been executed on the server.
+The sections above are history of the CI462 deployment. From this version,
+`--upgrade`, `--readiness`, `--measure` and `--verify` have run on the server
+(2026-12-31, see DEVELOPMENT.md). The rest is covered by offline tests only.
 Failures print `STOPPED_REVIEW_REQUIRED: <CODE>`. Run from an interactive
 terminal. After an upgrade the launcher is `/srv/ytr/app/scripts/ytr-vps-admin.py`:
 
