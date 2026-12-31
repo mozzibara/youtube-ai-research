@@ -21,7 +21,7 @@ one attempt per chunk. Installed `low_memory_v1` hosts keep 512 MiB, one
 chunk and 300 s until upgraded. Both: one worker, no OCR/ASR.
 Except on `low_memory_v1`, the Web UI also accepts an MP4 file as a
 supplementary input; it is never used automatically when a URL fails.
-FFmpeg decoder/encoder/filter threads 1/2/1 for preparation only.
+FFmpeg decoder/encoder/filter threads 2/3/1 for preparation only.
 Existing frame extraction options, AGY prompts, media/wire caps and
 quality settings preserved. Ordinary export writes immutable artifacts
 one at a time and seals manifest last. No re-encoding quality downgrade.

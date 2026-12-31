@@ -14358,3 +14358,53 @@ Limits of this evidence:
 Not performed: YouTube request, credential enrollment, AGY extraction, Live
 ON, main merge, release. Next, each needing owner approval: enroll YouTube
 credentials, then accept one real video of at most 300 s and 512 MiB.
+
+#### YTR-FINAL-ACCEPTANCE-PERFORMANCE-V1: one capped encode per chunk (2026-12-31 KST)
+
+Cause of the slow preparation, measured on the target (2 vCPUs, FFmpeg 6.1.1):
+FFmpeg takes 99.5% of chunk preparation. With several chunks, the first
+attempt was an uncapped CRF15 encode that ran to the end before its size was
+checked. For synthetic 300 s video it passed 14.8 MB after 18.4 s, ran for
+309.5 s and was thrown away; the capped retry then took 213.6 s.
+
+Change:
+- The first attempt is already capped: libx264 veryfast, CRF15,
+  rc-lookahead 30, trellis 1, maxrate R, bufsize 10R, with
+  R = (14.2 MB - audio) / (length + 9 s). x264 starts with the buffer 90%
+  full, so this bounds the clip size. The 13 MB, 12 MB and two-pass attempts
+  and the 14.8 MB check stay as fallbacks.
+- AAC audio up to 192 kbit/s is copied with -copypriorss:a 0. Without that
+  option, a player that ignores edit lists plays the audio about 5 s late.
+- Low-memory preparation uses 2 decoder, 3 encoder and 1 filter threads.
+- MANUAL_MEDIA_POLICY has a new name. Jobs of the previous policy stay
+  readable and exportable.
+- Resolution, frames, chunk boundaries, prompts and image settings are
+  unchanged.
+
+Encoding time and SSIM (luma: mean / lowest 1% / minimum) of 300 s synthetic
+video on the target:
+
+| Input | Before | After |
+| --- | --- | --- |
+| Lecture, single chunk | 195.1 s, 0.99755 / 0.99156 / 0.98398 | 120.9 s, 0.99965 / 0.99880 / 0.99836 |
+| Lecture, several chunks | 373.3 s, same clip | 120.9 s, same clip |
+| Test pattern, several chunks | 523.1 s, 0.92525 / 0.91270 / 0.90535 | 158.9 s, 0.92998 / 0.91514 / 0.90868 |
+| Still slides, several chunks | 149.9 s, 0.99997 / 0.99992 / 0.99985 | 107.5 s, 0.99990 / 0.99965 / 0.99871 |
+
+Still slides lose a little SSIM because their uncapped encode used to fit.
+
+Rejected after measurement or review: two-pass first (slower, larger than its
+target on lectures), preset faster, longer buffers, two chunks in parallel
+(0-5% faster, 76% more memory), overlapping preparation with the AGY wait (it
+changes the approval contract), 10 fps (drops frames) and a faster PNG level
+(18% larger files).
+
+Known limit: a low_memory_v2 upload whose preparation failed under the previous
+policy cannot be registered again (RETENTION_SHARED_SOURCE). The target has no
+such upload: CI502 could not prepare uploads and CI528 was never Live ON. The
+retention check was therefore not relaxed. Consider this case before renaming
+the policy again on an installation that has been Live ON.
+
+Not yet shown: the installed product on the target with this change, later
+chunks of a long video, real lecture video, and AGY results. The CI528 pin
+stays the operating baseline until an upgrade is recorded.

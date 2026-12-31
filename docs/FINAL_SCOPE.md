@@ -1518,7 +1518,7 @@ V2-W05 after bounded URL PASS, extend low_memory_v2 to <=1800s,
 attempts, one per chunk, one active job and one AGY/FFmpeg at
 a time, no automatic retry or quality downgrade, current 14.8 MB
 media / 20 MB wire caps, 1080p, original H264/AAC and prompt
-contracts, decoder1/encoder2/filter1, OCR/ASR off. Preserve old
+contracts, decoder2/encoder3/filter1, OCR/ASR off. Preserve old
 one-chunk runtime and receipt identity. Test 2/6 chunks, exact
 time ranges, partial/failed capture preservation, per-chunk quota
 checks and all-chunk ownership/retirement. No deletion until
