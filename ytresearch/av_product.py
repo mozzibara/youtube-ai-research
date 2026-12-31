@@ -111,22 +111,33 @@ def _manual_target_encode(common,temp,video_bps):
                        check=True,capture_output=True,timeout=1800)
 
 
-def _manual_source_audio(path):
-    """Codec and average bit rate of the first audio track; the rate may be unknown."""
+def _manual_source_audio(path,start_ms,end_ms):
+    """Codec of the first audio track and the bit rate of its packets in one window."""
     import av
     with path.open("rb") as handle, av.open(
         handle,mode="r",format="mov",
         options={"enable_drefs":"0","use_absolute_path":"0","protocol_whitelist":"file,pipe"}
     ) as container:
-        codec=container.streams.audio[0].codec_context
-        return codec.name,codec.bit_rate
+        stream=container.streams.audio[0]
+        # ffmpeg -ss also counts from the start time of the file.
+        first=(container.start_time or 0)//1000
+        container.seek(int((first+start_ms)/(1000*stream.time_base)),stream=stream)
+        sizes=[]
+        for packet in container.demux(stream):
+            at=None if packet.pts is None else packet.pts*stream.time_base*1000-first
+            if at is not None and at>=end_ms:
+                break
+            if at is not None and at>=start_ms:
+                sizes.append(packet.size)
+        # Rounding can move a packet across the cut, so one or two may not be copied.
+        return stream.codec_context.name,(sum(sizes)*8000//(end_ms-start_ms) if len(sizes)>2 else 0)
 
 
-def _manual_audio(source,embedded):
+def _manual_audio(source,embedded,window):
     """ffmpeg options and the bit rate to budget for a clip's audio."""
     if embedded:
-        codec,rate=_manual_source_audio(source)
-        if codec=="aac" and rate and rate<=192_000:
+        codec,rate=_manual_source_audio(source,window["start_ms"],window["end_ms"])
+        if codec=="aac" and 0<rate<=192_000:
             # Packets before the cut are dropped: players that ignore edit lists
             # would play them early. 8 kbit/s covers their MP4 sample tables.
             return ["-c:a","copy","-copypriorss:a","0"],rate+8_000
@@ -209,7 +220,7 @@ def manual_prepare(root,source_root,doc):
             s.need(exe is not None,"FFMPEG_REQUIRED")
             dest.parent.mkdir(parents=True,exist_ok=True)
             temp=dest.with_suffix(".part.mp4")
-            audio,audio_bps=_manual_audio(source,doc["audio_status"]=="EMBEDDED_AUDIO")
+            audio,audio_bps=_manual_audio(source,doc["audio_status"]=="EMBEDDED_AUDIO",window)
             common=[exe,"-hide_banner","-loglevel","error","-nostdin","-y",
                     "-ss",str(window["start_ms"]/1000),"-i",str(source),
                     "-t",str(length/1000),"-map","0:v:0","-map","0:a:0?",

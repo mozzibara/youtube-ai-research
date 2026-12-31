@@ -209,7 +209,7 @@ class AVTests(unittest.TestCase):
                 with patch.object(s,"recheck"),patch.object(s,"inspect",side_effect=inspect), \
                      patch("shutil.which",return_value="mock-ffmpeg"), \
                      patch("subprocess.run",side_effect=encode), \
-                     patch.object(p,"_manual_source_audio",return_value=("aac",None)), \
+                     patch.object(p,"_manual_source_audio",return_value=("aac",0)), \
                      patch.object(p,"manual_auto",side_effect=AssertionError("no AGY")):
                     if fail:
                         with self.assertRaisesRegex(b.BatchError,"AV_MANUAL_MEDIA_LIMIT_UNSATISFIED"):
@@ -340,10 +340,11 @@ class AVTests(unittest.TestCase):
                         self.assertEqual(self.option(command,"-c:a"),"copy")
                         self.assertEqual(self.option(command,"-copypriorss:a"),"0")
                         self.assertNotIn("-b:a",command)
-                        _,rate,packets=self.audio_track(self.src/(name+".mp4"))
+                        packets=self.audio_track(self.src/(name+".mp4"))[2]
                         self.assertTrue(set(self.audio_track(clip)[2])<=set(packets))
-                        # The real source rate plus 8 kbit/s of container is budgeted.
+                        # The clip's own audio rate plus 8 kbit/s of container is budgeted.
                         length=row["end_ms"]-row["start_ms"]
+                        rate=self.window_rate(self.src/(name+".mp4"),row)
                         self.assertEqual(int(self.option(command,"-maxrate")),
                                          (14_200_000*8000-(rate+8000)*length)//(length+9000))
                     else:
@@ -355,9 +356,41 @@ class AVTests(unittest.TestCase):
                         else:
                             self.assertIsNone(s.inspect(self.out,Path(row["media"]))["metadata"]["audio"])
 
+    @staticmethod
+    def window_rate(path,row):
+        """Bit rate of the audio packets that start inside one window."""
+        with av.open(str(path)) as container:
+            size=sum(x.size for x in container.demux(audio=0) if x.pts is not None
+                     and row["start_ms"]<=1000*x.pts*x.time_base<row["end_ms"])
+        return size*8000//(row["end_ms"]-row["start_ms"])
+
+    def test_manual_budgets_the_audio_of_each_window_not_the_file_average(self):
+        # Near silence, then noise: the file average hides most of the second window.
+        self.ffmpeg("-f","lavfi","-i","testsrc2=size=160x120:rate=30:duration=6",
+                    "-f","lavfi","-i","aevalsrc='if(gte(t,3),0.5*(2*random(0)-1),0)':s=48000:d=6",
+                    "-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p",
+                    "-c:a","aac","-b:a","128k",self.src/"uneven.mp4")
+        _,result,commands=self.prepare_recorded("uneven.mp4",self.two_windows)
+        rates=[self.window_rate(self.src/"uneven.mp4",row) for row in result["chunks"]]
+        self.assertGreater(rates[1],3*rates[0])
+        for command,row,rate in zip(commands,result["chunks"],rates):
+            self.assertEqual(self.option(command,"-c:a"),"copy")
+            length=row["end_ms"]-row["start_ms"]
+            self.assertEqual(int(self.option(command,"-maxrate")),
+                             (14_200_000*8000-(rate+8000)*length)//(length+9000))
+
+    def test_manual_window_with_only_the_end_of_an_audio_packet_is_reencoded(self):
+        self.ffmpeg("-f","lavfi","-i","testsrc2=size=160x120:rate=30:duration=6",
+                    "-f","lavfi","-i","sine=frequency=440:sample_rate=48000:duration=3.02",
+                    "-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p",
+                    "-c:a","aac","-b:a","128k",self.src/"tail.mp4")
+        _,result,commands=self.prepare_recorded("tail.mp4",self.two_windows)
+        self.assertEqual([self.option(c,"-c:a") for c in commands],["copy","aac"])
+        self.assertEqual(self.audio_track(self.out/result["chunks"][1]["media"])[0],"aac")
+
     def test_manual_audio_copy_needs_a_known_rate_within_the_limit(self):
         self.make_av("a.mp4",["-c:a","aac","-b:a","128k"])
-        for rate,expected in ((None,"aac"),(0,"aac"),(192_001,"aac"),(192_000,"copy")):
+        for rate,expected in ((0,"aac"),(192_001,"aac"),(192_000,"copy")):
             with self.subTest(rate=rate):
                 out=self.root/("rate-%s"%rate)
                 out.mkdir()
