@@ -14371,10 +14371,16 @@ Change:
 - The first attempt is already capped: libx264 veryfast, CRF15,
   rc-lookahead 30, trellis 1, maxrate R, bufsize 10R, with
   R = (14.2 MB - audio) / (length + 9 s). x264 starts with the buffer 90%
-  full, so this bounds the clip size. The 13 MB, 12 MB and two-pass attempts
-  and the 14.8 MB check stay as fallbacks.
+  full, so this bounds the video. The 13 MB, 12 MB and two-pass attempts stay
+  as fallbacks; they shrink only the video. The 14.8 MB check is unchanged.
 - AAC audio up to 192 kbit/s is copied with -copypriorss:a 0. Without that
   option, a player that ignores edit lists plays the audio about 5 s late.
+- The audio share of R is the size of the packets inside the chunk. Review
+  showed that the file average fails when the sound sits in one chunk: with
+  600 s of silence and then 300 s at 128 kbit/s, all four attempts exceeded
+  14.8 MB. The same file now fits at the first attempt (13.98, 13.98 and
+  14.07 MB, FFmpeg 6.1.1 on Windows). A chunk with at most two audio packets
+  is re-encoded, because a copy could leave it without audio.
 - Low-memory preparation uses 2 decoder, 3 encoder and 1 filter threads.
 - MANUAL_MEDIA_POLICY has a new name. Jobs of the previous policy stay
   readable and exportable.
