@@ -8,9 +8,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import av
 from PIL import Image
 from ytresearch import av_source as s, av_visual as v, av_extract as e
 from ytresearch import av_bundle as f, av_product as p, research_batch as b
+from ytresearch import transcript_workflow as w
 
 HEADER = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
 
@@ -163,7 +165,7 @@ class AVTests(unittest.TestCase):
 
     def test_manual_media_limit_two_pass_fallback_preserves_windows_and_fails_closed(self):
         # Synthetic metadata and encoder outputs: reproduce a 300s UHD chunk
-        # exceeding every CRF size attempt, without decoding a long video.
+        # exceeding every capped CRF size attempt, without decoding a long video.
         (self.src/"fixture.mp4").write_bytes(b"synthetic source")
         meta={"width":3840,"height":2160,"duration_ms":668834,
               "audio":{"codec":"aac"}}
@@ -190,6 +192,9 @@ class AVTests(unittest.TestCase):
                             return subprocess.CompletedProcess(args,0,b"",b"")
                     else:
                         self.assertEqual(args[args.index("-crf")+1],"15")
+                        self.assertEqual(self.option(args,"-preset"),"veryfast")
+                        self.assertEqual(int(self.option(args,"-bufsize")),
+                                         10*int(self.option(args,"-maxrate")))
                     target=Path(args[-1])
                     oversized=(target.name=="0001.part.mp4" and
                                ("-pass" not in args or fail))
@@ -204,16 +209,17 @@ class AVTests(unittest.TestCase):
                 with patch.object(s,"recheck"),patch.object(s,"inspect",side_effect=inspect), \
                      patch("shutil.which",return_value="mock-ffmpeg"), \
                      patch("subprocess.run",side_effect=encode), \
+                     patch.object(p,"_manual_source_audio",return_value=("aac",None)), \
                      patch.object(p,"manual_auto",side_effect=AssertionError("no AGY")):
                     if fail:
                         with self.assertRaisesRegex(b.BatchError,"AV_MANUAL_MEDIA_LIMIT_UNSATISFIED"):
                             p.manual_prepare(root,self.src,doc)
-                        self.assertEqual(len(calls),6)
+                        self.assertEqual(len(calls),5)
                         self.assertFalse(list(root.rglob("chunks.json")))
                         self.assertFalse(list(root.rglob("*.mp4")))
                     else:
                         result=p.manual_prepare(root,self.src,doc)
-                        self.assertEqual(len(calls),8)
+                        self.assertEqual(len(calls),7)
                         rows=result["chunks"]
                         self.assertEqual([(c["start_ms"],c["end_ms"]) for c in rows],
                                          [(0,300000),(300000,600000),(600000,668834)])
@@ -223,7 +229,10 @@ class AVTests(unittest.TestCase):
                                             c["acp_request_upper_bytes"]<=p.ACP_REQUEST_LIMIT
                                             for c in rows))
                         self.assertEqual(p.manual_prepare(root,self.src,doc),result)
-                        self.assertEqual(len(calls),8)  # existing prepared job reused
+                        self.assertEqual(len(calls),7)  # existing prepared job reused
+                    # First window, 300 s with AAC 192k: 14.2, 13 and 12 MB targets.
+                    self.assertEqual([self.option(c,"-maxrate") for c in calls[:3]],
+                                     ["181229","150161","124271"])
                     self.assertEqual([c[c.index("-pass")+1] for c in calls if "-pass" in c],
                                      ["1","2"])
                     self.assertFalse(list(root.rglob("*.part.mp4")))
@@ -245,16 +254,194 @@ class AVTests(unittest.TestCase):
         target=self.out/"target.mp4"
         common=[ffmpeg,"-hide_banner","-loglevel","error","-nostdin","-y",
                 "-ss","0.0","-i",str(path),"-t","2.0","-map","0:v:0",
-                "-map","0:a:0?","-c:v","libx264","-preset","fast",
-                "-fps_mode","passthrough","-c:a","aac","-b:a","192k"]
+                "-map","0:a:0?","-c:v","libx264","-preset","veryfast","-rc-lookahead","30",
+                "-trellis","1","-fps_mode","passthrough","-c:a","copy","-copypriorss:a","0"]
         p._manual_target_encode(common,target,154666)
         asset=s.inspect(self.out,Path("target.mp4"),max_bytes=p.MANUAL_MEDIA_LIMIT)
         metadata=asset["metadata"]
         self.assertEqual((metadata["width"],metadata["height"]),(3840,2160))
         self.assertEqual(metadata["audio"]["codec"],"aac")
+        self.assertTrue(set(self.audio_track(target)[2])<=set(self.audio_track(path)[2]))
         self.assertLessEqual(abs(metadata["duration_ms"]-2000),1000)
         self.assertEqual(b.sha(path),original)
         self.assertFalse(list(self.out.glob("rate-*")))
+
+    def ffmpeg(self,*args):
+        subprocess.run([shutil.which("ffmpeg"),"-hide_banner","-loglevel","error","-y",*map(str,args)],
+                       check=True,capture_output=True,timeout=120)
+
+    def prepare_recorded(self,name,windows=None):
+        """Run the real preparation and keep the ffmpeg command lines."""
+        doc=s.resolve(self.src,local_media=name)
+        commands=[]
+        real=subprocess.run
+        def record(args,**kwargs):
+            commands.append(list(args))
+            return real(args,**kwargs)
+        spans=windows or w.windows(doc["duration_ms"],"efficiency")
+        with patch("ytresearch.transcript_workflow.windows",return_value=spans), \
+             patch("subprocess.run",side_effect=record):
+            result=p.manual_prepare(self.out,self.src,doc)
+        return doc,result,commands
+
+    @staticmethod
+    def option(command,name):
+        return command[command.index(name)+1]
+
+    def test_manual_first_encode_is_capped_and_bound_holds_on_noise(self):
+        self.ffmpeg("-f","lavfi","-i","color=gray:size=640x360:rate=30:duration=6",
+                    "-vf","noise=alls=100:allf=t+u","-c:v","libx264","-preset","ultrafast",
+                    "-qp","10","-pix_fmt","yuv420p",self.src/"noise.mp4")
+        self.assertGreater((self.src/"noise.mp4").stat().st_size,p.MANUAL_MEDIA_LIMIT)
+        _,result,commands=self.prepare_recorded("noise.mp4")
+        self.assertEqual(len(commands),1)
+        cmd=commands[0]
+        for name,value in (("-preset","veryfast"),("-rc-lookahead","30"),("-trellis","1"),
+                           ("-crf","15"),
+                           # (14_200_000*8 - no audio) // (6 s + 9 s), ten times that buffered.
+                           ("-maxrate","7573333"),("-bufsize","75733330")):
+            self.assertEqual(self.option(cmd,name),value,name)
+        for absent in ("-pass","-threads","-threads:v","-filter_threads","-vf"):
+            self.assertNotIn(absent,cmd)
+        size=result["chunks"][0]["media_size_bytes"]
+        # The cap, not the content, decided the size.
+        self.assertTrue(7_000_000<size<=p.MANUAL_MEDIA_LIMIT,size)
+
+    def make_av(self,name,audio,seconds=6):
+        inputs=["-f","lavfi","-i","testsrc2=size=160x120:rate=30:duration=%d"%seconds]
+        if audio:
+            inputs+=["-f","lavfi","-i","anoisesrc=sample_rate=48000:amplitude=0.3:duration=%d"%seconds]
+        self.ffmpeg(*inputs,"-c:v","libx264","-preset","ultrafast","-g","600","-pix_fmt","yuv420p",
+                    *(audio or ["-an"]),self.src/name)
+
+    @staticmethod
+    def audio_track(path):
+        """Codec, average bit rate and packet payloads of the first audio track."""
+        with av.open(str(path)) as container:
+            stream=container.streams.audio[0]
+            codec,rate=stream.codec_context.name,stream.codec_context.bit_rate
+            return codec,rate,[bytes(x) for x in container.demux(stream) if x.size]
+
+    two_windows=[{"index":1,"start_ms":0,"end_ms":3010},{"index":2,"start_ms":3010,"end_ms":6000}]
+
+    def test_manual_copies_aac_up_to_192k_and_reencodes_other_audio(self):
+        cases=(("aac128",["-c:a","aac","-b:a","128k"],True),
+               ("aac256",["-c:a","aac","-b:a","256k","-ac","2"],False),
+               ("ac3",["-c:a","ac3","-b:a","128k"],False),
+               ("silent",None,False))
+        for name,audio,copied in cases:
+            with self.subTest(audio=name):
+                self.make_av(name+".mp4",audio)
+                doc,result,commands=self.prepare_recorded(name+".mp4",self.two_windows)
+                self.assertEqual(len(commands),2)
+                for command,row in zip(commands,result["chunks"]):
+                    clip=self.out/row["media"]
+                    if copied:
+                        self.assertEqual(self.option(command,"-c:a"),"copy")
+                        self.assertEqual(self.option(command,"-copypriorss:a"),"0")
+                        self.assertNotIn("-b:a",command)
+                        _,rate,packets=self.audio_track(self.src/(name+".mp4"))
+                        self.assertTrue(set(self.audio_track(clip)[2])<=set(packets))
+                        # The real source rate plus 8 kbit/s of container is budgeted.
+                        length=row["end_ms"]-row["start_ms"]
+                        self.assertEqual(int(self.option(command,"-maxrate")),
+                                         (14_200_000*8000-(rate+8000)*length)//(length+9000))
+                    else:
+                        self.assertEqual(self.option(command,"-c:a"),"aac")
+                        self.assertEqual(self.option(command,"-b:a"),"192k")
+                        self.assertNotIn("-copypriorss:a",command)
+                        if audio:
+                            self.assertEqual(self.audio_track(clip)[0],"aac")
+                        else:
+                            self.assertIsNone(s.inspect(self.out,Path(row["media"]))["metadata"]["audio"])
+
+    def test_manual_audio_copy_needs_a_known_rate_within_the_limit(self):
+        self.make_av("a.mp4",["-c:a","aac","-b:a","128k"])
+        for rate,expected in ((None,"aac"),(0,"aac"),(192_001,"aac"),(192_000,"copy")):
+            with self.subTest(rate=rate):
+                out=self.root/("rate-%s"%rate)
+                out.mkdir()
+                with patch.object(self,"out",out), \
+                     patch.object(p,"_manual_source_audio",return_value=("aac",rate)):
+                    _,_,commands=self.prepare_recorded("a.mp4",self.two_windows)
+                self.assertEqual(self.option(commands[0],"-c:a"),expected)
+
+    @staticmethod
+    def onsets(path,ignore_editlist):
+        """Times at which a player shows the white frame and plays the first loud sample."""
+        options={"ignore_editlist":"1"} if ignore_editlist else {}
+        with av.open(str(path),options=options) as container:
+            flash=next(float(f.pts*f.time_base) for f in container.decode(video=0)
+                       if f.to_image().convert("L").getpixel((80,60))>128)
+        with av.open(str(path),options=options) as container:
+            for frame in container.decode(audio=0):
+                samples=memoryview(bytes(frame.planes[0])).cast("f")[:frame.samples]
+                loud=next((i for i,x in enumerate(samples) if abs(x)>0.2),None)
+                if loud is not None:
+                    return flash,float(frame.pts*frame.time_base)+loud/frame.sample_rate
+
+    def test_manual_second_window_keeps_audio_and_video_in_sync(self):
+        # A flash and a beep at 5 s. The second window starts at 3.01 s: between
+        # two AAC packets and far from the only keyframe.
+        self.ffmpeg("-f","lavfi","-i","color=black:size=160x120:rate=30:duration=8,"
+                    "drawbox=w=160:h=120:color=white:t=fill:enable='between(t,4.99,5.4)'",
+                    "-f","lavfi","-i","aevalsrc='if(between(t,5,5.4),0.8*sin(2*PI*1000*t),0)':"
+                    "s=48000:d=8","-c:v","libx264","-preset","ultrafast","-g","600",
+                    "-sc_threshold","0","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k",
+                    self.src/"sync.mp4")
+        _,result,commands=self.prepare_recorded("sync.mp4",[
+            {"index":1,"start_ms":0,"end_ms":3010},{"index":2,"start_ms":3010,"end_ms":8000}])
+        self.assertEqual(self.option(commands[1],"-c:a"),"copy")
+        for ignore in (False,True):
+            with self.subTest(ignore_editlist=ignore):
+                flash,beep=self.onsets(self.out/result["chunks"][1]["media"],ignore)
+                self.assertLessEqual(abs(flash-beep),0.1,(flash,beep))
+                self.assertLessEqual(abs(beep-1.99),0.1,beep)
+
+    def test_manual_clips_keep_frames_resolution_and_boundaries(self):
+        self.make_av("same.mp4",["-c:a","aac","-b:a","128k"])
+        _,result,_=self.prepare_recorded("same.mp4",self.two_windows)
+        for row in result["chunks"]:
+            length=row["end_ms"]-row["start_ms"]
+            before="before%d.mp4"%row["index"]
+            # The command used before this change, for the same window.
+            self.ffmpeg("-ss",row["start_ms"]/1000,"-i",self.src/"same.mp4","-t",length/1000,
+                        "-map","0:v:0","-map","0:a:0?","-c:v","libx264","-preset","fast",
+                        "-fps_mode","passthrough","-c:a","aac","-b:a","192k","-crf","15",
+                        "-movflags","+faststart",self.out/before)
+            old=s.inspect(self.out,Path(before))["metadata"]
+            new=s.inspect(self.out,Path(row["media"]))["metadata"]
+            self.assertEqual((new["width"],new["height"]),(old["width"],old["height"]))
+            self.assertEqual(row["boundary_delta_ms"],old["duration_ms"]-length)
+            self.assertEqual(self.frames(self.out/row["media"]),self.frames(self.out/before))
+
+    @staticmethod
+    def frames(path):
+        with av.open(str(path)) as container:
+            return sum(1 for _ in container.decode(video=0))
+
+    def test_manual_jobs_of_the_previous_policy_stay_readable_and_reusable(self):
+        previous="AGY_ACP_20MB_WIRE_CAPPED_CRF_V1"
+        self.make_av("old.mp4",["-c:a","aac","-b:a","128k"])
+        for profile,encodes in ((None,0),("low_memory_v2",2)):
+            with self.subTest(profile=profile), patch.dict(os.environ):
+                if profile:
+                    os.environ["YTR_ENGINE_PROFILE"]=profile
+                out=self.root/("policy-%s"%profile)
+                out.mkdir()
+                with patch.object(self,"out",out):
+                    with patch.object(p,"MANUAL_MEDIA_POLICY",previous):
+                        _,old,_=self.prepare_recorded("old.mp4",self.two_windows)
+                    _,new,commands=self.prepare_recorded("old.mp4",self.two_windows)
+                self.assertNotEqual(new["job_id"],old["job_id"])
+                # Only general profiles copy the previous clips that still fit.
+                self.assertEqual(len(commands),encodes)
+                if not encodes:
+                    self.assertEqual([c["media_sha256"] for c in new["chunks"]],
+                                     [c["media_sha256"] for c in old["chunks"]])
+                _,_,job,_=p.manual_load(out,old["job_id"])
+                self.assertEqual(job["media_policy"],previous)
+                self.assertEqual(p.manual_status(out,old["job_id"]),old)
 
     def test_manual_partial_projection_preserves_response_and_missing_intervals(self):
         media=self.out/"clip.mp4"
@@ -866,26 +1053,34 @@ class AVTests(unittest.TestCase):
         def inspect(root,relative,max_bytes):
             file=root/relative
             return {"metadata":meta,"sha256":b.sha(file),"size_bytes":file.stat().st_size}
-        with patch.dict(os.environ,{"YTR_ENGINE_PROFILE":"low_memory_v1"}), \
-             patch.object(s,"recheck"),patch.object(s,"inspect",side_effect=inspect), \
-             patch("shutil.which",return_value="mock-ffmpeg"),patch("subprocess.run",side_effect=encode):
-            result=p.manual_prepare(self.out,self.src,doc)
-        self.assertEqual(len(commands),1)
-        cmd=commands[0]
-        self.assertLess(cmd.index("-threads"),cmd.index("-i"))
-        self.assertEqual(cmd[cmd.index("-threads")+1],"1")
-        self.assertEqual(cmd[cmd.index("-threads:v")+1],"2")
-        self.assertEqual(cmd[cmd.index("-filter_threads")+1],"1")
-        self.assertEqual(cmd[cmd.index("-crf")+1],"15")
-        self.assertEqual(cmd[cmd.index("-preset")+1],"fast")
-        self.assertEqual(cmd[cmd.index("-b:a")+1],"192k")
-        self.assertNotIn("-vf",cmd)
-        key=result["job_id"]
-        job=b.parse_json((self.out/"av-manual"/key/"job.json").read_bytes())
-        self.assertEqual(job["runtime_profile"],"low_memory_v1")
-        self.assertEqual(len(result["chunks"]),1)
-        with self.assertRaisesRegex(b.BatchError,"AV_LOW_MEMORY_SUPPLEMENT_DISABLED"):
-            p.manual_export(self.out,key,gap_ocr=True)
+        for profile in ("low_memory_v1","low_memory_v2"):
+            with self.subTest(profile=profile):
+                out=self.root/profile
+                out.mkdir()
+                commands.clear()
+                with patch.dict(os.environ,{"YTR_ENGINE_PROFILE":profile}), \
+                     patch.object(s,"recheck"),patch.object(s,"inspect",side_effect=inspect), \
+                     patch.object(p,"_manual_source_audio",return_value=("aac",128_000)), \
+                     patch("shutil.which",return_value="mock-ffmpeg"), \
+                     patch("subprocess.run",side_effect=encode):
+                    result=p.manual_prepare(out,self.src,doc)
+                self.assertEqual(len(commands),1)
+                cmd=commands[0]
+                self.assertLess(cmd.index("-threads"),cmd.index("-i"))
+                self.assertLess(cmd.index("-filter_threads"),cmd.index("-i"))
+                self.assertEqual(self.option(cmd,"-threads"),"2")
+                self.assertEqual(self.option(cmd,"-threads:v"),"3")
+                self.assertEqual(self.option(cmd,"-filter_threads"),"1")
+                self.assertEqual(self.option(cmd,"-crf"),"15")
+                self.assertEqual(self.option(cmd,"-preset"),"veryfast")
+                self.assertEqual(self.option(cmd,"-c:a"),"copy")
+                self.assertNotIn("-vf",cmd)
+                key=result["job_id"]
+                job=b.parse_json((out/"av-manual"/key/"job.json").read_bytes())
+                self.assertEqual(job["runtime_profile"],profile)
+                self.assertEqual(len(result["chunks"]),1)
+                with self.assertRaisesRegex(b.BatchError,"AV_LOW_MEMORY_SUPPLEMENT_DISABLED"):
+                    p.manual_export(out,key,gap_ocr=True)
 
 
 if __name__=="__main__":

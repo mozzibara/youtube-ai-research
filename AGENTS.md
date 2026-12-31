@@ -83,9 +83,10 @@ amd64/systemd. These are admission candidates, not measured minima.
 Initial and subsequent normal low-memory operation limited to one job,
 one chunk, <=300 seconds; no implicit promotion to 30 minutes.
 1080p maximum height, 512 MiB source budget (reject, no quality downgrade),
-existing H264 fast/CRF15/VBV/two-pass, AAC 192k, prompt/model/ACP and
-image settings unchanged. Decoder 1, encoder 2, filter threads 1 only
-for low-memory preparation. Ordinary low-memory export stores each
+H264 veryfast (rc-lookahead 30, trellis 1) CRF15 under a one-pass VBV cap,
+two-pass fallback; AAC up to 192k copied, other audio AAC 192k;
+prompt/model/ACP and image settings unchanged. Decoder 2, encoder 3,
+filter threads 1 only for low-memory preparation. Ordinary low-memory export stores each
 artifact immediately and retains metadata rather than accumulated PNGs;
 identical projection/schema, seal manifest last, preserve unsealed
 failures; no OCR/ASR supplements for low-memory job. General path unchanged.

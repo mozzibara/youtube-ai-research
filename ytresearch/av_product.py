@@ -67,7 +67,7 @@ MANUAL_SCHEMA = "av_manual_product_v1"
 # the observed error alone does not establish how the server measures media.
 MANUAL_MEDIA_LIMIT = 14_800_000
 ACP_REQUEST_LIMIT = 20_000_000
-MANUAL_MEDIA_POLICY = "AGY_ACP_20MB_WIRE_CAPPED_CRF_V1"
+MANUAL_MEDIA_POLICY = "AGY_ACP_20MB_WIRE_ONE_PASS_VBV_V2"
 
 
 def manual_base(key):
@@ -111,6 +111,28 @@ def _manual_target_encode(common,temp,video_bps):
                        check=True,capture_output=True,timeout=1800)
 
 
+def _manual_source_audio(path):
+    """Codec and average bit rate of the first audio track; the rate may be unknown."""
+    import av
+    with path.open("rb") as handle, av.open(
+        handle,mode="r",format="mov",
+        options={"enable_drefs":"0","use_absolute_path":"0","protocol_whitelist":"file,pipe"}
+    ) as container:
+        codec=container.streams.audio[0].codec_context
+        return codec.name,codec.bit_rate
+
+
+def _manual_audio(source,embedded):
+    """ffmpeg options and the bit rate to budget for a clip's audio."""
+    if embedded:
+        codec,rate=_manual_source_audio(source)
+        if codec=="aac" and rate and rate<=192_000:
+            # Packets before the cut are dropped: players that ignore edit lists
+            # would play them early. 8 kbit/s covers their MP4 sample tables.
+            return ["-c:a","copy","-copypriorss:a","0"],rate+8_000
+    return ["-c:a","aac","-b:a","192k"],192_000 if embedded else 0
+
+
 def low_scope(profile,doc):
     """True for a low-memory Web profile, after checking its source limits."""
     if profile not in s.LOW_MEMORY_PROFILES:
@@ -149,6 +171,8 @@ def manual_prepare(root,source_root,doc):
     old_key=b.digest(b.json_bytes(job))
     prior_key=b.digest(b.json_bytes({**job,"media_policy":"AGY_50MIB_CAPPED_CRF_V1",
                                     "media_limit_bytes":50*1024**2}))
+    superseded_key=b.digest(b.json_bytes({**job,"media_policy":"AGY_ACP_20MB_WIRE_CAPPED_CRF_V1",
+                                          "media_limit_bytes":MANUAL_MEDIA_LIMIT}))
     job["media_policy"]=MANUAL_MEDIA_POLICY
     job["media_limit_bytes"]=MANUAL_MEDIA_LIMIT
     if low:
@@ -160,7 +184,7 @@ def manual_prepare(root,source_root,doc):
         return manual_status(root,key)
     source=b.safe_path(source_root,doc["visual"]["path"])
     old_chunks={}
-    for prior in (() if low else (prior_key,old_key)):
+    for prior in (() if low else (superseded_key,prior_key,old_key)):
         if manual_exists(root,prior) and b.safe_path(root,manual_base(prior)/"chunks.json").exists():
             _,_,_,previous=manual_load(root,prior)
             for row in previous:
@@ -185,28 +209,24 @@ def manual_prepare(root,source_root,doc):
             s.need(exe is not None,"FFMPEG_REQUIRED")
             dest.parent.mkdir(parents=True,exist_ok=True)
             temp=dest.with_suffix(".part.mp4")
+            audio,audio_bps=_manual_audio(source,doc["audio_status"]=="EMBEDDED_AUDIO")
             common=[exe,"-hide_banner","-loglevel","error","-nostdin","-y",
                     "-ss",str(window["start_ms"]/1000),"-i",str(source),
                     "-t",str(length/1000),"-map","0:v:0","-map","0:a:0?",
-                    "-c:v","libx264","-preset","fast",
-                    "-fps_mode","passthrough","-c:a","aac","-b:a","192k"]
+                    "-c:v","libx264","-preset","veryfast","-rc-lookahead","30","-trellis","1",
+                    "-fps_mode","passthrough",*audio]
             if low:
-                common[common.index("-i"):common.index("-i")]=["-threads","1","-filter_threads","1"]
+                common[common.index("-i"):common.index("-i")]=["-threads","2","-filter_threads","1"]
                 pos=common.index("-c:v")+2
-                common[pos:pos]=["-threads:v","2"]
+                common[pos:pos]=["-threads:v","3"]
             try:
-                # Already-known oversized clips go straight to a bounded
-                # encode. Otherwise retain the original CRF15 quality if it fits.
-                targets=[14_000_000,13_000_000,12_000_000]
-                if not previous and not (len(windows)==1 and source.stat().st_size>MANUAL_MEDIA_LIMIT):
-                    targets.insert(0,None)
-                audio_bps=192000 if doc["audio_status"]=="EMBEDDED_AUDIO" else 0
-                for target in targets:
-                    rate=[]
-                    if target is not None:
-                        video_bps=max(64000,target*8000//length-audio_bps)
-                        rate=["-maxrate",str(video_bps),"-bufsize",str(2*video_bps)]
-                    subprocess.run(common+["-crf","15"]+rate+["-movflags","+faststart",str(temp)],
+                for target in (14_200_000,13_000_000,12_000_000):
+                    # x264 starts its VBV buffer 90% full (9 x rate), so the video
+                    # stays within rate*(seconds+9) bits: (target-audio)/(seconds+9).
+                    video_bps=max(64000,(target*8000-audio_bps*length)//(length+9000))
+                    subprocess.run(common+["-crf","15","-maxrate",str(video_bps),
+                                           "-bufsize",str(10*video_bps),
+                                           "-movflags","+faststart",str(temp)],
                                    check=True,capture_output=True,timeout=1800)
                     if 0<temp.stat().st_size<=MANUAL_MEDIA_LIMIT:
                         temp.replace(dest)
